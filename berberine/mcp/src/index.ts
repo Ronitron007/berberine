@@ -23,11 +23,9 @@
  * (`main_widget.settings`, `kit.pane`).
  * @module @berberine/mcp
  */
-import { execFile } from 'node:child_process'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFile, unlink } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { promisify } from 'node:util'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
@@ -49,6 +47,7 @@ import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
 import { awaitMatcher, firstDeadSlug, missingMutation } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
 import { berberineVersion } from './berberine-version.ts'
+import { CallTraceService } from './call-service.ts'
 import { CallTrace, traceToolCalls } from './call-trace.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
@@ -74,10 +73,13 @@ import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-
 import { isNoteError, MEMORY_DESCRIPTION, MEMORY_GUIDE, MEMORY_INVALID_NEXT_STEP, memoryInput, noteChange } from './memory-tool.ts'
 import { loadSettingsFile, McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
+import { sameProcessAlive } from './process-identity.ts'
 import { traceSwitch } from './trace-setting.ts'
 
 export { McpSettingsService } from './settings-service.ts'
 export type { SetTraceCallsResult, TraceCallsResult } from './trace-setting.ts'
+export type { CallTraceService } from './call-service.ts'
+export type { CallContents, CallFilter, CallList, CallRow } from './recorded-calls.ts'
 export type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 export type { ModeSetting, ModeSettings, PortFile, PortSetting, RefuseBuildsResult, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal, SetRefuseBuildsResult } from './settings-service.ts'
 
@@ -87,6 +89,7 @@ declare module '@deepseek-ai/cordis' {
     widgetInstaller: WidgetInstallerService
     /** The settings of the MCP server for the Settings tab of the main widget. It is there while the MCP row is. */
     mcpSettings: McpSettingsService
+    callTrace: CallTraceService
   }
 }
 
@@ -98,7 +101,6 @@ const TOKEN_BODY_LIMIT = 4_096
 const FORWARDED_ENV = 'BERBERINE_MCP_FORWARDED'
 /** The request header that carries the forward secret. Same name as `apps/desktop/src/berberine-mcp-port.ts`. */
 const FORWARD_HEADER = 'x-berberine-forward'
-const execFileAsync = promisify(execFile)
 /** The token file keeps the newest agents up to this count; a new token drops the oldest (decision `widget.agent_identity`: tokens only name the caller). */
 const MAX_AGENTS = 64
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
@@ -460,45 +462,9 @@ function sameSecret(value: string | string[] | undefined, secret: string): boole
   return got.length === want.length && timingSafeEqual(got, want)
 }
 
-/** How far the start time from `ps` may differ from the recorded one; `ps` gives whole seconds. */
-const START_TOLERANCE_MS = 3_000
-
 /** The proof of one token answer: HMAC-SHA256 with the nonce as key over the challenge, in hex. */
 export function mcpProof(nonce: string, challenge: string): string {
   return createHmac('sha256', nonce).update(challenge).digest('hex')
-}
-
-/** True when process `pid` exists. EPERM means it exists under another user. */
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
-/** The start of process `pid` in ms since the epoch, from `ps -o etime=`; undefined when `ps` cannot tell. */
-async function processStartMs(pid: number): Promise<number | undefined> {
-  try {
-    const { stdout } = await execFileAsync('ps', ['-o', 'etime=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C' } })
-    const match = /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(stdout)
-    if (match === null) return undefined
-    const [, days = '0', hours = '0', minutes = '0', seconds = '0'] = match
-    return Date.now() - (((Number(days) * 24 + Number(hours)) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000
-  } catch {
-    // ps is missing or the process ended; the caller falls back to the pid check.
-    return undefined
-  }
-}
-
-/** True when the process of a port file is alive and is the same process: its start time matches. */
-async function ownerAlive(pid: number, started: unknown): Promise<boolean> {
-  if (!processAlive(pid)) return false
-  if (typeof started !== 'number') return true
-  const actual = await processStartMs(pid)
-  // ps rounds the elapsed time down, so the actual start may look up to a second later.
-  return actual === undefined || Math.abs(actual - started) <= START_TOLERANCE_MS
 }
 
 /** The live process that owns the port file, or `undefined` when no other live host owns it. */
@@ -512,7 +478,7 @@ async function otherOwner(portFile: string): Promise<number | undefined> {
   }
   const pid = current?.pid
   if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return undefined
-  return await ownerAlive(pid, current?.started) ? pid : undefined
+  return await sameProcessAlive(pid, current?.started) ? pid : undefined
 }
 
 /** Remove the port file when it still names `nonce`; a later host start may have replaced it. */
@@ -685,13 +651,16 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   if (watchers) ctx.widgets.listen(({ slug, kind }) => {
     if (slug !== MAIN_SLUG && (kind === 'added' || kind === 'removed')) watchers.membership(slug, kind === 'added')
   })
+  const callsFolder = dshHomePath('berberine', 'calls')
+  const thisHost = { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) }
   const trace = new CallTrace({
-    folder: dshHomePath('berberine', 'calls'),
-    host: { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) },
+    folder: callsFolder,
+    host: thisHost,
     isOn: traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger),
     logger: ctx.logger,
   })
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
+  new CallTraceService(ctx, callsFolder, thisHost, () => trace.failed)
 
   /**
    * The stop signal of the plugin scope (`turn_delivery.hold`). A stop and a reload of the plugin abort it, so each held

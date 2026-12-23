@@ -29,7 +29,7 @@ export class CallTrace {
   private readonly logger: Pick<Context['logger'], 'warn'>
   private readonly now: () => number
   private readonly pruneTimer: ReturnType<typeof setInterval>
-  private failed = false
+  private hasFailed = false
   private writes: Promise<void> = Promise.resolve()
 
   constructor({ folder, host, isOn, logger, limits = CALL_FILES_LIMITS, now = Date.now }: CallTraceOptions) {
@@ -42,6 +42,8 @@ export class CallTrace {
     this.guard(() => { this.files.openFolder() })
     this.queue(() => this.files.prune())
   }
+
+  get failed(): boolean { return this.hasFailed }
 
   traced(caller: Caller, call: ToolCall): ToolCall {
     return async (request, context) => {
@@ -103,7 +105,7 @@ export class CallTrace {
 
   private fail(error: unknown): void {
     if (this.failed) return
-    this.failed = true
+    this.hasFailed = true
     this.logger.warn(`mcp: the call trace in ${this.files.folder} failed, so it is off until the next start`, error)
   }
 }

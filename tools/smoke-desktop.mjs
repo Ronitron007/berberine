@@ -237,6 +237,7 @@ import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkSubscriptions } from './smoke-subscriptions.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkSwitcher } from './smoke-switcher.mjs'
+import { checkMainActivity } from './smoke-main-activity.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
 import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
@@ -370,8 +371,8 @@ const MAIN_SHOTS = join(tmpdir(), 'berberine-main-page')
 const PANEL_SHOTS = join(tmpdir(), 'berberine-app-menu-bar')
 /** The folder of the screenshot of the Settings tab of DSH_SMOKE_MAIN (main_widget.settings). */
 const SETTINGS_SHOTS = join(tmpdir(), 'berberine-main-settings')
-/** The index of the Settings tab in the tab bar of main: Widgets, Connect, Settings (main_widget.widget). */
-const SETTINGS_TAB = 2
+/** The index of the Settings tab in the tab bar of main: Widgets, Activity, Connect, Settings (main_widget.widget). */
+const SETTINGS_TAB = 3
 /** The folder of the screenshot of the window controls in the row of sample of DSH_SMOKE_MAIN (window_manager.panel). */
 const WM_PANEL_SHOTS = join(tmpdir(), 'berberine-wm-panel')
 /**
@@ -4512,7 +4513,7 @@ async function checkMain(deadline) {
   const hideOnBlur = await withMenuBar(deadline, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   let page
   try {
-    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainRows({ target, deadline, note, evaluate,
+    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainActivity({ target, deadline, note, evaluate, pressMainTab, shootMain, mcpClient }) ?? await checkMainRows({ target, deadline, note, evaluate,
       cdpSession, cdpCall, clickMain, pollPage, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
       installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
@@ -5208,7 +5209,7 @@ async function checkMainPage(target, closed, deadline) {
   if (read.dw.catalog !== 'berberine-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
   if (read.problems.length > 0) return `main: the page shows a problem: ${JSON.stringify(read.problems)}`
-  if (JSON.stringify(read.tabs) !== '["Widgets","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
+  if (JSON.stringify(read.tabs) !== '["Widgets","Activity","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
   await shootMain('main-page.png', deadline)
   await shootMain('panel.png', deadline, PANEL_SHOTS)
   const prefetch = await openRowWithPrefetch(target, 'sample', deadline)

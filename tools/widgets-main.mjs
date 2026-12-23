@@ -1189,7 +1189,7 @@ async function hostPart() {
     JSON.stringify({ restarted, raw, tool: changes.body?.changes?.map((change) => change.slug) }))
 
   await reloadQuitPart(call).then(() => oldSourcePart({ call, route, check, dir: join(work, 'agent', 'main-old') }))
-  await settingsPart(call, dir)
+  await settingsPart(call, dir).then(() => import('./widgets-main-activity.mjs')).then(({ activityPart }) => activityPart({ home, call, route, check }))
   await kitPart(call).then(() => import('./widgets-main-stale.mjs')).then(({ stalePagePart }) => stalePagePart({ call, route, listRows, waitRows, check, work }))
 
   const log = readFileSync(logPath, 'utf8')

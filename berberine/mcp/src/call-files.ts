@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, constants, fchmodSync, fstatSync, mkdirSync, openSync, readdirSync, readSync } from 'node:fs'
+import { appendFileSync, closeSync, constants, fchmodSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, rmSync } from 'node:fs'
 import { appendFile, open, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -35,7 +35,7 @@ function restrictToOwner(path: string, flags: number, mode: number): void {
   }
 }
 
-const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT'
+export const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 function restrictPartToOwner(path: string): void {
   try {
@@ -89,6 +89,20 @@ export class CallFiles {
       await this.remove(name)
       total -= bytes
     }
+  }
+
+  async partNames(): Promise<string[]> {
+    try {
+      return partsIn(await readdir(this.folder))
+    } catch (error) {
+      if (isMissing(error)) return []
+      throw error
+    }
+  }
+
+  removeAllNow(): void {
+    if (lstatSync(this.folder, { throwIfNoEntry: false })?.isDirectory() !== true) return
+    for (const name of partsIn(readdirSync(this.folder))) rmSync(join(this.folder, name), { force: true })
   }
 
   private openPart(names: readonly string[]): string {

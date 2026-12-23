@@ -112,7 +112,7 @@ describe('dock.window.menu: Settings… opens the detail of the widget', () => {
   })
 
   it('makes the Panel show its first tab, the Widgets tab', () => {
-    const tabs = [{ value: '0', title: 'Widgets', children: 'W' }, { value: '1', title: 'Connect', children: 'C' }, { value: '2', title: 'Settings', children: 'S' }]
+    const tabs = [{ value: '0', title: 'Widgets', children: 'W' }, { value: '1', title: 'Activity', children: 'A' }, { value: '2', title: 'Connect', children: 'C' }, { value: '3', title: 'Settings', children: 'S' }]
     const { node } = mount(h(PanelTabs, { title: 'berberine', tabs, render: (children) => h('span', { 'data-body': children }) }))
     const active = () => node.querySelector('[data-brne=tab][data-state=active]')?.textContent
     act(() => { window.dispatchEvent(new Event('berberine-panel-connect-tab')) })

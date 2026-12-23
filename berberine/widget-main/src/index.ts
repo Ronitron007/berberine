@@ -53,6 +53,7 @@ import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetPlug
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { activityActions, callInput, callsInput, traceCallsInput, type ActivityRefusal } from './activity.ts'
 import { askFront, askMain, askQuit, askSkin } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
 import { connectActions } from './connect/actions.ts'
@@ -93,8 +94,9 @@ export const CATALOG = 'berberine-main@1'
  * panel is open, and one time when the panel opens (`main_widget.refresh.open`). The setup page `setup.html` calls
  * `connectApps`, `widgets`, and the record actions `firstRun` and `finishFirstRun` (`first_run.wizard`, `first-run.ts`).
  */
-export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
+export const PROGRAM = `root = Panel("berberine", [widgetsTab, activityTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
+activityTab = Tab("Activity", [CallActivity()])
 settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), KitMatching(s.kitMatching, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, c.custom, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
@@ -104,6 +106,7 @@ c = Query("connectApps", {}, {apps: null, custom: null})
 
 /** The time limit of an action that changes a plugin row. A remove runs pnpm in the profile. */
 const CHANGE_TIMEOUT_MS = 60_000
+const CALLS_TIMEOUT_MS = 20_000
 
 /** One plugin row of a widget. */
 export interface MainWidgetRow {
@@ -282,7 +285,7 @@ export interface MainSettings {
  * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'bad-look' | CreationErrorCode
-  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal
+  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal | ActivityRefusal
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
 export interface MainRefusal {
@@ -717,6 +720,7 @@ export function apply(ctx: Context): void {
     customFile: () => join(resolveDshHome(), 'berberine', CUSTOM_AGENTS_RECORD),
     lastRequests: () => { const mcp = ctx.get('mcpSettings'); return mcp === undefined ? {} : host(() => mcp.lastRequests()) },
   })
+  const activity = activityActions({ trace: () => ctx.get('callTrace'), settings: () => ctx.get('mcpSettings'), asHost: host, refuse })
   /** first_run.wizard.first_start: the record of the wizard, which only main writes. */
   const firstRun = firstRunActions(() => join(resolveDshHome(), 'berberine', FIRST_RUN_RECORD), refuse)
 
@@ -760,6 +764,10 @@ export function apply(ctx: Context): void {
       { name: 'checkAdapter', kind: 'mutation', description: 'Start a check of the adapter that chat apps run. It answers before the check ends: connectApps gives the result.', handler: () => answer(() => connect.startAdapterCheck()) },
       { name: 'addCustomAgent', kind: 'mutation', description: 'Add a row for an agent that is not in the list of chat apps.', args: customAddInput, handler: ({ name }) => answer(() => connect.addCustom(name)) },
       { name: 'forgetCustomAgent', kind: 'mutation', description: 'Remove the row of a custom agent, and its record of calls.', args: z.object({ id: z.string() }), handler: ({ id }) => answer(() => connect.forgetCustom(id)) },
+      { name: 'calls', kind: 'query', description: 'List the newest recorded tool calls of the agents, without what they sent. The filters are the agent, the widget, and failed calls only.', args: callsInput, timeoutMs: CALLS_TIMEOUT_MS, handler: (filter) => answer(() => activity.list(filter)) },
+      { name: 'call', kind: 'query', description: 'Give what the agent sent in one recorded call, and what berberine sent back.', args: callInput, timeoutMs: CALLS_TIMEOUT_MS, handler: ({ id }) => answer(() => activity.contents(id)) },
+      { name: 'setTraceCalls', kind: 'mutation', description: 'Turn the recording of tool calls on or off.', args: traceCallsInput, handler: ({ on }) => answer(() => activity.record(on)) },
+      { name: 'clearCalls', kind: 'mutation', description: 'Delete each recorded tool call. This can not be undone.', timeoutMs: CALLS_TIMEOUT_MS, handler: () => answer(() => activity.clear()) },
       { name: 'firstRun', kind: 'query', description: 'Give the state of the first setup.', handler: () => firstRun.read() },
       { name: 'finishFirstRun', kind: 'mutation', description: 'Store how the first setup ended, and at which step.', args: firstRunInput, handler: ({ status, step }) => answer(() => firstRun.finish(status, step)) },
       {
