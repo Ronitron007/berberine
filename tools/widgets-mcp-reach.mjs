@@ -99,7 +99,7 @@ export async function newClient({ base, challenge, Client, StreamableHTTPClientT
 }
 
 /** The exit code of a host process, or its signal. */
-const exitOf = async (host) => host.exitCode ?? host.signalCode ?? await new Promise((resolve) => { host.once('exit', (code, signal) => { resolve(code ?? signal) }) })
+export const exitOf = async (host) => host.exitCode ?? host.signalCode ?? await new Promise((resolve) => { host.once('exit', (code, signal) => { resolve(code ?? signal) }) })
 
 /**
  * A widget whose start crashes the host: no answer says that the widget does not exist. The part starts the host again,
