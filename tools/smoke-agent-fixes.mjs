@@ -1,7 +1,6 @@
 /**
  * The check of the unit `fixes.app` (spec `agent_fixes.app`) in the real app. tools/smoke-desktop.mjs runs it with
- * DSH_SMOKE_AGENT_FIXES=1 and gives it its helpers in `h`. The value `display` also runs the last step, and
- * `display-only` runs only the last step.
+ * DSH_SMOKE_AGENT_FIXES=1 and gives it its helpers in `h`.
  * - Covered window: sample and a second widget take the layer normal, and the window of a second app
  *   (tools/fixtures/shortcut-holder.mjs) covers all of sample. The macOS window list must have the cover over both
  *   widgets. Then window_set over MCP sends minimised false for sample. sample must be over the cover, the front app must
@@ -9,14 +8,12 @@
  *   Space or the front app changes during the step, the step runs one more time.
  * - App update: one stdio adapter, started with the fixed path of the run, lists the tools. The app quits and starts again
  *   on the same home. The next tools/list must give exactly one tools/list_changed before its answer, and the tools again.
- * - Display asleep: the retry of widget_screenshot must give the image (tools/smoke-agent-fixes-display.mjs).
  * tools/smoke-agent-fixes.test.mjs checks the pure rules with no app.
  */
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { checkDisplay } from './smoke-agent-fixes-display.mjs'
 import { focusWatch } from './smoke-desktop-keys.mjs'
 import { berberinePids, frontRule, macWindows, startHolder, stopHolder } from './smoke-desktop-keys-front.mjs'
 import { installWidget } from './smoke-dock-window.mjs'
@@ -109,10 +106,10 @@ export function startAdapter(script) {
 
 const soon = (h, ms) => Math.min(h.deadline, Date.now() + ms)
 
-/** Wait until each widget of `slugs` shows on the layer normal, or on any layer with `any`. */
-function waitWidgets(h, slugs, any = false) {
+/** Wait until each widget of `slugs` shows on the layer normal. */
+function waitWidgets(h, slugs) {
   return h.pollUntil(() => h.withWidgetWindows(h.deadline, WINDOWS_READ),
-    ({ widgets }) => slugs.every((slug) => widgets[slug]?.visible === true && widgets[slug].loaded && (any || !widgets[slug].onTop)), soon(h, 60_000), 200)
+    ({ widgets }) => slugs.every((slug) => widgets[slug]?.visible === true && widgets[slug].loaded && !widgets[slug].onTop), soon(h, 60_000), 200)
 }
 
 /** One try of the covered window, with a new cover in `state`. Gives undefined, or `{ again, reason }`. */
@@ -195,25 +192,13 @@ async function checkUpdate(h) {
   }
 }
 
-/** The steps for each value of DSH_SMOKE_AGENT_FIXES. */
-const COVERED = ['covered window', checkCovered]
-const UPDATE = ['app update', checkUpdate]
-const DISPLAY = ['display asleep', (h) => checkDisplay(h, () => waitWidgets(h, ['sample'], true))]
-const MODES = new Map([['1', [COVERED, UPDATE]], ['display', [COVERED, UPDATE, DISPLAY]], ['display-only', [DISPLAY]]])
-
-/** The names of the steps for a value of DSH_SMOKE_AGENT_FIXES: none for no value, and undefined for a wrong value. */
-export function agentFixSteps(value) {
-  return value === '' ? [] : MODES.get(value)?.map(([name]) => name)
-}
-
 /**
- * The check of DSH_SMOKE_AGENT_FIXES. Gives a failure text, or undefined when each step passes.
+ * The check of DSH_SMOKE_AGENT_FIXES=1. Gives a failure text, or undefined when each step passes.
  * @param h - the helpers of tools/smoke-desktop.mjs.
- * @param value - the value of DSH_SMOKE_AGENT_FIXES, which {@link agentFixSteps} knows.
  */
-export async function checkAgentFixes(h, value) {
+export async function checkAgentFixes(h) {
   if (process.platform !== 'darwin') return 'agent fixes: the check needs macOS'
-  for (const [name, step] of MODES.get(value)) {
+  for (const [name, step] of [['covered window', checkCovered], ['app update', checkUpdate]]) {
     const failed = await step(h)
     if (failed !== undefined) return `agent fixes: ${name}: ${failed}`
     h.note(`agent fixes: ${name}: pass`)

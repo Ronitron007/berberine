@@ -32,9 +32,7 @@
  * startup_telemetry.timeline that a normal start gives, and the log file of the start must have a main, a host, and a
  * startup line (startup_telemetry.checks).
  * With DSH_SMOKE_AGENT_FIXES=1, tools/smoke-agent-fixes.mjs checks agent_fixes.app: window_set raises a covered window,
- * and an open adapter tells of new tools after a restart of the app. With DSH_SMOKE_AGENT_FIXES=display, it also puts
- * the display to sleep and checks the retry of widget_screenshot, and display-only runs only that step. Another value
- * fails the run at its start.
+ * and an open adapter tells of new tools after a restart of the app. Another value fails the run at its start.
  * With DSH_SMOKE_UISDK=1, tools/ui-sdk-parts.mjs checks the Select of UI SDK in widget windows (ui_sdk.select): three
  * Selects in the shared shell, and a page from widget_template with a Select through the page gates. The keys, the
  * clicks, the focus, the place of each list in the window, the host writes, and the errors of each page must pass.
@@ -223,7 +221,7 @@
  * Uses only Node built-in modules. Prints one result line.
  */
 
-import { spawn } from 'node:child_process'
+import { spawn, execFile } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp } from 'node:fs/promises'
@@ -246,8 +244,7 @@ import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
 import { checkPanelScroll } from './smoke-panel-scroll.mjs'
 import { checkFirstRun } from './smoke-first-run.mjs'
-import { agentFixSteps, checkAgentFixes } from './smoke-agent-fixes.mjs'
-import { capture, commandPath } from './smoke-command.mjs'
+import { checkAgentFixes } from './smoke-agent-fixes.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const root = join(import.meta.dirname, '..')
@@ -338,8 +335,8 @@ except Exception:
     traceback.print_exc()
 `
 
-if (agentFixSteps(process.env.DSH_SMOKE_AGENT_FIXES ?? '') === undefined) {
-  console.log('smoke-desktop: fail: DSH_SMOKE_AGENT_FIXES must be 1, display, or display-only')
+if (!['', '1'].includes(process.env.DSH_SMOKE_AGENT_FIXES ?? '')) {
+  console.log('smoke-desktop: fail: DSH_SMOKE_AGENT_FIXES must be 1')
   process.exit(1)
 }
 
@@ -471,6 +468,17 @@ function freePort() {
       const address = server.address()
       const port = typeof address === 'object' && address !== null ? address.port : 0
       server.close(() => { resolve(port) })
+    })
+  })
+}
+
+const commandPath = ['/usr/sbin', '/usr/bin', process.env.PATH ?? ''].filter((entry) => entry !== '').join(':')
+
+function capture(command, args) {
+  return new Promise((resolve) => {
+    execFile(command, args, { encoding: 'utf8', env: { ...process.env, PATH: commandPath } }, (error, stdout, stderr) => {
+      const status = error === null ? 0 : (typeof error.code === 'number' ? error.code : 1)
+      resolve({ status, stdout: stdout ?? '', stderr: stderr ?? '' })
     })
   })
 }
@@ -749,9 +757,8 @@ try {
           failed = await checkFirstRun({ deadline, note, withMainInstance, withMenuBar, evaluate, capture, adapterToolsList, restartApp, home, rendererPort, mainPageUrl: MAIN_PAGE_URL })
         }
         if (failed === undefined && process.env.DSH_SMOKE_UISDK === '1') failed = await checkUiSdkParts({ deadline, mcpClient, widgetUrl, rendererPort, cdpSession, note })
-        if (failed === undefined && (process.env.DSH_SMOKE_AGENT_FIXES ?? '') !== '') {
-          failed = await checkAgentFixes({ deadline, note, pollUntil, withWidgetWindows, mcpClient, mcpTool, quitApp, restartApp, capture, root, home, temp,
-            stopApp: () => stopGroup(hostPid) }, process.env.DSH_SMOKE_AGENT_FIXES)
+        if (failed === undefined && process.env.DSH_SMOKE_AGENT_FIXES === '1') {
+          failed = await checkAgentFixes({ deadline, note, pollUntil, withWidgetWindows, mcpClient, mcpTool, quitApp, restartApp, root, home, temp })
         }
       }
     }

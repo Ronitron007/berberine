@@ -80,7 +80,7 @@ The smoke check `tools/smoke-desktop.mjs` boots the app. Each flag below adds a 
 
 - `DSH_SMOKE_SWITCHER=1` checks the spec `switcher`.
 
-- `DSH_SMOKE_AGENT_FIXES=1` checks `agent_fixes.app` (`tools/smoke-agent-fixes.mjs`). `display` adds a screenshot with the display asleep, and `display-only` runs only that.
+- `DSH_SMOKE_AGENT_FIXES=1` checks `agent_fixes.app` (`tools/smoke-agent-fixes.mjs`).
 
 - `DSH_SMOKE_CONNECT=1` checks the tab Connect of `main` (spec `connect.wizard`). The run uses a temporary `HOME` with `.cursor/` and `Applications/Cursor.app`, and stub `claude` and `codex` CLIs. The Cursor row must go from Not connected to Waiting for the first call. After `tools/list` through the fixed path, it must show Connected, and after Disconnect, Not connected. A second Connect must show Waiting for the first call again, not Connected, until the next `tools/list`. While the stub `claude` runs for 10 s, the query `widgets` must answer in at most 2 s. The check saves `connect.png` in `$TMPDIR/berberine-connect-tab/`. Each smoke run except `DSH_SMOKE_FIRST_RUN` sets `BERBERINE_FIRST_RUN=off`.
 

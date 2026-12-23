@@ -8,7 +8,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { agentFixSteps, holds, noticeRule, raiseRule, startAdapter } from './smoke-agent-fixes.mjs'
+import { holds, noticeRule, raiseRule, startAdapter } from './smoke-agent-fixes.mjs'
 
 const BERBERINE = [500, 501]
 const HOLDER = 900
@@ -83,18 +83,10 @@ process.stdin.setEncoding('utf8').on('data', (text) => {
   }
 })
 
-test('agentFixSteps: display-only runs only the display step, and a wrong value has no steps', () => {
-  assert.deepEqual(agentFixSteps('1'), ['covered window', 'app update'])
-  assert.deepEqual(agentFixSteps('display'), ['covered window', 'app update', 'display asleep'])
-  assert.deepEqual(agentFixSteps('display-only'), ['display asleep'])
-  assert.deepEqual(agentFixSteps(''), [])
-  assert.equal(agentFixSteps('displya'), undefined)
-})
-
 test('a wrong value of DSH_SMOKE_AGENT_FIXES fails the run at its start', () => {
   // DSH_SMOKE_ROWS_SNAPSHOT ends the run before the start of the app, also when the check of the value is gone.
   const env = { ...process.env, DSH_SMOKE_AGENT_FIXES: 'displya', DSH_SMOKE_ROWS_SNAPSHOT: '/no/such/file' }
   const run = spawnSync(process.execPath, [join(import.meta.dirname, 'smoke-desktop.mjs')], { env, encoding: 'utf8', timeout: 20_000 })
   assert.equal(run.status, 1)
-  assert.match(run.stdout, /DSH_SMOKE_AGENT_FIXES must be 1, display, or display-only/)
+  assert.match(run.stdout, /DSH_SMOKE_AGENT_FIXES must be 1/)
 })
