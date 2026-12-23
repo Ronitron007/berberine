@@ -1,0 +1,47 @@
+/* The styles of the widget page. The base sheet gives Tailwind, the DSH tokens, and the classes of the shadcn pieces. */
+@import "@berberine/shell/page.css";
+@source "./";
+
+/* The skin tokens (skins.agents). Use only these for colours, as Tailwind classes such as bg-card and
+   text-muted-foreground, or as var(--card). Each one has a value in the light skin and in the dark skin, so the page
+   gets both skins. The error text is text-destructive-text: destructive is the error fill.
+   background foreground card card-foreground popover popover-foreground primary primary-foreground secondary
+   secondary-foreground muted muted-foreground accent accent-foreground destructive destructive-foreground
+   destructive-text primary-border thumb-border backdrop info info-fill info-border success success-fill
+   success-border warning warning-fill warning-border border input ring chart-1 chart-2 chart-3 chart-4 chart-5
+*/
+
+/* brne-core:begin. Do not change this block: the install compares it with the template. */
+@layer brne-core {
+  .brne-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }
+  .brne-state { display: flex !important; flex-direction: column !important; gap: 6px !important; align-items: flex-start !important; padding: 12px !important; color: var(--muted-foreground) !important; }
+  .brne-state strong { color: var(--foreground) !important; font-weight: 500 !important; }
+  .brne-state--error strong { color: var(--dsw-alias-state-error-primary) !important; }
+  .brne-skeleton { height: 12px !important; width: 100% !important; border-radius: var(--dsw-radius-xs) !important; background: var(--dsw-alias-bg-skeleton, var(--muted)) !important; }
+  .brne-skeleton + .brne-skeleton { width: 70% !important; }
+}
+/* brne-core:end */
+
+/* Your styles go below this line. */
+
+/* threejs-lang draws on one canvas over the whole window. The canvas is in the page, behind its content, so the labels and
+   the buttons stay on top. */
+:root { --oui3-canvas-z: -1; }
+
+/* The look of threejs-lang comes from its variables. The skin tokens replace the paper look. */
+.scene-box .openui-three-root {
+  --oui3-bg: transparent;
+  --oui3-paper: var(--popover);
+  --oui3-ink: var(--foreground);
+  --oui3-ink-soft: var(--muted-foreground);
+  --oui3-grid: transparent;
+  --oui3-font-hand: inherit;
+  padding: 0;
+  font-size: 13px;
+}
+.scene-box { position: relative; flex: 1; min-height: 0; overflow: auto; container-type: size; }
+.scene-box .oui3-figure { border: 0; border-radius: 0; }
+.scene-box .oui3-figure-title { border: 0; padding: 10px 14px 0; font-weight: 600; background: none; }
+.scene-box .oui3-figure-viewport { height: calc(100cqh - 36px) !important; min-height: 160px; }
+.scene-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
+.scene-foot:empty { display: none; }
