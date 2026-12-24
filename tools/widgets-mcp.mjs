@@ -851,8 +851,8 @@ async function mcpOffPart(base) {
     const after = await listening()
     const endMs = ended === undefined ? undefined : ended - offAt
     console.log(`widgets-mcp: the MCP row turned off during a held wait; the wait ended after ${String(endMs)} ms`)
-    check('a Turn off of the MCP row during a held wait ends the wait in at most 2 s with server-stopped, and the listener count returns to its value before the wait',
-      held === idle + 1 && offApplied === 'applied' && endMs !== undefined && endMs <= 2_000 && after === idle && outcome?.isError === true && outcome.result?.error?.code === 'server-stopped',
+    check('a Turn off of the MCP row during a held wait ends the wait in at most 2 s with server-stopped, and the MCP server leaves no listener',
+      held === idle + 1 && offApplied === 'applied' && endMs !== undefined && endMs <= 2_000 && after === 0 && outcome?.isError === true && outcome.result?.error?.code === 'server-stopped',
       JSON.stringify({ idle, held, offApplied, endMs, after, outcome }))
     const onApplied = await toggle(true)
     check('the MCP row turns on again', onApplied === 'applied', String(onApplied))

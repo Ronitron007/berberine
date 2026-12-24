@@ -29,6 +29,7 @@ export const ActivitySchema = z.object({
   agents: z.array(z.string()),
   widgets: z.array(z.string()),
   recording: RecordingSchema,
+  eventsFolder: z.string(),
 })
 export type Activity = z.infer<typeof ActivitySchema>
 

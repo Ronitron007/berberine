@@ -1,6 +1,6 @@
 import { attentionOf, dockChange } from './attention.ts'
 import { resolveLook, type LookFields } from './look.ts'
-import type { WindowAgentDefaults, WindowCaller, WindowChange, WindowChip, WindowChoice, WindowData, WindowRecord } from './index.ts'
+import type { WindowAgentDefaults, WindowCaller, WindowChange, WindowChip, WindowChoice, WindowData, WindowDid, WindowRecord } from './index.ts'
 
 const CHIP_VALUE_MAX = 64
 
@@ -47,6 +47,16 @@ export function changedRecord(current: WindowRecord | undefined, change: WindowC
   }
   next.chosen = choices.filter((field) => chosen.has(field))
   return next
+}
+
+export function windowDids({ reset }: WindowChange, before: WindowData, after: WindowData): WindowDid[] {
+  const did: WindowDid[] = []
+  if (before.minimised !== after.minimised) did.push(after.minimised ? 'minimise' : 'open')
+  if (before.width !== after.width || before.height !== after.height) did.push('resize')
+  else if (before.x !== after.x || before.y !== after.y) did.push(reset === true ? 'reset' : 'move')
+  if (before.layer !== after.layer) did.push('layer')
+  if (before.locked !== after.locked) did.push('lock')
+  return did
 }
 
 function lookChoices(record: WindowRecord | undefined): LookFields {

@@ -32,7 +32,7 @@ interface Host {
 function openHost(host = HOST): Host {
   const ctx = new Context()
   const trace = new CallTrace({ folder, host, isOn: () => Promise.resolve(true), logger: { warn: () => undefined } })
-  const service = new CallTraceService(ctx, folder, host, trace)
+  const service = new CallTraceService(ctx, folder, host, trace, join(folder, '..', 'events'))
   const page = activityActions({
     trace: () => service,
     settings: () => ({ traceCalls: () => Promise.resolve({ ok: true, on: true }), setTraceCalls: (on) => Promise.resolve({ ok: true, on }) }),

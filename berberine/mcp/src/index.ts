@@ -24,6 +24,7 @@ import { AgentsSeen } from './agents-seen.ts'
 import { berberineVersion } from './berberine-version.ts'
 import { CallTraceService } from './call-service.ts'
 import { CallTrace, traceToolCalls } from './call-trace.ts'
+import { agentDoer, EventLog } from './event-log.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
@@ -428,11 +429,11 @@ export class WidgetInstallerService extends Service {
   }
 
   remove(slug: string): ReturnType<WidgetInstaller['remove']> {
-    return this.installer.remove(slug, { operator: true })
+    return this.installer.remove(slug, { by: 'user' })
   }
 
   reload(slug: string): Promise<InstallOutcome> {
-    return this.installer.reload(slug, { operator: true })
+    return this.installer.reload(slug, { by: 'user' })
   }
 
   stalePages(slugs: readonly string[]): Promise<Set<string>> {
@@ -440,7 +441,7 @@ export class WidgetInstallerService extends Service {
   }
 
   turn<T>(slug: string, off: boolean, change: () => Promise<T>): Promise<T> {
-    return this.installer.turn(slug, off, change)
+    return this.installer.turn(slug, off, change, { by: 'user' })
   }
 }
 
@@ -505,14 +506,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   })
   const callsFolder = dshHomePath('berberine', 'calls')
   const thisHost = { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) }
-  const trace = new CallTrace({
-    folder: callsFolder,
-    host: thisHost,
-    isOn: traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger),
-    logger: ctx.logger,
-  })
+  const isRecordingOn = traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger)
+  const trace = new CallTrace({ folder: callsFolder, host: thisHost, isOn: isRecordingOn, logger: ctx.logger })
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
-  new CallTraceService(ctx, callsFolder, thisHost, trace)
+  const events = new EventLog({ folder: dshHomePath('berberine', 'events'), version: thisHost.version, isOn: isRecordingOn, logger: ctx.logger })
+  ctx.effect(() => () => events.stop(), 'mcp: the last lines of the widget events')
+  new CallTraceService(ctx, callsFolder, thisHost, trace, events.folder)
+  ctx.widgets.listen((change) => { events.recordCall(change, (agentId) => [...tokens.values()].find((row) => row.agentId === agentId)?.agent) })
+  ctx.on('widgets/window-changed', (change) => { events.recordWindow(change) })
 
   const stopping = new AbortController()
   ctx.effect(() => () => {
@@ -607,6 +608,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       { name: 'berberine', version: '0.0.0' },
       { instructions: SERVER_INSTRUCTIONS },
     )
+    const doer = agentDoer({ agent, agentId })
     traceToolCalls(mcp, trace, { agent, agentId })
     mcp.registerTool('berberine_modes', {
       description: 'List the modes of this server: for each mode its goal, whether it is on, the setting that turns it off, its tools, and its guide. Also gives the path of the settings file. Call it first, together with widget_guide for the mode interact and widget_list.',
@@ -723,12 +725,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       }
     }))
 
-    registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, metrics, guideText, windowGuide: WINDOW_GUIDE, memoryGuide: MEMORY_GUIDE })
+    registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, doer, metrics, guideText, windowGuide: WINDOW_GUIDE, memoryGuide: MEMORY_GUIDE })
 
     mcp.registerTool('widget_remove', {
       description: 'Remove the bundle of a widget that widget_install installed. Its window closes. The state stays, so a later install of the slug gets it back.',
       inputSchema: lenient(slugInput),
-    }, tool(slugInput, async ({ slug }) => ({ ...await creator().remove(slug) }), { mode: 'create' }))
+    }, tool(slugInput, async ({ slug }) => ({ ...await creator().remove(slug, doer) }), { mode: 'create' }))
 
     mcp.registerTool('window_get', {
       description: 'Give the window data of one widget: layer, locked, the position x and y, the size width and height, resizable, minimised (true: the window is in the dock, and window_set with minimised false opens it), chosen, and look (icon, color, and foreground). chosen names the fields that the user set. The look comes from window.icon and window.color of the definition, unless the user chose it.',
@@ -744,7 +746,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       inputSchema: lenient(windowSetInput),
     }, tool(windowSetInput, async ({ slug, ...change }) => {
       windowSlug(slug)
-      return { slug, window: await records.setWindow(slug, change, { by: 'agent' }) }
+      return { slug, window: await records.setWindow(slug, change, { by: 'agent', agent, agentId }) }
     }, {
       mode: 'window',
       invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, or minimised true or false. There is no field shown: minimised false opens the window, and minimised true puts it in the dock. Call widget_guide with mode "window" for the rules.',
@@ -753,12 +755,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     mcp.registerTool('widget_turn_on', {
       description: TURN_ON_DESCRIPTION,
       inputSchema: lenient(slugInput),
-    }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOn(slug) }), { mode: 'window' }))
+    }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOn(slug, doer) }), { mode: 'window' }))
 
     mcp.registerTool('widget_turn_off', {
       description: TURN_OFF_DESCRIPTION,
       inputSchema: lenient(slugInput),
-    }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOff(slug) }), { mode: 'window' }))
+    }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOff(slug, doer) }), { mode: 'window' }))
 
     mcp.registerTool('widget_memory', {
       description: MEMORY_DESCRIPTION,
@@ -823,6 +825,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       installAnchor: inner.profileContext.installAnchor,
       widgets: ctx.widgets,
       records: ctx.widgetRecords,
+      events,
       renderCheck: forwarded && process.connected ? mainRenderCheck() : undefined,
       onPages: forwarded && process.connected ? (state) => {
         sendToMain({ type: 'berberine-pages', ...state }).catch((error: unknown) => {
@@ -836,7 +839,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const seeding = installer
     if (forwarded && process.connected && process.env.BERBERINE_SEED !== 'off') {
       inner.inject(['kit'], (withKit) => {
-        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), installedHash: (slug) => seeding.installedHash(slug), startMinimised: (slug) => ctx.widgetRecords.startMinimised(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
+        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir, { by: 'app' }), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), installedHash: (slug) => seeding.installedHash(slug), startMinimised: (slug) => ctx.widgetRecords.startMinimised(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
       })
     } else if (forwarded && process.connected) startupMark('seed-end', { skipped: 'off' })
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')

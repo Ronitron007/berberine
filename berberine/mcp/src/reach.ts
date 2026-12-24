@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetRowsError, WidgetStanding } from '@berberine/widgets'
 import type { WidgetInstaller } from './creation.ts'
+import type { Doer } from './event-log.ts'
 import { listRow, onFirst, type ListDeps, type ListRow, type StoredLines } from './list-answer.ts'
 import { readSettings } from './settings-service.ts'
 
@@ -50,8 +51,8 @@ export function slugOf(input: unknown): string | undefined {
 
 export interface Reach {
   list(): Promise<{ cursor: string, widgets: ListRow[] }>
-  turnOn(slug: string): Promise<ListRow>
-  turnOff(slug: string): Promise<ListRow>
+  turnOn(slug: string, doer: Doer): Promise<ListRow>
+  turnOff(slug: string, doer: Doer): Promise<ListRow>
   explain(slug: string | undefined, error: unknown): Promise<unknown>
 }
 
@@ -187,12 +188,12 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
 
   const inOrder = createTurns()
 
-  async function turn(slug: string, on: boolean): Promise<WidgetRowsError | undefined> {
+  async function turn(slug: string, on: boolean, doer: Doer): Promise<WidgetRowsError | undefined> {
     try {
       await installer().turn(slug, !on, async () => {
         if (on) refuseStart(await standingOf(slug))
         return widgetRows.setEnabled(slug, on)
-      })
+      }, doer)
       return undefined
     } catch (error) {
       const failure = rowsError(error)
@@ -201,10 +202,10 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
     }
   }
 
-  async function stop(slug: string): Promise<ListRow> {
+  async function stop(slug: string, doer: Doer): Promise<ListRow> {
     const before = await standingOf(slug)
     if (before === undefined) throw unknown(slug)
-    const failure = before.turnedOff ? undefined : await turn(slug, false)
+    const failure = before.turnedOff ? undefined : await turn(slug, false, doer)
     const standing = before.turnedOff ? before : await standingOf(slug)
     if (standing === undefined) throw unknown(slug)
     if (!standing.turnedOff) throw new ReachError('internal-error', `${slug} did not turn off: ${failure === undefined ? 'another change turned it on again' : [failure.message, ...failure.diagnostics].join('; ')}`)
@@ -212,11 +213,11 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
     return { ...listRow(standing, stored.get(slug), deps), status: 'off' }
   }
 
-  async function start(slug: string): Promise<ListRow> {
+  async function start(slug: string, doer: Doer): Promise<ListRow> {
     const standing = await settled(slug)
     if (standing?.status.kind !== 'turned-off') return liveRow(slug, standing, deps)
     refuseStart(standing)
-    const failure = await turn(slug, true)
+    const failure = await turn(slug, true, doer)
     const after = await settled(slug)
     if (failure?.code === 'change-failed' && after !== undefined && after.status.kind !== 'live') {
       const own = after.summary?.failed ?? after.rows.find((row) => row.diagnostic !== undefined)?.diagnostic
@@ -227,14 +228,14 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
   }
 
   return {
-    turnOn: (slug) => limited(
-      whileReadable(widgetRows, () => inOrder(slug, true, () => start(slug))),
+    turnOn: (slug, doer) => limited(
+      whileReadable(widgetRows, () => inOrder(slug, true, () => start(slug, doer))),
       `the Turn on of ${slug} did not end in ${String(TURN_LIMIT_MS)} ms: the start of the widget, or a change of a widget before it, still runs`,
       STILL_STARTING_STEP,
     ),
 
-    turnOff: (slug) => limited(
-      whileReadable(widgetRows, () => inOrder(slug, false, () => stop(slug))),
+    turnOff: (slug, doer) => limited(
+      whileReadable(widgetRows, () => inOrder(slug, false, () => stop(slug, doer))),
       `the Turn off of ${slug} did not end in ${String(TURN_LIMIT_MS)} ms: the stop of the widget, or a change of a widget before it, still runs`,
       STILL_STOPPING_STEP,
     ),

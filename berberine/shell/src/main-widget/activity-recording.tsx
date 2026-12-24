@@ -5,7 +5,7 @@ import { Switch } from '../ui/switch.tsx'
 import { RecordingAnswerSchema, type Activity } from './activity-schema.ts'
 import { CallError, useAnswerUntilRefresh, useSwitchCall } from './settings.tsx'
 
-function ConfirmClear({ recorded, busy, onClear, onKeep }: { recorded: number, busy: boolean, onClear: () => void, onKeep: () => void }) {
+function ConfirmClear({ recorded, eventsFolder, busy, onClear, onKeep }: { recorded: number, eventsFolder: string, busy: boolean, onClear: () => void, onKeep: () => void }) {
   const keep = useRef<HTMLButtonElement>(null)
   useEffect(() => { keep.current?.focus() }, [])
   function escape(event: KeyboardEvent): void {
@@ -19,6 +19,7 @@ function ConfirmClear({ recorded, busy, onClear, onKeep }: { recorded: number, b
       <span className="text-foreground">
         Delete {recorded === 1 ? 'the recorded call' : `all ${recorded.toLocaleString()} recorded calls`}? You can not undo this.
       </span>
+      <span className="brnem-recording-note" data-brne="events-stay">The list of when widgets open and change stays. It is in <span className="brnem-recording-folder">{eventsFolder}</span></span>
       <span className="flex justify-end gap-2">
         <Button ref={keep} variant="outline" size="xs" disabled={busy} onClick={onKeep} data-brne="calls-clear-cancel">Cancel</Button>
         <Button variant="destructive" size="xs" disabled={busy} onClick={onClear} data-brne="calls-clear-confirm-button">{busy ? 'Deleting…' : 'Delete'}</Button>
@@ -57,11 +58,11 @@ export function RecordingFoot({ activity, refresh }: { activity: Activity, refre
   return (
     <div className="brnem-recording" data-brne="recording" data-done={String(control.done)}>
       {problem === undefined ? null : <div className="brnem-callout" data-tone="error" role="alert" data-brne="recording-problem">{problem.message}</div>}
-      {asking ? <ConfirmClear recorded={activity.recorded} busy={control.busy} onClear={() => { void clear() }} onKeep={() => { setAsking(false) }} /> : (
+      {asking ? <ConfirmClear recorded={activity.recorded} eventsFolder={activity.eventsFolder} busy={control.busy} onClear={() => { void clear() }} onKeep={() => { setAsking(false) }} /> : (
         <div ref={row} className="brnem-recording-row">
           <label className="brnem-recording-text" htmlFor="record-calls">
             <span>Record calls</span>
-            <span className="brnem-recording-note">Calls can hold private text. Kept on this computer.</span>
+            <span className="brnem-recording-note">Calls can hold private text. This also records when widgets open and change, with no text. Kept on this computer.</span>
           </label>
           <Button variant="ghost" size="xs" disabled={control.busy || activity.recorded === 0} onClick={() => { setAsking(true) }} data-brne="calls-clear"><Trash2 />Clear</Button>
           <Switch id="record-calls" checked={pending ?? answered ?? on} disabled={control.busy || problem !== undefined} onCheckedChange={(next) => { void record(next) }} data-brne="record-calls" />

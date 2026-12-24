@@ -10,6 +10,7 @@ import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deeps
 import type { ProgramRecord } from '@berberine/widgets'
 import { optionalLines, type GapRule } from './contract-gaps.ts'
 import { CONTRACT_GAP, gateNextStep, TYPE_ERROR } from './gate-next-step.ts'
+import type { Doer, EventLog } from './event-log.ts'
 import { endlessLoops } from './loop-check.ts'
 import { outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
 import type { StoredLines } from './list-answer.ts'
@@ -113,6 +114,7 @@ export interface CreationServices {
   readonly installAnchor?: string
   readonly widgets: Context['widgets']
   readonly records: Context['widgetRecords']
+  readonly events: Pick<EventLog, 'record'>
   readonly renderCheck?: RenderCheck | undefined
   readonly onPages?: ((state: PageState) => void) | undefined
   readonly kit?: (() => PageKitSource | undefined) | undefined
@@ -652,11 +654,12 @@ export class WidgetInstaller {
     return true
   }
 
-  turn<T>(slug: string, off: boolean, change: () => Promise<T>): Promise<T> {
+  turn<T>(slug: string, off: boolean, change: () => Promise<T>, doer: Doer): Promise<T> {
     return this.serial(async () => {
       const cleared = !off && await this.writeTurnedOff(slug, false)
       try {
         const result = await change()
+        this.services.events.record({ event: 'turned', widget: slug, on: !off }, doer)
         if (off) await this.writeTurnedOff(slug, true)
         return result
       } catch (error) {
@@ -699,20 +702,20 @@ export class WidgetInstaller {
     return this.waitFor(() => this.services.widgets.list().some((widget) => widget.slug === slug))
   }
 
-  install(dir: string): Promise<InstallOutcome> {
-    return this.serial(() => this.installNow(dir, undefined, 'refuse'))
+  install(dir: string, doer: Doer): Promise<InstallOutcome> {
+    return this.serial(() => this.installRecorded(dir, undefined, 'refuse', doer))
   }
 
-  reload(slug: string, options: { operator?: boolean } = {}): Promise<InstallOutcome> {
+  reload(slug: string, doer: Doer): Promise<InstallOutcome> {
     return this.serial(async () => {
       const names = await this.installedNames(slug)
       const meta = await this.meta(slug, names)
       if (meta === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
-      return this.installNow(meta.source, slug, options.operator === true ? 'warn' : 'refuse')
+      return this.installRecorded(meta.source, slug, doer.by === 'user' ? 'warn' : 'refuse', doer)
     })
   }
 
-  remove(slug: string, options: { operator?: boolean } = {}): Promise<{ slug: string, application: ChangeResult['application'] }> {
+  remove(slug: string, doer: Doer): Promise<{ slug: string, application: ChangeResult['application'] }> {
     return this.serial(async () => {
       const installed = await this.installedNames(slug)
       const names = await this.meta(slug, installed) === undefined ? [] : installed
@@ -732,7 +735,8 @@ export class WidgetInstaller {
       await rm(this.folderOfName(slug, secondBundleName(slug)), { recursive: true, force: true })
       this.services.records.clearOff(slug)
       this.services.records.commit(slug, undefined)
-      const operator = options.operator === true
+      this.services.events.record({ event: 'removed', widget: slug }, doer)
+      const operator = doer.by === 'user'
       const [turnOn, forget, forgetNotes] = await Promise.allSettled([
         operator ? this.writeTurnedOff(slug, false) : Promise.resolve(),
         operator ? this.services.records.forgetWindow(slug) : Promise.resolve(),
@@ -760,10 +764,26 @@ export class WidgetInstaller {
     if (this.folderOfName(slug, name) !== this.folderOfName(slug, keep)) await this.clearBundle(slug, name)
   }
 
-  private async installNow(dir: string, expected: string | undefined, gaps: GapRule): Promise<InstallOutcome> {
+  private async installRecorded(dir: string, expected: string | undefined, gaps: GapRule, doer: Doer): Promise<InstallOutcome> {
+    const how = expected === undefined ? 'install' : 'reload'
+    let widget = expected
+    try {
+      const outcome = await this.installNow(dir, expected, gaps, (slug) => { widget ??= slug })
+      this.services.events.record({ event: 'changed', widget: outcome.slug, how, result: 'ok', isNew: !outcome.replaced }, doer)
+      return outcome
+    } catch (error) {
+      const result = error instanceof CreationError ? error.code : 'internal-error'
+      const isNew = widget === undefined ? undefined : await this.source(widget).then((source) => source === undefined, () => undefined)
+      this.services.events.record({ event: 'changed', widget, how, result, isNew }, doer)
+      throw error
+    }
+  }
+
+  private async installNow(dir: string, expected: string | undefined, gaps: GapRule, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
     const source: BundleSource = { dir, hash: await sourceHash(dir) }
     const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit, gaps)
+    onSlug(outcome.widget?.slug)
     try {
       return await this.installGated(source, expected, outcome)
     } catch (error) {

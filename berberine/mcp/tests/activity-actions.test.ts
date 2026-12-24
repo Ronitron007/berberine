@@ -6,7 +6,7 @@ const EMPTY = { calls: [], matching: 0, recorded: 0, agents: [], widgets: [] }
 const UNREADABLE: TraceCallsResult & { ok: false } = { ok: false, code: 'settings-unreadable', message: 'settings.json does not parse' }
 
 function pageOf({ trace = {}, setting = { ok: true, on: true }, written = [] }: { trace?: Partial<RecordedCallsAccess>, setting?: TraceCallsResult, written?: boolean[] }, hasServer = true): ActivityActions {
-  const service: RecordedCallsAccess = { failed: () => false, list: () => Promise.resolve(EMPTY), contents: () => Promise.resolve(undefined), clear: () => Promise.resolve(), ...trace }
+  const service: RecordedCallsAccess = { eventsFolder: '/home/berberine/events', failed: () => false, list: () => Promise.resolve(EMPTY), contents: () => Promise.resolve(undefined), clear: () => Promise.resolve(), ...trace }
   const settings: TraceSettingAccess = {
     traceCalls: () => Promise.resolve(setting),
     setTraceCalls: (on: boolean) => {

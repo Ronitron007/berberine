@@ -47,6 +47,7 @@
 .brnem-recording-row { display: flex; align-items: center; gap: 10px; }
 .brnem-recording-text { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: 13px; line-height: 18px; color: var(--foreground); cursor: pointer; }
 .brnem-recording-note { font-size: 11px; line-height: 15px; color: var(--muted-foreground); }
+.brnem-recording-folder { overflow-wrap: anywhere; user-select: text; }
 
 .brnem-call-detail { gap: 10px; }
 .brnem-call-title { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) fit-content(50%); align-items: start; column-gap: 10px; }

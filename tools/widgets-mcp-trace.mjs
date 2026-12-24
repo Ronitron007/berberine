@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { exitOf } from './widgets-mcp-reach.mjs'
+import { writtenLines } from './written-lines.mjs'
 
 const AGENT = 'Trace Check'
 const LONG_TEXT = `a${'😀'.repeat(20_000)}`
@@ -9,9 +10,7 @@ const cutOff = (error) => ({ cutOff: String(error) })
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
 function traceReader(home) {
-  const folder = join(home, 'berberine', 'calls')
-  const text = () => readdirSync(folder).sort().map((name) => readFileSync(join(folder, name), 'utf8')).join('')
-  const lines = () => text().split('\n').filter((line) => line !== '').map((line) => JSON.parse(line))
+  const { folder, text, lines } = writtenLines(home, 'calls')
   const mine = () => lines().filter((line) => line.event === 'start' && line.agent === AGENT)
   const endOf = (start) => lines().find((line) => line.event === 'end' && line.id === start?.id)
   const until = async (read) => {
