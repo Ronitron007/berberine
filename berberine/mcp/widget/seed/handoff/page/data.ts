@@ -22,20 +22,15 @@ export type Todo = z.infer<typeof todo>
 export type Stage = z.infer<typeof stage>
 
 const CLOTH = ['#7A2B2B', '#1F4D3D', '#24406B', '#94481F', '#56305F', '#86611A', '#1F5A66', '#8A3E56', '#3F4A57', '#4D5E2A']
-const LINE = 19
 
 const hash = (text: string) => [...text].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7)
 
 export const keyOf = (chat: Chat) => JSON.stringify([chat.source, chat.chatId])
 export const openCount = (chat: Chat) => (chat.todos ?? []).filter((todo) => !todo.done && todo.closedAt === undefined).length
-export const isLong = (chat: Chat) => openCount(chat) > 0 && chat.title.length > LINE
-
-export function spineTitle(chat: Chat): string {
-  const most = isLong(chat) ? LINE * 2 - 2 : LINE
-  return chat.title.length > most ? `${chat.title.slice(0, most - 1).trimEnd()}…` : chat.title
+export function bookSize(chat: Chat) {
+  const own = hash(keyOf(chat))
+  return { '--thick': `${String(24 + Math.min(openCount(chat), 8))}px`, '--left': `${String(own % 4 * 3)}px`, '--right': `${String(16 + (own >> 3) % 4 * 4)}px` }
 }
-
-export const bookSize = (chat: Chat) => ({ '--tall': `${String(164 + hash(keyOf(chat)) % 4 * 5)}px`, width: (isLong(chat) ? 39 : 25) + Math.min(openCount(chat), 8) })
 
 export function clothsOf(chats: Chat[]): Map<string, string> {
   const cloths = new Map<string, string>()

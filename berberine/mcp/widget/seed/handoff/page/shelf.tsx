@@ -1,14 +1,14 @@
 import type { CSSProperties } from 'react'
-import { bookSize, isLong, keyOf, openCount, spineTitle, type Chat } from './data.ts'
+import { bookSize, keyOf, openCount, type Chat } from './data.ts'
 
-function Spine({ chat, cloth, isOut, isFirst, onChoose }: { chat: Chat, cloth: string, isOut: boolean, isFirst: boolean, onChoose: () => void }) {
+function Spine({ chat, cloth, isOut, onChoose }: { chat: Chat, cloth: string, isOut: boolean, onChoose: () => void }) {
   const count = openCount(chat)
   const label = [chat.title, chat.waiting && 'waiting for you', count > 0 && `${String(count)} left`].filter(Boolean).join(', ')
   const look = { '--binding': cloth, ...bookSize(chat) } as CSSProperties
   return (
-    <button type="button" role="tab" aria-selected={isOut} title={chat.title} aria-label={label} className={['spine', isOut && 'out', isFirst && 'first'].filter(Boolean).join(' ')} onClick={onChoose}>
+    <button type="button" role="tab" aria-selected={isOut} title={chat.title} aria-label={label} className={['spine', isOut && 'out'].filter(Boolean).join(' ')} onClick={onChoose}>
       <span className="book" style={look}>
-        <span className={isLong(chat) ? 'long' : undefined}>{spineTitle(chat)}</span>
+        <span>{chat.title}</span>
         <b>{count > 0 ? count : ''}</b>
         {chat.waiting && <i />}
       </span>
@@ -23,11 +23,11 @@ export function Shelf({ waiting, others, cloths, chosen, choose }: { waiting: Ch
   return (
     <div className="case">
       <h3>{label}</h3>
-      <div className="shelf" role="tablist" aria-label="Chats">
-        {chats.map((chat, index) => (
+      <div className="shelf" role="tablist" aria-orientation="vertical" aria-label="Chats">
+        {chats.map((chat) => (
           <Spine
             key={keyOf(chat)} chat={chat} cloth={cloths.get(keyOf(chat)) ?? ''} isOut={keyOf(chat) === chosen}
-            isFirst={index > 0 && index === waiting.length} onChoose={() => { choose(keyOf(chat)) }}
+            onChoose={() => { choose(keyOf(chat)) }}
           />
         ))}
       </div>
