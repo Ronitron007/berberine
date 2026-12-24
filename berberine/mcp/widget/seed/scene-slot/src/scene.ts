@@ -35,14 +35,13 @@ const definedIn = (code: string): string[] => [...code.matchAll(/^\s*\$([A-Za-z_
 
 const variable = z.object({ k: z.literal('StateRef'), n: z.string() })
 const CONTROLS = ['Slider', 'Toggle', 'Input', 'Select']
-const STEPS = ['Set', 'Reset']
 
 function movedPorts(root: unknown, own: string[], ports: string[]): string[] {
   const found = new Set(own)
   JSON.stringify(root, (_key, node: unknown) => {
     const { data } = part.safeParse(node)
     if (data === undefined) return node
-    const targets = [...(CONTROLS.includes(data.name) ? [data.props.value] : []), ...(STEPS.includes(data.name) ? data.args : [])]
+    const targets = [...(CONTROLS.includes(data.name) ? [data.props.value] : []), ...(data.name === 'Set' ? data.args.slice(0, 1) : []), ...(data.name === 'Reset' ? data.args : [])]
     for (const target of targets) found.add(variable.safeParse(target).data?.n.slice(1) ?? '')
     return node
   })

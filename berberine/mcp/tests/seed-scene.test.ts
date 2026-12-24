@@ -29,7 +29,7 @@ describe('3D scene: check', () => {
 
   it('takes a drawing that reads a port, also next to a control of its own', () => {
     const lamp = 'Figure("Lamp", [Group([Box([1, 1, 1])], [0, 0, 0], {explode: $explode + $apart})], {spin: $spin})'
-    expect(check(`$apart = 0\nroot = Stack([${lamp}, Slider("apart", 0, 1, 0.01, $apart, "Pull apart")])`, PORTS)).toEqual([])
+    expect(check(`$apart = 0\nroot = Stack([${lamp}, Slider("apart", 0, 1, 0.01, $apart, "Pull apart"), Button("Same", @Set($apart, $explode))])`, PORTS)).toEqual([])
   })
 
   it('shows only examples in the guide that pass', () => {
