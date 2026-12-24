@@ -104,19 +104,23 @@ export function draw(view: SceneView, name: string, text: string, partial: boole
 
 export interface Edit { change: string, rev?: number | undefined, name?: string | undefined, partial: boolean }
 
-function drawingOf(view: SceneView, { rev, name }: Edit): SceneDrawing {
-  if (rev === undefined) return named(view, name ?? view.open)
-  const last = view.drawings.find((one) => (name === undefined ? one.rev === rev : one.name === name))
-  if (name === undefined && last === undefined && rev !== view.rev) throw new Error(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Send the edit again with name, the drawing that you mean.`)
-  const drawing = last ?? named(view, name ?? view.open)
+function moved(view: SceneView, rev: number): Error {
+  const last = view.drawings.find((one) => one.rev === rev)
+  const step = last === undefined ? 'Call get, read it, and send the edit again with name and the new rev.' : `Send the edit again with the same rev and with name, the drawing that you mean. "${last.name}" has rev ${String(rev)}.`
+  return new Error(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. ${step}`)
+}
+
+function drawingOf(view: SceneView, { rev, name, partial }: Edit): SceneDrawing {
+  if (name === undefined && rev !== undefined && rev !== view.rev) throw moved(view, rev)
+  const drawing = named(view, name ?? view.open)
+  if (partial) refuseStopped(drawing)
   const changedAt = drawing.rev ?? view.rev
-  if (changedAt > rev) throw new Error(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
+  if (rev !== undefined && changedAt > rev) throw new Error(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
   return drawing
 }
 
 export function edit(view: SceneView, one: Edit, ports: string[]): SceneView {
   const now = drawingOf(view, one)
-  if (one.partial) refuseStopped(now)
   const text = mergeStatements(now.text, one.change)
   if (text === now.text) throw new Error('the change replaced nothing. Nothing changed.')
   return draw(view, now.name, text, one.partial, ports)
@@ -136,7 +140,7 @@ export function drop(view: SceneView, name: string): SceneView {
 export function stop(view: SceneView): SceneView {
   const now = view.drawings.find((one) => one.name === view.open)
   if (now?.phase !== 'partial') throw new Error('the open drawing is not partial. Nothing changed.')
-  const stopped: SceneDrawing = { ...now, phase: 'stopped' }
+  const stopped: SceneDrawing = { ...now, phase: 'stopped', rev: view.rev + 1 }
   return changed(view, { drawings: view.drawings.map((one) => (one === now ? stopped : one)) })
 }
 
@@ -149,7 +153,7 @@ export const guide = (ports: string[]): string => `Draw in this slot with draw, 
 - When a call says that the user stopped the drawing, send no more partial text.
 - These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. The drawing can only read them, and a control in the slot "main" moves them. For a control inside the drawing, define a variable with another name. The window hides the control of a port that the open drawing does not read: hidden in the answer of draw and edit names it.
 - The slot holds ${String(MAX_DRAWINGS)} drawings. A full slot refuses a new name: ask the user which drawing can go, then drop it.
-- Give edit the rev of your last draw or edit: it changes that drawing, also when the user opened another one.
+- Give edit the name of the drawing and the rev of your last draw or edit in this slot: it works also when the user opened another drawing.
 - Query, Mutation, Photo, @ToAssistant, @OpenUrl, @CopyToClipboard, the share of a Button, and a Button with no action do not work here, also where the text below names them: draw refuses them. In an action, use only @Set and @Reset.
 - The window sets the height of a Figure: it fills the space that the Text and the controls leave, so leave options.height out. Two lines of Text and one row of controls fit in a small window, above or below the Figure.
 

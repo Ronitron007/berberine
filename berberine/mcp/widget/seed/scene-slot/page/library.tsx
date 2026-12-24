@@ -15,13 +15,14 @@ function View({ data }: { data: Data }) {
   const { main, scene } = data.slots
   const controls = main?.drawings.find((one) => one.name === main.open)?.text ?? ''
   const moved = data.ports.filter((port) => new RegExp(`"${port.id}"|\\b${port.id}\\s*:`).test(controls))
-  const useless = scene.open !== '' && moved.length > 0 && moved.every((port) => idle.includes(port.id))
+  const drawing = scene.drawings.find((one) => one.name === scene.open)
+  const useless = drawing?.phase !== 'partial' && moved.length > 0 && moved.every((port) => idle.includes(port.id))
   return (
     <PortsContext.Provider value={ports}>
       <Page flush bottom={(
         <>
           <SlotFrame data={data} id="main" idle={idle} hint="Ask your agent for controls. They come here." />
-          {useless && <p className="text-xs text-muted-foreground" role="status">These controls do nothing on this drawing.</p>}
+          {useless && <p className="text-xs text-muted-foreground" role="status">{drawing === undefined ? 'The controls show when a drawing uses them.' : 'These controls do nothing on this drawing.'}</p>}
         </>
       )}>
         <div className="flex h-full flex-col"><SceneFrame view={data.slots.scene} inks={data.inks ?? {}} /></div>

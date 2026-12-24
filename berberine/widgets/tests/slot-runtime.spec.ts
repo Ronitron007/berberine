@@ -150,9 +150,10 @@ describe('an edit after the user opened another drawing', () => {
   }
   const texts = async (): Promise<string[] | undefined> => (await data('synth')).slots.main?.drawings.map((drawing) => drawing.text.includes('drive') ? 'changed' : 'same')
 
-  it('changes the drawing of the rev, and opens it', async () => {
+  it('changes the drawing of the name, and opens it; with no name, it says how to go on', async () => {
     const rev = await opened()
-    await call('synth', 'edit', { change: 'a = Knob("drive")', rev })
+    await refused('synth', 'edit', { change: 'a = Knob("drive")', rev }, /after rev 3.*"A" open.*the same rev and with name.*"B" has rev 3/)
+    await call('synth', 'edit', { change: 'a = Knob("drive")', name: 'B', rev })
     expect(await texts()).toEqual(['same', 'changed'])
     expect((await data('synth')).slots.main?.open).toBe('B')
   })
@@ -161,7 +162,7 @@ describe('an edit after the user opened another drawing', () => {
     const rev = await opened()
     await call('synth', 'edit', { change: 'a = Fader("cutoff")', name: 'B' })
     await refused('synth', 'edit', { change: 'a = Knob("drive")', name: 'B', rev }, /"B" changed after rev 3, at rev 5/)
-    await refused('synth', 'edit', { change: 'a = Knob("drive")', rev }, /after rev 3.*rev 5.*with name/)
+    await refused('synth', 'edit', { change: 'a = Knob("drive")', rev }, /after rev 3.*rev 5.*Call get/)
     await call('synth', 'edit', { change: 'a = Knob("drive")', name: 'A', rev })
     expect(await texts()).toEqual(['changed', 'same'])
   })

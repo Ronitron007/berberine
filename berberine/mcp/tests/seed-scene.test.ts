@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { check, draw, drop, edit, EMPTY, guide, hiddenControls, MAX_DRAWINGS, open, type SceneView } from '../widget/seed/scene-slot/src/scene.ts'
+import { check, draw, drop, edit, EMPTY, guide, hiddenControls, MAX_DRAWINGS, open, stop, type SceneView } from '../widget/seed/scene-slot/src/scene.ts'
 
 const program = (part: string) => `$open = false\nroot = Stack([Text("Hi"), ${part}])`
 
@@ -68,21 +68,30 @@ describe('3D scene: an edit after the user opened another drawing', () => {
   const both = drawAll(['Table', 'Bridge'])
   const looking = open(both, 'Table')
 
-  it('changes the drawing of the rev, and shows it', () => {
-    const next = edit(looking, { ...change('Cables'), rev: both.rev }, PORTS)
+  it('changes the drawing of the name, and shows it', () => {
+    const next = edit(looking, { ...change('Cables'), rev: both.rev, name: 'Bridge' }, PORTS)
     expect(next.open).toBe('Bridge')
     expect(textOf(next, 'Bridge')).toContain('Cables')
     expect(textOf(next, 'Table')).toBe(scene('Table'))
   })
 
-  it('changes the drawing of the name', () => {
-    expect(textOf(edit(both, { ...change('Legs'), name: 'Table' }, PORTS), 'Table')).toContain('Legs')
+  it('refuses a rev with no name, which can come from the other slot, and says how to go on', () => {
+    expect(() => edit(looking, { ...change('Cables'), rev: 3 }, PORTS)).toThrow(/after rev 3.*"Table" open.*the same rev and with name.*"Bridge" has rev 3/)
+    expect(() => edit(both, { ...change('Cables'), rev: 2 }, PORTS)).toThrow(/"Table" has rev 2/)
+    expect(() => edit(both, { ...change('Cables'), rev: 2, name: 'Bridge' }, PORTS)).toThrow(/"Bridge" changed after rev 2/)
+  })
+
+  it('refuses to end a drawing that the user stopped, with a rev from before the stop', () => {
+    const part = draw(EMPTY, 'Bridge', scene('Part'), true, PORTS)
+    const stopped = stop(part)
+    expect(() => edit(stopped, { ...change('Whole'), rev: part.rev, name: 'Bridge' }, PORTS)).toThrow(/changed after rev 2/)
+    expect(() => edit(stopped, { ...change('More'), partial: true, rev: part.rev, name: 'Bridge' }, PORTS)).toThrow(/the user stopped/)
   })
 
   it('refuses a rev from before a change of that drawing, and a rev that names no drawing', () => {
     const newer = draw(looking, 'Bridge', scene('Newer'), false, PORTS)
     expect(() => edit(newer, { ...change('Cables'), rev: both.rev, name: 'Bridge' }, PORTS)).toThrow(/"Bridge" changed after rev 3, at rev 5/)
-    expect(() => edit(newer, { ...change('Cables'), rev: both.rev }, PORTS)).toThrow(/after rev 3.*rev 5.*with name/)
+    expect(() => edit(newer, { ...change('Cables'), rev: both.rev }, PORTS)).toThrow(/after rev 3.*rev 5.*Call get/)
   })
 
   it('takes a drawing from before this version, which has no rev, only at the rev of the slot', () => {

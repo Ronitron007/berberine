@@ -46,7 +46,7 @@ export function drawingActions(stock: StockActions) {
       },
     }),
     action({
-      name: 'edit', kind: 'mutation', description: 'Change a part of a drawing of a slot: send only the statements that change or are new. rev is the rev of your last draw or edit, and names that drawing. With no name and no rev, it changes the open drawing.',
+      name: 'edit', kind: 'mutation', description: 'Change a part of a drawing of a slot: send only the statements that change or are new. Send its name, and as rev the rev of your last draw or edit in that slot. With no name, it changes the open drawing.',
       args: z.object({ change: TEXT, rev: z.number().int().optional(), name: NAME.optional(), slot: SLOT, partial: PARTIAL }),
       handler: async ({ change, rev, name, slot, partial }, w): Promise<Drawn> => {
         const answer = slot === 'main'

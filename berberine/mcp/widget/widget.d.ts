@@ -188,7 +188,7 @@ declare module 'berberine:widget' {
     start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
     /**
      * get and guide are queries, and the other actions are mutations. A refused
-     * call throws and changes nothing. edit changes the drawing of the rev, and refuses when it changed since.
+     * call throws and changes nothing. edit changes the drawing of name, else the open one, and refuses when it changed after rev.
      */
     actions(ports: readonly Port[], about: string): SlotActions
     /** Check a program as draw does, with no write, against the ports and the actions of the widget of the running call. */

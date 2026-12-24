@@ -124,17 +124,16 @@ function named(view: SlotView, name: string): Drawing {
 }
 
 function toEdit(view: SlotView, openAtStart: string, name: string | undefined, rev: number | undefined): Drawing {
-  if (name !== undefined) {
-    const drawing = named(view, name)
-    const changedAt = drawing.rev ?? view.rev
-    if (rev !== undefined && changedAt > rev) throw new SlotRefusal(`the drawing "${name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
-    return drawing
+  if (name === undefined && rev !== undefined && rev !== view.rev) {
+    const last = view.drawings.find((one) => one.rev === rev)
+    const step = last === undefined ? 'Call get, read it, and send the edit again with name and the new rev.' : `Send the edit again with the same rev and with name, the drawing that you mean. "${last.name}" has rev ${String(rev)}.`
+    throw new SlotRefusal(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. ${step}`)
   }
-  const last = rev === undefined ? undefined : view.drawings.find((one) => one.rev === rev)
-  if (last !== undefined) return last
-  if (rev !== undefined && rev !== view.rev) throw new SlotRefusal(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Send the edit again with name, the drawing that you mean.`)
-  if (rev === undefined && view.open !== openAtStart) throw new SlotRefusal(`the open drawing changed from "${openAtStart}" to "${view.open}". Nothing changed. Send the edit again with name, the drawing that you mean.`)
-  return named(view, view.open)
+  if (name === undefined && rev === undefined && view.open !== openAtStart) throw new SlotRefusal(`the open drawing changed from "${openAtStart}" to "${view.open}". Nothing changed. Send the edit again with name, the drawing that you mean.`)
+  const drawing = named(view, name ?? view.open)
+  const changedAt = drawing.rev ?? view.rev
+  if (rev !== undefined && changedAt > rev) throw new SlotRefusal(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
+  return drawing
 }
 
 function show(view: SlotView, checkedAgainst: string, values: Values, name: string, text: string, before: Values = values): SlotView {
@@ -212,8 +211,8 @@ function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
       },
     }),
     define({
-      name: 'edit', kind: 'mutation', description: 'Change a part of a drawing: send only the statements that change or are new. With no name and no rev, it changes the open drawing. For a whole new drawing, use draw.',
-      args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last draw or edit: the edit goes to that drawing, also when the user opened another one, and is refused when the drawing changed since'), name: NAME.optional().describe('the drawing to change. Without it, the drawing of rev, else the open one'), slot: SLOT }).describe('change a part of a drawing'),
+      name: 'edit', kind: 'mutation', description: 'Change a part of a drawing: send only the statements that change or are new. Send its name and the rev of your last draw or edit. With no name, it changes the open drawing. For a whole new drawing, use draw.',
+      args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last draw or edit: the edit is refused when the drawing changed since'), name: NAME.optional().describe('the drawing to change, also when the user opened another one. Without it, the open one'), slot: SLOT }).describe('change a part of a drawing'),
       handler: async ({ change, rev, name, slot }, w) => {
         const catalog = readyCatalog(env.catalog)
         const id = kit.slot(slot)
