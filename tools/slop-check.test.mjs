@@ -89,6 +89,25 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     assert.match(fnRes.output, /R2 fn-size/)
   })
 
+  it('reads no bundled code in a vendor folder of a seed widget, and still reads the rest of the seed widget', () => {
+    const dir = makeFixtureRepo()
+    const bundled = `/* a bundle */\nvar a = 1\n${'a++\n'.repeat(500)}`
+    const write = (folder) => {
+      const path = join(dir, 'berberine', 'mcp', 'widget', 'seed', 'demo', ...folder)
+      mkdirSync(path, { recursive: true })
+      writeFileSync(join(path, 'bundle.js'), bundled)
+    }
+    write(['page', 'vendor'])
+    write(['src', 'vendor'])
+    const vendored = runCheck(dir)
+    assert.equal(vendored.status, 0, vendored.output)
+
+    write(['src'])
+    const own = runCheck(dir)
+    assert.equal(own.status, 1)
+    for (const rule of [/R1 lint/, /R2 file-size/, /R9 comments/]) assert.match(own.output, rule)
+  })
+
   const bootHost = [
     'export function bootHost(port, token, home) {',
     '  const env = { PORT: String(port), TOKEN: String(token), HOME: String(home) }',

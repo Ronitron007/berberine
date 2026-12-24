@@ -42,11 +42,14 @@ describe('isChecked', () => {
       'berberine/mcp/widget/template/src/index.ts',
       'berberine/mcp/widget/seed/canvas/page/main.tsx',
       'berberine/mcp/widget/seed/canvas/page/styles.css',
+      'berberine/mcp/widget/seed/scene-slot/page/vendor/scene.js',
+      'berberine/mcp/widget/seed/scene-slot/src/vendor/lang.d.ts',
     ]) {
       assert.equal(isChecked(path), false, path)
     }
     assert.equal(isChecked('berberine/mcp/widget/seed/canvas/page/child.tsx'), true)
     assert.equal(isChecked('berberine/mcp/widget/seed/canvas/src/index.ts'), true)
+    assert.equal(isChecked('berberine/shell/src/vendor/scene.js'), true)
   })
 })
 

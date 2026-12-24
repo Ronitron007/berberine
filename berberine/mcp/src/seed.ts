@@ -5,12 +5,14 @@ import type { InstallOutcome } from './creation.ts'
 
 export const SEED_RECORD = 'berberine-seed-widgets.json'
 const SEED_SLUG = /^[a-z][a-z0-9-]{0,62}$/
+const SHOWN_AT_FIRST = 'canvas'
 
 export interface SeedDeps {
   install(dir: string): Promise<InstallOutcome>
   source(slug: string): Promise<string | undefined>
   stale(slug: string): Promise<boolean>
   hasReturns(slug: string): Promise<boolean>
+  startMinimised(slug: string): Promise<void>
   profileDir: string
   seedRoot: string
   logger: { info(message: string): void, warn(message: string, error?: unknown): void }
@@ -73,6 +75,7 @@ export async function seedWidgets(deps: SeedDeps): Promise<SeedOutcome> {
     }
     try {
       if ((await deps.source(slug)) === undefined) {
+        if (slug !== SHOWN_AT_FIRST) await deps.startMinimised(slug)
         const installed = await deps.install(join(deps.seedRoot, slug))
         if (installed.slug !== slug) throw new Error(`the folder ${slug} holds the widget ${installed.slug}; a seed folder must have the name of its slug`)
         outcome.installed.push(slug)

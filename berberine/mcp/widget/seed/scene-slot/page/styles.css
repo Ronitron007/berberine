@@ -1,0 +1,48 @@
+/* The styles of the widget page. The base sheet gives Tailwind, the DSH tokens, and the classes of the shadcn pieces. */
+@import "@berberine/shell/page.css";
+@source "./";
+
+/* brne-core:begin. Do not change this block: the install compares it with the template. */
+@layer brne-core {
+  .brne-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }
+  .brne-state { display: flex !important; flex-direction: column !important; gap: 6px !important; align-items: flex-start !important; padding: 12px !important; color: var(--muted-foreground) !important; }
+  .brne-state strong { color: var(--foreground) !important; font-weight: 500 !important; }
+  .brne-state--error strong { color: var(--dsw-alias-state-error-primary) !important; }
+  .brne-skeleton { height: 12px !important; width: 100% !important; border-radius: var(--dsw-radius-xs) !important; background: var(--dsw-alias-bg-skeleton, var(--muted)) !important; }
+  .brne-skeleton + .brne-skeleton { width: 70% !important; }
+}
+/* brne-core:end */
+
+:root { --oui3-canvas-z: -1; }
+
+.scene-box .openui-three-root {
+  --oui3-bg: transparent;
+  --oui3-paper: var(--popover);
+  --oui3-ink: var(--foreground);
+  --oui3-ink-soft: var(--muted-foreground);
+  --oui3-grid: transparent;
+  --oui3-font-hand: inherit;
+  display: flex;
+  flex-direction: column;
+  min-height: 100cqh;
+  padding: 0;
+  font-size: 13px;
+}
+.scene-box { position: relative; flex: 1; min-height: 0; overflow: auto; container-type: size; }
+.scene-box .oui3-figure { display: flex; flex: 1 0 auto; flex-direction: column; border: 0; border-radius: 0; }
+.scene-box .oui3-stack:has(.oui3-figure) { flex: 1 0 auto; }
+.scene-box .oui3-stack--row:has(.oui3-figure) { align-items: stretch; }
+.scene-box .oui3-stack--row > :is(.oui3-figure, .oui3-stack) { flex: 1 1 0; }
+.scene-box .openui-three-root > .oui3-stack > :not(.oui3-figure, :has(.oui3-figure)) { margin-inline: 14px; }
+.scene-box .openui-three-root > .oui3-stack > :not(.oui3-figure, :has(.oui3-figure)):first-child { margin-top: 10px; }
+.scene-box .openui-three-root > .oui3-stack > :not(.oui3-figure, :has(.oui3-figure)):last-child { margin-bottom: 10px; }
+.scene-box .oui3-figure-title { border: 0; padding: 10px 14px 0; font-weight: 600; background: none; }
+.scene-box .oui3-figure-viewport { flex: 1 0 min(160px, 45cqh); height: auto !important; }
+.scene-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
+.scene-foot:empty { display: none; }
+
+:root { --ink: #c2188f; }
+@media (prefers-color-scheme: dark) { :root { --ink: #ff7ad1; } }
+.ink-layer { position: absolute; inset: 0; z-index: 30; width: 100%; height: 100%; pointer-events: none; touch-action: none; }
+.ink-layer[data-active='true'] { pointer-events: auto; cursor: crosshair; }
+.ink-layer polyline { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

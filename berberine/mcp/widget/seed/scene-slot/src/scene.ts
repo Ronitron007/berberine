@@ -1,0 +1,95 @@
+import { createParser, mergeStatements } from './vendor/lang.js'
+import { GUIDE, ROOT, SCHEMA } from './vendor/catalog.js'
+
+export type Phase = 'partial' | 'stopped' | 'done'
+export interface SceneDrawing { name: string, text: string, before: Record<string, number | boolean | string | number[]>, validated: boolean, validationErrors: string[], phase: Phase }
+export interface SceneView { drawings: SceneDrawing[], open: string, rev: number, seen: { rev: number, errors: string[] } }
+
+export const MAX_DRAWINGS = 6
+export const EMPTY: SceneView = { drawings: [], open: '', rev: 1, seen: { rev: 0, errors: [] } }
+
+const parser = createParser(SCHEMA, ROOT)
+
+function strangers(text: string, ports: string[]): string[] {
+  const code = text.replace(/"(?:[^"\\]|\\.)*(?:"|$)/g, '""')
+  const own = new Set([...code.matchAll(/^\s*\$([A-Za-z_]\w*)\s*=/gm)].map((one) => one[1]))
+  return [...new Set([...code.matchAll(/\$([A-Za-z_]\w*)/g)].map((one) => one[1] ?? ''))].filter((id) => !own.has(id) && !ports.includes(id))
+}
+
+export function check(text: string, ports: string[]): string[] {
+  const { root, meta, queryStatements, mutationStatements } = parser.parse(text)
+  const errors = meta.errors.filter((one) => one.severity !== 'warning').map((one) => `${one.code}: ${one.message}`)
+  if (meta.incomplete) errors.push('the text is not complete: a bracket, a quote, or a call is not closed. Send partial: true when more text follows')
+  if (meta.unresolved.length > 0) errors.push(`these names are used but never defined: ${meta.unresolved.join(', ')}`)
+  if (queryStatements.length + mutationStatements.length > 0) errors.push('Query and Mutation do not work in the slot "scene"')
+  const unknown = strangers(text, ports)
+  if (unknown.length > 0) errors.push(`these variables are not defined, and they are no port: ${unknown.map((id) => `$${id}`).join(', ')}. The ports are: ${ports.map((id) => `$${id}`).join(', ')}`)
+  if (errors.length === 0 && (root === null || !/^\s*root\s*=/m.test(text))) errors.push('the text has no root statement. Start with: root = Stack([fig])')
+  return errors
+}
+
+const changed = (view: SceneView, change: Partial<SceneView>): SceneView => ({ ...view, ...change, rev: view.rev + 1 })
+
+function named(view: SceneView, name: string): SceneDrawing {
+  const names = view.drawings.map((one) => one.name)
+  const found = view.drawings[names.indexOf(name)]
+  if (found !== undefined) return found
+  const others = names.length === 0 ? 'The slot is empty' : `The drawings are: ${names.join(', ')}`
+  throw new Error(`there is no drawing "${name}". ${others}. Nothing changed.`)
+}
+
+function refuseStopped(drawing: SceneDrawing): void {
+  if (drawing.phase === 'stopped') throw new Error(`the user stopped the drawing "${drawing.name}". Nothing changed. Send no more partial text for it.`)
+}
+
+export function draw(view: SceneView, name: string, text: string, partial: boolean, ports: string[]): SceneView {
+  const old = view.drawings.find((one) => one.name === name)
+  if (partial && old) refuseStopped(old)
+  if (!partial) {
+    const errors = check(text, ports)
+    if (errors.length > 0) throw new Error(`the drawing "${name}" did not pass the check. Nothing changed. Fix these and send it again:\n- ${errors.join('\n- ')}`)
+  }
+  const next: SceneDrawing = { name, text, before: {}, validated: true, validationErrors: [], phase: partial ? 'partial' : 'done' }
+  const drawings = old ? view.drawings.map((one) => (one === old ? next : one)) : [...view.drawings, next].slice(-MAX_DRAWINGS)
+  return changed(view, { drawings, open: name })
+}
+
+export function edit(view: SceneView, change: string, rev: number | undefined, partial: boolean, ports: string[]): SceneView {
+  if (rev !== undefined && rev !== view.rev) throw new Error(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Call get, and send the edit again.`)
+  const now = named(view, view.open)
+  if (partial) refuseStopped(now)
+  const text = mergeStatements(now.text, change)
+  if (text === now.text) throw new Error('the change replaced nothing. Nothing changed.')
+  return draw(view, now.name, text, partial, ports)
+}
+
+export function open(view: SceneView, name: string): SceneView {
+  named(view, name)
+  return changed(view, { open: name })
+}
+
+export function drop(view: SceneView, name: string): SceneView {
+  named(view, name)
+  const drawings = view.drawings.filter((one) => one.name !== name)
+  return changed(view, { drawings, open: view.open === name ? drawings.at(-1)?.name ?? '' : view.open })
+}
+
+export function stop(view: SceneView): SceneView {
+  const now = view.drawings.find((one) => one.name === view.open)
+  if (now?.phase !== 'partial') throw new Error('the open drawing is not partial. Nothing changed.')
+  const stopped: SceneDrawing = { ...now, phase: 'stopped' }
+  return changed(view, { drawings: view.drawings.map((one) => (one === now ? stopped : one)) })
+}
+
+export const seen = (view: SceneView, rev: number, errors: string[]): SceneView => (view.rev === rev ? { ...view, seen: { rev, errors } } : view)
+
+const HEIGHT_WORDS = / \(options: \{height: \d+\} to \{height: \d+\}\)|height\?: number, |height: \d+, (?=tilt)/g
+
+export const guide = (ports: string[]): string => `Draw in this slot with draw, edit, open, and drop, and the argument slot: "scene".
+- To stream, send draw with partial: true and the whole text so far, or edit with partial: true and the next statements. End with a call without partial. A part shows as soon as its statement is complete.
+- When a call says that the user stopped the drawing, send no more partial text.
+- These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. Do not define them. A control in the slot "main" moves them.
+- Query, Mutation, and Photo do not work here.
+- The window sets the height of a Figure: it fills the space that the Text and the controls leave, so leave options.height out. Two lines of Text and one row of controls fit in a small window, above or below the Figure.
+
+${GUIDE.replace(HEIGHT_WORDS, '')}`
