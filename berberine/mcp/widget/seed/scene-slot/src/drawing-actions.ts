@@ -4,7 +4,15 @@ import * as scene from './scene'
 import { action, changeScene, NAME, PARTIAL, PORT_IDS, SLOT, TEXT, type State } from './state'
 import { forMain, type StockActions } from './stock'
 
-const MAIN_GUIDE = 'This widget has two slots. The 3D scene is the slot "scene": call guide again with slot: "scene" for its language. The text below is for the slot "main", with the controls.'
+const MAIN_GUIDE = 'This widget has two slots. The 3D scene is the slot "scene": call guide again with slot: "scene" for its language. The text below is for the slot "main", with the controls. The window hides the control of a port that the open 3D drawing does not read, and hidden in the answer of draw and edit names it.'
+
+interface Drawn { rev: number, validated: boolean, hidden: string[] }
+
+function drawn(state: State, answer: { rev: number, validated: boolean }): Drawn {
+  const { main, scene: view } = state.slots
+  const controls = main.drawings.find((one) => one.name === main.open)?.text ?? ''
+  return { ...answer, hidden: scene.hiddenControls(controls, view, PORT_IDS) }
+}
 
 export function readActions(stock: StockActions) {
   return [
@@ -28,19 +36,23 @@ export function readActions(stock: StockActions) {
 export function drawingActions(stock: StockActions) {
   return [
     action({
-      name: 'draw', kind: 'mutation', description: 'Show a drawing in a slot from the whole program text, under a name. For the slot "scene", partial: true streams it.',
+      name: 'draw', kind: 'mutation', description: 'Show a drawing in a slot from the whole program text, under a name. For the slot "scene", partial: true streams it. hidden names each port whose control the window hides, because the open 3D drawing does not read it.',
       args: z.object({ name: NAME, screen: TEXT, slot: SLOT, partial: PARTIAL }),
-      handler: async ({ name, screen, slot, partial }, w): Promise<{ rev: number, validated: boolean }> => {
-        if (slot === 'main') return stock('draw').handler({ name, screen }, forMain(w))
-        return { ...await changeScene(w, (view) => scene.draw(view, name, screen, partial, PORT_IDS)), validated: !partial }
+      handler: async ({ name, screen, slot, partial }, w): Promise<Drawn> => {
+        const answer = slot === 'main'
+          ? await stock('draw').handler({ name, screen }, forMain(w))
+          : { ...await changeScene(w, (view) => scene.draw(view, name, screen, partial, PORT_IDS)), validated: !partial }
+        return drawn(w.state, answer)
       },
     }),
     action({
-      name: 'edit', kind: 'mutation', description: 'Change a part of the open drawing of a slot: send only the statements that change or are new.',
-      args: z.object({ change: TEXT, rev: z.number().int().optional(), slot: SLOT, partial: PARTIAL }),
-      handler: async ({ change, rev, slot, partial }, w): Promise<{ rev: number, validated: boolean }> => {
-        if (slot === 'main') return stock('edit').handler({ change, rev }, forMain(w))
-        return { ...await changeScene(w, (view) => scene.edit(view, change, rev, partial, PORT_IDS)), validated: !partial }
+      name: 'edit', kind: 'mutation', description: 'Change a part of a drawing of a slot: send only the statements that change or are new. rev is the rev of your last draw or edit, and names that drawing. With no name and no rev, it changes the open drawing.',
+      args: z.object({ change: TEXT, rev: z.number().int().optional(), name: NAME.optional(), slot: SLOT, partial: PARTIAL }),
+      handler: async ({ change, rev, name, slot, partial }, w): Promise<Drawn> => {
+        const answer = slot === 'main'
+          ? await stock('edit').handler({ change, rev, name }, forMain(w))
+          : { ...await changeScene(w, (view) => scene.edit(view, { change, rev, name, partial }, PORT_IDS)), validated: !partial }
+        return drawn(w.state, answer)
       },
     }),
     action({

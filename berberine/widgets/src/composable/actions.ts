@@ -123,11 +123,27 @@ function named(view: SlotView, name: string): Drawing {
   return drawing
 }
 
+function toEdit(view: SlotView, openAtStart: string, name: string | undefined, rev: number | undefined): Drawing {
+  if (name !== undefined) {
+    const drawing = named(view, name)
+    const changedAt = drawing.rev ?? view.rev
+    if (rev !== undefined && changedAt > rev) throw new SlotRefusal(`the drawing "${name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
+    return drawing
+  }
+  const last = rev === undefined ? undefined : view.drawings.find((one) => one.rev === rev)
+  if (last !== undefined) return last
+  if (rev !== undefined && rev !== view.rev) throw new SlotRefusal(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Send the edit again with name, the drawing that you mean.`)
+  if (rev === undefined && view.open !== openAtStart) throw new SlotRefusal(`the open drawing changed from "${openAtStart}" to "${view.open}". Nothing changed. Send the edit again with name, the drawing that you mean.`)
+  return named(view, view.open)
+}
+
 function show(view: SlotView, checkedAgainst: string, values: Values, name: string, text: string, before: Values = values): SlotView {
-  const drawing: Drawing = { name, text, before, checkedAgainst, validated: true, validationErrors: [] }
+  const rev = view.rev + 1
+  const drawing: Drawing = { name, text, before, checkedAgainst, rev, validated: true, validationErrors: [] }
   const old = view.drawings.some((one) => one.name === name)
-  const drawings = old ? view.drawings.map((one) => (one.name === name ? drawing : one)) : [...view.drawings, drawing].slice(-MAX_DRAWINGS)
-  return { ...view, drawings, open: name, rev: view.rev + 1 }
+  if (!old && view.drawings.length >= MAX_DRAWINGS) throw new SlotRefusal(`the slot is full: it holds ${String(MAX_DRAWINGS)} drawings, ${view.drawings.map((one) => `"${one.name}"`).join(', ')}. Nothing changed. Ask the user which one can go, take it out with drop, and send the draw again. A draw with one of these names replaces that drawing.`)
+  const drawings = old ? view.drawings.map((one) => (one.name === name ? drawing : one)) : [...view.drawings, drawing]
+  return { ...view, drawings, open: name, rev }
 }
 
 const NAME = z.string().min(1).max(40)
@@ -180,7 +196,7 @@ function valueWrites(kit: Kit): SlotAction[] {
 function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
   return [
     define({
-      name: 'draw', kind: 'mutation', description: 'Show new controls in a slot from the whole program text, under a name. A draw of an old name replaces that drawing. To change a part, use edit.',
+      name: 'draw', kind: 'mutation', description: 'Show new controls in a slot from the whole program text, under a name. A draw of an old name replaces that drawing. A full slot refuses a new name. To change a part, use edit.',
       args: z.object({ name: NAME.describe('a short title, for example "Dirty bass"'), screen: TEXT.describe('the OpenUI text of the controls, with a root statement'), slot: SLOT }).describe('draw controls in the slot. Call guide first'),
       handler: async ({ name, screen, slot }, w) => {
         readyCatalog(env.catalog)
@@ -196,18 +212,16 @@ function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
       },
     }),
     define({
-      name: 'edit', kind: 'mutation', description: 'Change a part of the open drawing: send only the statements that change or are new. For a whole new drawing, use draw.',
-      args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last draw or edit: the edit is refused when the slot changed since'), slot: SLOT }).describe('change a part of the open drawing'),
-      handler: async ({ change, rev, slot }, w) => {
+      name: 'edit', kind: 'mutation', description: 'Change a part of a drawing: send only the statements that change or are new. With no name and no rev, it changes the open drawing. For a whole new drawing, use draw.',
+      args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last draw or edit: the edit goes to that drawing, also when the user opened another one, and is refused when the drawing changed since'), name: NAME.optional().describe('the drawing to change. Without it, the drawing of rev, else the open one'), slot: SLOT }).describe('change a part of a drawing'),
+      handler: async ({ change, rev, name, slot }, w) => {
         const catalog = readyCatalog(env.catalog)
         const id = kit.slot(slot)
         const openAtStart = viewOf(kit.current(w.state), id).open
         const next = await w.update((state) => {
           const now = kit.current(state)
           const view = viewOf(now, id)
-          if (rev !== undefined && rev !== view.rev) throw new SlotRefusal(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Call get, and send the edit again with rev ${String(view.rev)}.`)
-          if (view.open !== openAtStart) throw new SlotRefusal(`the open drawing changed from "${openAtStart}" to "${view.open}". Nothing changed. Call get, and send the edit again.`)
-          const drawing = named(view, view.open)
+          const drawing = toEdit(view, openAtStart, name, rev)
           const text = mergeChange(catalog, drawing.text, change)
           const result = kit.check(text)
           if (!result.ok) throw refusal(drawing.name, result.errors)
@@ -270,6 +284,6 @@ export function startState(env: SlotEnv, ports: readonly Port[], first?: { name:
     const result = validate(readyCatalog(env.catalog), first.text, { ports: ports.map((port) => port.id), actions: kindsOf(env) })
     if (!result.ok) throw refusal(first.name, result.errors)
   }
-  const drawings: Drawing[] = first === undefined ? [] : [{ name: first.name, text: first.text, checkedAgainst: signature(kindsOf(env), ports.map(port => port.id)), before: startValues(ports), validated: true, validationErrors: [] }]
+  const drawings: Drawing[] = first === undefined ? [] : [{ name: first.name, text: first.text, checkedAgainst: signature(kindsOf(env), ports.map(port => port.id)), before: startValues(ports), rev: 1, validated: true, validationErrors: [] }]
   return { values: startValues(ports), valuesRev: 0, slots: { main: { drawings, open: first?.name ?? '', rev: 1, seen: { rev: 0, errors: [] } } } }
 }

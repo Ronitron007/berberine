@@ -105,7 +105,7 @@ describe('S4: edit checks the merged program', () => {
     await call('synth', 'set', { values: { drive: 7 } })
     expect(await answer('synth', 'edit', { change: 'a = Knob("drive", "Drive")' })).toEqual({ rev: 3, validated: true })
     const drawing = (await data('synth')).slots.main?.drawings[0]
-    expect(drawing).toEqual({ name: 'A', text: 'root = Card([a])\na = Knob("drive", "Drive")', before: START, validated: true, validationErrors: [] })
+    expect(drawing).toEqual({ name: 'A', text: 'root = Card([a])\na = Knob("drive", "Drive")', before: START, rev: 3, validated: true, validationErrors: [] })
     await refused('synth', 'edit', { change: 'root = Card([a, b])' }, /b/)
     await refused('synth', 'edit', { change: 'a = Knob("nope")' }, /there is no port "nope"/)
   })
@@ -123,6 +123,47 @@ describe('a stale edit: rev of the last draw of the agent', () => {
     await refused('synth', 'edit', { change: 'a = Knob("drive")', rev: 5 }, /rev 5[\s\S]*rev 6/)
     expect((await data('synth')).slots.main?.drawings.find((drawing) => drawing.name === 'A')?.text).toBe('root = Card([a])\na = Fader("cutoff")')
     expect(await answer('synth', 'edit', { change: 'a = Knob("drive")', rev: 6 })).toEqual({ rev: 7, validated: true })
+  })
+})
+
+describe('a drawing that is there stays until someone takes it out', () => {
+  it('refuses a seventh drawing with the names of the six, and takes it after a drop', async () => {
+    await synth()
+    const screen = 'root = Card([Knob("cutoff")])'
+    const names = ['A', 'B', 'C', 'D', 'E', 'F']
+    for (const name of names) await call('synth', 'draw', { name, screen })
+    await refused('synth', 'draw', { name: 'G', screen }, /slot is full.*"A", "B", "C", "D", "E", "F".*Ask the user/)
+    await call('synth', 'draw', { name: 'A', screen })
+    await call('synth', 'drop', { name: 'B' })
+    await call('synth', 'draw', { name: 'G', screen })
+    expect((await data('synth')).slots.main?.drawings.map((drawing) => drawing.name)).toEqual(['A', 'C', 'D', 'E', 'F', 'G'])
+  })
+})
+
+describe('an edit after the user opened another drawing', () => {
+  const opened = async (): Promise<number> => {
+    await synth()
+    await call('synth', 'draw', { name: 'A', screen: 'root = Card([a])\na = Knob("cutoff")' })
+    const { rev } = await answer<{ rev: number }>('synth', 'draw', { name: 'B', screen: 'root = Card([a])\na = Knob("cutoff")' })
+    await call('synth', 'open', { name: 'A' })
+    return rev
+  }
+  const texts = async (): Promise<string[] | undefined> => (await data('synth')).slots.main?.drawings.map((drawing) => drawing.text.includes('drive') ? 'changed' : 'same')
+
+  it('changes the drawing of the rev, and opens it', async () => {
+    const rev = await opened()
+    await call('synth', 'edit', { change: 'a = Knob("drive")', rev })
+    expect(await texts()).toEqual(['same', 'changed'])
+    expect((await data('synth')).slots.main?.open).toBe('B')
+  })
+
+  it('changes the drawing of the name, and refuses one that changed after the rev', async () => {
+    const rev = await opened()
+    await call('synth', 'edit', { change: 'a = Fader("cutoff")', name: 'B' })
+    await refused('synth', 'edit', { change: 'a = Knob("drive")', name: 'B', rev }, /"B" changed after rev 3, at rev 5/)
+    await refused('synth', 'edit', { change: 'a = Knob("drive")', rev }, /after rev 3.*rev 5.*with name/)
+    await call('synth', 'edit', { change: 'a = Knob("drive")', name: 'A', rev })
+    expect(await texts()).toEqual(['changed', 'same'])
   })
 })
 

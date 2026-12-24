@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { check, guide } from '../widget/seed/scene-slot/src/scene.ts'
+import { check, draw, drop, edit, EMPTY, guide, hiddenControls, MAX_DRAWINGS, open, type SceneView } from '../widget/seed/scene-slot/src/scene.ts'
 
 const program = (part: string) => `$open = false\nroot = Stack([Text("Hi"), ${part}])`
 
@@ -40,5 +40,68 @@ describe('3D scene: check', () => {
 
   it('takes a Button that sets a variable, and the same names as words', () => {
     expect(check(program('Button("Open", @Set($open, true)), Text("Photo( and @OpenUrl(")'), [])).toEqual([])
+  })
+})
+
+const scene = (words: string) => `root = Stack([title])\ntitle = Text("${words}")`
+const drawAll = (names: string[]): SceneView => names.reduce((view, name) => draw(view, name, scene(name), false, PORTS), EMPTY)
+const textOf = (view: SceneView, name: string) => view.drawings.find((one) => one.name === name)?.text
+const change = (words: string) => ({ change: `title = Text("${words}")`, partial: false })
+
+describe('3D scene: a full slot', () => {
+  const names = Array.from({ length: MAX_DRAWINGS }, (_, at) => `Drawing ${String(at)}`)
+  const full = drawAll(names)
+
+  it.each([false, true])('refuses a new name and names each drawing (partial %s)', (partial) => {
+    expect(() => draw(full, 'Bridge', scene('Bridge'), partial, PORTS)).toThrow(/slot is full.*"Drawing 0".*"Drawing 5".*Ask the user which one can go/)
+    expect(full.drawings.map((one) => one.name)).toEqual(names)
+  })
+
+  it('still replaces a drawing under its name, and takes a new one after a drop', () => {
+    expect(textOf(draw(full, 'Drawing 0', scene('New'), false, PORTS), 'Drawing 0')).toBe(scene('New'))
+    const next = draw(drop(full, 'Drawing 2'), 'Bridge', scene('Bridge'), false, PORTS)
+    expect(next.drawings.map((one) => one.name)).toEqual([...names.filter((name) => name !== 'Drawing 2'), 'Bridge'])
+  })
+})
+
+describe('3D scene: an edit after the user opened another drawing', () => {
+  const both = drawAll(['Table', 'Bridge'])
+  const looking = open(both, 'Table')
+
+  it('changes the drawing of the rev, and shows it', () => {
+    const next = edit(looking, { ...change('Cables'), rev: both.rev }, PORTS)
+    expect(next.open).toBe('Bridge')
+    expect(textOf(next, 'Bridge')).toContain('Cables')
+    expect(textOf(next, 'Table')).toBe(scene('Table'))
+  })
+
+  it('changes the drawing of the name', () => {
+    expect(textOf(edit(both, { ...change('Legs'), name: 'Table' }, PORTS), 'Table')).toContain('Legs')
+  })
+
+  it('refuses a rev from before a change of that drawing, and a rev that names no drawing', () => {
+    const newer = draw(looking, 'Bridge', scene('Newer'), false, PORTS)
+    expect(() => edit(newer, { ...change('Cables'), rev: both.rev, name: 'Bridge' }, PORTS)).toThrow(/"Bridge" changed after rev 3, at rev 5/)
+    expect(() => edit(newer, { ...change('Cables'), rev: both.rev }, PORTS)).toThrow(/after rev 3.*rev 5.*with name/)
+  })
+
+  it('takes a drawing from before this version, which has no rev, only at the rev of the slot', () => {
+    const old: SceneView = { ...both, drawings: both.drawings.map(({ rev: _rev, ...one }) => one) }
+    expect(textOf(edit(old, { ...change('Cables'), rev: both.rev }, PORTS), 'Bridge')).toContain('Cables')
+    expect(() => edit(open(old, 'Table'), { ...change('Cables'), rev: both.rev, name: 'Bridge' }, PORTS)).toThrow(/changed after rev 3/)
+  })
+})
+
+describe('3D scene: a control that moves nothing', () => {
+  const controls = 'root = Card([Fader("explode"), Look("Fast", {spin: 5})])'
+  it('names each port that the open drawing does not read', () => {
+    const lamp = 'root = Stack([Figure("Lamp", [Box([1, 1, 1])], {spin: $spin})])'
+    expect(hiddenControls(controls, EMPTY, PORTS)).toEqual(PORTS)
+    expect(hiddenControls(controls, draw(EMPTY, 'Lamp', lamp, false, PORTS), PORTS)).toEqual(['explode'])
+    expect(hiddenControls('root = Card([Fader("spin")])', draw(EMPTY, 'Lamp', lamp, false, PORTS), PORTS)).toEqual([])
+    expect(hiddenControls('', EMPTY, PORTS)).toEqual([])
+  })
+  it('does not take the name of a port in a text as a read', () => {
+    expect(hiddenControls('root = Card([Fader("spin")])', drawAll(['$spin']), PORTS)).toEqual(['spin'])
   })
 })

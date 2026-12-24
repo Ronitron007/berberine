@@ -150,8 +150,10 @@ declare module 'berberine:widget' {
     /** False for an old drawing that fails the check of the host. The page does not show it. */
     validated: boolean
     validationErrors: string[]
+    /** The rev of its last draw or edit. */
+    rev?: number
   }
-  /** One slot: its drawings (at most 6, the oldest goes first) and the open drawing. */
+  /** One slot: its drawings (at most 6) and the open drawing. */
   export interface SlotView {
     drawings: Drawing[]
     open: string
@@ -186,7 +188,7 @@ declare module 'berberine:widget' {
     start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
     /**
      * get and guide are queries, and the other actions are mutations. A refused
-     * call throws and changes nothing. edit takes the rev of the last draw or edit, and refuses when the slot changed since.
+     * call throws and changes nothing. edit changes the drawing of the rev, and refuses when it changed since.
      */
     actions(ports: readonly Port[], about: string): SlotActions
     /** Check a program as draw does, with no write, against the ports and the actions of the widget of the running call. */

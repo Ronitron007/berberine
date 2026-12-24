@@ -3,7 +3,7 @@ import { createParser, mergeStatements } from './vendor/lang.js'
 import { GUIDE, ROOT, SCHEMA } from './vendor/catalog.js'
 
 export type Phase = 'partial' | 'stopped' | 'done'
-export interface SceneDrawing { name: string, text: string, before: Record<string, number | boolean | string | number[]>, validated: boolean, validationErrors: string[], phase: Phase }
+export interface SceneDrawing { name: string, text: string, before: Record<string, number | boolean | string | number[]>, validated: boolean, validationErrors: string[], phase: Phase, rev?: number }
 export interface SceneView { drawings: SceneDrawing[], open: string, rev: number, seen: { rev: number, errors: string[] } }
 
 export const MAX_DRAWINGS = 6
@@ -31,6 +31,7 @@ function deadParts(root: unknown): string[] {
 }
 
 const codeOf = (text: string): string => text.replace(/"(?:[^"\\]|\\.)*(?:"|$)/g, '""')
+const variablesIn = (code: string): string[] => [...code.matchAll(/\$([A-Za-z_]\w*)/g)].map((one) => one[1] ?? '')
 const definedIn = (code: string): string[] => [...code.matchAll(/^\s*\$([A-Za-z_]\w*)\s*=(?!=)/gm)].map((one) => one[1] ?? '')
 
 const variable = z.object({ k: z.literal('StateRef'), n: z.string() })
@@ -49,8 +50,7 @@ function movedPorts(root: unknown, own: string[], ports: string[]): string[] {
 }
 
 function strangers(code: string, own: string[], ports: string[]): string[] {
-  const used = [...code.matchAll(/\$([A-Za-z_]\w*)/g)].map((one) => one[1] ?? '')
-  return [...new Set(used)].filter((id) => !own.includes(id) && !ports.includes(id))
+  return [...new Set(variablesIn(code))].filter((id) => !own.includes(id) && !ports.includes(id))
 }
 
 export function check(text: string, ports: string[]): string[] {
@@ -70,6 +70,11 @@ export function check(text: string, ports: string[]): string[] {
   return errors
 }
 
+export function hiddenControls(controls: string, view: SceneView, ports: string[]): string[] {
+  const read = variablesIn(codeOf(view.drawings.find((one) => one.name === view.open)?.text ?? ''))
+  return ports.filter((id) => new RegExp(`"${id}"|\\b${id}\\s*:`).test(controls) && !read.includes(id))
+}
+
 const changed = (view: SceneView, change: Partial<SceneView>): SceneView => ({ ...view, ...change, rev: view.rev + 1 })
 
 function named(view: SceneView, name: string): SceneDrawing {
@@ -87,22 +92,34 @@ function refuseStopped(drawing: SceneDrawing): void {
 export function draw(view: SceneView, name: string, text: string, partial: boolean, ports: string[]): SceneView {
   const old = view.drawings.find((one) => one.name === name)
   if (partial && old) refuseStopped(old)
+  if (!old && view.drawings.length >= MAX_DRAWINGS) throw new Error(`the slot is full: it holds ${String(MAX_DRAWINGS)} drawings, ${view.drawings.map((one) => `"${one.name}"`).join(', ')}. Nothing changed. Ask the user which one can go, take it out with drop, and send the draw again. A draw with one of these names replaces that drawing.`)
   if (!partial) {
     const errors = check(text, ports)
     if (errors.length > 0) throw new Error(`the drawing "${name}" did not pass the check. Nothing changed. Fix these and send it again:\n- ${errors.join('\n- ')}`)
   }
-  const next: SceneDrawing = { name, text, before: {}, validated: true, validationErrors: [], phase: partial ? 'partial' : 'done' }
-  const drawings = old ? view.drawings.map((one) => (one === old ? next : one)) : [...view.drawings, next].slice(-MAX_DRAWINGS)
+  const next: SceneDrawing = { name, text, before: {}, validated: true, validationErrors: [], phase: partial ? 'partial' : 'done', rev: view.rev + 1 }
+  const drawings = old ? view.drawings.map((one) => (one === old ? next : one)) : [...view.drawings, next]
   return changed(view, { drawings, open: name })
 }
 
-export function edit(view: SceneView, change: string, rev: number | undefined, partial: boolean, ports: string[]): SceneView {
-  if (rev !== undefined && rev !== view.rev) throw new Error(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Call get, and send the edit again.`)
-  const now = named(view, view.open)
-  if (partial) refuseStopped(now)
-  const text = mergeStatements(now.text, change)
+export interface Edit { change: string, rev?: number | undefined, name?: string | undefined, partial: boolean }
+
+function drawingOf(view: SceneView, { rev, name }: Edit): SceneDrawing {
+  if (rev === undefined) return named(view, name ?? view.open)
+  const last = view.drawings.find((one) => (name === undefined ? one.rev === rev : one.name === name))
+  if (name === undefined && last === undefined && rev !== view.rev) throw new Error(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Send the edit again with name, the drawing that you mean.`)
+  const drawing = last ?? named(view, name ?? view.open)
+  const changedAt = drawing.rev ?? view.rev
+  if (changedAt > rev) throw new Error(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
+  return drawing
+}
+
+export function edit(view: SceneView, one: Edit, ports: string[]): SceneView {
+  const now = drawingOf(view, one)
+  if (one.partial) refuseStopped(now)
+  const text = mergeStatements(now.text, one.change)
   if (text === now.text) throw new Error('the change replaced nothing. Nothing changed.')
-  return draw(view, now.name, text, partial, ports)
+  return draw(view, now.name, text, one.partial, ports)
 }
 
 export function open(view: SceneView, name: string): SceneView {
@@ -130,7 +147,9 @@ const HEIGHT_WORDS = / \(options: \{height: \d+\} to \{height: \d+\}\)|height\?:
 export const guide = (ports: string[]): string => `Draw in this slot with draw, edit, open, and drop, and the argument slot: "scene".
 - To stream, send draw with partial: true and the whole text so far, or edit with partial: true and the next statements. End with a call without partial. A part shows as soon as its statement is complete.
 - When a call says that the user stopped the drawing, send no more partial text.
-- These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. The drawing can only read them, and a control in the slot "main" moves them. For a control inside the drawing, define a variable with another name.
+- These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. The drawing can only read them, and a control in the slot "main" moves them. For a control inside the drawing, define a variable with another name. The window hides the control of a port that the open drawing does not read: hidden in the answer of draw and edit names it.
+- The slot holds ${String(MAX_DRAWINGS)} drawings. A full slot refuses a new name: ask the user which drawing can go, then drop it.
+- Give edit the rev of your last draw or edit: it changes that drawing, also when the user opened another one.
 - Query, Mutation, Photo, @ToAssistant, @OpenUrl, @CopyToClipboard, the share of a Button, and a Button with no action do not work here, also where the text below names them: draw refuses them. In an action, use only @Set and @Reset.
 - The window sets the height of a Figure: it fills the space that the Text and the controls leave, so leave options.height out. Two lines of Text and one row of controls fit in a small window, above or below the Figure.
 

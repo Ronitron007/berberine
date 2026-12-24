@@ -48,7 +48,7 @@ export function guideText(about: string, ports: readonly Port[], slots: readonly
   return [
     about,
     '',
-    `The main part of this widget is fixed. You draw a program in its slot with "draw", for what the user asked just now. "draw" and "edit" answer when the page showed the new rev: the rev, whether the page showed it ("shown"), and the errors that the page found. A minimised window answers at once with shown false. "edit" changes only the statements that you send. Give it the rev of your last draw or edit: it refuses when the slot changed since. The slots: ${slots.join(', ')}.`,
+    `The main part of this widget is fixed. You draw a program in its slot with "draw", for what the user asked just now. "draw" and "edit" answer when the page showed the new rev: the rev, whether the page showed it ("shown"), and the errors that the page found. A minimised window answers at once with shown false. "edit" changes only the statements that you send. Give it the rev of your last draw or edit: it goes to that drawing, also when the user opened another one, and refuses when the drawing changed since. A slot holds 6 drawings: a full slot refuses a new name until you take one out with drop. The slots: ${slots.join(', ')}.`,
     '',
     'Example:',
     example,
