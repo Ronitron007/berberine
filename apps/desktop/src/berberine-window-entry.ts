@@ -20,7 +20,6 @@ export interface WidgetWindow {
   readonly row: number
   readonly page: WebContentsView
   readonly bar: WidgetBar
-  readonly show: () => void
   nativeMove: boolean
   nativeMoving: boolean
   nativeMoveTimer?: ReturnType<typeof setTimeout>

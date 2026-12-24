@@ -1610,16 +1610,16 @@ async function checkWmWindowButton(deadline) {
   const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
   const unchip = () => wmMain(deadline, `
     if (read().chip === null) return { ok: true }
-    let from = null
-    let shown = null
-    const { load } = bar
-    bar.load = (then) => { from ??= Date.now(); bar.load = load; load(then) }
-    window.once('show', () => { shown = { ms: Date.now() - from, title: contents.executeJavaScript('document.querySelector("[data-bar=title]")?.textContent ?? null') } })
+    const from = Date.now()
     const pressed = await clickItem('sample')
     if (typeof pressed === 'string') return { failed: pressed }
     hover({ x: -100000, y: -100000 })
-    const opened = await until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null, 5000)
-    return { ok: opened.ok, showMs: shown?.ms ?? null, title: await shown?.title, views: opened.value.views }`)
+    const opened = await until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null && wm.barLoaded, 5000)
+    let title = null
+    for (const end = Date.now() + 5000; opened.ok && title === null && Date.now() < end; await sleep(50)) {
+      title = await contents.executeJavaScript('(() => { const bar = document.querySelector("[data-berberine-bar]"); return bar === null || bar.hidden ? null : bar.querySelector("[data-bar=title]").textContent })()')
+    }
+    return { ok: opened.ok, drawnMs: Date.now() - from, title, pageFocused: pageContents.isFocused(), views: opened.value.views }`)
 
   for (const [name, count] of [['a click', 1], ['a double click', 2]]) {
     const clicked = await wmMain(deadline, `
@@ -1635,10 +1635,10 @@ async function checkWmWindowButton(deadline) {
     if (clicked?.failed !== undefined) return `wm: ${String(clicked.failed)}`
     const reopened = await unchip()
     note(`wm header after ${name} and an open: ${JSON.stringify(reopened)}`)
-    if (clicked?.views !== 1) return `wm: a minimised window keeps its header view: ${JSON.stringify(clicked)}`
-    if (reopened?.ok === true && (reopened.title !== 'Sample' || reopened.views !== 2)) return `wm: the window of sample opened with no drawn header: ${JSON.stringify(reopened)}`
     if (clicked?.ok !== true || clicked.visible !== false || clicked.minimised !== true || record?.minimised !== true) return `wm: ${name} of the window button did not make the chip with minimised true in the record: ${JSON.stringify({ clicked, record })}`
     if (reopened?.ok !== true) return `wm: a click on the chip did not open the window again after ${name} of the window button: ${JSON.stringify(reopened)}`
+    if (clicked?.views !== 1) return `wm: a minimised window keeps its header view: ${JSON.stringify(clicked)}`
+    if (reopened?.ok === true && (reopened.title !== 'Sample' || reopened.views !== 2)) return `wm: the window of sample shows no drawn header after an open: ${JSON.stringify(reopened)}`
   }
 
   const area = await wmMain(deadline, `

@@ -20,7 +20,6 @@ const TITLE_GAP = 4
 export const HEADER_DRAG_SLOP = 3
 export const HOVER_POLL_MS = 100
 export const DRAG_POLL_MS = 16
-export const HEADER_LIMIT_MS = 1_000
 
 export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise.'
 export const MORE_TOOLTIP = 'Click for the window menu.'
@@ -80,7 +79,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [aria-checked=true] .check{visibility:visible}
 hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
 ${TIP_SHEET}
-</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false">
+</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false" hidden>
 <div data-bar="header">
 <span data-bar="start"><button type="button" data-bar="window-button" data-tip="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
 <span data-bar="caption"><span data-bar="title"></span><span data-bar="presence" role="status"><span data-bar="harness"></span></span></span>
@@ -107,7 +106,7 @@ export interface WidgetBarOwner {
 
 export interface WidgetBar {
   readonly view: WebContentsView | undefined
-  load(then?: () => void): void
+  load(): void
   unload(): void
   setState(state: WindowTitle): void
 }
@@ -125,9 +124,6 @@ interface BarHeader {
   readonly contents: WebContents
   readonly id: number
   readonly tip: HeaderTip
-  readonly waiting: Set<() => void>
-  readonly limit: ReturnType<typeof setTimeout>
-  ready: boolean
 }
 
 interface BarEntry {
@@ -198,7 +194,7 @@ export class WidgetWindowBars {
     })
     return {
       get view() { return entry.header?.view },
-      load: (then) => { this.load(entry, then) },
+      load: () => { this.load(entry) },
       unload: () => { this.unload(entry) },
       setState: (next) => {
         const prev = entry.state
@@ -210,27 +206,14 @@ export class WidgetWindowBars {
     }
   }
 
-  private load(entry: BarEntry, then: (() => void) | undefined): void {
-    if (entry.window.isDestroyed()) return
-    const header = entry.header ?? this.openHeader(entry)
-    if (then === undefined) return
-    if (header.ready) then()
-    else header.waiting.add(then)
-  }
-
-  private openHeader(entry: BarEntry): BarHeader {
+  private load(entry: BarEntry): void {
     const { slug, window } = entry
+    if (entry.header !== undefined || window.isDestroyed()) return
     const view = new WebContentsView({ webPreferences: {
-      preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
+      preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, focusOnNavigation: false,
     } })
     const contents = view.webContents
-    const header: BarHeader = {
-      view, contents, id: contents.id, tip: new HeaderTip(contents, () => { this.fit(entry) }), waiting: new Set(), ready: false,
-      limit: setTimeout(() => {
-        console.warn(`berberine-window-bar: the header of ${slug} is not ready after ${String(HEADER_LIMIT_MS)} ms; its window does not wait`)
-        this.headerReady(header)
-      }, HEADER_LIMIT_MS),
-    }
+    const header: BarHeader = { view, contents, id: contents.id, tip: new HeaderTip(contents, () => { this.fit(entry) }) }
     entry.header = header
     view.setBackgroundColor('#00000000')
     window.contentView.addChildView(view)
@@ -249,15 +232,6 @@ export class WidgetWindowBars {
     void contents.loadURL(WIDGET_BAR_URL).catch((error: unknown) => {
       if (entry.header === header) console.warn(`berberine-window-bar: the header of ${slug} did not load`, error)
     })
-    return header
-  }
-
-  private headerReady(header: BarHeader): void {
-    clearTimeout(header.limit)
-    header.ready = true
-    const waiting = [...header.waiting]
-    header.waiting.clear()
-    for (const then of waiting) then()
   }
 
   private unload(entry: BarEntry): void {
@@ -265,8 +239,6 @@ export class WidgetWindowBars {
     const { header, window } = entry
     if (header === undefined) return
     header.tip.hide()
-    clearTimeout(header.limit)
-    header.waiting.clear()
     entry.header = undefined
     entry.menu = false
     entry.hover = false
@@ -307,10 +279,6 @@ export class WidgetWindowBars {
     const command = parseBarCommand(value)
     if (command === undefined) {
       console.warn(`berberine-window-bar: dropped an unknown bar message of ${entry.slug}`)
-      return
-    }
-    if (command === 'ready') {
-      this.headerReady(entry.header)
       return
     }
     entry.header.tip.hide()

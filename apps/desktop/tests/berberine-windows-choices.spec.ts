@@ -55,6 +55,7 @@ const fake = await vi.hoisted(async () => {
     hide() { this.visible = false }
     setVisibleOnAllWorkspaces() {}
     setAlwaysOnTop() {}
+    setBackgroundColor() {}
     setMovable() {}
   }
   return { FakeWindow, FakeView, windows, bar, dock }
@@ -74,7 +75,7 @@ vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
     constructor(controls: { minimise: (slug: string) => void }) { fake.bar.controls = controls }
-    attach() { return { setState: () => {}, load: (then?: () => void) => { then?.() }, unload: () => {} } }
+    attach() { return { setState: () => {}, load: () => {}, unload: () => {} } }
     watch() {}
     stop() {}
     dragging() { return false }

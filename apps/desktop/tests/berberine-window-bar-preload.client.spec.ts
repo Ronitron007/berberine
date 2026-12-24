@@ -32,7 +32,7 @@ const dataOf = (element: HTMLElement): Record<string, string | undefined> => Obj
 const mouse = (target: Element, type: string, init: MouseEventInit = {}): boolean =>
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...init }))
 
-let drawn: unknown[][] = []
+const shownBefore: boolean[] = []
 
 beforeAll(async () => {
   const html = decodeURIComponent(WIDGET_BAR_URL.slice(WIDGET_BAR_URL.indexOf(',') + 1))
@@ -40,11 +40,10 @@ beforeAll(async () => {
   document.replaceChild(document.adoptNode(page.documentElement), document.documentElement)
   await import('../src/preload-widget-bar.ts')
   window.dispatchEvent(new Event('DOMContentLoaded'))
-  drawn = [commands()]
-  setState({ title: 'First' })
-  drawn.push([at('title').textContent, ...commands()])
-  setState({ title: 'Second' })
-  drawn.push(commands())
+  const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')!
+  shownBefore.push(getComputedStyle(bar).display !== 'none')
+  setState()
+  shownBefore.push(getComputedStyle(bar).display !== 'none')
 })
 
 const setState = (change: Record<string, unknown> = {}): void => {
@@ -75,8 +74,8 @@ describe('the header preload', () => {
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false })
   })
 
-  it('tells Electron main one time that the header shows its state, and not before', () => {
-    expect(drawn).toEqual([[], ['First', 'ready'], ['ready']])
+  it('draws nothing before its first state, so an unpinned window never shows the pin of a pinned one', () => {
+    expect(shownBefore).toEqual([false, true])
   })
 
   it('minimises at the first click of the window button, and its double click does not reach the drag area', () => {

@@ -1,4 +1,4 @@
-import { app, type BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
 
 const ACTIVATION_WAIT_MS = 1000
 
@@ -27,4 +27,9 @@ export function frontWindow(window: Pick<BrowserWindow, 'isDestroyed' | 'isVisib
   window.show()
   window.focus()
   return true
+}
+
+export function windowOfPage(page: object | undefined): BrowserWindow | undefined {
+  if (page === undefined) return undefined
+  return BrowserWindow.getAllWindows().find(window => window.contentView.children.some(view => 'webContents' in view && view.webContents === page))
 }
