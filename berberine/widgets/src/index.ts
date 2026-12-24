@@ -18,7 +18,7 @@ import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
-import { changedRecord, chipOfState, windowDataOf } from './window-data.ts'
+import { changedRecord, chipOfState, windowDataOf, windowDids } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
 import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
@@ -33,6 +33,9 @@ declare module '@deepseek-ai/cordis' {
     widgets: WidgetsService
     widgetRecords: WidgetRecordsService
     slot: SlotHelpers
+  }
+  interface Events {
+    'widgets/window-changed'(change: WindowChanged): void
   }
 }
 
@@ -233,6 +236,19 @@ export interface WindowChange {
 
 export type WindowCaller = 'operator' | 'agent'
 
+export type WindowDid = 'open' | 'minimise' | 'move' | 'resize' | 'layer' | 'lock' | 'reset'
+
+export interface WindowAuthor {
+  by?: WindowCaller
+  agent?: string
+  agentId?: string
+}
+
+export interface WindowChanged extends WindowAuthor {
+  slug: string
+  did: WindowDid[]
+}
+
 export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]> {
   slug: string
   title: string
@@ -390,7 +406,7 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   windowData(slug: string): WindowData
   windowChip(slug: string): WindowChip
   windowKnown(slug: string): boolean
-  setWindow(slug: string, change: unknown, by: WindowCaller): Promise<WindowData>
+  setWindow(slug: string, change: unknown, author: WindowAuthor): Promise<WindowData>
   setLook(slug: string, change: unknown): Promise<WidgetLook>
   forgetWindow(slug: string): Promise<void>
   commit(slug: string, name: string | undefined): void
@@ -633,8 +649,8 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).windowKnown(slug))
   }
 
-  setWindow(slug: string, change: WindowChange, options: { by?: WindowCaller } = {}): Promise<WindowData> {
-    return guard(() => runtimeOf(this).setWindow(slug, change, options.by ?? 'operator'))
+  setWindow(slug: string, change: WindowChange, author: WindowAuthor = {}): Promise<WindowData> {
+    return guard(() => runtimeOf(this).setWindow(slug, change, author))
   }
 
   setLook(slug: string, change: Readonly<Record<string, unknown>>): Promise<WidgetLook> {
@@ -1362,7 +1378,7 @@ export function apply(ctx: Context, config: Config): void {
       fetch: guarded(async (request) => {
         try {
           const change = parseWindowChange(await readBody(request))
-          return json(200, { ok: true, window: await setWindow(slug, change, 'operator') })
+          return json(200, { ok: true, window: await setWindow(slug, change, {}) })
         } catch (error) {
           return failure(error)
         }
@@ -1657,15 +1673,20 @@ export function apply(ctx: Context, config: Config): void {
       chosen: current?.chosen ?? [],
     }).catch((error: unknown) => { ctx.logger.warn(`widgets: the window defaults of ${slug} were not written; its window uses them until a later start writes them: ${errorText(error)}`) })
   }
-  async function setWindow(slug: string, change: WindowChange, by: WindowCaller): Promise<WindowData> {
+  async function setWindow(slug: string, change: WindowChange, author: WindowAuthor): Promise<WindowData> {
+    const { by = 'operator' } = author
+    let did: WindowDid[] = []
     if (!windowed(slug)) throw new WindowError('unknown-widget', 'the main widget has no widget window; the panel is its only window')
     if (!widgets.has(slug)) throw new WindowError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
     if (by === 'agent' && change.reset === true) throw new WindowError('bad-request', 'reset is a control of the operator in the panel; an agent can not reset the position')
     await changeWindow(slug, (current) => {
       if (change.width !== undefined && !windowData(slug, current).resizable) throw new WindowError('not-resizable', `the window of ${slug} does not resize, so it keeps its size`)
       if (by === 'agent' && change.x !== undefined && windowData(slug, current).locked) throw new WindowError('window-locked', `the window of ${slug} is locked, so it does not move; nothing changed`)
-      return changedRecord(current, change, by, WINDOW_CHOICES)
+      const next = changedRecord(current, change, by, WINDOW_CHOICES)
+      did = windowDids(change, windowData(slug, current), windowData(slug, next))
+      return next
     })
+    if (did.length > 0) ctx.emit('widgets/window-changed', { ...author, slug, did })
     if (by === 'agent' && change.minimised === false) sendEvent({ type: 'front', slug })
     return windowOf(slug)
   }
@@ -1733,7 +1754,7 @@ export function apply(ctx: Context, config: Config): void {
     windowData: windowOf,
     windowChip: chipOf,
     windowKnown: (slug) => windowRoutes.has(slug),
-    setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),
+    setWindow: (slug, change, author) => admit(async () => setWindow(slug, parseWindowChange(change), author)),
     setLook: (slug, change) => admit(() => setLook(slug, change)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     notes: (slug) => admit(() => notes.notes(slug)),

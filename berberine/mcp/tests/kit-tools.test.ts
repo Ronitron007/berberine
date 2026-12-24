@@ -105,6 +105,7 @@ function makeHarness(options?: {
       logger,
       lenient,
       agentId: 'agent-1',
+      doer: { by: 'agent', agent: 'Agent', agentId: 'agent-1' },
       metrics,
       guideText: async (askFirst?: boolean) => `${createGuideText(WIDGET_TYPES, await partNames(), askFirst)}${OPENUI_MUTANT ? await shellFile('guide.md') : ''}`,
       windowGuide: '# window guide',

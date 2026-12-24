@@ -248,7 +248,7 @@ describe('a write', () => {
   })
 
   it('of two hosts goes to shared parts with no broken line and no lost line', async () => {
-    const limits = { partBytes: 100_000, folderBytes: 10 * MIB }
+    const limits = { partBytes: 100_000, folderBytes: 10 * MIB, keepDays: 7 }
     const hosts = [open({ limits }), open({ limits })]
     await Promise.all(Array.from({ length: 200 }, (_, index) => hosts[index % 2]!.traced(CALLER, () => Promise.resolve(answer({ index, text: 'y'.repeat(5_000) })))(request('widget_call', { index }), context())))
     for (const host of hosts) await host.stop()
@@ -329,7 +329,7 @@ describe('the parts', () => {
   })
 
   it('of a busy day go from the oldest, and the newest calls stay', async () => {
-    const trace = open({ limits: { partBytes: 2_000, folderBytes: 6_000 } })
+    const trace = open({ limits: { partBytes: 2_000, folderBytes: 6_000, keepDays: 7 } })
     for (let index = 0; index < 60; index += 1) await call(trace, { index }, answer({ index }))
     const parts = names()
     const lines = parts.flatMap((name) => linesOf(name))
@@ -341,7 +341,7 @@ describe('the parts', () => {
 
   it('do not go while they are open, also when one is over the limit', async () => {
     put(day(1), 100)
-    const trace = open({ limits: { partBytes: 10 * MIB, folderBytes: 50 } })
+    const trace = open({ limits: { partBytes: 10 * MIB, folderBytes: 50, keepDays: 7 } })
     await call(trace, {}, answer({}))
     expect(names()).toEqual([day(0)])
     expect(linesOf().map((line) => line.event)).toEqual(['start', 'end'])

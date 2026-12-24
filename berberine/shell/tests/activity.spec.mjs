@@ -33,7 +33,7 @@ afterEach(() => {
 
 const ended = (result, durationMs = 12.4) => ({ kind: 'ended', result, durationMs })
 const callRow = (id, extra = {}) => ({ id, time: new Date(NOW - 5000).toISOString(), agent: 'Claude Code', tool: 'widget_call', widget: 'notes', action: 'write', state: ended('ok'), failed: false, ...extra })
-const listOf = (calls, extra = {}) => ({ ok: true, calls, matching: calls.length, recorded: calls.length, agents: ['Claude Code', 'Cursor'], widgets: ['notes'], recording: { on: true }, ...extra })
+const listOf = (calls, extra = {}) => ({ ok: true, calls, matching: calls.length, recorded: calls.length, agents: ['Claude Code', 'Cursor'], widgets: ['notes'], recording: { on: true }, eventsFolder: '/home/berberine/events', ...extra })
 const settle = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
 async function mount(answers, element = h(ActivityView, { shown: true })) {
@@ -260,9 +260,10 @@ describe('the switch and Clear', () => {
   it('asks one time before it deletes, and Cancel and Escape delete nothing', async () => {
     let kept = [callRow('a'), callRow('b')]
     const { node, count, find, click, rows } = await mount({ calls: () => listOf(kept), clearCalls: () => { kept = []; return { ok: true, cleared: true } } })
-    expect(node.textContent).toContain('Calls can hold private text. Kept on this computer.')
+    expect(node.textContent).toContain('Calls can hold private text. This also records when widgets open and change, with no text. Kept on this computer.')
     await click('calls-clear')
     expect(find('calls-clear-confirm').textContent).toContain('Delete all 2 recorded calls? You can not undo this.')
+    expect(find('events-stay').textContent).toBe('The list of when widgets open and change stays. It is in /home/berberine/events')
     expect(document.activeElement).toBe(find('calls-clear-cancel'))
     await click('calls-clear-cancel')
     expect(document.activeElement).toBe(find('calls-clear'))

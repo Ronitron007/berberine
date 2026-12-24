@@ -1,12 +1,11 @@
 import { setImmediate as endedCalls } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CallToolRequest, CallToolResult, McpServer, ServerContext } from '@modelcontextprotocol/server'
-import { CALL_FILES_LIMITS, CallFiles } from './call-files.ts'
+import { CALL_FILES_LIMITS } from './call-files.ts'
 import type { CallFilesLimits } from './call-files.ts'
 import { endRecord, startRecord } from './call-record.ts'
 import type { CallOutcome, Caller, EndRecord, HostIdentity, StartRecord } from './call-record.ts'
-
-const PRUNE_EVERY_MS = 60 * 60 * 1000
+import { LineLog } from './line-log.ts'
 
 export interface CallTraceOptions {
   folder: string
@@ -23,28 +22,16 @@ type EndCall = (outcome: CallOutcome, cancelled: boolean) => void
 const line = (record: StartRecord | EndRecord | Omit<EndRecord, 'contents'>): string => `${JSON.stringify(record)}\n`
 
 export class CallTrace {
-  private readonly files: CallFiles
+  private readonly log: LineLog
   private readonly host: HostIdentity
-  private readonly isOn: () => Promise<boolean>
-  private readonly logger: Pick<Context['logger'], 'warn'>
-  private readonly now: () => number
-  private readonly pruneTimer: ReturnType<typeof setInterval>
-  private hasFailed = false
   private readonly lostEnds = new Set<string>()
-  private writes: Promise<void> = Promise.resolve()
 
   constructor({ folder, host, isOn, logger, limits = CALL_FILES_LIMITS, now = Date.now }: CallTraceOptions) {
-    this.files = new CallFiles(folder, limits, now)
+    this.log = new LineLog({ title: 'the call trace', folder, limits, isOn, logger, now })
     this.host = host
-    this.isOn = isOn
-    this.logger = logger
-    this.now = now
-    this.pruneTimer = setInterval(() => { this.queue(() => this.files.prune()) }, PRUNE_EVERY_MS).unref()
-    this.guard(() => { this.files.openFolder() })
-    this.queue(() => this.files.prune())
   }
 
-  get failed(): boolean { return this.hasFailed }
+  get failed(): boolean { return this.log.failed }
 
   isEndLost(id: string): boolean { return this.lostEnds.has(id) }
 
@@ -63,56 +50,28 @@ export class CallTrace {
   }
 
   async stop(): Promise<void> {
-    clearInterval(this.pruneTimer)
     await endedCalls()
-    await this.writes
+    await this.log.stop()
   }
 
   private async start(caller: Caller, params: CallToolRequest['params']): Promise<EndCall | undefined> {
-    if (this.failed || !(await this.isOn())) return undefined
-    return this.guard(() => {
-      const started = startRecord(params, caller, this.host, new Date(this.now()))
-      const start = this.files.appendNow(line(started))
+    if (this.failed || !(await this.log.isOn())) return undefined
+    return this.log.guard(() => {
+      const started = startRecord(params, caller, this.host, new Date(this.log.now()))
+      const start = this.log.files.appendNow(line(started))
       const startedAt = performance.now()
       return (outcome, cancelled) => {
         const durationMs = performance.now() - startedAt
         let isWritten = false
-        this.queue(async () => {
+        void this.log.queue(async () => {
           const { contents, ...numbersOnly } = endRecord(started, outcome, cancelled, durationMs)
-          const ended = await this.isOn() ? { ...numbersOnly, contents } : numbersOnly
-          await this.files.appendWhileKept(start, line(ended))
+          const ended = await this.log.isOn() ? { ...numbersOnly, contents } : numbersOnly
+          await this.log.files.appendWhileKept(start, line(ended))
           isWritten = true
-          await this.files.prune()
-        })
-        this.writes = this.writes.then(() => { if (!isWritten) this.lostEnds.add(started.id) })
+          await this.log.files.prune()
+        }).then(() => { if (!isWritten) this.lostEnds.add(started.id) })
       }
     })
-  }
-
-  private queue(work: () => Promise<void>): void {
-    this.writes = this.writes.then(async () => {
-      if (this.failed) return
-      try {
-        await work()
-      } catch (error) {
-        this.fail(error)
-      }
-    })
-  }
-
-  private guard<Result>(work: () => Result): Result | undefined {
-    try {
-      return work()
-    } catch (error) {
-      this.fail(error)
-      return undefined
-    }
-  }
-
-  private fail(error: unknown): void {
-    if (this.failed) return
-    this.hasFailed = true
-    this.logger.warn(`mcp: the call trace in ${this.files.folder} failed, so it is off until the next start`, error)
   }
 }
 

@@ -7,13 +7,13 @@ export type Recording =
   | { on: boolean }
   | { on: false, problem: { code: 'settings-unreadable' | 'write-failed', message: string } }
 
-export type Activity = CallList & { recording: Recording }
+export type Activity = CallList & { recording: Recording, eventsFolder: string }
 
 export const callsInput = z.object({ agent: z.string().optional(), widget: z.string().optional(), failed: z.boolean().optional() })
 export const callInput = z.object({ id: z.string() })
 export const traceCallsInput = z.object({ on: z.boolean() })
 
-export type RecordedCallsAccess = Pick<CallTraceService, 'failed' | 'list' | 'contents' | 'clear'>
+export type RecordedCallsAccess = Pick<CallTraceService, 'failed' | 'list' | 'contents' | 'clear' | 'eventsFolder'>
 export type TraceSettingAccess = Pick<McpSettingsService, 'traceCalls' | 'setTraceCalls'>
 
 interface ActivityHost {
@@ -58,7 +58,7 @@ export function activityActions({ trace, settings, asHost, refuse }: ActivityHos
   return {
     list: async (filter) => {
       const [calls, state] = await Promise.all([reading((service) => service.list(filter)), recording()])
-      return { ...calls, recording: state }
+      return { ...calls, recording: state, eventsFolder: present(trace()).eventsFolder }
     },
     contents: async (id) => await reading((service) => service.contents(id))
       ?? refuse('unknown-call', 'This call is not in the records any more: somebody cleared them, or the call was too old.'),

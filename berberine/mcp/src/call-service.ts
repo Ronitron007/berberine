@@ -9,7 +9,7 @@ export class CallTraceService extends Service {
   private readonly recorded: RecordedCalls
   private readonly trace: CallTrace
 
-  constructor(ctx: Context, folder: string, host: HostIdentity, trace: CallTrace) {
+  constructor(ctx: Context, folder: string, host: HostIdentity, trace: CallTrace, readonly eventsFolder: string) {
     super(ctx, 'callTrace')
     this.recorded = new RecordedCalls(folder, host, (id) => trace.isEndLost(id))
     this.trace = trace

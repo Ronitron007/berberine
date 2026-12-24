@@ -4,6 +4,7 @@ import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@mod
 import { z } from 'zod'
 import { templateFiles, type InstallOutcome, type WidgetInstaller } from './creation.ts'
 import { DESIGN_GUIDE } from './design-guide.ts'
+import type { Doer } from './event-log.ts'
 import { INTERACT_GUIDE, LISTEN_HINT, SLOT_HINT } from './interact-guide.ts'
 import type { KitMatchingSetting } from './kit-matching-settings.ts'
 import { KitMetricsTracker, type KitSwitches, type MetricsRun } from './kit-metrics.ts'
@@ -85,6 +86,7 @@ interface KitToolDeps<Ctx = ServerContext> {
   logger: Pick<Context['logger'], 'warn'>
   lenient: (schema: z.ZodType) => StandardSchemaWithJSON
   agentId: string
+  doer: Doer
   metrics: KitMetricsTracker
   guideText: (askFirst?: boolean) => Promise<string>
   windowGuide: string
@@ -206,7 +208,7 @@ async function installWidget<Ctx>(deps: KitToolDeps<Ctx>, dir: string): Promise<
   const activeRun = runFor(deps, ctx)
   let outcome: InstallOutcome
   try {
-    outcome = await deps.creator().install(dir)
+    outcome = await deps.creator().install(dir, deps.doer)
   } catch (error) {
     noteRefusal(deps, ctx.setting, 'install', undefined, activeRun)
     throw error
@@ -227,7 +229,7 @@ async function reloadWidget<Ctx>(deps: KitToolDeps<Ctx>, slug: string): Promise<
   const activeRun = runFor(deps, ctx)
   let outcome: InstallOutcome
   try {
-    outcome = await deps.creator().reload(slug)
+    outcome = await deps.creator().reload(slug, deps.doer)
   } catch (error) {
     noteRefusal(deps, ctx.setting, 'reload', slug, activeRun)
     throw error

@@ -4,7 +4,6 @@ import { join } from 'node:path'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MIB = 1024 * 1024
-const KEEP_DAYS = 7
 const PART_NAME = /^(\d{4}-\d{2}-\d{2})\.(\d{4})\.jsonl$/u
 const NEWLINE = 0x0a
 const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, O_RDWR } = constants
@@ -12,6 +11,7 @@ const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, O_RDWR } = constan
 export interface CallFilesLimits {
   partBytes: number
   folderBytes: number
+  keepDays: number
 }
 
 export interface WrittenPart {
@@ -20,7 +20,7 @@ export interface WrittenPart {
   madeAtMs: number
 }
 
-export const CALL_FILES_LIMITS: CallFilesLimits = { partBytes: 10 * MIB, folderBytes: 100 * MIB }
+export const CALL_FILES_LIMITS: CallFilesLimits = { partBytes: 10 * MIB, folderBytes: 100 * MIB, keepDays: 7 }
 
 const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10)
 const partName = (day: string, number: number): string => `${day}.${String(number).padStart(4, '0')}.jsonl`
@@ -86,7 +86,7 @@ export class CallFiles {
 
   async prune(): Promise<void> {
     const names = await readdir(this.folder)
-    const oldestDay = dayOf(this.now() - KEEP_DAYS * DAY_MS)
+    const oldestDay = dayOf(this.now() - this.limits.keepDays * DAY_MS)
     const openPart = this.openPart(names)
     const kept: { name: string, bytes: number }[] = []
     for (const name of partsIn(names)) {
