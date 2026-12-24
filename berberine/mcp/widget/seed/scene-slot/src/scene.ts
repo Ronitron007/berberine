@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { createParser, mergeStatements } from './vendor/lang.js'
 import { GUIDE, ROOT, SCHEMA } from './vendor/catalog.js'
 
@@ -9,6 +10,25 @@ export const MAX_DRAWINGS = 6
 export const EMPTY: SceneView = { drawings: [], open: '', rev: 1, seen: { rev: 0, errors: [] } }
 
 const parser = createParser(SCHEMA, ROOT)
+
+const propsOf = z.record(z.string(), z.unknown())
+const part = z.union([
+  z.object({ typeName: z.string(), props: propsOf }).transform(({ typeName, props }) => ({ name: typeName, props })),
+  z.object({ k: z.literal('Comp'), name: z.string(), mappedProps: propsOf.default({}) }).transform(({ name, mappedProps }) => ({ name, props: mappedProps })),
+])
+const DEAD_STEPS = ['ToAssistant', 'OpenUrl', 'CopyToClipboard']
+
+function deadParts(root: unknown): string[] {
+  const found = new Set<string>()
+  JSON.stringify(root, (_key, node: unknown) => {
+    const { data } = part.safeParse(node)
+    if (data?.name === 'Photo') found.add('Photo does not work here: leave it out')
+    if (data !== undefined && DEAD_STEPS.includes(data.name)) found.add(`@${data.name} does nothing here: use @Set or @Reset, or leave it out`)
+    if (data?.name === 'Button' && (data.props.action ?? null) === null) found.add('a Button with no action does nothing here: give it @Set or @Reset, or leave it out')
+    return node
+  })
+  return [...found]
+}
 
 function strangers(text: string, ports: string[]): string[] {
   const code = text.replace(/"(?:[^"\\]|\\.)*(?:"|$)/g, '""')
@@ -22,6 +42,7 @@ export function check(text: string, ports: string[]): string[] {
   if (meta.incomplete) errors.push('the text is not complete: a bracket, a quote, or a call is not closed. Send partial: true when more text follows')
   if (meta.unresolved.length > 0) errors.push(`these names are used but never defined: ${meta.unresolved.join(', ')}`)
   if (queryStatements.length + mutationStatements.length > 0) errors.push('Query and Mutation do not work in the slot "scene"')
+  errors.push(...deadParts(root))
   const unknown = strangers(text, ports)
   if (unknown.length > 0) errors.push(`these variables are not defined, and they are no port: ${unknown.map((id) => `$${id}`).join(', ')}. The ports are: ${ports.map((id) => `$${id}`).join(', ')}`)
   if (errors.length === 0 && (root === null || !/^\s*root\s*=/m.test(text))) errors.push('the text has no root statement. Start with: root = Stack([fig])')
@@ -89,7 +110,7 @@ export const guide = (ports: string[]): string => `Draw in this slot with draw, 
 - To stream, send draw with partial: true and the whole text so far, or edit with partial: true and the next statements. End with a call without partial. A part shows as soon as its statement is complete.
 - When a call says that the user stopped the drawing, send no more partial text.
 - These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. Do not define them. A control in the slot "main" moves them.
-- Query, Mutation, and Photo do not work here.
+- Query, Mutation, Photo, @ToAssistant, @OpenUrl, @CopyToClipboard, the share of a Button, and a Button with no action do not work here, also where the text below names them: draw refuses them. In an action, use only @Set and @Reset.
 - The window sets the height of a Figure: it fills the space that the Text and the controls leave, so leave options.height out. Two lines of Text and one row of controls fit in a small window, above or below the Figure.
 
 ${GUIDE.replace(HEIGHT_WORDS, '')}`
