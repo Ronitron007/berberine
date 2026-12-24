@@ -10,7 +10,7 @@ The operator asked for a trace that shows which tool calls happened on the berbe
 
 - A click on a row opens two blocks: what the agent sent, and what berberine sent back.
 
-- Three filters narrow the list: one agent, one widget, and only errors.
+- Three filters narrow the list: one agent, one widget, and only errors. A call with the result `cancelled` is no error, because the agent stopped it.
 
 - A call that has not ended shows as running. A call that was running when the host stopped shows as cut off.
 

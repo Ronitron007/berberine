@@ -264,7 +264,9 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
 
-- **State mark:** while the layer is `top`, the header shows an all-desktops mark, also at rest. A click on the mark turns Show on All Desktops off.
+- **State mark:** the header always shows a pin, also at rest. While the layer is `top`, it is the Lucide shape `pin`. While the layer is `normal`, it is the crossed-out shape `pin-off`. A click on it changes Show on All Desktops. Its tooltip tells the state and what a click does.
+
+- **Minimised window:** a minimised window has no header view. Electron main closes the header at a minimise and makes it again at an open. The window shows at once, with the card colour in the header strip, and the header draws when it is loaded. The page of the widget stays loaded.
 
 - **Lock mark:** while the window is locked, the header shows a lock mark, also at rest. The lock mark is at the right, before the all-desktops mark. A click on the lock mark unlocks the window. Electron main sends the same command `lock` as the panel, as an operator choice.
 
