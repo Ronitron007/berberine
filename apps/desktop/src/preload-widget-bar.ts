@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 import { exposeDock, isDockPage } from './berberine-dock-preload.ts'
 import { exposeSwitcher, isSwitcherPage } from './berberine-switcher-preload.ts'
-import { parseBarMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage } from './berberine-window-bar-protocol.ts'
+import { LAYER_MARK, parseBarMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage, type WidgetLayer } from './berberine-window-bar-protocol.ts'
 
 let state: WidgetBarMessage | undefined
 
@@ -9,28 +9,24 @@ const send = (command: WidgetBarCommand): void => { ipcRenderer.send(WIDGET_BAR_
 const control = (name: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-bar="${name}"]`)
 const onControl = (target: EventTarget | null): boolean => target instanceof Element && target.closest('button') !== null
 
-const MARKS = [
-  { name: 'lock-mark', command: 'unlock', on: (message: WidgetBarMessage): boolean => message.locked },
-  { name: 'layer-mark', command: 'layer', on: (message: WidgetBarMessage): boolean => message.layer === 'top' },
-] as const
-
-const markTips = new Map<string, string | null>()
-
 function clearGhost(): void {
-  for (const { name } of MARKS) delete control(name)?.dataset.ghost
-  apply()
+  delete control('lock-mark')?.dataset.ghost
 }
 
-function applyMark(name: string, on: boolean): void {
-  const mark = control(name)
+function applyLockMark(locked: boolean): void {
+  const mark = control('lock-mark')
+  if (mark?.dataset.ghost === undefined) return
+  if (!locked) mark.dataset.ghost = 'off'
+  else if (mark.dataset.ghost === 'off') delete mark.dataset.ghost
+}
+
+function applyLayerMark(layer: WidgetLayer): void {
+  const mark = control('layer-mark')
   if (mark === null) return
-  if (mark.dataset.ghost !== undefined) {
-    if (!on) mark.dataset.ghost = 'off'
-    else if (mark.dataset.ghost === 'off') delete mark.dataset.ghost
-  }
-  const tip = markTips.get(name) ?? null
-  if (mark.dataset.ghost !== undefined && !on) mark.removeAttribute('title')
-  else if (tip !== null) mark.setAttribute('title', tip)
+  const { label, tip } = LAYER_MARK[layer]
+  mark.dataset.tip = tip
+  mark.setAttribute('aria-label', label)
+  mark.setAttribute('aria-description', tip)
 }
 
 function apply(): void {
@@ -53,7 +49,8 @@ function apply(): void {
   if (title !== null && title.textContent !== state.title) title.textContent = state.title
   control('more')?.setAttribute('aria-expanded', String(state.menu))
   control('layer')?.setAttribute('aria-checked', String(state.layer === 'top'))
-  for (const mark of MARKS) applyMark(mark.name, mark.on(state))
+  applyLockMark(state.locked)
+  applyLayerMark(state.layer)
 }
 
 ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {
@@ -62,7 +59,7 @@ ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {
   const left = state?.hover === true && !next.hover
   state = next
   if (left) clearGhost()
-  else apply()
+  apply()
 })
 
 function wireHeader(header: HTMLElement): void {
@@ -82,18 +79,13 @@ function wireHeader(header: HTMLElement): void {
   header.addEventListener('pointerleave', clearGhost)
 }
 
-function wireMarks(): void {
-  for (const { name, command } of MARKS) {
-    const mark = control(name)
-    if (mark === null) continue
-    markTips.set(name, mark.getAttribute('title'))
-    mark.addEventListener('click', () => {
-      if (mark.dataset.ghost !== undefined) return
-      mark.dataset.ghost = 'clicked'
-      send(command)
-      apply()
-    })
-  }
+function wireLockMark(): void {
+  const mark = control('lock-mark')
+  mark?.addEventListener('click', () => {
+    if (mark.dataset.ghost !== undefined) return
+    mark.dataset.ghost = 'clicked'
+    send('unlock')
+  })
 }
 
 if (isDockPage(location.href)) exposeDock()
@@ -103,7 +95,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const header = control('header')
   if (header !== null) wireHeader(header)
   control('window-button')?.addEventListener('click', () => { send('minimise') })
-  wireMarks()
+  wireLockMark()
+  control('layer-mark')?.addEventListener('click', () => { send('layer') })
   control('more')?.addEventListener('click', () => { send('more') })
   for (const name of ['layer', 'reset', 'minimise'] as const) control(name)?.addEventListener('click', () => { send(name) })
   document.addEventListener('pointerdown', (event) => {

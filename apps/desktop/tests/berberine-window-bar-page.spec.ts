@@ -8,10 +8,11 @@ vi.mock('electron', () => ({
   screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
 }))
 
-const { LAYER_MARK_TOOLTIP, MORE_TOOLTIP, WIDGET_BAR_URL, WINDOW_BUTTON_TOOLTIP } = await import('../src/berberine-window-bar.ts')
+const { MORE_TOOLTIP, WIDGET_BAR_URL, WINDOW_BUTTON_TOOLTIP } = await import('../src/berberine-window-bar.ts')
+const { LAYER_MARK } = await import('../src/berberine-window-bar-protocol.ts')
 const { WIDGET_MENU_HEIGHT } = await import('../src/berberine-window-header.ts')
 const { LOCK_MARK_TOOLTIP, LOCK_SHAPE } = await import('../src/berberine-window-lock.ts')
-const { PIN_SHAPE } = await import('../src/berberine-window-tips.ts')
+const { PIN_OFF_SHAPE, PIN_SHAPE } = await import('../src/berberine-window-tips.ts')
 
 const PAGE = decodeURIComponent(WIDGET_BAR_URL.slice(WIDGET_BAR_URL.indexOf(',') + 1))
 const tip = (name: string) => new RegExp(`data-bar="${name}"[^>]* data-tip="([^"]+)"`).exec(PAGE)?.[1]
@@ -30,20 +31,12 @@ describe('the header page', () => {
     expect(PAGE).not.toMatch(/data-bar="lock"|Lock Position/i)
   })
 
-  it('shows the mark only while the layer is top, and the controls only on hover or while the menu is open', () => {
-    expect(PAGE).toContain('[data-bar=layer-mark],[data-bar=lock-mark]{width:16px;display:none}')
-    expect(PAGE).toContain('[data-layer=top] [data-bar=layer-mark],')
+  it('shows the controls only on hover or while the menu is open', () => {
     expect(PAGE).toContain('[data-bar=window-button]{width:20px;display:none}')
     expect(PAGE).toContain('[data-hover=true] [data-bar=window-button]{display:flex}')
     expect(PAGE).toContain('[data-bar=more]{width:20px;visibility:hidden}')
     expect(PAGE).toContain('[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}')
     expect(PAGE).toContain('[data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}')
-  })
-
-  it('keeps the mark in its place with no ink after the operator clicks it off, so a second click does not reach the drag area', () => {
-    expect(PAGE).toContain('[data-bar=layer-mark][data-ghost]{display:flex}')
-    expect(PAGE).toContain('[data-layer=normal] [data-bar=layer-mark][data-ghost],')
-    expect(PAGE).not.toContain('[data-bar=more]{width:20px;display:none}')
   })
 
   it('gives the title the space that the controls and the mark leave, with an ellipsis when it is cut', () => {
@@ -59,11 +52,15 @@ describe('the header page', () => {
     expect([at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]).toEqual([...[at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]].sort((a, b) => a - b))
   })
 
+  it('uses a tight padding and gap in each header under 110 px, so that the controls of a locked window fit at 80 px', () => {
+    const narrow = /@media \(width < 110px\)\{\n([\s\S]*?)\n\}/.exec(PAGE)?.[1]?.split('\n').map(rule => rule.trim())
+    expect(narrow).toContain('[data-bar=header]{padding:0 1px;column-gap:1px}')
+  })
+
   it('gives each control and the mark a tooltip that says what a click does, as a label and not as a title', () => {
     expect(tip('window-button')).toBe(WINDOW_BUTTON_TOOLTIP)
     expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise.')
-    expect(tip('layer-mark')).toBe(LAYER_MARK_TOOLTIP)
-    expect(LAYER_MARK_TOOLTIP).toMatch(/click to show it only on this desktop/i)
+    expect(tip('layer-mark')).toBe(LAYER_MARK.top.tip)
     expect(tip('more')).toBe(MORE_TOOLTIP)
     expect(MORE_TOOLTIP).toMatch(/click/i)
     for (const name of ['window-button', 'lock-mark', 'layer-mark', 'more']) expect(tag(name)).not.toMatch(/ title=/)
@@ -71,11 +68,11 @@ describe('the header page', () => {
     expect(PAGE).toContain('<div data-bar="tip" role="tooltip" hidden></div>')
   })
 
-  it('draws the all-desktops mark with the Lucide pin, and no layers shape', () => {
+  it('draws the all-desktops mark with the Lucide pin and pin-off, and no layers shape', () => {
     expect(body('layer-mark')).toContain(PIN_SHAPE)
+    expect(body('layer-mark')).toContain(PIN_OFF_SHAPE)
     expect(PIN_SHAPE).toMatch(/^<path d="M12 17v5"\/>/)
     expect(PAGE).not.toContain('M12.83 2.18')
-    expect(PAGE.split('M12 17v5')).toHaveLength(2)
   })
 
   it('names the three menu items Show on All Desktops, Reset Position, and Minimise, with no Close and no Lock Position', () => {

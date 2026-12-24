@@ -23,8 +23,8 @@ async function lockMarkSteps(h) {
   h.note(`wm lock mark rest: ${JSON.stringify({ ok: rest?.ok, header: rest?.header })}`)
   if (rest?.ok !== true) return `wm lock mark: window_set did not lock the window with the layer normal: ${JSON.stringify(rest)}`
   const shown = rest.header?.shown ?? {}
-  if (shown['lock-mark'] !== true || shown['layer-mark'] !== false || shown['window-button'] !== false || shown.more !== false) {
-    return `wm lock mark: at rest, the header of a locked window with the layer normal does not show only the lock mark: ${JSON.stringify(rest.header)}`
+  if (shown['lock-mark'] !== true || rest.header?.pin !== 'off' || shown['window-button'] !== false || shown.more !== false) {
+    return `wm lock mark: at rest, the header of a locked window with the layer normal does not show only the lock mark and the crossed-out pin: ${JSON.stringify(rest.header)}`
   }
   if (rest.header.tips?.['lock-mark'] !== LOCK_MARK_TOOLTIP) return `wm lock mark: the lock mark has not the tooltip "${LOCK_MARK_TOOLTIP}": ${JSON.stringify(rest.header.tips)}`
   await h.saveWmShot('locked.png', rest.shot)
