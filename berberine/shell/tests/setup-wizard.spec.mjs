@@ -184,6 +184,7 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     await frame()
     expect(stepOf(node)).toBe('connect')
     expect(restart(node).textContent).toContain('Connected to Goose.')
+    expect(node.textContent).not.toContain('Paste the entry that you copied')
   })
 
   it('the Connect tab shows the same check on a custom agent that waits for 60 s', () => {

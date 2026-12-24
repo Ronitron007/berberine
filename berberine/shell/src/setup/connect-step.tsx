@@ -116,7 +116,7 @@ export function ConnectStep(props: ConnectStepProps) {
       </StepBody>
     )
   }
-  const byHand = app === undefined
+  const byHand = app === undefined && !connected
   const check = <AdapterCheckView appId={app?.id ?? agent?.id ?? ''} check={app?.check ?? data.custom?.check} base={app === undefined ? data.base.custom : data.base.apps} refresh={refresh} lead="Still nothing after a restart? berberine can test its own side." />
   return (
     <StepBody title={`Connect ${name}`} lead={byHand ? `Paste the entry that you copied into the MCP config of ${name}.` : `berberine is now in the settings of ${name}.`} actions={actions} dw="connect">
