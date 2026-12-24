@@ -10,3 +10,7 @@ These reviews capture the November 2026 product, pliability, UI architecture, an
 - [Decision history and agent handoffs](decision-history.md) traces the prototype decisions, window-bar and packaging blockers, and how development and review agents receive instructions.
 - [Design workarounds](design-workarounds.md) follows failure sequences across components and proposes ownership, activation, and recovery changes.
 - [Adversarial review of the control-plane plugins and worker widgets brief](worker-brief-review.md) attacks that brief with runs on the host runtime and on Cordis. It keeps the Worker core, and it refuses the confinement claims, the message protocol, and the plugin tier. The [performance problem list](../perf/problems.md) and the [performance roadmap](../perf/roadmap.md) follow from it.
+- [Architecture patterns to change](architecture-patterns.md) names the six shapes of the design that caused several faults, with the right shape and the first step for each one (24 December 2026, proposed).
+- [Verification of the patterns](pattern-verification.md) gives a check for each pattern, the results of three blind trials, and a pipeline that says who runs which check and when (24 December 2026, proposed).
+- [Change list](change-list.md) has the 47 single changes, in the order of their worth, from the comparison with other repositories.
+- [Comparison with well-kept public repositories](model-repos.md) has the method, the ratings, and the choices to keep.
