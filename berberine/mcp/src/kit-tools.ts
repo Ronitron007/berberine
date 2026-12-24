@@ -155,11 +155,16 @@ function templateSchema(askFirst: boolean | undefined) {
 function registerTemplate<Ctx>(mcp: ToolRegistry<Ctx>, deps: KitToolDeps<Ctx>): void {
   const askFirst = currentContext().setting.askFirst
   const schema = templateSchema(askFirst)
+  const answer = deps.tool(schema, (input) => answerTemplate(input), askFirst !== false ? { invalidNextStep: BRIEF_SHAPE_NEXT } : {})
   mcp.registerTool('widget_template', {
     description: templateDescription(askFirst),
     inputSchema: deps.lenient(schema),
     annotations: { readOnlyHint: true },
-  }, deps.tool(schema, (input) => answerTemplate(input), askFirst !== false ? { invalidNextStep: BRIEF_SHAPE_NEXT } : {}))
+  }, async (input, context) => {
+    const result = await answer(input, context)
+    const body = result.structuredContent
+    return typeof body === 'object' && body !== null && 'error' in body ? { ...result, isError: true } : result
+  })
 }
 
 const TEMPLATE_NEXT =

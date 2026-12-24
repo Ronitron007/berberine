@@ -180,11 +180,19 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
     }
   }
 
+  function refuseStart(standing: WidgetStanding | undefined): void {
+    const refusal = standing === undefined ? undefined : widgetRows.startRefusal(standing)
+    if (refusal !== undefined) throw new ReachError(refusal.code, refusal.message)
+  }
+
   const inOrder = createTurns()
 
   async function turn(slug: string, on: boolean): Promise<WidgetRowsError | undefined> {
     try {
-      await installer().turn(slug, !on, () => widgetRows.setEnabled(slug, on))
+      await installer().turn(slug, !on, async () => {
+        if (on) refuseStart(await standingOf(slug))
+        return widgetRows.setEnabled(slug, on)
+      })
       return undefined
     } catch (error) {
       const failure = rowsError(error)
@@ -207,8 +215,7 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
   async function start(slug: string): Promise<ListRow> {
     const standing = await settled(slug)
     if (standing?.status.kind !== 'turned-off') return liveRow(slug, standing, deps)
-    const refusal = widgetRows.startRefusal(standing)
-    if (refusal !== undefined) throw new ReachError(refusal.code, refusal.message)
+    refuseStart(standing)
     const failure = await turn(slug, true)
     const after = await settled(slug)
     if (failure?.code === 'change-failed' && after !== undefined && after.status.kind !== 'live') {

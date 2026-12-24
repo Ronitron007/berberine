@@ -12,6 +12,7 @@ let ctx: Context
 let standings: WidgetStanding[]
 let readable: boolean
 let setEnabled: (slug: string, enabled: boolean) => Promise<unknown[]>
+let startRefusal: () => { code: string, message: string } | undefined
 let reach: Reach
 let installer: WidgetInstaller
 
@@ -29,11 +30,12 @@ beforeEach(() => {
   standings = [off('clock')]
   readable = true
   setEnabled = () => Promise.resolve([])
+  startRefusal = () => undefined
   ctx = new Context()
   ctx.provide('widgets', { cursor: () => 'c:1' } as never)
   ctx.provide('widgetRecords', {} as never)
   ctx.provide('widgetInstaller', {} as never)
-  ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => undefined, setEnabled: (slug: string, enabled: boolean) => setEnabled(slug, enabled) } as never)
+  ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => startRefusal(), setEnabled: (slug: string, enabled: boolean) => setEnabled(slug, enabled) } as never)
   installer = new WidgetInstaller({ profileDir: work } as never)
   reach = createReach(ctx, () => installer, join(work, 'settings.json'))
 })
@@ -60,6 +62,22 @@ describe('widget_reach.turn_on: a widget that does not start', () => {
 
   it('keeps the stored Turn off after a refusal with no row to change', async () => {
     await expect(installer.turn('clock', false, () => Promise.reject(rowsError('no-row', 'no row')))).rejects.toThrow('no row')
+    expect(stored()).toEqual(['clock'])
+  })
+
+  it('refuses a widget that failed while the Turn on waited for another change, and changes nothing', async () => {
+    let finish: (() => void) | undefined
+    const turns = vi.spyOn(installer, 'turn')
+    const before = installer.turn('lamp', false, () => new Promise<void>((resolve) => { finish = resolve }))
+    const enabled = vi.fn(() => Promise.resolve([]))
+    setEnabled = enabled
+    const answer = reach.turnOn('clock').catch((error: unknown) => error)
+    await vi.waitFor(() => { expect([turns.mock.calls.length, typeof finish]).toEqual([2, 'function']) })
+    startRefusal = () => ({ code: 'widget-failed', message: 'clock failed: it crashed the host' })
+    finish?.()
+    await before
+    expect(await answer).toMatchObject({ code: 'widget-failed', message: 'clock failed: it crashed the host' })
+    expect(enabled).not.toHaveBeenCalled()
     expect(stored()).toEqual(['clock'])
   })
 

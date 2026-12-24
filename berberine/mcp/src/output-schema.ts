@@ -21,7 +21,6 @@ class Converter {
   readonly defs: Record<string, JsonSchema> = {}
   private refusals: string[] = []
   private readonly holed = new Set<string>()
-  private usesHoled = false
   private readonly refs = new Map<ts.Type, { name: string, used: boolean }>()
   private readonly names = new Set<string>()
 
@@ -33,9 +32,23 @@ class Converter {
 
   convert(type: ts.Type): { schema: JsonSchema, refusals: string[], whole: boolean } {
     this.refusals = []
-    this.usesHoled = false
     const schema = this.visit(type, 'result', 0)
-    return { schema, refusals: this.refusals, whole: this.refusals.length === 0 && !this.usesHoled }
+    return { schema, refusals: this.refusals, whole: this.refusals.length === 0 && !this.reachesHole(schema) }
+  }
+
+  private reachesHole(schema: JsonSchema): boolean {
+    const reached = new Set<string>()
+    const walk = (value: unknown): boolean => {
+      if (typeof value !== 'object' || value === null) return false
+      if ('$ref' in value && typeof value.$ref === 'string') {
+        const name = value.$ref.slice('#/$defs/'.length)
+        if (reached.has(name)) return false
+        reached.add(name)
+        return this.holed.has(name) || walk(this.defs[name])
+      }
+      return Object.values(value).some(walk)
+    }
+    return walk(schema)
   }
 
   define(base: string, schema: JsonSchema): JsonSchema {
@@ -143,7 +156,6 @@ class Converter {
     const known = this.refs.get(type)
     if (known !== undefined) {
       known.used = true
-      if (this.holed.has(known.name)) this.usesHoled = true
       return { $ref: `#/$defs/${known.name}` }
     }
     const given = this.givenName(type)
@@ -153,7 +165,7 @@ class Converter {
     const before = this.refusals.length
     const schema = make()
     if (ref.used) {
-      if (this.refusals.length > before || this.usesHoled) this.holed.add(name)
+      if (this.refusals.length > before) this.holed.add(name)
       this.defs[name] = schema
       return { $ref: `#/$defs/${name}` }
     }

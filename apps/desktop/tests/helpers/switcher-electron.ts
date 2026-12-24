@@ -32,9 +32,9 @@ class FakeView {
       this.owner?.makeKey()
     },
     close: () => { this.closed = true },
-    loadURL: async (_url: string) => {
+    loadURL: async (url: string) => {
       this.loads += 1
-      await Promise.resolve()
+      await (fake.held?.slug !== undefined && url.includes(`w-${fake.held.slug}.`) ? fake.held.end : Promise.resolve())
       if (this.options.webPreferences?.focusOnNavigation !== false) this.activate()
     },
     send: (_channel: string, message: unknown) => { this.sent.push(message) },
@@ -155,7 +155,9 @@ class FakeWindow extends EventEmitter {
     this.emit('hide')
   }
 }
-export const fake = { FakeWindow, FakeView, windows, views, stack, listeners, app, lateFocus: false }
+/** With `held`, the page of that slug loads when `end` settles. */
+const held: { slug: string; end: Promise<void> } | undefined = undefined as { slug: string; end: Promise<void> } | undefined
+export const fake = { FakeWindow, FakeView, windows, views, stack, listeners, app, lateFocus: false, held }
 
 /** The module `electron` of the fakes. */
 export const electron = {
