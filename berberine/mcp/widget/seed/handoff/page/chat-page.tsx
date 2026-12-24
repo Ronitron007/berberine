@@ -5,7 +5,7 @@ import { ageOf, type Chat } from './data.ts'
 import { ClosedTodos, TodoList } from './todo-list.tsx'
 import type { View } from './view-switch.tsx'
 
-export function ChatPage({ chat, view, now, onBack }: { chat: Chat, view: View, now: number, onBack: () => void }) {
+export function ChatPage({ chat, view, words, now, onBack }: { chat: Chat, view: View, words: string[], now: number, onBack: () => void }) {
   const call = useCall()
   const [error, setError] = useState('')
   const [said, say] = useState('')
@@ -40,7 +40,7 @@ export function ChatPage({ chat, view, now, onBack }: { chat: Chat, view: View, 
         </div>
         <h2>{chat.title}</h2>
         <p className="leftoff">{(!done && chat.next) || chat.summary || 'No summary yet.'}</p>
-        {todos.length > 0 && <TodoList todos={todos} busy={busy} run={run} />}
+        {todos.length > 0 && <TodoList todos={todos} words={words} busy={busy} run={run} />}
         {view === 'all' && closed.length > 0 && <ClosedTodos todos={closed} busy={busy} run={run} />}
       </div>
       {error !== '' && <p role="alert">{error}</p>}
