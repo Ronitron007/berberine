@@ -1,16 +1,16 @@
-# Comparison with well-kept open source repositories `model_repos`
+# Comparison with well-kept public repositories `model_repos`
 
-This review compares nine parts of berberine with 19 open source repositories that solve the same problems. It is of 24 December 2026.
+This review compares nine parts of berberine with 19 public repositories that solve similar problems. Of these, 17 are open source. SpacetimeDB and Convex publish their source under licences that limit its use. It is of 24 December 2026.
 
-The results are in two other files. [The change list](change-list.md) says what to change. [The design rules](design-rules.md) say how to build new code.
+The results are in three other files. [The architecture patterns](architecture-patterns.md) say which shapes of the design to change. [The verification of the patterns](pattern-verification.md) says how to check them. [The change list](change-list.md) has each single change.
 
 ## What was done `model_repos.method`
 
-1. One agent wrote a scale of 11 criteria before any code was rated.
+1. One agent wrote a scale of 11 criteria. Two scorers tried it on two versions of a Babel package. The text was then corrected and frozen before berberine or a model was rated.
 
 2. One agent for each part looked for faults in our code, with no view of a model.
 
-3. Other agents looked for a model repository for each part. They saw only what the part must do.
+3. Other agents looked for a model repository for each part. They saw only what the part must do. For `crash_containment`, no pick met the limits below on age and contributors. VS Code and the Home Assistant supervisor were used instead, although the search had rejected them as only a partial match.
 
 4. One agent compared each part with one model.
 
@@ -71,7 +71,9 @@ How to read the numbers `model_repos.rating.limits`:
 
 - They rate code that agents read. No agent ran the app.
 
-- The criterion `failure_handling` is not in the means. Two scorers differed by 2 points or more in 2 of the 7 parts that were scored two times.
+- The scorers of berberine were not blind. Each one knew the repository and had its project instructions in its context.
+
+- The criterion `failure_handling` is not in the means. Two scorers differed by 2 points or more in 2 of the 7 ratings that have a second scorer.
 
 - Only 7 of the 30 ratings have a second scorer.
 
@@ -88,7 +90,7 @@ A pattern is one cause that shows in several parts. The causes are inferred.
 | `check_runs_on_a_different_path_than_the_user` | problem | 7 | A check exists and can pass, but it goes through a stand-in: a CLI host, a stub, a switch that turns the neighbour feature off, or another route. The fault sits in the part that the stand-in replaces. |
 | `known_gap_recorded_then_built_upon` | problem | 6 | A gap is written down honestly as an open point in a spec or an exemption list. Later work then builds on the same place, and nothing brings the gap back. |
 | `old_half_stays_after_a_decision_changes` | problem | 3 | A decision changes and the new path is built. A file, text, check or guide of the old decision stays. It is not harmless: some of these leftovers can stop or mislead the new path. |
-| `copied_rule_tied_only_by_a_comment` | problem | 6 | The same rule, type or number is written by hand in two or three packages. Only a comment such as 'same as' joins the copies. In the places that I searched, no test compares them. |
+| `copied_rule_tied_only_by_a_comment` | problem | 6 | The same rule, type or number is written by hand in two or three packages. At `093236c8`, only a comment such as 'same as' joined the copies. Those comments were removed on 24 December, so at `a09e0f9d` nothing joins them. In the places that were searched, no test compares them. |
 | `one_bad_part_stops_everything` | problem | 5 | One bad or optional item takes down much more than itself, because it shares a strict load or a single await with things that matter more. |
 | `system_rule_left_to_the_widget_author` | problem | 3 | The platform needs a rule to hold in each widget. Only guide text or a type comment states it, or nothing does. No gate checks it, so each generated widget can break it again. |
 | `says_whether_the_call_may_have_run` | good habit | 3 | When a call is cut, the system says if it may already have run, and does not blindly retry it. |
@@ -106,11 +108,11 @@ These counts are for main `a09e0f9d`, for our own code only.
 |---|---|
 | Longest file | `berberine/widgets/src/index.ts`, 1,753 lines |
 | Longest function | `apply` in the same file, 963 lines, of which 283 are its own |
-| Files that change most | `berberine/mcp/src/index.ts` in 86 commits, `berberine/widgets/src/index.ts` in 76 |
+| Files that change most, commits since 1 November 2026, without merges | `berberine/mcp/src/index.ts` in about 85 commits, `berberine/widgets/src/index.ts` in 76 |
 | Names with the same text in two or more packages | 43 |
 | Places with the pattern for the short name of a widget | 10 |
 | Import cycles between packages | 1, for types only |
-| Import cycles between the nine parts | 5, of which 3 are for code |
+| Import cycles between the nine parts, without build-config files | 5, of which 3 are for code. 84 of our 363 files belong to none of the nine parts and are not covered |
 
 ## What to keep `model_repos.keep`
 
@@ -118,7 +120,7 @@ These choices are good. A change must not remove them by accident.
 
 ### `widget_runtime`
 
-- `draft_and_one_commit`: Keep it. A widget action works on a private copy and stores one time at its end. If it throws or runs too long, nothing of its own state is stored, and other widgets are not held up.
+- `draft_and_one_commit`: Keep it. A widget action works on a private copy and stores one time at its end. If it throws, or runs past its time limit before the commit, nothing of its own state is stored, and other widgets are not held up. If the time limit comes during the commit, the caller is told `timeout-after-write`. A write to another widget inside the action stays when the action fails.
 
 - `write_mark_and_fingerprint`: Keep the two writes. After a crash, a retry with the same request id does not store a second time, and the caller is told that only the answer was lost. An agent that uses one request id for two different calls gets an error, not a silent loss.
 
@@ -130,15 +132,15 @@ These choices are good. A change must not remove them by accident.
 
 ### `crash_containment`
 
-- `decision_in_one_pure_class`: Keep every limit on Host restarts in HostCrashPolicy, the small pure class in Electron main. Put a new limit there, also the one retry before the first ready. Do not put one into main.ts or the Host, and do not write a second Host restart loop.
+- `decision_in_one_pure_class`: Keep every limit on Host restarts in HostCrashPolicy, the small pure class in Electron main. Put each new limit there. If a retry before the first ready is added (there is none today), put it there too. Do not put one into main.ts or the Host, and do not write a second Host restart loop.
 
-- `the_in_process_watchdog_thread`: Keep the heartbeat thread inside the Host, and keep its rule for sleep. Do not replace it with a slow poll from Electron main. Do not claim that it sees everything.
+- `the_in_process_watchdog_thread`: Keep the heartbeat thread inside the Host, and keep its rule for sleep. Do not replace it with a slow poll from Electron main. It does not see everything: a host that hangs before the widget runtime starts, or an async wait that never ends, has no observer today.
 
 - `slot_and_provisional_record`: Keep the running slot for synchronous widget code only, and keep the provisional record. A slot held across an await blamed innocent widgets, and commit 22cacd2b corrected that. The provisional record names the widget after an out-of-memory abort, when the Host can no longer write anything.
 
 - `agent_row_gate_and_pid_binding`: Keep one gate in front of every load of an agent widget, and keep each crash record bound to the one process that wrote it. The first code of a bad widget is its top-level code, so the watchdog and the quarantine must exist before the import. The process id and the applied mark stop an old record from convicting a widget after another crash.
 
-- `reload_as_the_release`: Keep Reload as the way out of a quarantine, also when the source did not change. It is the only release after a wrong blame. It needs an explicit action, runs the install checks again, and a second crash quarantines the widget again.
+- `reload_as_the_release`: Keep Reload as the way out of a quarantine, also when the source did not change. A change of the source also ends a quarantine, but after a wrong blame there is nothing to change in the source. It needs an explicit action, runs the install checks again, and a second crash quarantines the widget again.
 
 ### `widget_build_install`
 
@@ -154,13 +156,13 @@ These choices are good. A change must not remove them by accident.
 
 ### `generative_ui_runtime`
 
-- `ports_two_layers`: Keep it: host values in one layer, held values in another, with counted holds and one commit for each gesture. Use it as the example for new controls that a user and an agent can both move. It has two known limits, and each has its own item: a refused write is silent for the user, and the page ignores new values whose `valuesRev` did not grow.
+- `ports_two_layers`: Keep it: host values in one layer, held values in another, with counted holds and one commit for each gesture. Use it as the example for new controls that a user and an agent can both move. It has two known limits, and each has its own item in [the change list](change-list.md): a refused write is silent for the user, and the page ignores new values whose `valuesRev` did not grow.
 
 - `check_before_store`: Keep the check in the host, before the write, with the parser of the page. A bad drawing or a stale edit changes nothing. Do not write that page and host can never disagree.
 
 - `guard_per_part`: Keep `Part` around each slot control, and keep `seen` as the way back to the agent. One broken control shows its error, the others work, and the agent gets the reason. Know its limit: only the ten slot parts have it.
 
-- `hint_and_reread`: Keep the simple rule: the host sends a small notice, and the page reads again. A lost or repeated notice then does no harm, and older pages go on working. Keep ignoring unknown frame types.
+- `hint_and_reread`: Keep the simple rule: the host sends a small notice, and the page reads again. A lost or repeated notice then does no harm, and older pages go on working. Keep ignoring unknown frame types. This is not yet a settled decision. The proposed spec `perf_refresh` wants to put small state into the notice. Decide between the two before anyone builds.
 
 - `no_write_retry`: Keep the rule: the page never sends a write again by itself, because an action can send a message or start real work. If a Retry button for writes is added later, make one `requestId` for each press and reuse it, because the host already removes duplicates by it. The page sends no `requestId` today.
 
@@ -174,13 +176,13 @@ These choices are good. A change must not remove them by accident.
 
 - `computed_contrast_spec`: Keep the contrast spec and its method. It reads the real colour files, tests both skins, needs no browser and runs with the shell specs. Its one weakness is that it tests only listed pairs, so add the missing pairs (chart colours, and muted text on the hover fill).
 
-- `start_load_gate`: Keep each heavy control (Select, Combobox, Slider, Dialog, Popover) in its own lazy chunk, and keep tools/ui-sdk-load.mjs. A page then pays for UI SDK, charts or the code editor only when it uses them. When the older controls move to UI SDK, change one rule of the check in the same PR.
+- `start_load_gate`: Keep each heavy control (Select, Combobox, Slider, Dialog, Popover) in its own lazy chunk, and keep tools/ui-sdk-load.mjs. A page then pays for UI SDK, charts or the code editor only when it uses them. When the older controls move to UI SDK, change one rule of the check in the same PR: replace 'the start load has no module of UI SDK' with the size limit that `docs/specs/ui-sdk.md` plans.
 
 ### `mcp_tool_server`
 
 - `wait_with_cursor`: Keep widget_await with its cursor. When the user answers in a widget while the agent is busy, the next wait still returns that answer. After a host restart, or very many changes, it says `reset`, and the agent reads the widget again.
 
-- `errors_with_next_step`: Keep the rule that each tool error has a code, a message and a next step, and keep our own check of the input, so that an agent can correct itself in one step. Two places do not follow it yet. widget_template returns `brief-required` by hand and does not mark it as an error. The adapter's messages for 'not running' and 'the request may have run' give no field for the next step.
+- `errors_with_next_step`: Keep the rule that each tool error has a code, a message and a next step, and keep our own check of the input, so that an agent can correct itself in one step. One place does not follow it yet: the adapter's messages for 'not running' and 'the request may have run' give no field for the next step. Two answers give a code, a message and a next step but are not marked as an error: `brief-required` of widget_template, which its spec asks for, and `stale-cursor` of widget_changes. The adapter's messages for 'not running' and 'the request may have run' give no field for the next step.
 
 - `off_tools_listed`: Keep the tools of a mode that is off in the list, and read the switch at each call. The agent can then tell the user what is off, and a change works at once in every chat. Improve one text: the answer must name the switch in the Settings tab of berberine, not an edit of the settings file.
 
@@ -204,7 +206,7 @@ These choices are good. A change must not remove them by accident.
 
 - `generated_part_facts`: Keep parts.ts and its one output file. The facts that an agent reads about a part come from the source of the part at each build, so a renamed prop reaches the agent with no extra work. Add no hand-written prop tables.
 
-- `scan_rules_beside_parts`: Keep the scan rule in the comment of each part, and keep the scan as a hint that never blocks an install. The part list in the guide must do that job. One small fix: the most common hint tells an agent to put any small error line into the boxed alert part, but our design rule asks for a quiet error beside the control.
+- `scan_rules_beside_parts`: Keep the scan rule in the comment of each part, and keep the scan as a hint that never blocks an install. Do not count on the scan to make agents use the parts. The part list in the guide must do that. One small fix: the hint for `role="alert"` tells an agent to put any small error line into the boxed alert part, but our design rule asks for a quiet error beside the control.
 
 - `bounded_guide_answers`: Keep the size limits on the guide and the design text as tests, and keep the full list of names as the answer to a wrong part name. Add no fuzzy name matcher. When you raise the guide limit for the part list, also add one limit on the whole answer of the create guide, about 35,000 characters.
 

@@ -2,7 +2,7 @@
 
 This list gives what to change, delete, or replace in nine parts of berberine. It is the result of [the comparison with other repositories](model-repos.md) of 24 December 2026.
 
-The code was read at main `a09e0f9d`. No item is built. A changed file can make an item wrong, so check the cited code before the work starts.
+The code was read at main `a09e0f9d`. No item is built. The checks under "Done when" are not written yet. "Fails today" is what we expect from reading the code, not the result of a run. A changed file can make an item wrong, so check the cited code before the work starts.
 
 ## How the order was made `change_list.order`
 
@@ -84,7 +84,7 @@ While a write runs, mark the pressed control as busy, but do not disable it, bec
 
 **Model.** phoenixframework/phoenix_live_view assets/js/phoenix_live_view/view.ts:1682-1731
 
-**Our code.** `berberine/widget-kit/src/index.tsx:268-271`, `berberine/shell/src/program/controls.tsx:27`, `berberine/shell/src/program/controls.tsx:67`, `berberine/widget-kit/src/channel.ts:69-81`, `berberine/shell/src/slot/frame.tsx:71-74`
+**Our code.** `berberine/widget-kit/src/index.tsx:268-271`, `berberine/shell/src/program/controls.tsx:27`, `berberine/shell/src/program/controls.tsx:66`, `berberine/widget-kit/src/channel.ts:69-81`, `berberine/shell/src/slot/frame.tsx:71-74`
 
 ### Claude Desktop keeps its connection `change_list.claude_desktop_connection`
 
@@ -98,7 +98,7 @@ If the trial passes, the first commit moves the code that finds the host into on
 
 **Done when.** connect-adapter.spec.ts: with no host, `initialize` gets a good answer; after the host appears, one list-changed notice goes out and tools/list works. By hand: Claude Desktop opened first shows the tools after berberine starts, with no restart.
 
-**Model.** codebase-memory-mcp src/main.c:85-102
+**Model.** basecamp/kamal-proxy internal/server/service.go:744-752 answers a health check by itself while the service is stopped. No model answers `initialize` without its host.
 
 **Our code.** `berberine/mcp/src/adapter.ts:193-248`, `berberine/mcp/src/adapter.ts:280-326`, `apps/desktop/tests/connect-adapter.spec.ts:415-444`, `docs/specs/connect.md:158`, `docs/specs/agent-fixes.md:73`
 
@@ -118,7 +118,7 @@ If the trial passes, the first commit moves the code that finds the host into on
 
 ### Setup ignores our own Canvas `change_list.setup_ignores_canvas`
 
-**Problem.** On a new install, the app installs its own Canvas widget in the background. If Canvas lands after the person picks a chat app, setup says 'Your widget is ready' and closes for good, with no chat app connected.
+**Problem.** On a new install, the app installs its own Canvas widget in the background. If Canvas lands after the person picks a chat app, setup jumps to its last step, says 'Your widget is ready', and records the setup as done, with no chat app connected. It does not open by itself again. The person must find Setup Guide in the menu of the menu bar icon.
 
 **Who feels it.** A new user in the first minutes. How often it happens is not measured.
 
@@ -158,7 +158,7 @@ It cannot bring back a folder that is already gone. In the same record, store th
 
 **Model.** a2ui-project/a2ui typescript/core/web_core/src/processing/message-processor.ts:1745-1763
 
-**Our code.** `berberine/shell/src/slot/frame.tsx:86`, `berberine/shell/src/slot/controls.tsx:332-343`, `berberine/widgets/src/composable/actions.ts:61-88`
+**Our code.** `berberine/shell/src/slot/frame.tsx:86`, `berberine/shell/src/slot/controls.tsx:332-343`, `berberine/widgets/src/composable/actions.ts:126-131`
 
 ### Show focus and progress `change_list.focus_and_progress`
 
@@ -174,7 +174,7 @@ Ship this, the chart colours and the size classes in one release, because each r
 
 **Model.** meta/astryx packages/core/src/utils/focusOutline.stylex.ts:96-111
 
-**Our code.** `berberine/shell/src/ui/input.tsx:17`, `berberine/shell/src/ui/switch.tsx:17`, `berberine/shell/src/ui/checkbox.tsx:20`, `berberine/shell/src/ui/select.tsx:56`, `berberine/shell/src/ui/tabs.tsx:35`
+**Our code.** `berberine/shell/src/ui/input.tsx:17`, `berberine/shell/src/ui/switch.tsx:17`, `berberine/shell/src/ui/checkbox.tsx:20`, `berberine/shell/src/ui/select.tsx:56`, `berberine/shell/src/ui/tabs.tsx:34`, `berberine/shell/src/ui/tabs.tsx:43`
 
 ### Chart colours that can be seen `change_list.chart_colours`
 
@@ -272,7 +272,7 @@ For records that can be lost (requests, windows, notes), use a harmless default.
 
 **Problem.** A widget's own action changes the Slot values but does not raise the counter valuesRev. The host has the new values, and the open window keeps the old knobs with no error. After a reset to the start state, the page also ignores the next moves.
 
-**Who feels it.** Agents that build Slot widgets, and their users. No installed widget has the fault today.
+**Who feels it.** Agents that build Slot widgets, and their users.
 
 **What to do.** Let the runtime raise the number at the commit when the values changed, and never let it go down. Correct the comment in widget.d.ts. Do it after `change_list.query_copy`, because a write that changes its input in place hides the difference.
 
@@ -290,7 +290,7 @@ For records that can be lost (requests, windows, notes), use a harmless default.
 
 **Who feels it.** Agents that change a widget, and its user.
 
-**What to do.** After a reinstall is live, call each query that takes no arguments one time on the real state. Put each error or type mismatch in the install answer as a warning that says to read the old shape too. Do not refuse the install. This also gives the agent the warning that the page route drops today.
+**What to do.** After a reinstall is live, call each query that takes no arguments one time on the real state. Put each error or type mismatch in the install answer as a warning that says to read the old shape too. Do not refuse the install. When an answer does not match its declared type, the host makes a warning, but the route that the page calls leaves it out. This change gives that warning to the agent.
 
 **Done when.** tools/widgets-create.mjs: reinstall with a renamed field over stored data, and the answer has a warning that names the query. It fails today.
 
@@ -368,7 +368,7 @@ Store the build warnings, so that a reused build still reports them.
 
 **Model.** codebase-memory-mcp src/daemon/runtime.c:4217-4223
 
-**Our code.** `berberine/mcp/src/adapter.ts:26-42`, `berberine/mcp/src/adapter.ts:199-222`, `berberine/mcp/README.md:215-222`
+**Our code.** `berberine/mcp/src/adapter.ts:26-42`, `berberine/mcp/src/adapter.ts:199-222`, `berberine/mcp/README.md:218-225`
 
 ### Drop the unused guide experiment `change_list.drop_guide_experiment`
 
@@ -398,7 +398,7 @@ If yes, run the comparison first and repair the scripts.
 
 **Model.** meta/astryx packages/core/src/Popover/Popover.doc.mjs:222-266
 
-**Our code.** `berberine/shell/scripts/parts.ts:142`, `berberine/shell/src/ui/alert.tsx:26`, `berberine/shell/src/ui/status-line.tsx:14`, `berberine/mcp/src/kit-search.ts:57`, `berberine/mcp/src/kit-tools.ts:177-186`
+**Our code.** `berberine/shell/scripts/parts.ts:142`, `berberine/shell/src/ui/alert.tsx:26`, `berberine/shell/src/ui/status-line.tsx:14`, `berberine/mcp/src/kit-search.ts:58`, `berberine/mcp/src/kit-tools.ts:177-186`
 
 ### Short reads of big widgets `change_list.short_reads`
 
@@ -510,7 +510,7 @@ Add no fallback port.
 
 ### A stable identity for each chat `change_list.chat_identity`
 
-**Problem.** The host promises that a retry with the same request id does not run twice. Each reconnect gives the agent a new identity, so the promise fails, and a message can appear twice. Also, a token file (stored access keys) that nobody reads can stop the whole agent server when it is damaged.
+**Problem.** The host promises that a retry with the same request id does not run twice. Each reconnect gives the agent a new identity, so the promise fails, and a message can appear twice. Also, the host reads a token file (stored access keys) at each start and then drops everything in it, because old keys are not valid. When that file is damaged, the whole agent server does not start.
 
 **Who feels it.** A chat whose host dies in the short time between a write and its answer. Rare, never seen.
 
@@ -544,7 +544,7 @@ The host builds the identity from it. The 'may have run' text then says: retry w
 
 **Problem.** A person picks Warm and then Formal while the first write still runs. The second pick is dropped, and the control goes back to Warm.
 
-**Who feels it.** Users of a control that starts a slow outside service. No installed widget has this form.
+**Who feels it.** Users of a control that starts a slow outside service. Rare: a local write takes milliseconds, so there is no time for a second pick.
 
 **What to do.** Remember the last pick and run the action once more when the first ends. End the hold (the time in which the control shows the pick before the host confirms it) early after a refusal. Keep 1.5 s as the upper limit.
 
@@ -588,11 +588,11 @@ The host builds the identity from it. The 'may have run' text then says: retry w
 
 ### The app writes the fixed page files `change_list.app_writes_fixed_files`
 
-**Problem.** An install refuses a page when two fixed files differ from our template. Today the pages match. The first release that changes the template would make Reload refuse every existing page, and the user cannot fix that.
+**Problem.** An install refuses a page when index.html, main.tsx, or the fixed style block of styles.css differs from our template. The template of these parts has not changed since the first release, so a page that keeps them passes today. The first release that changes the template would make Reload refuse every existing page, and the user cannot fix that.
 
 **Who feels it.** Nobody today. Everyone with agent widgets on the day the template changes.
 
-**What to do.** Do it before the next template change, never after. Write the fixed files from the template into the work copy of the install, and install with a warning that names the file. Keep the refusal for a missing or doubled style block and for links.
+**What to do.** Do it before the next template change, never after. Write index.html and main.tsx from the template into the work copy of the install, replace the fixed style block of styles.css where it stands, and install with a warning that names the file. Keep the refusal for a missing or doubled style block and for links.
 
 **Needs first.** `change_list.keep_source`
 
@@ -618,7 +618,7 @@ The host builds the identity from it. The 'may have run' text then says: retry w
 
 ### Fast tests for failed writes `change_list.fast_write_tests`
 
-**Problem.** The code that runs an action and stores its result has no fast test. A failed or slow write is tested only with a built host.
+**Problem.** The code that runs an action and stores its result has fast tests only for the normal case, on memory storage. A failed or slow write is tested only with a built host.
 
 **Who feels it.** Whoever changes this code. No user.
 
@@ -706,7 +706,7 @@ The host builds the identity from it. The 'may have run' text then says: retry w
 
 ### No fixed port in build checks `change_list.no_fixed_port_in_builds`
 
-**Problem.** The desktop host has its own copy of the port rule. Only build checks reach it, and there it takes the fixed port 47615, so a build can collide with the open app.
+**Problem.** The desktop host has its own copy of the port rule. Only the build smoke and two end-to-end tests reach it. There it takes the fixed port 47615, so a build can collide with the open app.
 
 **Who feels it.** The operator at a release build with berberine open. Inferred, never seen.
 
@@ -722,7 +722,7 @@ The host builds the identity from it. The 'may have run' text then says: retry w
 
 **Who feels it.** Whoever changes the installer.
 
-**What to do.** As the first commit of the next installer change: check any other Mac that ran an early build, then delete the listed branches and their checks. Keep adoptSeed and the rename migration. In the docs PR, correct widget-phase2.md at lines 86 and 100, which are out of date. With the correction of line 100, note that one narrow path to no version remains in the code.
+**What to do.** As the first commit of the next installer change: make sure that no Mac that ran an early build still has these names, then delete the listed branches and their checks. Keep adoptSeed and the rename migration. In the docs PR, correct widget-phase2.md: line 100 is out of date today, and line 86 becomes out of date with this deletion. With the correction of line 100, note one rare case that remains (read, not run): if the old version is already removed and the new one does not start in time, the undo removes the new one too, and no version stays installed.
 
 **Done when.** A search for legacyBundleName and LEGACY_SEEDS_DIR finds nothing, and the install replays pass.
 
@@ -766,7 +766,7 @@ The host builds the identity from it. The 'may have run' text then says: retry w
 
 **What to do.** Not now: write it down as a known limit. If a crash record ever shows a drawing check as the cause, count the parts first and refuse above 10,000.
 
-**Done when.** If built: the drawing of 452 characters is refused in under 0.1 s.
+**Done when.** If built: a test drawing of this kind (452 characters, 4.3 s in an earlier measurement) is refused in under 0.1 s.
 
 **Model.** a2ui-project/a2ui typescript/core/web_core/src/validation/integrity-checker.ts:20-25
 
