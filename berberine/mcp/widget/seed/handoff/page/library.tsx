@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
 import { ChatPage } from './chat-page.tsx'
-import { ageOf, chatList, keyOf, type Chat } from './data.ts'
+import { ageOf, chatList, keyOf, openCount, type Chat } from './data.ts'
 import { Shelf } from './shelf.tsx'
+import { useView, ViewSwitch } from './view-switch.tsx'
 
 const AGE_MS = 30_000
 const NO_CHATS = 'Claude Code sessions of the Claude app come here by themselves. In any other chat, ask your agent to save it in Sync.'
@@ -31,18 +32,22 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
   }, [])
   const [said, say] = useState('')
   const [chosen, choose] = useState('')
-  const open = entries.filter((chat) => !chat.done)
-  const away = entries.filter((chat) => chat.done)
+  const [view, setView] = useView()
+  const chats = view === 'open' ? entries.filter((chat) => openCount(chat) > 0) : entries
+  const open = chats.filter((chat) => !chat.done)
+  const away = chats.filter((chat) => chat.done)
   const waiting = open.filter((chat) => chat.waiting)
   const others = open.filter((chat) => !chat.waiting)
-  const shown = entries.find((chat) => keyOf(chat) === chosen) ?? waiting[0] ?? others[0]
+  const shown = chats.find((chat) => keyOf(chat) === chosen) ?? waiting[0] ?? others[0]
   const shownKey = shown === undefined ? '' : keyOf(shown)
   return (
     <section className="handoffs">
+      {entries.length > 0 && <ViewSwitch view={view} onView={setView} />}
       <Shelf label={`Waiting on you · ${String(waiting.length)}`} chats={waiting} chosen={shownKey} choose={choose} />
       <Shelf label={`Open · ${String(others.length)}`} chats={others} chosen={shownKey} choose={choose} />
-      {shown !== undefined && <ChatPage key={shownKey} chat={shown} now={now} say={say} />}
+      {shown !== undefined && <ChatPage key={shownKey} chat={shown} view={view} now={now} say={say} />}
       {shown === undefined && away.length > 0 && <h2 className="calm">Every chat is put away</h2>}
+      {entries.length > 0 && chats.length === 0 && <h2 className="calm">No open to-dos</h2>}
       {entries.length === 0 && <Empty className="nothing" title="No chats yet" hint={NO_CHATS} />}
       <div role="status">{said}</div>
       {problem !== undefined && <p role="alert">{problem}</p>}
