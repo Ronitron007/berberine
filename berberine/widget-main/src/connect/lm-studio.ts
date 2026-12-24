@@ -6,7 +6,7 @@ export function lmStudioWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
     id: 'lm-studio',
     name: 'LM Studio',
-    afterAdd: 'LM Studio can need a restart.',
+    afterAdd: 'Quit LM Studio with ⌘Q, then open it again.',
     bundles: ['LM Studio.app'],
     clis: [],
     file: ({ home }) => join(home, '.lmstudio', 'mcp.json'),

@@ -9,7 +9,9 @@ export function codexWriter(env: ConnectEnv): ChatAppWriter {
   return cliWriter({
     id: 'codex',
     name: 'Codex and ChatGPT desktop',
-    afterAdd: 'Start a new chat in ChatGPT, or a new Codex session, to finish connecting.',
+    afterAdd: 'Start a new chat in ChatGPT, or a new Codex session, and send a message. It then finds berberine.',
+    noRestart: true,
+    noCall: 'If it does not see berberine, quit ChatGPT with ⌘Q and open it again.',
     bundles: ['ChatGPT.app', 'Codex.app'],
     cli: 'codex',
     addArgs: (adapterPath) => ['mcp', 'add', entryName, '--', adapterPath, ...adapterArgs('codex')],

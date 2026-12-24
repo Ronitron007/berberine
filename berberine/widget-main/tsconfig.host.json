@@ -16,6 +16,7 @@
     "src/connect/cli.ts",
     "src/connect/cli-writer.ts",
     "src/connect/common.ts",
+    "src/connect/programs.ts",
     "src/connect/safe-edit.ts",
     "src/connect/claude-desktop.ts",
     "src/connect/claude-code.ts",

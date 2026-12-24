@@ -8,7 +8,8 @@ export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
   return cliWriter({
     id: 'claude-code',
     name: 'Claude Code',
-    afterAdd: 'A new Claude Code session sees berberine.',
+    afterAdd: 'Close your Claude Code session, then start a new one.',
+    noCall: 'In the new session, type /mcp and check that berberine is on.',
     bundles: [],
     cli: 'claude',
     addArgs: (adapterPath) => ['mcp', 'add', '--scope', 'user', entryName, '--', adapterPath, ...adapterArgs('claude-code')],

@@ -333,7 +333,7 @@ export function ApprovedAgentsView() {
   )
 }
 
-export function CopyButton({ text, label, dw, onCopy, onFail }: { text: string, label: string, dw: string, onCopy?: () => void, onFail?: () => void }) {
+export function CopyButton({ text, label, dw, main = false, onCopy, onFail }: { text: string, label: string, dw: string, main?: boolean, onCopy?: () => void, onFail?: () => void }) {
   const [copied, setCopied] = useState<'copied' | 'failed' | undefined>(undefined)
   useEffect(() => {
     if (copied === undefined) return
@@ -344,7 +344,7 @@ export function CopyButton({ text, label, dw, onCopy, onFail }: { text: string, 
     void navigator.clipboard.writeText(text).then(() => { setCopied('copied'); onCopy?.() }, () => { setCopied('failed'); onFail?.() })
   }
   return (
-    <Button variant="ghost" size="xs" onClick={copy} aria-label={`Copy ${label}`} data-brne={dw} data-copied={copied ?? ''}>
+    <Button variant={main ? 'default' : 'ghost'} size={main ? 'default' : 'xs'} onClick={copy} aria-label={`Copy ${label}`} data-brne={dw} data-copied={copied ?? ''}>
       {copied === 'copied' ? <Check /> : <Copy />}{copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}
     </Button>
   )
