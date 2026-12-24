@@ -21,8 +21,14 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
   const [held, hold] = useState('')
   const [view, setView] = useView()
   const [query, setQuery] = useState('')
-  const search = useCallback((next: string) => { setQuery(next); choose('') }, [])
   const words = wordsOf(query)
+  const showList = useCallback(() => { choose('') }, [])
+  const search = (next: string) => {
+    setQuery(next)
+    if (wordsOf(next).join(' ') === words.join(' ')) return
+    hold('')
+    if (wordsOf(next).length > 0) choose('')
+  }
   const isSearch = words.length > 0
   const found = isSearch ? findChats(entries, words) : []
   const chats = view === 'open' ? entries.filter((chat) => openCount(chat) > 0) : entries
@@ -30,17 +36,17 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
   const away = chats.filter((chat) => chat.done)
   const waiting = open.filter((chat) => chat.waiting)
   const others = open.filter((chat) => !chat.waiting)
-  const picked = (isSearch ? found.map((one) => one.chat) : chats).find((chat) => keyOf(chat) === chosen)
-  const first = open.find((chat) => keyOf(chat) === held) ?? waiting[0] ?? others[0]
+  const picked = (isSearch ? entries : chats).find((chat) => keyOf(chat) === chosen)
+  const first = (isSearch ? entries : open).find((chat) => keyOf(chat) === held) ?? (isSearch ? found[0]?.chat : waiting[0] ?? others[0])
   const firstKey = first === undefined ? '' : keyOf(first)
   if (firstKey !== held) hold(firstKey)
-  const shown = picked ?? (isSearch ? found[0]?.chat : first)
+  const shown = picked ?? first
   const shownKey = shown === undefined ? '' : keyOf(shown)
   if (entries.length === 0) return <Empty className="nothing" title="No chats yet" hint={problem ?? NO_CHATS} />
   return (
     <section className={['sync', picked && 'picked', shown === undefined && !isSearch && 'alone'].filter(Boolean).join(' ')}>
       <nav className="list" aria-label="Chats">
-        <SearchField query={query} onQuery={search} onEnter={() => { if (isSearch) choose(shownKey) }} />
+        <SearchField query={query} onQuery={search} onHidden={showList} onEnter={() => { if (isSearch) choose(shownKey) }} />
         <div className="rows">
           {isSearch ? <Results found={found} words={words} now={now} chosen={shownKey} choose={choose} /> : (
             <>
@@ -54,7 +60,7 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
         {problem !== undefined && <p role="alert">{problem}</p>}
         {!isSearch && <div className="foot"><ViewSwitch view={view} onView={(next) => { if (picked === undefined) choose(''); setView(next) }} /></div>}
       </nav>
-      {shown !== undefined && <ChatPage key={shownKey} chat={shown} view={isSearch ? 'all' : view} words={words} now={now} onBack={() => { choose('') }} />}
+      {shown !== undefined && <ChatPage key={shownKey} chat={shown} view={isSearch ? 'all' : view} words={words} isPicked={picked !== undefined} now={now} onBack={showList} />}
     </section>
   )
 }

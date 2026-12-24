@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import { Input } from '@berberine/shell/ui/input.tsx'
 import { ageOf, keyOf, type Chat, type Todo } from './data.ts'
 
@@ -33,23 +33,28 @@ export function Marked({ text, words }: { text: string, words: string[] }) {
 
 export function MarkedGoal({ todo, words }: { todo: Todo, words: string[] }) {
   const isHit = words.length > 0 && hasAll(goalOf(todo), words)
-  const goal = useRef<HTMLSpanElement>(null)
-  useEffect(() => { if (isHit) goal.current?.scrollIntoView({ block: 'nearest' }) }, [isHit])
-  return <span ref={goal}><Marked text={todo.text} words={isHit ? words : []} /></span>
+  return <span data-hit={isHit || undefined}><Marked text={todo.text} words={isHit ? words : []} /></span>
 }
 
-export function SearchField({ query, onQuery, onEnter }: { query: string, onQuery: (query: string) => void, onEnter: () => void }) {
+export function useHitInView(words: string[], isPicked: boolean): RefObject<HTMLOListElement | null> {
+  const list = useRef<HTMLOListElement>(null)
+  const wanted = words.join(' ')
+  useEffect(() => { list.current?.querySelector('[data-hit]')?.scrollIntoView({ block: 'nearest' }) }, [wanted, isPicked])
+  return list
+}
+
+export function SearchField({ query, onQuery, onHidden, onEnter }: { query: string, onQuery: (query: string) => void, onHidden: () => void, onEnter: () => void }) {
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'f' || !(event.metaKey || event.ctrlKey)) return
       event.preventDefault()
-      onQuery(field.current?.value ?? '')
+      if (field.current?.offsetParent === null) onHidden()
       requestAnimationFrame(() => { field.current?.select() })
     }
     window.addEventListener('keydown', onKey)
     return () => { window.removeEventListener('keydown', onKey) }
-  }, [onQuery])
+  }, [onHidden])
   return (
     <div className="find" role="search">
       <Input
