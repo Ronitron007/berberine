@@ -17,6 +17,7 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
     return () => { clearInterval(timer) }
   }, [])
   const [chosen, choose] = useState('')
+  const [held, hold] = useState('')
   const [view, setView] = useView()
   const chats = view === 'open' ? entries.filter((chat) => openCount(chat) > 0) : entries
   const open = chats.filter((chat) => !chat.done)
@@ -24,7 +25,10 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
   const waiting = open.filter((chat) => chat.waiting)
   const others = open.filter((chat) => !chat.waiting)
   const picked = chats.find((chat) => keyOf(chat) === chosen)
-  const shown = picked ?? waiting[0] ?? others[0]
+  const first = open.find((chat) => keyOf(chat) === held) ?? waiting[0] ?? others[0]
+  const firstKey = first === undefined ? '' : keyOf(first)
+  if (firstKey !== held) hold(firstKey)
+  const shown = picked ?? first
   const shownKey = shown === undefined ? '' : keyOf(shown)
   if (entries.length === 0) return <Empty className="nothing" title="No chats yet" hint={problem ?? NO_CHATS} />
   return (
