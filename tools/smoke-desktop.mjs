@@ -2883,7 +2883,7 @@ async function checkCanvasStale(slug, profile, seedLines, soon) {
   const rebuilt = seedLines().at(-1) ?? ''
   note(`canvas stale seed=${JSON.stringify(rebuilt)} record=${JSON.stringify(builds())} live=${String(liveBuild())}`)
   if (seedLines().length === staleBefore) return 'canvas: stale: the new host did not run the seed'
-  if (!rebuilt.includes('stale pages built again: canvas') || rebuilt.includes('failed: canvas')) return `canvas: stale: the start did not build the stale page of canvas again: ${rebuilt}`
+  if (!rebuilt.includes('new versions installed: canvas') || rebuilt.includes('failed: canvas')) return `canvas: stale: the start did not build the stale page of canvas again: ${rebuilt}`
   if (builds()[liveBuild()] !== appShell) return `canvas: stale: the record does not give the live build the shell hash of the app: ${JSON.stringify({ live: liveBuild(), builds: builds(), appShell })}`
   if (await waitWindowShown(slug, true, soon(60_000)) !== true) return 'canvas: stale: the window of canvas does not show after the start'
   return undefined
@@ -3043,7 +3043,7 @@ async function checkCanvas(deadline) {
   const last = seedLines().at(-1) ?? ''
   note(`canvas seed after remove=${JSON.stringify(last)}`)
   if (seedLines().length === before) return 'canvas: seed: the new host did not run the seed'
-  if (!last.includes('installed none') || !last.includes('in the record before: canvas') || !last.includes('stale pages built again: none')) return `canvas: seed: the new host did not keep the canvas removed: ${last}`
+  if (!last.includes('installed none') || !last.includes('in the record before: canvas') || !last.includes('new versions installed: none')) return `canvas: seed: the new host did not keep the canvas removed: ${last}`
   const listed = await (await mcpClient(deadline))('tools/call', { name: 'widget_list', arguments: {} })
   const slugs = (listed?.structuredContent?.widgets ?? JSON.parse(listed?.content?.[0]?.text ?? '{}').widgets ?? []).map((widget) => widget.slug)
   if (slugs.includes(slug)) return `canvas: seed: the canvas came back after the Remove of main: ${JSON.stringify(slugs)}`

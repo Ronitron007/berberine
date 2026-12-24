@@ -14,5 +14,10 @@ const EXCLUDED = [
   /^berberine\/mcp\/widget\/seed\/[^/]+\/page\/(?:index\.html|main\.tsx|styles\.css)$/u,
 ]
 
+export const VENDORED_GLOB = '**/berberine/mcp/widget/seed/*/*/vendor/**'
+const VENDORED = /^berberine\/mcp\/widget\/seed\/[^/]+\/(?:page|src)\/vendor\//u
+
+export const isVendored = (path) => VENDORED.test(path)
+
 export const isChecked = (path) =>
-  CHECKED_FILE.test(path) && IN_SCOPE.some((pattern) => pattern.test(path)) && !EXCLUDED.some((pattern) => pattern.test(path))
+  CHECKED_FILE.test(path) && !isVendored(path) && IN_SCOPE.some((pattern) => pattern.test(path)) && !EXCLUDED.some((pattern) => pattern.test(path))

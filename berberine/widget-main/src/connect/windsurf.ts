@@ -6,7 +6,7 @@ export function windsurfWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
     id: 'windsurf',
     name: 'Windsurf',
-    afterAdd: 'Windsurf can need a restart.',
+    afterAdd: 'Quit Windsurf with ⌘Q, then open it again.',
     bundles: ['Windsurf.app', 'Devin.app'],
     clis: [],
     file: ({ home }) => join(home, '.codeium', 'windsurf', 'mcp_config.json'),

@@ -39,7 +39,7 @@ function render(apps, calls = []) {
   return node
 }
 
-const row = (fields) => ({ id: 'cursor', name: 'Cursor', found: true, entry: true, command: FIXED, adapterPath: FIXED, preview: `~/.cursor/mcp.json: "mcpServers": { "berberine": {"command":"${FIXED}"} }`, afterAdd: 'Restart Cursor.', ...fields })
+const row = (fields) => ({ id: 'cursor', name: 'Cursor', found: true, entry: true, command: FIXED, adapterPath: FIXED, configFile: '~/.cursor/mcp.json', preview: `"mcpServers": { "berberine": {"command":"${FIXED}"} }`, afterAdd: 'Restart Cursor.', ...fields })
 const addAt = (startedAt) => ({ state: 'done', kind: 'add', startedAt, endedAt: startedAt + 10, outcome: { ok: true } })
 const cursorOf = (node) => node.querySelector('[data-brne=connect-app][data-app=cursor]')
 

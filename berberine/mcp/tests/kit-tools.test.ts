@@ -192,8 +192,9 @@ describe('kit-tools Codex review fixes', () => {
   it('S6: widget_template with empty brief {} returns brief-required and no files', async () => {
     const h = makeHarness()
     for (const args of [{ slug: 'x' }, { slug: 'x', brief: {} }, { slug: 'x', brief: { summary: 'ok' } }, { slug: 'x', brief: { summary: '  ', needs: ['  '] } }]) {
-      const res = await h.call(VERSION_A, 'widget_template', args)
-      expect(res.files).toBeUndefined()
+      const answer = await (await h.toolsFor(VERSION_A)).widget_template!.handler(args)
+      const res = bodyOf(answer)
+      expect([answer.isError, res.files]).toEqual([true, undefined])
       expect((res.error as { code?: string; nextStep?: string })?.code).toBe('brief-required')
       expect((res.error as { nextStep?: string })?.nextStep).toContain('summary')
     }

@@ -14,7 +14,9 @@ export function waitedLong(since: number | undefined, now: number): boolean {
 
 const CHECK_ANSWER_SCHEMA = z.object({ check: AdapterCheckSchema })
 
-export function AdapterCheckView({ appId, check: last, base, refresh }: { appId: string, check: AdapterCheck | undefined, base: unknown, refresh: () => void }) {
+const CHECK_LEAD = 'No call yet. Do the step above. If the agent still does not call, check the connection.'
+
+export function AdapterCheckView({ appId, check: last, base, refresh, lead = CHECK_LEAD }: { appId: string, check: AdapterCheck | undefined, base: unknown, refresh: () => void, lead?: string }) {
   const call = useCall()
   const [started, keep] = useAnswerUntilRefresh<AdapterCheck>(base)
   const [calling, setCalling] = useState(false)
@@ -37,7 +39,7 @@ export function AdapterCheckView({ appId, check: last, base, refresh }: { appId:
   const result = check?.state === 'done' ? check.result : undefined
   return (
     <div className="flex flex-col gap-1.5" data-brne="connect-check" data-check={running ? 'running' : result === undefined ? 'none' : result.ok ? 'ok' : result.code}>
-      <span className="text-[11px] text-muted-foreground">No call yet. Do the step above. If the agent still does not call, check the connection.</span>
+      <span className="text-[11px] text-muted-foreground">{lead}</span>
       <span className="flex items-center gap-2">
         <Button variant="outline" size="xs" disabled={running} onClick={() => { void press() }} data-brne="check-adapter" data-app={appId}>
           <Activity />{running ? 'Checking…' : 'Check the connection'}

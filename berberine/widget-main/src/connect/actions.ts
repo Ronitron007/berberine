@@ -1,7 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { checkAdapter, type AdapterCheckResult } from './check.ts'
 import { customActions, type CustomActionsDeps, type CustomAgentsPart } from './custom.ts'
-import { CHAT_APP_IDS, type ChatAppId, type ChatAppWriter, type ConnectOutcome } from './model.ts'
+import { afterAddOf } from './common.ts'
+import { isOpen } from './programs.ts'
+import { CHAT_APP_IDS, type AfterAdd, type ChatAppId, type ChatAppWriter, type ConnectOutcome } from './model.ts'
 
 export type ConnectKind = 'add' | 'remove'
 
@@ -15,15 +17,16 @@ export type AdapterCheck =
   | { state: 'running', startedAt: number }
   | { state: 'done', startedAt: number, endedAt: number, result: AdapterCheckResult }
 
-export interface ConnectAppRow {
+export interface ConnectAppRow extends AfterAdd {
   id: ChatAppId
   name: string
   found: boolean
+  open?: boolean
   entry: boolean
   command?: string
   adapterPath: string
+  configFile: string
   preview: string
-  afterAdd: string
   missing?: string
   lastRequestAt?: number
   change?: ConnectChange
@@ -34,6 +37,7 @@ export interface ConnectActionsDeps extends CustomActionsDeps {
   writers: Record<ChatAppId, ChatAppWriter>
   adapterPath: () => string
   lastRequests: () => Record<string, number>
+  running: () => Promise<readonly string[] | undefined>
   logger: Context['logger']
   busy: (message: string) => never
 }
@@ -47,15 +51,17 @@ export function connectActions(deps: ConnectActionsDeps) {
     const last = deps.lastRequests()
     const path = deps.adapterPath()
     const shared = check
+    const running = await deps.running()
     const apps = await Promise.all(CHAT_APP_IDS.map(async (id): Promise<ConnectAppRow> => {
       const writer = deps.writers[id]
       const [isFound, entry, command] = await Promise.all([writer.detect(), writer.state(), writer.command()])
       const at = last[id]
       const change = changes.get(id)
       const missing = writer.missing?.()
+      const open = running === undefined ? undefined : isOpen(running, writer.programs)
       return {
-        id, name: writer.name, found: isFound, entry, ...(command === undefined ? {} : { command }), adapterPath: path,
-        preview: writer.preview(path), afterAdd: writer.afterAdd, ...(missing === undefined ? {} : { missing }),
+        id, name: writer.name, found: isFound, ...(open === undefined ? {} : { open }), entry, ...(command === undefined ? {} : { command }), adapterPath: path,
+        configFile: writer.configFile, preview: writer.preview(path), ...afterAddOf(writer), ...(missing === undefined ? {} : { missing }),
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }
     }))

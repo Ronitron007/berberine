@@ -1,4 +1,5 @@
 import { ownFiles } from '../comment-lint/git.mjs'
+import { isVendored } from '../comment-lint/scope.mjs'
 import { groupsOf, newPairs, pathOf, symbolOf } from './groups.mjs'
 import { findClones, MIN_LINES, ScanError } from './scan.mjs'
 import { piecesOf, unitsOf } from './units.mjs'
@@ -15,7 +16,7 @@ const KNOWN_LINES = 4
 const NEXT = 'Keep one and call it from both places, or move it to a shared helper.'
 const acceptText = ([first, second]) => `If they only look alike, add ["${first}", "${second}"] to "duplicates" in tools/slop-baseline.json.`
 
-export const isCompared = (path) => IN_SCOPE.some((pattern) => pattern.test(path)) && !TEST_FILE.test(path)
+export const isCompared = (path) => IN_SCOPE.some((pattern) => pattern.test(path)) && !TEST_FILE.test(path) && !isVendored(path)
 
 function symbolReader(files) {
   const sources = new Map(files.map(({ path, source }) => [path, source]))

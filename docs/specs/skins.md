@@ -249,7 +249,7 @@ flowchart LR
 
 - The action `reload` of `main` runs as the app, as a seed install does. Thus it works when the mode `library` is off. Today it gives `mode-off` for a page widget in that case (`berberine/mcp/src/creation.ts`, `installNow`). The tool `widget_reload` keeps the mode check.
 
-- At a host start, the seed install also installs a seed widget again when its page is stale. Thus `canvas` gets both skins with no step of the operator. A seed widget that the operator removed stays removed.
+- At a host start, the seed install also installs a seed widget again when its page is stale. It also does this when the source of the seed widget changed (`canvas.ship.update`). Thus `canvas` gets both skins with no step of the operator. A seed widget that the operator removed stays removed.
 
 - The seed install does this only when the source folder of the installed widget is a seed folder. A seed folder is a path that ends in `widget/seed/<slug>`. When an agent installed the slug from another folder, the seed install does not replace it. That widget shows Reload, which builds from its own source folder.
 

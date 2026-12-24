@@ -841,7 +841,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const seeding = installer
     if (forwarded && process.connected && process.env.BERBERINE_SEED !== 'off') {
       inner.inject(['kit'], (withKit) => {
-        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir, { by: 'app' }), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), hasReturns: (slug) => seeding.hasReturns(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
+        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir, { by: 'app' }), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), installedHash: (slug) => seeding.installedHash(slug), startMinimised: (slug) => ctx.widgetRecords.startMinimised(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
       })
     } else if (forwarded && process.connected) startupMark('seed-end', { skipped: 'off' })
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')

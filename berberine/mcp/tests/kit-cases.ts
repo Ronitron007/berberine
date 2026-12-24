@@ -10,6 +10,8 @@ export const S7_CASES = [
   ['code editor', 'code-editor'],
   ['date picker', 'date-picker'],
   ['confirmation button', 'confirm-button'],
+  ['card for each post', 'status-card'],
+  ['container/card enclosure for each post', 'status-card'],
 ] as const
 
 export const IMAGE_NEEDS = ['image upload', 'upload', 'upload a photo', 'attach a screenshot', 'photo', 'paste a picture'] as const
@@ -47,6 +49,7 @@ export const RULE_ROWS = [
     ['dialog', '<div role="dialog">Hi</div>', '<div role="dialog">'],
     ['code-editor', '<pre contentEditable>x</pre>', '<pre contentEditable>'],
     ['code-editor', '<code contentEditable>x</code>', '<code contentEditable>'],
+    ['status-card', '<article><h3>Fix</h3></article>', '<article>'],
 ] as const
 
 export const view = (jsx: string) => `export function View({ items, kind, props, on }: any) {\n  return (\n    <>\n      ${jsx}\n    </>\n  )\n}\n`
@@ -81,6 +84,8 @@ export const CORPUS = [
   ['<audio controls src="a.mp3" />', 'player-bar'],
   ['<details><summary>More</summary><p>x</p></details>', 'collapsible'],
   ['<button data-slot="button">Go</button>', ''],
+  ['<article className="card"><h3>Post</h3><p>Body</p></article>', 'status-card'],
+  ['<article data-slot="status-card"><h3>Post</h3></article>', ''],
 ] as const
 
 export async function corpusScore(load: () => Promise<PartsCatalog>) {

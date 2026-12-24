@@ -18,12 +18,17 @@ export function hermesWriter(env: ConnectEnv): ChatAppWriter {
   const folder = env.hermesHome ?? join(env.home, '.hermes')
   const file = join(folder, 'config.yaml')
   const entryName = env.entryName ?? ENTRY_NAME
+  const programs = { bundles: ['Hermes Agent.app', 'Hermes.app'], clis: ['hermes'] }
   const entry = (adapterPath: string): Record<string, unknown> => ({ command: adapterPath, args: adapterArgs('hermes') })
   return {
     id: 'hermes',
     name: 'Hermes',
-    afterAdd: 'Hermes loads it in about one minute. Run /reload mcp to load it at once.',
-    detect: () => Promise.resolve(existsSync(folder) || found(env, ['Hermes.app'], ['hermes'])),
+    afterAdd: 'Start a new chat in Hermes and send a message. Hermes then finds berberine.',
+    noRestart: true,
+    noCall: 'If it does not see berberine, wait one minute and start another chat.',
+    configFile: homeText(env, file),
+    programs,
+    detect: () => Promise.resolve(existsSync(folder) || found(env, programs.bundles, programs.clis)),
     state: async () => {
       const current = await entryOf(file, entryName)
       return current !== undefined && current.enabled !== false
@@ -32,7 +37,7 @@ export function hermesWriter(env: ConnectEnv): ChatAppWriter {
       const command = (await entryOf(file, entryName))?.command
       return typeof command === 'string' ? command : undefined
     },
-    preview: (adapterPath) => `${homeText(env, file)}: "${SERVERS}": { "${entryName}": ${JSON.stringify(entry(adapterPath))} }`,
+    preview: (adapterPath) => `"${SERVERS}": { "${entryName}": ${JSON.stringify(entry(adapterPath))} }`,
     add: (adapterPath) => editText(file, hermesEdit(file, entryName, entry(adapterPath))),
     remove: () => editText(file, hermesEdit(file, entryName, undefined)),
   }

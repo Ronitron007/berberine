@@ -143,7 +143,7 @@ describe('R3 duplicate-code: what it finds', () => {
 
   it('reads product code and tools, and no test or story', () => {
     for (const path of ['berberine/mcp/src/index.ts', 'berberine/shell/src/ui/input.tsx', 'apps/desktop/src/berberine-dock.ts', 'tools/canvas.mjs', 'tools/fixtures/deep/kit-cli.mjs']) assert.ok(isCompared(path), path)
-    for (const path of ['berberine/mcp/tests/seed.ts', 'berberine/a/src/x.spec.ts', 'berberine/storybook/stories/input.stories.tsx', 'tools/a.test.mjs', 'packages/core/src/index.ts', 'apps/desktop/src/main.ts']) assert.ok(!isCompared(path), path)
+    for (const path of ['berberine/mcp/tests/seed.ts', 'berberine/a/src/x.spec.ts', 'berberine/storybook/stories/input.stories.tsx', 'tools/a.test.mjs', 'packages/core/src/index.ts', 'apps/desktop/src/main.ts', 'berberine/mcp/widget/seed/scene-slot/page/vendor/scene.js']) assert.ok(!isCompared(path), path)
   })
 })
 
