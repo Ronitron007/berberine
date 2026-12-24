@@ -857,7 +857,7 @@ export class WidgetInstaller {
     if (registered && off) {
       this.services.records.settleLift(slug, true)
       const ran = settled === 'changed' ? ', but its code ran once at the install' : ''
-      const turnedOff = { code: 'turned-off' as const, message: `the user turned ${slug} off in the main window, so the new version is installed off and does not run until the user turns it on${ran}; its state stays` }
+      const turnedOff = { code: 'turned-off' as const, message: `${slug} is turned off, so the new version is installed off and does not run until it is turned on${ran}; its state stays` }
       return { slug, replaced, application: result.application, programUpdated: false, gates: job.gates, warnings, turnedOff }
     }
     if (registered && await this.waitLive(slug)) {

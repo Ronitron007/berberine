@@ -7,9 +7,11 @@ import { readSettings } from './settings-service.ts'
 
 const LIVE_WAIT_MS = 5_000
 const LIVE_POLL_MS = 100
-export const TURN_ON_LIMIT_MS = 20_000
+export const TURN_LIMIT_MS = 20_000
 
-export const TURN_ON_DESCRIPTION = 'Turn on a widget that widget_list gives with the status off. Do this only when the request of the user needs this widget, and then tell the user that you turned it on. It answers when the widget runs, with its row of widget_list. The state is the one from before, and the widget stays on after a restart. Its window comes back as it was: a minimised window stays in the dock, and window_set with minimised false opens it. For a widget that is on already, nothing changes. No tool turns a widget off: only the user does.'
+export const TURN_ON_DESCRIPTION = 'Turn on a widget that widget_list gives with the status off. Do this only when the request of the user needs this widget, and then tell the user that you turned it on. It answers when the widget runs, with its row of widget_list. The state is the one from before, and the widget stays on after a restart. Its window comes back as it was: a minimised window stays in the dock, and window_set with minimised false opens it. For a widget that is on already, nothing changes.'
+
+export const TURN_OFF_DESCRIPTION = 'Turn off a widget. Do this only when the user asks for it or names that widget, and then tell the user what you turned off. Never turn a widget off on your own to tidy up. When a window is in the way, minimise it with window_set: its widget still runs. A Turn off stops the widget and closes its window. The state stays, and the widget stays off after a restart, until the user or widget_turn_on turns it on. It answers when the widget is off, with its row of widget_list. For a widget that is off already, nothing changes.'
 
 const TURN_ON_STEP = 'The widget is installed, and it is turned off. When the request of the user needs it, call widget_turn_on with this slug, tell the user that you turned it on, and call this tool again.'
 export const PANEL_STEP = 'The widget is installed, and it is turned off. Tell the user: the berberine panel can turn it on. Do not retry until the user did.'
@@ -19,11 +21,12 @@ const STARTING_STEP = 'The widget is installed: do not make a new one. Its start
 
 const NOT_STARTED_STEP = 'Read the reason in the message. Fix the source of the widget, then call widget_reload, or widget_install with its folder: the new version comes up on. Do not call widget_turn_on again for the same files. When you can not fix it, tell the user the message.'
 const STILL_STARTING_STEP = 'The Turn on goes on in the host. Do not call widget_turn_on again. Call widget_list in a few seconds: with the status on, the widget runs. Until its start ends, the status is off or failed. When it does not get on, tell the user that the widget does not finish its start.'
+const STILL_STOPPING_STEP = 'The Turn off goes on in the host. Do not call widget_turn_off again. Call widget_list in a few seconds: with the status off, the widget is off. When it does not get off, tell the user that the widget does not stop.'
 
 const RESTARTING_STEP = 'The host of berberine starts or restarts, so the status of the widgets is not known now. This does not mean that a widget does not exist: do not make a new one. Call widget_list in a few seconds and read the status. A widget that crashed the host then has the status failed with the reason.'
 
 export class ReachError extends Error {
-  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'timeout' | 'server-stopped' | 'unknown-action' | 'invalid-args', message: string, readonly nextStep?: string, readonly detail: { args?: unknown, source?: string } = {}) {
+  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'timeout' | 'server-stopped' | 'unknown-action' | 'invalid-args' | 'internal-error', message: string, readonly nextStep?: string, readonly detail: { args?: unknown, source?: string } = {}) {
     super(message)
     this.name = 'ReachError'
   }
@@ -48,20 +51,38 @@ export function slugOf(input: unknown): string | undefined {
 export interface Reach {
   list(): Promise<{ cursor: string, widgets: ListRow[] }>
   turnOn(slug: string): Promise<ListRow>
+  turnOff(slug: string): Promise<ListRow>
   explain(slug: string | undefined, error: unknown): Promise<unknown>
 }
 
-async function limited<T>(slug: string, work: Promise<T>): Promise<T> {
+async function limited<T>(work: Promise<T>, message: string, nextStep: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(new ReachError('timeout', `the Turn on of ${slug} did not end in ${String(TURN_ON_LIMIT_MS)} ms: the start of the widget, or a change of another widget before it, still runs`, STILL_STARTING_STEP))
-    }, TURN_ON_LIMIT_MS)
+      reject(new ReachError('timeout', message, nextStep))
+    }, TURN_LIMIT_MS)
   })
   try {
     return await Promise.race([work, limit])
   } finally {
     clearTimeout(timer)
+  }
+}
+
+interface Turn {
+  slug: string
+  on: boolean
+  end: Promise<unknown>
+}
+
+function createTurns(): <T>(slug: string, on: boolean, run: () => Promise<T>) => Promise<T> {
+  const open = new Set<Turn>()
+  return (slug, on, run) => {
+    const opposite = [...open].filter((turn) => turn.slug === slug && turn.on !== on)
+    const work = Promise.all(opposite.map((turn) => turn.end)).then(run)
+    const turn: Turn = { slug, on, end: work.then(() => open.delete(turn), () => open.delete(turn)) }
+    open.add(turn)
+    return work
   }
 }
 
@@ -91,8 +112,10 @@ async function whileReadable<T>(widgetRows: WidgetRows, work: () => Promise<T>):
   }
 }
 
+const unknown = (slug: string): ReachError => new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
+
 function liveRow(slug: string, standing: WidgetStanding | undefined, deps: ListDeps): ListRow {
-  if (standing === undefined) throw new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
+  if (standing === undefined) throw unknown(slug)
   const { status } = standing
   switch (status.kind) {
     case 'live': return listRow(standing, undefined, deps)
@@ -144,14 +167,8 @@ export function createExplain(deps: ExplainDeps): Reach['explain'] {
   }
 }
 
-export function createReach(ctx: Context, installer: () => WidgetInstaller, settingsFile: string): Reach {
-  const { widgets, widgetRecords: records, widgetRows } = ctx
-  const deps = {
-    describe: (slug: string) => widgets.describe(slug),
-    state: (slug: string) => widgets.get(slug).data,
-    minimised: (slug: string) => records.windowData(slug).minimised,
-  }
-
+function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: ListDeps): Pick<Reach, 'turnOn' | 'turnOff'> {
+  const { widgetRows } = ctx
   const standingOf = async (slug: string): Promise<WidgetStanding | undefined> => (await readStandings(widgetRows)).find((standing) => standing.slug === slug)
 
   async function settled(slug: string): Promise<WidgetStanding | undefined> {
@@ -163,18 +180,36 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
     }
   }
 
+  const inOrder = createTurns()
+
+  async function turn(slug: string, on: boolean): Promise<WidgetRowsError | undefined> {
+    try {
+      await installer().turn(slug, !on, () => widgetRows.setEnabled(slug, on))
+      return undefined
+    } catch (error) {
+      const failure = rowsError(error)
+      if (failure === undefined || failure.code === 'unavailable') throw error
+      return failure
+    }
+  }
+
+  async function stop(slug: string): Promise<ListRow> {
+    const before = await standingOf(slug)
+    if (before === undefined) throw unknown(slug)
+    const failure = before.turnedOff ? undefined : await turn(slug, false)
+    const standing = before.turnedOff ? before : await standingOf(slug)
+    if (standing === undefined) throw unknown(slug)
+    if (!standing.turnedOff) throw new ReachError('internal-error', `${slug} did not turn off: ${failure === undefined ? 'another change turned it on again' : [failure.message, ...failure.diagnostics].join('; ')}`)
+    const stored = await storedLines(ctx, installer, [slug])
+    return { ...listRow(standing, stored.get(slug), deps), status: 'off' }
+  }
+
   async function start(slug: string): Promise<ListRow> {
     const standing = await settled(slug)
     if (standing?.status.kind !== 'turned-off') return liveRow(slug, standing, deps)
     const refusal = widgetRows.startRefusal(standing)
     if (refusal !== undefined) throw new ReachError(refusal.code, refusal.message)
-    let failure: WidgetRowsError | undefined
-    try {
-      await installer().turn(slug, false, () => widgetRows.setEnabled(slug, true))
-    } catch (error) {
-      failure = rowsError(error)
-      if (failure === undefined || failure.code === 'unavailable') throw error
-    }
+    const failure = await turn(slug, true)
     const after = await settled(slug)
     if (failure?.code === 'change-failed' && after !== undefined && after.status.kind !== 'live') {
       const own = after.summary?.failed ?? after.rows.find((row) => row.diagnostic !== undefined)?.diagnostic
@@ -182,6 +217,29 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
       throw new ReachError('widget-failed', `${slug} did not start: ${reason}`, NOT_STARTED_STEP)
     }
     return liveRow(slug, after, deps)
+  }
+
+  return {
+    turnOn: (slug) => limited(
+      whileReadable(widgetRows, () => inOrder(slug, true, () => start(slug))),
+      `the Turn on of ${slug} did not end in ${String(TURN_LIMIT_MS)} ms: the start of the widget, or a change of a widget before it, still runs`,
+      STILL_STARTING_STEP,
+    ),
+
+    turnOff: (slug) => limited(
+      whileReadable(widgetRows, () => inOrder(slug, false, () => stop(slug))),
+      `the Turn off of ${slug} did not end in ${String(TURN_LIMIT_MS)} ms: the stop of the widget, or a change of a widget before it, still runs`,
+      STILL_STOPPING_STEP,
+    ),
+  }
+}
+
+export function createReach(ctx: Context, installer: () => WidgetInstaller, settingsFile: string): Reach {
+  const { widgets, widgetRecords: records, widgetRows } = ctx
+  const deps = {
+    describe: (slug: string) => widgets.describe(slug),
+    state: (slug: string) => widgets.get(slug).data,
+    minimised: (slug: string) => records.windowData(slug).minimised,
   }
 
   return {
@@ -193,7 +251,7 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
       return { cursor, widgets: onFirst(standings.map((standing) => listRow(standing, stored.get(standing.slug), deps))) }
     }),
 
-    turnOn: (slug) => limited(slug, whileReadable(widgetRows, () => start(slug))),
+    ...createSwitch(ctx, installer, deps),
 
     explain: createExplain({
       standings: () => whileReadable(widgetRows, () => readStandings(widgetRows)),
