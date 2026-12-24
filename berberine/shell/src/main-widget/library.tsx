@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Power } from 'lucide-react'
 import { z } from 'zod'
 import { action, createLibrary, defineComponent, useRendererQuery, useTriggerAction } from '@openuidev/react-lang'
@@ -11,10 +11,13 @@ import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
 import { AppearanceView } from './appearance.tsx'
 import { KitMatchingView } from './kit-matching.tsx'
-import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
+import { Loading, AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
+import { TabShownProvider, useTabShown } from './tab-shown.ts'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
 import { DoseMark } from './dose-mark.tsx'
+
+const ActivityView = lazy(() => import('./activity.tsx').then((module) => ({ default: module.ActivityView })))
 
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
 
@@ -192,6 +195,20 @@ const ConnectApps = defineComponent({
   component: ({ props }) => <ConnectAppsPart apps={props.apps} custom={props.custom} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
+function CallActivityPart() {
+  const shown = useTabShown()
+  const [wasShown, setWasShown] = useState(shown)
+  if (shown && !wasShown) setWasShown(true)
+  return wasShown ? <Suspense fallback={<Loading />}><ActivityView shown={shown} /></Suspense> : null
+}
+
+const CallActivity = defineComponent({
+  name: 'CallActivity',
+  description: 'The Activity tab: the newest tool calls of the agents, with filters for the agent, the widget, and errors. A click on a call shows what the agent sent and what berberine sent back. Below the list are the switch Record calls and Clear. It reads the queries calls and call itself, only while its tab shows.',
+  props: z.object({}),
+  component: () => <CallActivityPart />,
+})
+
 const Advanced = defineComponent({
   name: 'Advanced',
   description: 'The widget kit and the approved agents of the Settings tab, under one closed line, Advanced.',
@@ -206,7 +223,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, CallActivity.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -254,7 +271,7 @@ export function PanelTabs({ title, tabs, render }: { title: string, tabs: { valu
         </div>
         {appQuit.error === undefined ? null : <p className="brnem-quit-error" role="alert" data-brne="control-error">{appQuit.error}</p>}
       </div>
-      {tabs.map((tab) => <TabsContent key={tab.value} value={tab.value} forceMount className="brnem-tab-panel" data-brne="tab-panel">{render(tab.children)}</TabsContent>)}
+      {tabs.map((tab) => <TabsContent key={tab.value} value={tab.value} forceMount className="brnem-tab-panel" data-brne="tab-panel"><TabShownProvider value={tab.value === active}>{render(tab.children)}</TabShownProvider></TabsContent>)}
     </Tabs>
   )
 }
@@ -274,5 +291,5 @@ const Panel = defineComponent({
 
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, CallActivity, Advanced, QuitApp],
 })

@@ -283,7 +283,7 @@ async function checkFailed(h) {
 }
 
 export async function checkMainRows(h) {
-  await h.pressMainTab(h.target, 0, h.deadline)
+  await h.pressMainTab(h.target, 'Widgets', h.deadline)
   await h.clickMain(h.target, '[data-brne=detail-back]', h.deadline)
   const eye = { ...h, pollRows: (target, until, accept) => h.pollPage(target, rowsReadExpression(), until, accept) }
   const first = await checkRest(h) ?? await checkGroups(h) ?? await checkMainEye(eye) ?? await checkLook(h) ?? await checkFront(h)

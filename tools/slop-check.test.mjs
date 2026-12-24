@@ -25,7 +25,7 @@ function makeFixtureRepo() {
   mkdirSync(join(dir, 'tools'), { recursive: true })
   copyFileSync(SLOP_OXLINT, join(dir, 'tools', 'slop-oxlint.json'))
   copyFileSync(SLOP_CHECK, join(dir, 'tools', 'slop-check.mjs'))
-  cpSync(join(REPO_ROOT, 'tools', 'comment-lint'), join(dir, 'tools', 'comment-lint'), { recursive: true })
+  for (const folder of ['comment-lint', 'duplicate-code']) cpSync(join(REPO_ROOT, 'tools', folder), join(dir, 'tools', folder), { recursive: true })
   writeFileSync(join(dir, 'CLAUDE.md'), '# berberine\n\nShort index.\n')
   writeFileSync(join(dir, 'berberine', 'demo', 'src', 'index.ts'), 'export function add(a: number, b: number): number { return a + b }\n')
   writeFileSync(join(dir, 'tools', 'sample.mjs'), 'export function ok(v) { return v === 1 }\n')
@@ -89,24 +89,57 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     assert.match(fnRes.output, /R2 fn-size/)
   })
 
-  it('R3: rejects new cross-file duplication in tools/*.mjs', () => {
+  const bootHost = [
+    'export function bootHost(port, token, home) {',
+    '  const env = { PORT: String(port), TOKEN: String(token), HOME: String(home) }',
+    '  const list = Object.entries(env).map(([k, v]) => `${k}=${v}`)',
+    '  if (list.length === 0) throw new Error("empty env")',
+    '  const header = list.join(";")',
+    '  const digest = header.split("").reverse().join("")',
+    '  return { env, list, header, digest, ready: true }',
+    '}',
+    '',
+  ].join('\n')
+  const startServer = bootHost.replaceAll('bootHost', 'startServer').replaceAll('port', 'socket').replaceAll('home', 'folder').replaceAll('token', 'secret')
+
+  it('R3: rejects a new copy with other names, keeps the duplicates of the baseline, and drops the cleared ones with --ratchet', () => {
     const dir = makeFixtureRepo()
-    const block = [
-      'export function bootHost(port, token, home) {',
-      '  const env = { PORT: String(port), TOKEN: String(token), HOME: String(home) }',
-      '  const list = Object.entries(env).map(([k, v]) => `${k}=${v}`)',
-      '  if (list.length === 0) throw new Error("empty env")',
-      '  const header = list.join(";")',
-      '  const digest = header.split("").reverse().join("")',
-      '  return { env, list, header, digest, ready: true }',
-      '}',
-      '',
-    ].join('\n')
-    writeFileSync(join(dir, 'tools', 'dup-a.mjs'), block)
-    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), block)
+    writeFileSync(join(dir, 'tools', 'dup-a.mjs'), bootHost)
+    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), startServer)
     const res = runCheck(dir, ['--skip-lint'])
     assert.equal(res.status, 1)
-    assert.match(res.output, /R3 duplication \(tools\./)
+    assert.match(res.output, /R3 duplicate-code: tools\/dup-a\.mjs:1-8 \(bootHost\) is the same code with other names as tools\/dup-b\.mjs:1-8 \(startServer\)/)
+
+    runCheck(dir, ['--write-baseline', '--skip-lint'])
+    const known = runCheck(dir, ['--skip-lint'])
+    assert.equal(known.status, 0, known.output)
+
+    rmSync(join(dir, 'tools', 'dup-b.mjs'))
+    assert.equal(runCheck(dir, ['--skip-lint', '--ratchet']).status, 0)
+    assert.deepEqual(JSON.parse(readFileSync(join(dir, 'tools', 'slop-baseline.json'), 'utf8')).duplicates, [])
+  })
+
+  it('R3: reads the staged content in a commit', () => {
+    const dir = makeFixtureRepo()
+    writeFileSync(join(dir, 'tools', 'dup-a.mjs'), bootHost)
+    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), startServer)
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), 'export const b = 1\n')
+    assert.match(runCheck(dir, ['--skip-lint']).output, /R3 duplicate-code/)
+
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), startServer)
+    const onlyWorktree = runCheck(dir, ['--skip-lint'])
+    assert.equal(onlyWorktree.status, 0, onlyWorktree.output)
+  })
+
+  it('R3: with a jscpd that is too old, stops with the install command', () => {
+    const dir = makeFixtureRepo()
+    mkdirSync(join(dir, 'node_modules', '.bin'), { recursive: true })
+    writeFileSync(join(dir, 'node_modules', '.bin', 'jscpd'), '#!/bin/sh\necho "unexpected argument" >&2\nexit 2\n', { mode: 0o755 })
+    const res = runCheck(dir, ['--skip-lint'])
+    assert.equal(res.status, 1)
+    assert.match(res.output, /FAIL \(1 violation\):\n {2}- R3 duplicate-code: jscpd is missing, is too old, .*Run "corepack pnpm install --frozen-lockfile".*\nunexpected argument/)
   })
 
   it('R4: rejects new type escapes and unannotated silent catches, but allows // ignore-error:', () => {
@@ -185,11 +218,24 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     git('add', 'README.md')
     const docs = check()
     assert.equal(docs.status, 0, docs.stderr)
+    assert.match(docs.stderr, /skipped R3 and R9, because these packages are missing: typescript, css-tree\. Run/)
 
     git('add', 'tools/sample.mjs')
     const code = check()
     assert.equal(code.status, 1)
     assert.match(code.stderr, /these packages are missing: typescript, css-tree\. Run "corepack pnpm install --frozen-lockfile"/)
+  })
+
+  it('R9: says that it was skipped when only css-tree is missing, and R3 still runs', () => {
+    const dir = makeFixtureRepo()
+    mkdirSync(join(dir, 'node_modules', '.bin'), { recursive: true })
+    symlinkSync(join(REPO_ROOT, 'node_modules', 'typescript'), join(dir, 'node_modules', 'typescript'))
+    writeFileSync(join(dir, 'tools', 'dup-a.mjs'), bootHost)
+    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), startServer)
+    const { status, stderr } = spawnSync(process.execPath, [join(dir, 'tools', 'slop-check.mjs'), '--root', dir, '--skip-lint'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    assert.equal(status, 1)
+    assert.match(stderr, /skipped R9, because these packages are missing: css-tree\. Run/)
+    assert.match(stderr, /R3 duplicate-code: tools\/dup-a/)
   })
 
   it('--ratchet lowers baseline ceilings when debt decreases', () => {

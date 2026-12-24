@@ -129,7 +129,8 @@ function make() {
   live = bars
   let cursor = { x: -1000, y: -1000 }
   bars.cursorPoint = () => cursor
-  bars.attach('sample', window as never, new EventEmitter() as never, { layer: 'top', title: 'Sample' })
+  const bar = bars.attach('sample', window as never, new EventEmitter() as never, { layer: 'top', title: 'Sample' })
+  bar.load()
   const view = fake.view
   const contents = fake.contents
   if (view === undefined || contents === undefined) throw new Error('the bars made no header view')
@@ -144,7 +145,7 @@ function make() {
     const { x, y, width, height } = at(name).getBoundingClientRect()
     await pointAt({ x: x + width / 2, y: y + height / 2 })
   }
-  return { owner, bars, window, view, contents, pointAt, onControl, away: () => { cursor = { x: -1000, y: -1000 } } }
+  return { owner, bars, bar, window, view, contents, pointAt, onControl, away: () => { cursor = { x: -1000, y: -1000 } } }
 }
 
 const label = (): { text: string; box: Rect } | null => tip().hidden ? null : { text: tip().textContent ?? '', box: tip().getBoundingClientRect() }
@@ -229,15 +230,36 @@ describe('the tooltip view of the header (window_manager.header)', () => {
     expect(f.view.bounds.height).toBeGreaterThan(WIDGET_HEADER_HEIGHT + 100)
   })
 
-  it('draws no label for a mark that keeps its place after a click, until the mouse leaves the header', async () => {
+  it('tells the new meaning of the pin after a click, when the pointer rests on it again', async () => {
     const f = make()
+    f.owner.toggleLayer.mockImplementation(() => { f.bar.setState({ layer: 'normal', title: 'Sample' }) })
     await f.onControl('layer-mark')
     at('layer-mark').dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    expect(f.owner.toggleLayer).toHaveBeenCalledOnce()
     const mark = at('layer-mark').getBoundingClientRect()
     await f.pointAt({ x: mark.x + 2, y: mark.y + 2 })
+    await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+    expect(label()?.text).toBe('Shows only on this desktop. Click to show it on all desktops.')
+  })
+
+  it('does not keep an old label on the pin when an agent changes the layer under a still pointer', async () => {
+    const f = make()
+    await f.onControl('layer-mark')
+    await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+    expect(label()?.text).toBe(TIPS['layer-mark'])
+    f.bar.setState({ layer: 'normal', title: 'Sample' })
+    expect(label()).toBeNull()
+    await vi.advanceTimersByTimeAsync(HOVER_POLL_MS + TIP_DELAY_MS)
+    expect(label()?.text).toBe('Shows only on this desktop. Click to show it on all desktops.')
+  })
+
+  it('draws no label for a lock mark that keeps its place after a click, until the mouse leaves the header', async () => {
+    const f = make()
+    await f.onControl('lock-mark')
+    at('lock-mark').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(f.owner.unlock).toHaveBeenCalledOnce()
+    const mark = at('lock-mark').getBoundingClientRect()
+    await f.pointAt({ x: mark.x + 2, y: mark.y + 2 })
     await vi.advanceTimersByTimeAsync(TIP_DELAY_MS * 2)
-    expect(at('layer-mark').dataset.ghost).toBeDefined()
     expect(label()).toBeNull()
     at('header').dispatchEvent(new MouseEvent('pointerleave'))
   })

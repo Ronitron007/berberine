@@ -1,8 +1,6 @@
-import { execFile } from 'node:child_process'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFile, unlink } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { promisify } from 'node:util'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
@@ -19,10 +17,13 @@ import { z } from 'zod'
 import { CreationError, seedRoot, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
 import { callAnswer, describeAnswer, ignoredInput, withIgnored } from './answers.ts'
-import { createReach, PANEL_STEP, ReachError, slugOf, TURN_ON_DESCRIPTION } from './reach.ts'
+import { createReach, PANEL_STEP, ReachError, slugOf, TURN_OFF_DESCRIPTION, TURN_ON_DESCRIPTION } from './reach.ts'
 import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
 import { awaitMatcher, firstDeadSlug, missingMutation } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
+import { berberineVersion } from './berberine-version.ts'
+import { CallTraceService } from './call-service.ts'
+import { CallTrace, traceToolCalls } from './call-trace.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
@@ -43,10 +44,15 @@ import { readKitMatching } from './kit-matching-settings.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
 import { isNoteError, MEMORY_DESCRIPTION, MEMORY_GUIDE, MEMORY_INVALID_NEXT_STEP, memoryInput, noteChange } from './memory-tool.ts'
-import { McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
+import { loadSettingsFile, McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
+import { sameProcessAlive } from './process-identity.ts'
+import { traceSwitch } from './trace-setting.ts'
 
 export { McpSettingsService } from './settings-service.ts'
+export type { SetTraceCallsResult, TraceCallsResult } from './trace-setting.ts'
+export type { CallTraceService } from './call-service.ts'
+export type { CallContents, CallFilter, CallList, CallRow } from './recorded-calls.ts'
 export type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 export type { ModeSetting, ModeSettings, PortFile, PortSetting, RefuseBuildsResult, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal, SetRefuseBuildsResult } from './settings-service.ts'
 
@@ -54,6 +60,7 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     widgetInstaller: WidgetInstallerService
     mcpSettings: McpSettingsService
+    callTrace: CallTraceService
   }
 }
 
@@ -63,7 +70,6 @@ export const inject = ['webServer', 'widgets', 'widgetRecords', 'widgetRows']
 const TOKEN_BODY_LIMIT = 4_096
 const FORWARDED_ENV = 'BERBERINE_MCP_FORWARDED'
 const FORWARD_HEADER = 'x-berberine-forward'
-const execFileAsync = promisify(execFile)
 const MAX_AGENTS = 64
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
 const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
@@ -152,7 +158,7 @@ Each widget has one floating window. The user controls it on the window and in t
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
 9. A window is on screen or minimised. minimised true puts the window in the dock, and the widget still runs: each call works. minimised false opens the window at its last size and place, and it does not take the focus.
 10. When the user asks to see or open a minimised widget, set minimised false. The user minimised it on purpose, so do not open it when nothing asks for it. A widget that is turned off gives widget-off: widget_turn_on turns it on.
-11. Call widget_turn_on only when the request of the user needs that widget, and tell the user that you turned it on. Its window comes back as it was, so a minimised window stays in the dock. Only the user turns a widget off.
+11. Call widget_turn_on only when the request of the user needs that widget, and tell the user that you turned it on. Its window comes back as it was, so a minimised window stays in the dock. Call widget_turn_off only when the user asks you to turn that widget off, and then tell the user that you turned it off. Never turn a widget off on your own to tidy up: when a window is in the way, set minimised true.
 12. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the panel, and the definition does not change them.
 13. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens, also when you set minimised false.
 `
@@ -360,38 +366,8 @@ function sameSecret(value: string | string[] | undefined, secret: string): boole
   return got.length === want.length && timingSafeEqual(got, want)
 }
 
-const START_TOLERANCE_MS = 3_000
-
 export function mcpProof(nonce: string, challenge: string): string {
   return createHmac('sha256', nonce).update(challenge).digest('hex')
-}
-
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
-async function processStartMs(pid: number): Promise<number | undefined> {
-  try {
-    const { stdout } = await execFileAsync('ps', ['-o', 'etime=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C' } })
-    const match = /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(stdout)
-    if (match === null) return undefined
-    const [, days = '0', hours = '0', minutes = '0', seconds = '0'] = match
-    return Date.now() - (((Number(days) * 24 + Number(hours)) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000
-  } catch {
-    return undefined
-  }
-}
-
-async function ownerAlive(pid: number, started: unknown): Promise<boolean> {
-  if (!processAlive(pid)) return false
-  if (typeof started !== 'number') return true
-  const actual = await processStartMs(pid)
-  return actual === undefined || Math.abs(actual - started) <= START_TOLERANCE_MS
 }
 
 async function otherOwner(portFile: string): Promise<number | undefined> {
@@ -403,7 +379,7 @@ async function otherOwner(portFile: string): Promise<number | undefined> {
   }
   const pid = current?.pid
   if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return undefined
-  return await ownerAlive(pid, current?.started) ? pid : undefined
+  return await sameProcessAlive(pid, current?.started) ? pid : undefined
 }
 
 async function removePortFile(portFile: string, nonce: string): Promise<void> {
@@ -484,7 +460,7 @@ async function runSeed(kitRead: Promise<unknown>, seed: () => Promise<SeedOutcom
 
 function withNextStep(outcome: InstallOutcome, nextStep: string): Record<string, unknown> {
   if (outcome.turnedOff === undefined) return { ...outcome, nextStep }
-  return { ...outcome, nextStep: 'The user turned this widget off in the main window of berberine, so the new version is installed off and does not run. When the request of the user needs it on, call widget_turn_on and tell the user, or ask the user to turn it on in the main window. Until then, widget_describe and widget_call give widget-off.' }
+  return { ...outcome, nextStep: 'This widget is turned off, so the new version is installed off and does not run. When the request of the user needs it on, call widget_turn_on and tell the user, or ask the user to turn it on in the main window. Until then, widget_describe and widget_call give widget-off.' }
 }
 
 export async function apply(ctx: Context, config: Config = {}): Promise<void> {
@@ -527,6 +503,17 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   if (watchers) ctx.widgets.listen(({ slug, kind }) => {
     if (slug !== MAIN_SLUG && (kind === 'added' || kind === 'removed')) watchers.membership(slug, kind === 'added')
   })
+  const callsFolder = dshHomePath('berberine', 'calls')
+  const thisHost = { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) }
+  const trace = new CallTrace({
+    folder: callsFolder,
+    host: thisHost,
+    isOn: traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger),
+    logger: ctx.logger,
+  })
+  ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
+  new CallTraceService(ctx, callsFolder, thisHost, trace)
+
   const stopping = new AbortController()
   ctx.effect(() => () => {
     watchers?.stop()
@@ -620,6 +607,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       { name: 'berberine', version: '0.0.0' },
       { instructions: SERVER_INSTRUCTIONS },
     )
+    traceToolCalls(mcp, trace, { agent, agentId })
     mcp.registerTool('berberine_modes', {
       description: 'List the modes of this server: for each mode its goal, whether it is on, the setting that turns it off, its tools, and its guide. Also gives the path of the settings file. Call it first, together with widget_guide for the mode interact and widget_list.',
       inputSchema: lenient(listInput),
@@ -766,6 +754,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       description: TURN_ON_DESCRIPTION,
       inputSchema: lenient(slugInput),
     }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOn(slug) }), { mode: 'window' }))
+
+    mcp.registerTool('widget_turn_off', {
+      description: TURN_OFF_DESCRIPTION,
+      inputSchema: lenient(slugInput),
+    }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOff(slug) }), { mode: 'window' }))
 
     mcp.registerTool('widget_memory', {
       description: MEMORY_DESCRIPTION,

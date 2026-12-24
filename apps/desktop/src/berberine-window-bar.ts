@@ -1,14 +1,14 @@
 import { fileURLToPath } from 'node:url'
 import { ipcMain, Menu, screen, WebContentsView, type BrowserWindow, type IpcMainEvent, type WebContents } from 'electron'
 import { watcherState, type WatchersBySlug } from './berberine-watchers.ts'
-import { parseBarCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState } from './berberine-window-bar-protocol.ts'
+import { LAYER_MARK, parseBarCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState } from './berberine-window-bar-protocol.ts'
 import {
   barBounds, MENU_ITEM_HEIGHT, MENU_PADDING, MENU_SEPARATOR_HEIGHT, menuFits, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
   WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH,
 } from './berberine-window-header.ts'
 import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
-import { HeaderTip, headerPoint, PIN_SHAPE, TIP_LABEL, TIP_SHEET, tipBounds } from './berberine-window-tips.ts'
+import { HeaderTip, headerPoint, PIN_OFF_SHAPE, PIN_SHAPE, TIP_LABEL, TIP_SHEET, tipBounds } from './berberine-window-tips.ts'
 import { barSkinSheet } from './berberine-skin.ts'
 
 type WindowTitle = Pick<WidgetBarState, 'layer' | 'title'>
@@ -22,7 +22,6 @@ export const HOVER_POLL_MS = 100
 export const DRAG_POLL_MS = 16
 
 export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise.'
-export const LAYER_MARK_TOOLTIP = 'Shows on all desktops. Click to show it only on this desktop.'
 export const MORE_TOOLTIP = 'Click for the window menu.'
 
 const barPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs', import.meta.url))
@@ -34,7 +33,7 @@ function lucide(body: string, size: number, className = ''): string {
 const MINUS = lucide('<path d="M5 12h14"/>', 14)
 const ELLIPSIS = lucide('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 14)
 const LOCK = lucide(LOCK_SHAPE, 12)
-const PIN = lucide(PIN_SHAPE, 12)
+const PINS = `${lucide(PIN_SHAPE, 12, 'pin')}${lucide(PIN_OFF_SHAPE, 12, 'pin-off')}`
 const CHECK = lucide('<path d="M20 6 9 17l-5-5"/>', 14, 'check')
 
 const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8">
@@ -52,7 +51,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-bar=harness]{max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (width < 240px){[data-bar=harness]{display:none}}
 @media (width < 110px){
-  [data-watching=true] [data-bar=header]{padding:0 1px;column-gap:1px}
+  [data-bar=header]{padding:0 1px;column-gap:1px}
   [data-watching=true] [data-bar=presence]{padding-left:2px}
   [data-watching=true] [data-bar=header] button{width:14px}
 }
@@ -66,11 +65,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-hover=true] [data-bar=window-button]{display:flex}
 [data-bar=more]{width:${String(CONTROL_SIZE)}px;visibility:hidden}
 [data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}
-[data-bar=layer-mark],[data-bar=lock-mark]{width:${String(MARK_WIDTH)}px;display:none}
-[data-layer=top] [data-bar=layer-mark],[data-bar=layer-mark][data-ghost]{display:flex}
+[data-bar=layer-mark],[data-bar=lock-mark]{width:${String(MARK_WIDTH)}px}
+[data-layer=normal] .pin,[data-layer=top] .pin-off,[data-bar=lock-mark]{display:none}
 [data-locked=true] [data-bar=lock-mark],[data-bar=lock-mark][data-ghost]{display:flex}
-[data-layer=normal] [data-bar=layer-mark][data-ghost],[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
-[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:not([data-ghost]):hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
+[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
+[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
 [data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}
 [data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;right:${String(WIDGET_MENU_INSET)}px;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid var(--line);border-radius:8px}
 [data-menu=true] [data-bar=menu]{display:block}
@@ -80,11 +79,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [aria-checked=true] .check{visibility:visible}
 hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
 ${TIP_SHEET}
-</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false">
+</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false" hidden>
 <div data-bar="header">
 <span data-bar="start"><button type="button" data-bar="window-button" data-tip="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
 <span data-bar="caption"><span data-bar="title"></span><span data-bar="presence" role="status"><span data-bar="harness"></span></span></span>
-<span data-bar="end"><button type="button" data-bar="lock-mark" data-tip="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" data-tip="${LAYER_MARK_TOOLTIP}" aria-label="Show only on this desktop">${PIN}</button><button type="button" data-bar="more" data-tip="${MORE_TOOLTIP}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
+<span data-bar="end"><button type="button" data-bar="lock-mark" data-tip="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" data-tip="${LAYER_MARK.top.tip}" aria-label="${LAYER_MARK.top.label}" aria-description="${LAYER_MARK.top.tip}">${PINS}</button><button type="button" data-bar="more" data-tip="${MORE_TOOLTIP}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
 </div>
 <div data-bar="menu" role="menu">
 <button type="button" role="menuitemcheckbox" data-bar="layer" aria-checked="true" title="Show the window on all desktops, above the other windows, or only on this desktop.">${CHECK}<span>Show on All Desktops</span></button>
@@ -106,7 +105,9 @@ export interface WidgetBarOwner {
 }
 
 export interface WidgetBar {
-  readonly view: WebContentsView
+  readonly view: WebContentsView | undefined
+  load(): void
+  unload(): void
   setState(state: WindowTitle): void
 }
 
@@ -118,10 +119,17 @@ interface BarDrag {
   readonly timer: ReturnType<typeof setInterval>
 }
 
+interface BarHeader {
+  readonly view: WebContentsView
+  readonly contents: WebContents
+  readonly id: number
+  readonly tip: HeaderTip
+}
+
 interface BarEntry {
   readonly slug: string
   readonly window: BrowserWindow
-  readonly view: WebContentsView
+  header: BarHeader | undefined
   state: WindowTitle
   locked: boolean
   menu: boolean
@@ -131,7 +139,6 @@ interface BarEntry {
   drag: BarDrag | undefined
   presses: number
   movedPress: number | undefined
-  readonly tip: HeaderTip
 }
 
 function contains(rect: ScreenRect, point: ScreenPoint): boolean {
@@ -144,17 +151,17 @@ export class WidgetWindowBars {
   setWatchers(next: WatchersBySlug): void {
     const previous = this.watchers
     this.watchers = next
-    for (const entry of this.bars.values()) {
+    for (const entry of this.bars) {
       const before = watcherState(previous[entry.slug])
       const after = watcherState(next[entry.slug])
       if (before.watcherTip === after.watcherTip && before.watcherLabel === after.watcherLabel) continue
-      entry.tip.refresh('presence')
+      entry.header?.tip.refresh('presence')
       this.send(entry)
     }
   }
 
   cursorPoint: () => ScreenPoint = () => screen.getCursorScreenPoint()
-  private readonly bars = new Map<number, BarEntry>()
+  private readonly bars = new Set<BarEntry>()
   private hover: ReturnType<typeof setInterval> | undefined
   private listening = false
 
@@ -162,19 +169,11 @@ export class WidgetWindowBars {
 
   attach(slug: string, window: BrowserWindow, page: WebContents, state: WindowTitle): WidgetBar {
     this.listen()
-    const view = new WebContentsView({ webPreferences: {
-      preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
-    } })
-    const contents = view.webContents
     const entry: BarEntry = {
-      slug, window, view, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(),
+      slug, window, header: undefined, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(),
       popup: undefined, drag: undefined, presses: 0, movedPress: undefined,
-      tip: new HeaderTip(contents, () => { this.fit(entry) }),
     }
-    this.bars.set(contents.id, entry)
-    view.setBackgroundColor('#00000000')
-    window.contentView.addChildView(view)
-    this.fit(entry)
+    this.bars.add(entry)
     window.on('resize', () => {
       if (window.isDestroyed()) return
       if (entry.menu && !menuFits(window.getContentBounds())) this.setMenu(entry, false)
@@ -184,39 +183,67 @@ export class WidgetWindowBars {
     window.on('blur', () => { this.setFocused(entry, false) })
     window.on('hide', () => {
       this.endDrag(entry, false)
-      entry.tip.hide()
+      entry.header?.tip.hide()
     })
     window.once('closed', () => {
-      this.endDrag(entry, false)
-      entry.tip.hide()
-      this.bars.delete(contents.id)
-      if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
+      this.unload(entry)
+      this.bars.delete(entry)
     })
     page.on('input-event', (_event, input) => {
       if (input.type === 'mouseDown') this.setMenu(entry, false)
     })
-    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    contents.on('will-navigate', (event) => { event.preventDefault() })
-    contents.on('did-finish-load', () => { this.send(entry) })
-    contents.on('render-process-gone', (_event, details) => {
-      this.endDrag(entry, true)
-      this.setMenu(entry, false)
-      entry.tip.hide()
-      console.warn(`berberine-window-bar: the renderer of the header of ${slug} ended (${details.reason}); the header loads again`)
-      if (!window.isDestroyed()) void contents.loadURL(WIDGET_BAR_URL).catch(() => undefined)
-    })
-    void contents.loadURL(WIDGET_BAR_URL).catch((error: unknown) => {
-      console.warn(`berberine-window-bar: the header of ${slug} did not load`, error)
-    })
     return {
-      view,
+      get view() { return entry.header?.view },
+      load: () => { this.load(entry) },
+      unload: () => { this.unload(entry) },
       setState: (next) => {
         const prev = entry.state
         if (prev.layer === next.layer && prev.title === next.title && entry.locked !== this.owner.movable(slug)) return
         entry.state = next
+        if (prev.layer !== next.layer) entry.header?.tip.refresh('layer-mark')
         this.send(entry)
       },
     }
+  }
+
+  private load(entry: BarEntry): void {
+    const { slug, window } = entry
+    if (entry.header !== undefined || window.isDestroyed()) return
+    const view = new WebContentsView({ webPreferences: {
+      preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, focusOnNavigation: false,
+    } })
+    const contents = view.webContents
+    const header: BarHeader = { view, contents, id: contents.id, tip: new HeaderTip(contents, () => { this.fit(entry) }) }
+    entry.header = header
+    view.setBackgroundColor('#00000000')
+    window.contentView.addChildView(view)
+    this.fit(entry)
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    contents.on('will-navigate', (event) => { event.preventDefault() })
+    contents.on('did-finish-load', () => { if (entry.header === header) this.send(entry) })
+    contents.on('render-process-gone', (_event, details) => {
+      if (entry.header !== header) return
+      this.endDrag(entry, true)
+      this.setMenu(entry, false)
+      header.tip.hide()
+      console.warn(`berberine-window-bar: the renderer of the header of ${slug} ended (${details.reason}); the header loads again`)
+      if (!window.isDestroyed()) void contents.loadURL(WIDGET_BAR_URL).catch(() => undefined)
+    })
+    void contents.loadURL(WIDGET_BAR_URL).catch((error: unknown) => {
+      if (entry.header === header) console.warn(`berberine-window-bar: the header of ${slug} did not load`, error)
+    })
+  }
+
+  private unload(entry: BarEntry): void {
+    this.endDrag(entry, false)
+    const { header, window } = entry
+    if (header === undefined) return
+    header.tip.hide()
+    entry.header = undefined
+    entry.menu = false
+    entry.hover = false
+    if (!window.isDestroyed()) window.contentView.removeChildView(header.view)
+    if (!header.contents.isDestroyed()) header.contents.close({ waitForBeforeUnload: false })
   }
 
   watch(): void {
@@ -224,16 +251,16 @@ export class WidgetWindowBars {
   }
 
   dragging(slug: string): boolean {
-    for (const entry of this.bars.values()) if (entry.slug === slug && entry.drag !== undefined) return true
+    for (const entry of this.bars) if (entry.slug === slug && entry.drag !== undefined) return true
     return false
   }
 
   stop(): void {
     clearInterval(this.hover)
     this.hover = undefined
-    for (const entry of this.bars.values()) {
+    for (const entry of this.bars) {
       this.endDrag(entry, false)
-      entry.tip.hide()
+      entry.header?.tip.hide()
     }
   }
 
@@ -244,8 +271,8 @@ export class WidgetWindowBars {
   }
 
   private readonly receive = (event: IpcMainEvent, value: unknown): void => {
-    const entry = this.bars.get(event.sender.id)
-    if (entry === undefined || event.senderFrame !== event.sender.mainFrame) {
+    const entry = [...this.bars].find(item => item.header?.id === event.sender.id)
+    if (entry?.header === undefined || event.senderFrame !== event.sender.mainFrame) {
       console.warn('berberine-window-bar: dropped a bar message from a sender that is not a bar')
       return
     }
@@ -254,7 +281,7 @@ export class WidgetWindowBars {
       console.warn(`berberine-window-bar: dropped an unknown bar message of ${entry.slug}`)
       return
     }
-    entry.tip.hide()
+    entry.header.tip.hide()
     if (command === 'more') {
       if (entry.menu || entry.window.isDestroyed() || menuFits(entry.window.getContentBounds())) this.setMenu(entry, !entry.menu)
       else this.popupMenu(entry)
@@ -295,14 +322,15 @@ export class WidgetWindowBars {
   }
 
   private fit(entry: BarEntry): void {
-    if (entry.window.isDestroyed()) return
+    const { header } = entry
+    if (header === undefined || entry.window.isDestroyed()) return
     const content = entry.window.getContentBounds()
-    entry.view.setBounds(entry.menu ? barBounds(content, true) : tipBounds(content, entry.tip.bottom))
+    header.view.setBounds(entry.menu ? barBounds(content, true) : tipBounds(content, header.tip.bottom))
   }
 
   private setMenu(entry: BarEntry, open: boolean): void {
     if (entry.menu === open) return
-    if (open) entry.tip.hide()
+    if (open) entry.header?.tip.hide()
     entry.menu = open
     this.fit(entry)
     this.send(entry)
@@ -321,16 +349,16 @@ export class WidgetWindowBars {
   }
 
   private send(entry: BarEntry): void {
-    const contents = entry.view.webContents
+    const contents = entry.header?.contents
     entry.locked = !this.owner.movable(entry.slug)
     const message: WidgetBarMessage = { ...entry.state, ...watcherState(this.watchers[entry.slug]), locked: entry.locked, menu: entry.menu, hover: entry.hover, focused: entry.focused }
-    if (!contents.isDestroyed()) contents.send(WIDGET_BAR_IPC.state, message)
+    if (contents?.isDestroyed() === false) contents.send(WIDGET_BAR_IPC.state, message)
   }
 
   private tick(): void {
     const point = this.cursorPoint()
     let shown = false
-    for (const entry of this.bars.values()) shown = this.check(entry, point) || shown
+    for (const entry of this.bars) shown = this.check(entry, point) || shown
     if (!shown) {
       clearInterval(this.hover)
       this.hover = undefined
@@ -345,7 +373,7 @@ export class WidgetWindowBars {
     if (!over) this.setMenu(entry, false)
     this.setHover(entry, over || (visible && entry.popup !== undefined))
     const calm = over && !entry.menu && entry.drag === undefined && entry.popup === undefined
-    entry.tip.track(calm ? headerPoint(window.getContentBounds(), point) : undefined)
+    entry.header?.tip.track(calm ? headerPoint(window.getContentBounds(), point) : undefined)
     return visible
   }
 

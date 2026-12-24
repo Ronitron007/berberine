@@ -52,8 +52,8 @@ async function turnOnPart({ call, route, waitRows, check, install, settingsFile,
   check('each tool gives widget-off for a widget that is off, and its next step names widget_turn_on',
     Object.values(off).every((answer) => codeOf(answer) === 'widget-off' && answer.body.error.message === `${ONE} is turned off` && stepOf(answer).includes('widget_turn_on')),
     JSON.stringify(Object.fromEntries(Object.entries(off).map(([name, answer]) => [name, answer.body?.error ?? answer.body]))))
-  const ghost = { ...await eachTool(call, GHOST), widget_turn_on: await call('widget_turn_on', { slug: GHOST }), main: await call('widget_turn_on', { slug: 'main' }) }
-  check('each tool, and widget_turn_on, gives unknown-widget for a slug that does not exist, and widget_turn_on for main',
+  const ghost = { ...await eachTool(call, GHOST), widget_turn_on: await call('widget_turn_on', { slug: GHOST }), widget_turn_off: await call('widget_turn_off', { slug: GHOST }), main: await call('widget_turn_on', { slug: 'main' }), mainOff: await call('widget_turn_off', { slug: 'main' }) }
+  check('each tool, widget_turn_on, and widget_turn_off give unknown-widget for a slug that does not exist, and the last two for main',
     Object.values(ghost).every((answer) => codeOf(answer) === 'unknown-widget'), JSON.stringify(Object.fromEntries(Object.entries(ghost).map(([name, answer]) => [name, codeOf(answer)]))))
 
   const settings = existsSync(settingsFile) ? readFileSync(settingsFile, 'utf8') : undefined

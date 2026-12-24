@@ -9,6 +9,8 @@ import { loadKitMatching, readKitMatching, resolveNextKitMatching } from './kit-
 import type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 import { readSkin, writeSkin } from './skin-setting.ts'
 import type { SetSkinResult, SkinResult } from './skin-setting.ts'
+import { readTraceCalls, writeTraceCalls } from './trace-setting.ts'
+import type { SetTraceCallsResult, TraceCallsResult } from './trace-setting.ts'
 
 interface ModeSpec {
   readonly name: string
@@ -20,7 +22,7 @@ interface ModeSpec {
 export const MODES = [
   { name: 'interact', goal: 'Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
   { name: 'create', goal: 'Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
-  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state. Turn on a widget that is off', setting: 'modes.window', tools: ['window_get', 'window_set', 'widget_turn_on'] },
+  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state. Turn a widget on or off', setting: 'modes.window', tools: ['window_get', 'window_set', 'widget_turn_on', 'widget_turn_off'] },
   { name: 'memory', goal: 'Keep notes about how to use a widget, for the next agent: add, edit, and remove them', setting: 'modes.memory', tools: ['widget_memory'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]
@@ -225,15 +227,22 @@ export class McpSettingsService extends Service {
   skin(): Promise<SkinResult> { return readSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile) }
 
   setSkin(mode: string): Promise<SetSkinResult> {
-    const write = async (next: Record<string, unknown>): Promise<{ ok: false, code: 'write-failed', message: string } | undefined> => {
-      try {
-        await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
-        return undefined
-      } catch (error) {
-        return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
-      }
+    return this.queued(() => writeSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile, mode, (next) => this.replaceSettings(next)))
+  }
+
+  traceCalls(): Promise<TraceCallsResult> { return readTraceCalls(() => loadSettingsFile(this.settingsFile), this.settingsFile) }
+
+  setTraceCalls(on: boolean): Promise<SetTraceCallsResult> {
+    return this.queued(() => writeTraceCalls(() => loadSettingsFile(this.settingsFile), this.settingsFile, on, (next) => this.replaceSettings(next)))
+  }
+
+  private async replaceSettings(next: Record<string, unknown>): Promise<{ ok: false, code: 'write-failed', message: string } | undefined> {
+    try {
+      await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
+      return undefined
+    } catch (error) {
+      return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
     }
-    return this.queued(() => writeSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile, mode, write))
   }
 
   private queued<T>(run: () => Promise<T>): Promise<T> {

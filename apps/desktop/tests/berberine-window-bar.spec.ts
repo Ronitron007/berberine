@@ -58,7 +58,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
     visible: true,
     focused: false,
     destroyed: false,
-    contentView: { addChildView: vi.fn() },
+    contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
     webContents: new EventEmitter(),
     isDestroyed() { return this.destroyed },
     isVisible() { return this.visible },
@@ -79,6 +79,7 @@ function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const window = fakeWindow({ x: 100, y: 100, ...size })
   const page = new EventEmitter()
   const bar = bars.attach('sample', window as never, page as never, { layer: 'top', title: 'Sample' })
+  bar.load()
   const view = bar.view as unknown as View
   const sender = view.webContents as unknown as { id: number; mainFrame: unknown }
   const send = (value: unknown, from: { id: number; mainFrame: unknown } = sender, frame: unknown = from.mainFrame) => {

@@ -244,6 +244,7 @@ export class DesktopWidgetWindows {
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
     })
     const page = new WebContentsView({ webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } })
+    followSkinFill(window, window)
     followSkinFill(page, window)
     window.contentView.addChildView(page)
     page.setBounds(pageBounds(window.getContentBounds()))
@@ -296,10 +297,15 @@ export class DesktopWidgetWindows {
   private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    if (this.data.get(slug)?.minimised === true) window.hide()
-    else if (entry.loaded === true && !window.isVisible()) {
-      window.showInactive()
-      this.bars.watch()
+    if (this.data.get(slug)?.minimised === true) {
+      window.hide()
+      entry.bar.unload()
+    } else {
+      entry.bar.load()
+      if (entry.loaded === true && !window.isVisible()) {
+        window.showInactive()
+        this.bars.watch()
+      }
     }
     this.syncDock()
     this.report(slug, entry)

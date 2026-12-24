@@ -56,7 +56,7 @@ async function tipSteps(h, pid) {
     const mark = await screenRect('layer-mark')
     if (mark === null) return { failed: 'the header has no all-desktops mark inside its view' }
     // The trace of the label in Electron main, for the note: each hide, show, and script call, and its answer.
-    const label0 = barEntry()?.tip
+    const label0 = barEntry()?.header?.tip
     const trace = []
     const rested = Date.now()
     for (const name of ['hide', 'show', 'run']) {

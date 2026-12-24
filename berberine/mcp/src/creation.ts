@@ -627,7 +627,7 @@ export class WidgetInstaller {
     }
     if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === 'string')) {
       throw new CreationError('install-failed', `the file ${file} is not a list of slugs, so the Turn off of the operator is not known`, {
-        nextStep: `Tell the user that the file ${file} is broken. It lists the widgets that the user turned off in the main window. The user can delete it and turn those widgets off again.`,
+        nextStep: `Tell the user that the file ${file} is broken. It lists the widgets that are turned off. The user can delete it and turn those widgets off again.`,
       })
     }
     return new Set(parsed)
@@ -857,7 +857,7 @@ export class WidgetInstaller {
     if (registered && off) {
       this.services.records.settleLift(slug, true)
       const ran = settled === 'changed' ? ', but its code ran once at the install' : ''
-      const turnedOff = { code: 'turned-off' as const, message: `the user turned ${slug} off in the main window, so the new version is installed off and does not run until the user turns it on${ran}; its state stays` }
+      const turnedOff = { code: 'turned-off' as const, message: `${slug} is turned off, so the new version is installed off and does not run until it is turned on${ran}; its state stays` }
       return { slug, replaced, application: result.application, programUpdated: false, gates: job.gates, warnings, turnedOff }
     }
     if (registered && await this.waitLive(slug)) {
