@@ -233,7 +233,7 @@ export async function newClient({ base, challenge, Client, StreamableHTTPClientT
   return client
 }
 
-const exitOf = async (host) => host.exitCode ?? host.signalCode ?? await new Promise((resolve) => { host.once('exit', (code, signal) => { resolve(code ?? signal) }) })
+export const exitOf = async (host) => host.exitCode ?? host.signalCode ?? await new Promise((resolve) => { host.once('exit', (code, signal) => { resolve(code ?? signal) }) })
 
 export async function reachCrashPart({ connect, openInspector, body, check, main, host, start, work }) {
   const slug = 'reach-crash'

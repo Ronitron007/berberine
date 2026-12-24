@@ -23,6 +23,8 @@ import { createReach, PANEL_STEP, ReachError, slugOf, TURN_OFF_DESCRIPTION, TURN
 import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
 import { awaitMatcher, firstDeadSlug, missingMutation } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
+import { berberineVersion } from './berberine-version.ts'
+import { CallTrace, traceToolCalls } from './call-trace.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
@@ -43,10 +45,12 @@ import { readKitMatching } from './kit-matching-settings.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
 import { isNoteError, MEMORY_DESCRIPTION, MEMORY_GUIDE, MEMORY_INVALID_NEXT_STEP, memoryInput, noteChange } from './memory-tool.ts'
-import { McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
+import { loadSettingsFile, McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
+import { traceSwitch } from './trace-setting.ts'
 
 export { McpSettingsService } from './settings-service.ts'
+export type { SetTraceCallsResult, TraceCallsResult } from './trace-setting.ts'
 export type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 export type { ModeSetting, ModeSettings, PortFile, PortSetting, RefuseBuildsResult, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal, SetRefuseBuildsResult } from './settings-service.ts'
 
@@ -527,6 +531,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   if (watchers) ctx.widgets.listen(({ slug, kind }) => {
     if (slug !== MAIN_SLUG && (kind === 'added' || kind === 'removed')) watchers.membership(slug, kind === 'added')
   })
+  const trace = new CallTrace({
+    folder: dshHomePath('berberine', 'calls'),
+    host: { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) },
+    isOn: traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger),
+    logger: ctx.logger,
+  })
+  ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
+
   const stopping = new AbortController()
   ctx.effect(() => () => {
     watchers?.stop()
@@ -620,6 +632,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       { name: 'berberine', version: '0.0.0' },
       { instructions: SERVER_INSTRUCTIONS },
     )
+    traceToolCalls(mcp, trace, { agent, agentId })
     mcp.registerTool('berberine_modes', {
       description: 'List the modes of this server: for each mode its goal, whether it is on, the setting that turns it off, its tools, and its guide. Also gives the path of the settings file. Call it first, together with widget_guide for the mode interact and widget_list.',
       inputSchema: lenient(listInput),

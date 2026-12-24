@@ -17,6 +17,7 @@ import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { answersPart } from './widgets-mcp-answers.mjs'
 import { newClient, reachCrashPart, reachOffPart, reachStartPart } from './widgets-mcp-reach.mjs'
 import { returnsPart } from './widgets-mcp-returns.mjs'
+import { tracePart } from './widgets-mcp-trace.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 import { describeChecks } from './widgets-definition-checks.mjs'
 
@@ -462,7 +463,7 @@ async function main() {
     `first ${String(oldest.status)}, second ${String(keptOldest.status)}, last ${String(newest.status)}, rows ${String(rows)}`)
 
   await mcpOffPart(base)
-  await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') })
+  await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') }).then(() => startHost(port)).then(() => tracePart({ home, base, challenge, Client, StreamableHTTPClientTransport, check, openInspector: () => connectInspector(inspectPort), host: () => child, start: () => startHost(port) }))
 }
 
 async function windowPart(client, base, settingsFile) {
