@@ -7,7 +7,6 @@ import { StatusCard } from '@berberine/shell/ui/status-card.tsx'
 import { TimeText } from '@berberine/shell/ui/time-text.tsx'
 
 const done = fn()
-/** An old moment, so the text of the time does not change from day to day. */
 const TIME = '2025-11-04T14:02:00Z'
 const BODY = 'Re-verify the five fixes on the MCP PR. Run the replays, and post what still fails. The head commit is 3bb58e860c, and the changed files are kit-metrics.ts, kit-tools.ts, and their tests.'
 
@@ -34,26 +33,20 @@ const pillOf = (card: Element) => card.querySelector<HTMLElement>('[data-brne=st
 
 export const Default: Story = { play: async ({ canvas }) => {
   const card = canvas.getByRole('article', { name: 'Verify the fixes of the MCP unit' })
-  // The state is a word, first in the top row, in the colours of the Badge of its tone.
   const pill = pillOf(card)
   await expect(pill).toHaveTextContent('Claimed')
   await expect(pill.parentElement!.firstElementChild).toBe(pill)
   await expect(pill).toHaveAttribute('data-variant', 'warning')
-  // A screen reader hears the state with the card, also when it comes to the card by its heading.
   await expect(card).toHaveAccessibleDescription('Claimed')
-  // The title is a heading, so a screen reader goes from card to card.
   const heading = canvas.getByRole('heading', { level: 3, name: 'Verify the fixes of the MCP unit' })
   await expect(heading).toBeVisible()
-  // The text keeps 10 points from the border.
   await expect(heading.getBoundingClientRect().left - card.getBoundingClientRect().left).toBeGreaterThanOrEqual(10)
-  // No colour edge: the left border is the same as the other ones.
   await expect(getComputedStyle(card).borderLeftWidth).toBe(getComputedStyle(card).borderRightWidth)
   await expect(getComputedStyle(card).borderLeftColor).toBe(getComputedStyle(card).borderRightColor)
   await userEvent.click(canvas.getByRole('button', { name: 'Done' }))
   await expect(done).toHaveBeenCalledTimes(1)
 } }
 
-/** A feed of a board, as an agent builds it: one card for each post. */
 export const Feed: Story = { render: () => (
   <div className="flex flex-col gap-2">
     <StatusCard status={{ label: 'Claimed', tone: 'warning' }} top={top('handoff', 57)} title="Verify the fixes of the MCP unit" actions={actions}>
@@ -87,7 +80,6 @@ export const Muted: Story = { args: { status: { label: 'Failed', tone: 'destruct
   const quiet = getComputedStyle(card.querySelector('[data-brne=status-card-top]')!).color
   await expect(getComputedStyle(card.querySelector('[data-brne=status-card-title]')!).color).toBe(quiet)
   await expect(getComputedStyle(card.querySelector('[data-brne=status-card-body]')!).color).toBe(quiet)
-  // A muted card keeps the word of its state, but not the colour.
   await expect(pillOf(card)).toHaveAttribute('data-variant', 'outline')
 } }
 

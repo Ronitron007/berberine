@@ -5,9 +5,6 @@ import { clsx } from "clsx";
 import { Badge } from "./badge.tsx";
 import { nothing } from "./slot.ts";
 
-// berberine `kit_components.status_card`: one item of a feed or a board, with its state as a word in a pill. It is plain
-// markup around our Badge: UI SDK has no control for it.
-
 export type StatusCardTone = "default" | "info" | "success" | "warning" | "destructive";
 
 export interface StatusCardProps extends Omit<ComponentProps<"article">, "title"> {
@@ -55,7 +52,6 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
     <article
       {...props}
       aria-labelledby={props["aria-labelledby"] ?? (named && props["aria-label"] === undefined ? name : undefined)}
-      // The state pill stands before the heading, so a person who goes from heading to heading would miss it.
       aria-describedby={props["aria-describedby"] ?? (status === undefined ? undefined : state)}
       className={clsx(
         "flex min-w-0 flex-col gap-2 rounded-lg border border-input bg-card p-2.5 text-card-foreground brne-raised",

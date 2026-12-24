@@ -10,7 +10,6 @@ export const S7_CASES = [
   ['code editor', 'code-editor'],
   ['date picker', 'date-picker'],
   ['confirmation button', 'confirm-button'],
-  // The needs of two agents that made a status card by hand (spec `kit_components.status_card.match`).
   ['card for each post', 'status-card'],
   ['container/card enclosure for each post', 'status-card'],
 ] as const

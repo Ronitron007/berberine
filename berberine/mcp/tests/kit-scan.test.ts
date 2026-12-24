@@ -68,7 +68,7 @@ describe('rule rows of section 3 (S1)', () => {
   })
 
   it('covers each rule row', () => {
-    expect(Object.keys(RULES)).toHaveLength(24)
+    expect(Object.keys(RULES)).toHaveLength(25)
   })
 })
 
