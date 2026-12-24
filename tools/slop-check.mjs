@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isVendored, VENDORED_GLOB } from './comment-lint/scope.mjs'
 import { commentFailures, missingForComments } from './comment-lint/slop-rule.mjs'
 
 const DEFAULT_ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -72,7 +73,7 @@ function walkFiles(dir, exts, out = []) {
 
 function collectScope(root) {
   const product = [
-    ...walkFiles(join(root, 'berberine'), ['.ts', '.tsx', '.js', '.mjs']),
+    ...walkFiles(join(root, 'berberine'), ['.ts', '.tsx', '.js', '.mjs']).filter((full) => !isVendored(toPosix(relative(root, full)))),
     ...readdirList(join(root, 'apps', 'desktop', 'src'), (f) => (f.startsWith('berberine-') || f === 'preload-widget-bar.ts') && f.endsWith('.ts')),
   ].sort()
   const tests = readdirList(join(root, 'apps', 'desktop', 'tests'), (f) => f.startsWith('berberine-') && f.endsWith('.ts')).sort()
@@ -201,7 +202,7 @@ function runOxlint(root, scope) {
   ]
   if (targets.length === 0) return []
   try {
-    execFileSync(bin, ['-c', config, ...targets], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    execFileSync(bin, ['-c', config, '--ignore-pattern', VENDORED_GLOB, ...targets], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
     return []
   } catch (error) {
     const out = [error.stdout, error.stderr].filter(Boolean).join('\n').trim()
