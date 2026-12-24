@@ -15,7 +15,7 @@ import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mj
 import { notesKeptPart, notesPart } from './widgets-mcp-notes.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { answersPart } from './widgets-mcp-answers.mjs'
-import { newClient, reachCrashPart, reachStartPart } from './widgets-mcp-reach.mjs'
+import { newClient, reachCrashPart, reachOffPart, reachStartPart } from './widgets-mcp-reach.mjs'
 import { returnsPart } from './widgets-mcp-returns.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 import { describeChecks } from './widgets-definition-checks.mjs'
@@ -199,6 +199,11 @@ async function mainRoute(base, action, args) {
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
+async function pageStatus(base, slug) {
+  const answer = await fetch(`${base}/api/widgets/${slug}/call`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ action: 'get', args: {} }) })
+  return answer.status
+}
+
 async function openEvents(base) {
   const controller = new AbortController()
   const answer = await fetch(`${base}/api/widgets/events`, { headers: { cookie, accept: 'text/event-stream' }, signal: controller.signal })
@@ -270,8 +275,8 @@ async function main() {
     check('tools/list advertises the input schema of widget_call', callSchema?.properties?.slug?.type === 'string' && callSchema?.properties?.args?.type === 'object' && callSchema?.required?.includes('action'), JSON.stringify(callSchema))
     const interact = ['widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
-    const window = ['widget_turn_on', 'window_get', 'window_set']
-    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, the window tools window_get, window_set, and widget_turn_on, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window, 'widget_memory'].sort()), JSON.stringify(tools))
+    const window = ['widget_turn_off', 'widget_turn_on', 'window_get', 'window_set']
+    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, the window tools window_get, window_set, widget_turn_on, and widget_turn_off, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window, 'widget_memory'].sort()), JSON.stringify(tools))
 
     check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'To use Berberine, call berberine_modes, widget_guide with mode interact, and widget_list together. If your client loads tools on demand, load those you need in one request. Before another mode, call berberine_modes first, then its guide. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value it shares. Listen only when the user must answer you through a widget: call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again at once with since set to the returned cursor. Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.', JSON.stringify(client.getInstructions()))
     const modesTool = listed.find((tool) => tool.name === 'berberine_modes')
@@ -288,7 +293,7 @@ async function main() {
     check('each mode gives its goal, setting, tools, and guide',
       typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
         && typeof createMode?.goal === 'string' && createMode?.setting === 'modes.create' && JSON.stringify(createMode?.tools) === JSON.stringify(['widget_template', 'widget_install', 'widget_reload', 'widget_remove']) && createMode?.guide?.args?.mode === 'create'
-        && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set', 'widget_turn_on']) && windowMode?.guide?.args?.mode === 'window',
+        && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set', 'widget_turn_on', 'widget_turn_off']) && windowMode?.guide?.args?.mode === 'window',
       JSON.stringify(modes?.modes))
 
     mkdirSync(join(home, 'berberine'), { recursive: true })
@@ -348,7 +353,7 @@ async function main() {
     await pageGuidePart(client, body, check)
     const windowGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'window' } }))?.guide ?? ''
     check('widget_guide with mode window gives the window guide: the tools, chosen, minimised, and the size limits; the interact guide names the mode window',
-      ['window_get', 'window_set', 'chosen', 'minimised true', 'resizable', '80 to 4096'].every((word) => windowGuide.includes(word)) && !windowGuide.includes('interface WidgetContext') && iText.includes('mode window'),
+      ['window_get', 'window_set', 'widget_turn_on', 'widget_turn_off', 'chosen', 'minimised true', 'resizable', '80 to 4096'].every((word) => windowGuide.includes(word)) && !windowGuide.includes('interface WidgetContext') && iText.includes('mode window'),
       `${String(windowGuide.length)} characters`)
     const noMode = await client.callTool({ name: 'widget_guide', arguments: {} })
     check('widget_guide with no mode gives invalid-args with a nextStep that names the modes', noMode.isError === true && body(noMode)?.error?.code === 'invalid-args' && /interact/.test(body(noMode)?.error?.nextStep ?? ''), JSON.stringify(body(noMode)))
@@ -405,7 +410,8 @@ async function main() {
     await windowPart(client, base, settingsFile).then(() => notesPart({ client, body, check, agentId, settingsFile })).then(() => answersPart({ client, body, check, listed, work }))
     await awaitPart(client, base, token, agentId)
     const inHost = await connectInspector(inspectPort)
-    await reachStartPart({ client, body, check, main: (action, args) => mainRoute(base, action, args), inspector: inHost, work: join(work, 'reach-start') }).finally(() => { inHost.close() })
+    await reachStartPart({ client, body, check, main: (action, args) => mainRoute(base, action, args), inspector: inHost, work: join(work, 'reach-start') })
+      .then(() => reachOffPart({ client, body, check, settingsFile, inspector: inHost, page: (slug) => pageStatus(base, slug), work: join(work, 'reach-off') })).finally(() => { inHost.close() })
   } finally {
     await client.close()
   }

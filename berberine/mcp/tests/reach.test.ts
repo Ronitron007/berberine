@@ -5,13 +5,13 @@ import { Context } from '@deepseek-ai/cordis'
 import type { WidgetStanding } from '@berberine/widgets'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WidgetInstaller } from '../src/creation.ts'
-import { createReach, TURN_ON_LIMIT_MS, type Reach } from '../src/reach.ts'
+import { createReach, TURN_LIMIT_MS, type Reach } from '../src/reach.ts'
 
 let work: string
 let ctx: Context
 let standings: WidgetStanding[]
 let readable: boolean
-let setEnabled: () => Promise<unknown[]>
+let setEnabled: (slug: string, enabled: boolean) => Promise<unknown[]>
 let reach: Reach
 let installer: WidgetInstaller
 
@@ -33,7 +33,7 @@ beforeEach(() => {
   ctx.provide('widgets', { cursor: () => 'c:1' } as never)
   ctx.provide('widgetRecords', {} as never)
   ctx.provide('widgetInstaller', {} as never)
-  ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => undefined, setEnabled: () => setEnabled() } as never)
+  ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => undefined, setEnabled: (slug: string, enabled: boolean) => setEnabled(slug, enabled) } as never)
   installer = new WidgetInstaller({ profileDir: work } as never)
   reach = createReach(ctx, () => installer, join(work, 'settings.json'))
 })
@@ -70,7 +70,7 @@ describe('widget_reach.turn_on: a widget that does not start', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const answer = reach.turnOn('clock').catch((error: unknown) => error)
     await running
-    await vi.advanceTimersByTimeAsync(TURN_ON_LIMIT_MS)
+    await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS)
     expect(await answer).toMatchObject({ code: 'timeout', nextStep: expect.stringContaining('widget_list') as string })
     expect(stored()).toEqual([])
   })
@@ -102,10 +102,101 @@ describe('widget_reach.turn_on: a start that still runs', () => {
     standings = [loading]
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const answer = reach.turnOn('clock').catch((error: unknown) => error)
-    await vi.advanceTimersByTimeAsync(TURN_ON_LIMIT_MS / 2)
+    await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS / 2)
     const error = await answer
     expect(error).toMatchObject({ code: 'timeout', message: 'the start of clock still runs', nextStep: expect.stringContaining('tell the user') as string })
     expect(error).not.toMatchObject({ nextStep: expect.stringMatching(/widget_reload|widget_install/) as string })
+  })
+})
+
+describe('widget_reach.turn_off', () => {
+  const row = (enabled: boolean): WidgetStanding['rows'][number] => ({ entryId: 'clock' as never, id: 'clock', moduleName: 'clock', enabled, fiberPhase: enabled ? 'active' : null })
+  const live = (): WidgetStanding => ({ slug: 'clock', status: { kind: 'live' }, summary: { slug: 'clock', title: 'Clock', rev: 1, programRev: 1 }, rows: [row(true)], agent: true, turnedOff: false })
+  const offRow = { slug: 'clock', title: 'clock', status: 'off' }
+
+  beforeEach(() => {
+    writeFileSync(turnedOffFile(), '[]')
+    standings = [live()]
+    setEnabled = (_slug, enabled) => {
+      standings = [enabled ? live() : off('clock')]
+      return Promise.resolve([])
+    }
+  })
+
+  it('gives the row with the status off, and stores the Turn off', async () => {
+    expect(await reach.turnOff('clock')).toEqual(offRow)
+    expect(stored()).toEqual(['clock'])
+  })
+
+  it('gives off for a widget that is off already, and changes no row', async () => {
+    standings = [off('clock')]
+    setEnabled = () => Promise.reject(new Error('no change is allowed'))
+    expect(await reach.turnOff('clock')).toEqual(offRow)
+  })
+
+  it.each([
+    { status: { kind: 'failed', reason: 'it threw' }, kept: { failed: 'it threw' } },
+    { status: { kind: 'safe-mode', message: 'safe mode' }, kept: {} },
+  ] as const)('turns off a widget with the status $status.kind, whose status stays in the list', async ({ status, kept }) => {
+    standings = [{ ...failed('clock', 'it threw'), status }]
+    setEnabled = () => {
+      standings = [{ ...failed('clock', 'it threw'), status, turnedOff: true }]
+      return Promise.resolve([])
+    }
+    expect(await reach.turnOff('clock')).toEqual({ ...offRow, ...kept })
+    expect(stored()).toEqual(['clock'])
+  })
+
+  it('gives unknown-widget for a slug that does not exist', async () => {
+    await expect(reach.turnOff('ghost')).rejects.toMatchObject({ code: 'unknown-widget' })
+  })
+
+  it('gives the reason when the row stays on, and stores no Turn off', async () => {
+    setEnabled = () => Promise.reject(rowsError('change-failed', 'overridden'))
+    await expect(reach.turnOff('clock')).rejects.toMatchObject({ code: 'internal-error', message: 'clock did not turn off: overridden; the detail' })
+    expect(stored()).toEqual([])
+  })
+
+  it('answers with timeout when the stop never ends', async () => {
+    let started = (): void => undefined
+    const running = new Promise<void>((resolve) => { started = resolve })
+    setEnabled = () => { started(); return new Promise(() => undefined) }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const answer = reach.turnOff('clock').catch((error: unknown) => error)
+    await running
+    await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS)
+    expect(await answer).toMatchObject({ code: 'timeout', message: expect.stringContaining('the Turn off of clock') as string, nextStep: expect.stringContaining('with the status off, the widget is off') as string })
+  })
+
+  it('does not hold a call for another slug while a Turn off runs', async () => {
+    standings = [live(), { ...live(), slug: 'lamp', summary: { slug: 'lamp', title: 'Lamp', rev: 1, programRev: 1 } }]
+    let end = (): void => undefined
+    setEnabled = () => new Promise((resolve) => { end = () => { standings = [off('clock')]; resolve([]) } })
+    let ended = false
+    const clock = reach.turnOff('clock').finally(() => { ended = true })
+    expect(await reach.turnOn('lamp')).toMatchObject({ slug: 'lamp', status: 'on' })
+    expect(ended).toBe(false)
+    await vi.waitFor(() => { end(); expect(ended).toBe(true) })
+    expect(await clock).toEqual(offRow)
+  })
+
+  it('gives server-stopped when the host ends during the Turn off', async () => {
+    setEnabled = () => {
+      standings = []
+      readable = false
+      return Promise.reject(new Error('the manager is disposed'))
+    }
+    await expect(reach.turnOff('clock')).rejects.toMatchObject({ code: 'server-stopped', nextStep: expect.stringContaining('widget_list') as string })
+  })
+
+  it('runs calls of one slug in their order, so the state fits the last call', async () => {
+    const statuses = async (...calls: Promise<{ status: string }>[]): Promise<string[]> => (await Promise.all(calls)).map((answer) => answer.status)
+    expect(await statuses(reach.turnOff('clock'), reach.turnOn('clock'))).toEqual(['off', 'on'])
+    expect(standings[0]?.turnedOff).toBe(false)
+    expect(stored()).toEqual([])
+    expect(await statuses(reach.turnOff('clock'), reach.turnOn('clock'), reach.turnOn('clock'), reach.turnOff('clock'))).toEqual(['off', 'on', 'on', 'off'])
+    expect(standings[0]?.turnedOff).toBe(true)
+    expect(stored()).toEqual(['clock'])
   })
 })
 

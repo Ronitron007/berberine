@@ -19,7 +19,7 @@ import { z } from 'zod'
 import { CreationError, seedRoot, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
 import { callAnswer, describeAnswer, ignoredInput, withIgnored } from './answers.ts'
-import { createReach, PANEL_STEP, ReachError, slugOf, TURN_ON_DESCRIPTION } from './reach.ts'
+import { createReach, PANEL_STEP, ReachError, slugOf, TURN_OFF_DESCRIPTION, TURN_ON_DESCRIPTION } from './reach.ts'
 import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
 import { awaitMatcher, firstDeadSlug, missingMutation } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
@@ -152,7 +152,7 @@ Each widget has one floating window. The user controls it on the window and in t
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
 9. A window is on screen or minimised. minimised true puts the window in the dock, and the widget still runs: each call works. minimised false opens the window at its last size and place, and it does not take the focus.
 10. When the user asks to see or open a minimised widget, set minimised false. The user minimised it on purpose, so do not open it when nothing asks for it. A widget that is turned off gives widget-off: widget_turn_on turns it on.
-11. Call widget_turn_on only when the request of the user needs that widget, and tell the user that you turned it on. Its window comes back as it was, so a minimised window stays in the dock. Only the user turns a widget off.
+11. Call widget_turn_on only when the request of the user needs that widget, and tell the user that you turned it on. Its window comes back as it was, so a minimised window stays in the dock. Call widget_turn_off only when the user asks you to turn that widget off, and then tell the user that you turned it off. Never turn a widget off on your own to tidy up: when a window is in the way, set minimised true.
 12. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the panel, and the definition does not change them.
 13. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens, also when you set minimised false.
 `
@@ -484,7 +484,7 @@ async function runSeed(kitRead: Promise<unknown>, seed: () => Promise<SeedOutcom
 
 function withNextStep(outcome: InstallOutcome, nextStep: string): Record<string, unknown> {
   if (outcome.turnedOff === undefined) return { ...outcome, nextStep }
-  return { ...outcome, nextStep: 'The user turned this widget off in the main window of berberine, so the new version is installed off and does not run. When the request of the user needs it on, call widget_turn_on and tell the user, or ask the user to turn it on in the main window. Until then, widget_describe and widget_call give widget-off.' }
+  return { ...outcome, nextStep: 'This widget is turned off, so the new version is installed off and does not run. When the request of the user needs it on, call widget_turn_on and tell the user, or ask the user to turn it on in the main window. Until then, widget_describe and widget_call give widget-off.' }
 }
 
 export async function apply(ctx: Context, config: Config = {}): Promise<void> {
@@ -766,6 +766,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       description: TURN_ON_DESCRIPTION,
       inputSchema: lenient(slugInput),
     }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOn(slug) }), { mode: 'window' }))
+
+    mcp.registerTool('widget_turn_off', {
+      description: TURN_OFF_DESCRIPTION,
+      inputSchema: lenient(slugInput),
+    }, tool(slugInput, async ({ slug }) => ({ ...await reach.turnOff(slug) }), { mode: 'window' }))
 
     mcp.registerTool('widget_memory', {
       description: MEMORY_DESCRIPTION,

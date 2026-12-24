@@ -97,7 +97,8 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
 | `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. `minimised` false on a window that is on screen brings it above the other windows, with no focus (spec `agent_fixes.app`). A value that an agent sets is not an operator choice. |
-| `widget_turn_on` | `window` | Turns on a widget that is off, and gives its row of `widget_list` when it is live (`widget_reach.turn_on`). It is for a request of the user that needs the widget. No tool turns a widget off. |
+| `widget_turn_on` | `window` | Turns on a widget that is off, and gives its row of `widget_list` when it is live (`widget_reach.turn_on`). It is for a request of the user that needs the widget. |
+| `widget_turn_off` | `window` | Turns off a widget, and gives its row of `widget_list` with the status `off`. Use it only when the user asks to turn that widget off, never to tidy up. To put a window out of the way, use `window_set` with `minimised` true. |
 | `widget_memory` | `memory` | Changes the notes of one widget. `op` is `add` with `text`, `edit` with `id` and `text`, or `remove` with `id`. |
 
 Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`. The errors tell the agent how to go on (`agent_fixes.errors`):
@@ -120,7 +121,13 @@ A tool that takes the slug of a live widget gives `widget-off` when the widget i
 
 When the code of the widget throws at its start, `widget_turn_on` gives `widget-failed` with the reason. The Turn on stays, so a fixed version comes up on. When the Turn on does not end in 20 s, the tool gives `timeout`, and the Turn on goes on in the host. `widget_list` then gives the status. A second call during such a start gives `timeout` too.
 
-While the host starts, stops, or ends after a crash, it can not read the plugin rows. Then `widget_list`, `widget_turn_on`, and each tool that does not find its slug give `server-stopped`, never `unknown-widget`.
+`widget_turn_off` uses the path of Turn off in the panel. The window, the page, and the routes go. The state and the window data stay, and the widget stays off after a restart. It also turns off a failed widget and a widget in safe mode, as the panel does. `widget_list` keeps the status `failed` or `safe-mode` of such a widget while its reason holds. A widget that is off already gives its row, and nothing changes. `main` and an unknown slug give `unknown-widget`. When the Turn off does not end in 20 s, the tool gives `timeout`, and the Turn off goes on in the host.
+
+A `widget_turn_on` and a `widget_turn_off` of one slug run in the order of the calls, so the state fits the last call.
+
+A mutation that runs during a Turn off ends with its own answer. A `widget_await` with no `kinds`, or with `removed`, ends with the record `removed`. With other `kinds`, it ends at its time limit, and the next wait gives `widget-off`.
+
+While the host starts, stops, or ends after a crash, it can not read the plugin rows. Then `widget_list`, `widget_turn_on`, `widget_turn_off`, and each tool that does not find its slug give `server-stopped`, never `unknown-widget`.
 
 A change has the kind `added`, `removed`, `state`, `program`, or `call`. The runtime records a `call` change when a mutation call ends. A call that stored state logs it right after its `state` change. Its `outcome` is `ok` or the error code of the call, and its `rev` is the state revision at the end of the call. A query, a timer write, and a call that never runs give no `call` change.
 
@@ -136,7 +143,7 @@ A mode is one type of job that an agent does through this server. The spec is `d
 |---|---|---|
 | `interact` | Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input. | None. This mode is always on. |
 | `create` | Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription. | `modes.create` |
-| `window` | Read and change the window of a widget: its layer, lock, position, size, and minimised state. Turn on a widget that is off. | `modes.window` |
+| `window` | Read and change the window of a widget: its layer, lock, position, size, and minimised state. Turn a widget on or off. | `modes.window` |
 | `memory` | Keep notes about how to use a widget, for the next agent: add, edit, and remove them. | `modes.memory` |
 
 The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
@@ -159,7 +166,7 @@ The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
 
 When a mode is off, its tools stay in the tool list. A call of `widget_install`, `widget_reload`, or `widget_remove` then does nothing. It gives the error code `mode-off`, with the fields `mode`, `setting`, and `settingsFile`. `widget_template` and `widget_guide` still answer, because they only read.
 
-When the mode `window` is off, `window_get`, `window_set`, and `widget_turn_on` give `mode-off` (spec `window_manager.tools`).
+When the mode `window` is off, `window_get`, `window_set`, `widget_turn_on`, and `widget_turn_off` give `mode-off` (spec `window_manager.tools`).
 
 `chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` can change such a field, and the field then leaves `chosen`. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. An agent unlocks the window with `locked` false, and then sends `x` and `y` in a second call. A lock does not stop a change of the size or of `minimised`. `minimised` true puts the window in the dock, and the widget still runs. `minimised` false opens the window with no focus. A call with `shown` gives `invalid-args`, because a window has one state off the screen (spec `window_manager.one_state`). `window_get` and `window_set` give `widget-off` for a widget that is turned off, and `no-window` for a widget that is removed or off in safe mode. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
 

@@ -37,7 +37,7 @@ export const INTERACT_GUIDE = `# Using widgets
 
 Agents often miss these steps. Do them in this order.
 
-1. Pick the mode. To use a widget that exists or answer through it, use interact. To make a widget, or to add a Slot, a shared query, or a subscription, use create. To move, show, or minimise a window, or to turn on a widget that is off, use window. To leave a note about how to use a widget, use memory.
+1. Pick the mode. To use a widget that exists or answer through it, use interact. To make a widget, or to add a Slot, a shared query, or a subscription, use create. To move, show, or minimise a window, or to turn a widget on or off, use window. To leave a note about how to use a widget, use memory.
 2. Call widget_list. Call it again for each new request, because widgets come and go. A widget that exists can fit the task, also one that is off: about says what it is for. Use it or change it before you make a new one.
 3. Look for slot: true. A Slot is a place in the window where you draw controls at run time, such as a question with two buttons. Use it for a question or a control that you need one time. For a control that stays, change the code.
 4. Look for shared. It names the values that another widget keeps current. When the user wants such a value, link to it. Copy it only when the user wants the value of one moment.
