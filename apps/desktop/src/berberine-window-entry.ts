@@ -17,6 +17,7 @@ export interface WidgetWindow {
   counted: number
   failures: number[]
   loaded?: true
+  onScreen?: boolean
   readonly row: number
   readonly page: WebContentsView
   readonly bar: WidgetBar

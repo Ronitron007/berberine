@@ -27,6 +27,7 @@ import { CallTrace, traceToolCalls } from './call-trace.ts'
 import { agentDoer, EventLog } from './event-log.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
+import { listenWindowUse } from './window-use.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
@@ -514,6 +515,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   new CallTraceService(ctx, callsFolder, thisHost, trace, events.folder)
   ctx.widgets.listen((change) => { events.recordCall(change, (agentId) => [...tokens.values()].find((row) => row.agentId === agentId)?.agent) })
   ctx.on('widgets/window-changed', (change) => { events.recordWindow(change) })
+  if (forwarded && process.connected) ctx.effect(() => listenWindowUse(process, (use) => { events.recordUse(use) }), 'mcp: the on-screen and use events of the app')
 
   const stopping = new AbortController()
   ctx.effect(() => () => {

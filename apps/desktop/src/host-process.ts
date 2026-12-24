@@ -28,6 +28,7 @@ import { parseSkinRequest, SKIN_MESSAGE, type SkinMode } from './berberine-skin-
 import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot-protocol.ts'
 // berberine-trim: added import; main_widget.widgets.list. The Host asks Electron main to bring a window to the front.
 import { FRONT_MESSAGE, parseFrontRequest } from './berberine-window-front-protocol.ts'
+import type { WindowUseMessage } from './berberine-window-use.ts'
 // berberine-trim: added import; window_manager.shortcuts. The Host passes the requests of the section Shortcuts.
 import { parseShortcutsRequest, SHORTCUTS_MESSAGE, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsRequest } from './berberine-shortcuts.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
@@ -540,6 +541,10 @@ export class DesktopHostProcess {
       // A Host that exited during the check gets no answer.
       if (child.connected) child.send({ type: 'berberine-render-check', checkId, result }, (_error) => {})
     })
+  }
+
+  tell(message: WindowUseMessage): void {
+    if (this.child?.connected === true && !this.stopping) this.child.send(message, (_error) => {})
   }
 
   /**

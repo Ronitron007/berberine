@@ -34,6 +34,7 @@
     "src/hold.ts",
     "src/line-log.ts",
     "src/watch-tracker.ts",
+    "src/window-use.ts",
     "src/await-filter.ts",
     "src/agents-seen.ts",
     "src/kit-types.ts",

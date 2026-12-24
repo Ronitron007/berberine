@@ -102,10 +102,11 @@ const BODIES: Record<Answer, object> = {
   'turned-off': { ok: true, result: { ok: true, slug: 'raced', rows: [] } },
   'change-failed': { ok: true, result: { ok: false, code: 'change-failed', message: 'the row did not change' } },
 }
-const host: { stream: ReadableStreamDefaultController<Uint8Array> | undefined; paths: string[]; posts: unknown[]; answers: ((answer: Answer) => void)[] } = {
+const host: { stream: ReadableStreamDefaultController<Uint8Array> | undefined; paths: string[]; posts: unknown[]; uses: string[]; answers: ((answer: Answer) => void)[] } = {
   stream: undefined,
   paths: [],
   posts: [],
+  uses: [],
   answers: [],
 }
 let open: InstanceType<typeof DesktopWidgetWindows> | undefined
@@ -145,7 +146,7 @@ async function start(): Promise<InstanceType<typeof fake.FakeWindow>> {
     })
     return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
   })
-  const windows = new DesktopWidgetWindows()
+  const windows = new DesktopWidgetWindows(undefined, (message) => { host.uses.push(message.did) })
   open = windows
   windows.setPages({ root: '/profile/berberine-widgets', pages: new Map() })
   windows.hostReady('http://127.0.0.1:1', 'cookie')
@@ -162,6 +163,7 @@ beforeEach(() => {
   host.stream = undefined
   host.paths.length = 0
   host.posts.length = 0
+  host.uses.length = 0
   host.answers.length = 0
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -359,5 +361,26 @@ describe('Close of a dock item (dock.window.menu)', () => {
     expect(vi.mocked(console.warn).mock.calls.map(call => call.map(String).join(' '))).toEqual([expect.stringMatching(/did not turn raced off.*not ready/u)])
     expect(host.posts).toEqual([])
     expect(fake.dock.slugs).toEqual([SLUG])
+  })
+})
+
+describe('the report that a window came on screen', () => {
+  it('comes at the first show and at each open, and not for a frame of a window that is on screen already', async () => {
+    await start()
+    expect(host.uses).toEqual(['shown'])
+    push(windowFrame(false))
+    push(windowFrame(true))
+    await settled()
+    expect(host.uses).toEqual(['shown'])
+    push(windowFrame(false))
+    await vi.waitFor(() => { expect(host.uses).toEqual(['shown', 'shown']) })
+  })
+
+  it('does not come for a window that loads while it is minimised', async () => {
+    const window = await start()
+    push({ type: 'added', slug: 'docked', title: 'docked', window: { ...DATA, minimised: true } })
+    await vi.waitFor(() => { expect(fake.windows.at(-1)).not.toBe(window) })
+    await settled()
+    expect(host.uses).toEqual(['shown'])
   })
 })

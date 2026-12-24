@@ -3,6 +3,7 @@ import type { WidgetChange, WindowChanged, WindowDid } from '@berberine/widgets'
 import type { CallFilesLimits } from './call-files.ts'
 import type { Caller } from './call-record.ts'
 import { LineLog } from './line-log.ts'
+import type { WindowUse } from './window-use.ts'
 
 const MIB = 1024 * 1024
 const MINUTE_MS = 60 * 1000
@@ -16,7 +17,7 @@ export type WidgetEvent =
   | { event: 'removed', widget: string }
   | { event: 'turned', widget: string, on: boolean }
   | { event: 'window', widget: string, did: WindowDid }
-  | { event: 'acted', widget: string }
+  | { event: 'shown' | 'used' | 'acted', widget: string }
 
 export interface EventLogOptions {
   folder: string
@@ -32,7 +33,7 @@ export const agentDoer = ({ agent, agentId }: Caller): Doer => ({ by: 'agent', a
 export class EventLog {
   private readonly log: LineLog
   private readonly version: string
-  private readonly actedInMinute = { minute: 0, keys: new Set<string>() }
+  private readonly seenInMinute = { minute: 0, keys: new Set<string>() }
 
   constructor({ folder, version, isOn, logger, limits = EVENT_FILES_LIMITS, now = Date.now }: EventLogOptions) {
     this.log = new LineLog({ title: 'the record of the widget events', folder, limits, isOn, logger, now })
@@ -59,16 +60,21 @@ export class EventLog {
     for (const one of did) this.record({ event: 'window', widget: slug, did: one }, doer)
   }
 
+  recordUse({ slug, did }: WindowUse): void {
+    if (did === 'shown') this.record({ event: did, widget: slug }, { by: 'app' })
+    else if (this.isFirstInMinute(JSON.stringify([slug]))) this.record({ event: did, widget: slug }, { by: 'user' })
+  }
+
   stop(): Promise<void> { return this.log.stop() }
 
   private isFirstInMinute(key: string): boolean {
     const minute = Math.floor(this.log.now() / MINUTE_MS)
-    if (this.actedInMinute.minute !== minute) {
-      this.actedInMinute.minute = minute
-      this.actedInMinute.keys.clear()
+    if (this.seenInMinute.minute !== minute) {
+      this.seenInMinute.minute = minute
+      this.seenInMinute.keys.clear()
     }
-    if (this.actedInMinute.keys.has(key)) return false
-    this.actedInMinute.keys.add(key)
+    if (this.seenInMinute.keys.has(key)) return false
+    this.seenInMinute.keys.add(key)
     return true
   }
 }

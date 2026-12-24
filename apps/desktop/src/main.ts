@@ -78,6 +78,7 @@ import { DesktopBackgroundNotice } from './background-notice.ts'
 import { DesktopTraceSteps, openTraceWindow } from './berberine-trace.ts'
 // berberine-trim: widget_mvp.windows opens one panel window for each widget.
 import { DesktopWidgetWindows } from './berberine-windows.ts'
+import type { ReportWindowUse, WindowUseMessage } from './berberine-window-use.ts'
 // berberine-trim: added imports; window_manager.shortcuts.
 import { globalShortcut } from 'electron'
 import { bringAllToFront, DesktopShortcuts, minimiseAll, shortcutFileStore } from './berberine-shortcuts.ts'
@@ -140,7 +141,8 @@ const startupTimeline = new StartupTimeline({
 })
 // berberine-trim: startup_telemetry.timeline. The windows give their marks to the timeline.
 // const widgetWindows = new DesktopWidgetWindows()
-const widgetWindows = new DesktopWidgetWindows(startupTimeline)
+let tellHost: ReportWindowUse = () => {}
+const widgetWindows = new DesktopWidgetWindows(startupTimeline, (message) => { tellHost(message) })
 // berberine-trim: agent_library.build_gate.render. One render check at a time, for each Host.
 const renderChecks = new DesktopRenderCheck()
 
@@ -717,6 +719,7 @@ async function main(): Promise<void> {
   let mcpPortStart: Promise<McpPortOwner> | undefined
   let mcpPortOwner: McpPortOwner | undefined
   app.on('will-quit', () => { mcpPortOwner?.close() })
+  tellHost = (message) => { backend.host?.tell(message) }
   const backend = new DesktopBackendController((onFailure) => {
     // berberine-trim: safe_host.port. Each Host process gets its own link to the port owner.
     let mcpLink: McpHostLink | undefined
@@ -852,6 +855,7 @@ async function main(): Promise<void> {
       updateTasks: (action: 'inspect' | 'lock' | 'unlock') => host.updateTasks(action),
       inspectQuit: () => host.inspectQuit(),
       resolveDragResource: (address: string, signal?: AbortSignal) => host.resolveDragResource(address, signal),
+      tell: (message: WindowUseMessage) => { host.tell(message) },
     }
   }, (state) => {
     if (state.phase === 'ready' && hostUrl !== undefined && hostCookie !== undefined) traceSteps.hostReady(hostUrl, hostCookie)
