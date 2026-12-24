@@ -127,11 +127,11 @@ The writers of this table follow the rules of `connect.writers`. Each entry has 
 
 | Agent | ID | How the writer adds the entry | Found by | After the add |
 |---|---|---|---|---|
-| Hermes | `hermes` | It edits `$HERMES_HOME/config.yaml`, else `~/.hermes/config.yaml`, key `mcp_servers`. | the folder of the config, `Hermes.app`, or the CLI `hermes` | Hermes loads it in about one minute. Run `/reload mcp` to load it at once. |
-| Gemini CLI | `gemini-cli` | It edits `~/.gemini/settings.json`, key `mcpServers`. | the CLI `gemini` | A new Gemini CLI session sees berberine. |
-| Zed | `zed` | It edits `~/.config/zed/settings.json`, key `context_servers`. | `Zed.app` or the CLI `zed` | Zed loads it at once. Open the Agent panel to see the tools. |
-| Windsurf | `windsurf` | It edits `~/.codeium/windsurf/mcp_config.json`, key `mcpServers`. | `Windsurf.app` or `Devin.app` | Windsurf can need a restart. |
-| LM Studio | `lm-studio` | It edits `~/.lmstudio/mcp.json`, key `mcpServers`. | `LM Studio.app` | LM Studio can need a restart. |
+| Hermes | `hermes` | It edits `$HERMES_HOME/config.yaml`, else `~/.hermes/config.yaml`, key `mcp_servers`. | the folder of the config, `Hermes Agent.app`, `Hermes.app`, or the CLI `hermes` | Start a new chat in Hermes and send a message. |
+| Gemini CLI | `gemini-cli` | It edits `~/.gemini/settings.json`, key `mcpServers`. | the CLI `gemini` | Close the Gemini CLI session, then start a new one. |
+| Zed | `zed` | It edits `~/.config/zed/settings.json`, key `context_servers`. | `Zed.app` or the CLI `zed` | Zed loads berberine at once. Open the Agent panel to see the tools. |
+| Windsurf | `windsurf` | It edits `~/.codeium/windsurf/mcp_config.json`, key `mcpServers`. | `Windsurf.app` or `Devin.app` | Quit Windsurf with ⌘Q, then open it again. |
+| LM Studio | `lm-studio` | It edits `~/.lmstudio/mcp.json`, key `mcpServers`. | `LM Studio.app` | Quit LM Studio with ⌘Q, then open it again. |
 
 - The writer of Hermes edits YAML with the document API of the package `yaml`. It keeps the comments, the order, and the other keys. It changes only the key `mcp_servers.berberine`.
 

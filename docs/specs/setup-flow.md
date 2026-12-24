@@ -34,6 +34,7 @@ The step has two parts, one below the other.
 | berberine heard from the app after the add | "Connected to <app>." | Continue |
 | The app is not open | "<app> is not open, so it needs no restart." | Continue |
 | The app is open | The restart text of the app (`setup_flow.apps`) | I have restarted |
+| The app needs only a new chat (`noRestart`) | "<app> needs no restart." and the text of the app | Continue |
 | First press, and berberine heard nothing | "We still can't hear from <app>. Can you make sure it restarted?" and the hint of the app | I have restarted |
 
 The first press reads the state again before it decides. After the second press with no call, the wizard goes on.
@@ -56,7 +57,22 @@ The host does this work, not Electron main. The host already runs the CLI of an 
 
 ## The chat apps `setup_flow.apps`
 
-APPS_TABLE
+The pages of each vendor, the code of the installed apps, and this Mac gave these facts on 2026-12-24. No app was tested live.
+
+| App | After the save | The app starts berberine | Can it be off at first? | Hint when berberine hears nothing |
+|---|---|---|---|---|
+| Claude | Quit it with ⌘Q, then open it again | At its launch | A company rule can block it | Quit it with ⌘Q, wait until its icon in the Dock has no dot, and open it again |
+| Claude Code | Close the session, then start a new one | At the start of a session | It can be off for one project | Type `/mcp` in the new session, and check that berberine is on |
+| Cursor | Quit it with ⌘Q, then open it again | When a window opens | Only when the user turned it off | Open Customize in the sidebar, and check that berberine is on |
+| VS Code with Copilot | A new chat, no restart | At the first message | It can ask the user to trust berberine | Say yes when VS Code asks to trust berberine |
+| Codex and ChatGPT desktop | A new chat, no restart | At the start of a chat | No | Quit ChatGPT with ⌘Q, then open it again |
+| Hermes | A new chat, no restart | In the chat, after at most one minute | No | Wait one minute, then start another chat |
+
+- Cursor also watches its settings file, so the restart is the safe way and not the only way.
+
+- The writer of each app holds these words: `afterAdd`, `noCall`, and `noRestart`. The other named apps use the same fields.
+
+- An app with `noRestart` starts berberine only when the user sends a message. Thus the step Connect can not hear from it, and Ask shows the hint below the text.
 
 ## The step Pick widgets `setup_flow.widgets`
 
@@ -75,6 +91,8 @@ APPS_TABLE
 - The step shows the text with Copy. The text is the general part, then one part for each pick, in the order of the cards.
 
 - When berberine did not hear from the app, a small note is at the top: "berberine still has not heard from <app>, so this might not work." The note goes away at the first call.
+
+- When the app is not open, the text above the message says to open it first.
 
 - The button Done goes to the step Done.
 
