@@ -5,7 +5,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { clsx } from "clsx";
 
-import { type ImageAnswer, useImages, usePictures } from "./image-upload/images.ts";
+import { type ImageAnswer, type ImageChange, useImages, usePictures } from "./image-upload/images.ts";
 import { useAlone, usePaste } from "./image-upload/paste.ts";
 import { BIGGEST_FILE, cannotShow, leftOut, readImage, TYPES, type UploadedImage, whyNot } from "./image-upload/read.ts";
 import { View } from "./image-upload/view.tsx";
@@ -17,13 +17,15 @@ export interface ImageUploadProps {
   hideLabel?: boolean;
   /** The images. With no value, the part keeps them itself, and a new `key` empties it. */
   value?: readonly UploadedImage[];
+  /** Runs with the whole new list, for images that only the page keeps, such as in a draft. It does not run with `save`. */
+  onValueChange?: (images: UploadedImage[]) => void;
   /**
-   * Runs with the whole new list when a person adds or removes images. Each new image has its picture in `src`, at most
-   * 2000 px on its longer side. For images that the widget keeps, return the call of a host action:
-   * `(images) => call("setImages", { images })`. The new list shows at once, and a refusal takes it back and shows its message.
+   * Keeps the images in the widget. It gets only what a person did, so it never overwrites a change of an agent:
+   * `({ added, removed }) => call("changeImages", { added, removed })`. `added` has each picture in `src`, at most 2000 px on
+   * its longer side, and `removed` has ids. The change shows at once, and a refusal takes it back and shows its message.
    */
-  onValueChange?: (images: UploadedImage[]) => void | Promise<ImageAnswer>;
-  /** Gets the picture of an image with no `src`, as a data: URL: `({ id }) => call("image", { id })`. It runs one time for each image. */
+  save?: (change: ImageChange) => Promise<ImageAnswer>;
+  /** Gets the picture of an image with no `src`, as a data: URL: `({ id }) => call("image", { id })`. */
   load?: (image: UploadedImage) => Promise<ImageAnswer>;
   /** The most images. The default is 4. */
   max?: number;
@@ -33,6 +35,7 @@ export interface ImageUploadProps {
   className?: string;
 }
 
+const READ_MS = 4000;
 const NO_FILES: File[] = [];
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus";
 const count = (images: number) => `${String(images)} ${images === 1 ? "image" : "images"}`;
@@ -123,6 +126,23 @@ function Add({ small, hidden, max, disabled }: { small: boolean; hidden: boolean
   );
 }
 
+/** The sentence of the last refusal. The next change clears it, after a person had the time to read it. */
+function useProblem() {
+  const [problem, setProblem] = useState("");
+  const since = useRef(0);
+  return {
+    problem,
+    setProblem: (text: string) => {
+      since.current = Date.now();
+      setProblem(text);
+    },
+    clearProblem: () => {
+      const shown = since.current;
+      setTimeout(() => { if (since.current === shown) setProblem(""); }, Math.max(0, shown + READ_MS - Date.now()));
+    },
+  };
+}
+
 /** Moves the focus to a control that is still there, after the one with the focus went away. */
 function useRefocus(images: readonly UploadedImage[]) {
   const root = useRef<HTMLDivElement>(null);
@@ -140,23 +160,23 @@ function useRefocus(images: readonly UploadedImage[]) {
 /**
  * Lets a person add images with a button, by paste, or by drop, and look at them. It shrinks each one in the page. To keep them, the widget needs the host files of `recipes`.
  * @match-words image upload, upload photo, photo picker, attach screenshot, attachment, file upload, drop zone, paste picture, add pictures
- * @match-rule tag=input + type=file
+ * @match-rule tag=input + type=file + attr=accept~image
  * @program none: a program can not keep a picture. The widget needs host actions that write its file.
  */
-function ImageUpload({ label, hideLabel = false, value, onValueChange, load, max = 4, disabled = false, className }: ImageUploadProps) {
+function ImageUpload({ label, hideLabel = false, value, onValueChange, save, load, max = 4, disabled = false, className }: ImageUploadProps) {
   const labelId = useId();
-  const [problem, setProblem] = useState("");
+  const { problem, setProblem, clearProblem } = useProblem();
   const [reading, setReading] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   const [files] = useState(createFileInputController);
-  const { images, change } = useImages(value, onValueChange, setProblem);
-  const pictureOf = usePictures(images, load);
+  const { images, change } = useImages({ value, onValueChange, save, onProblem: setProblem });
+  const { pictureOf, lookAgain } = usePictures(images, load);
   const { root, refocus } = useRefocus(images);
   const alone = useAlone();
   usePaste(root, (pasted) => { files.addFiles(pasted, { reason: "paste" }); });
 
   const add = async (picked: File[]) => {
-    setProblem("");
+    clearProblem();
     setReading((now) => now + picked.length);
     const read = await Promise.all(picked.map((file) => readImage(file).catch(() => file)));
     setReading((now) => now - picked.length);
@@ -169,17 +189,20 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, load, max
       if (fitting.length < good.length) setProblem(leftOut(max, good.length - fitting.length));
       if (fitting.length > 0) announce(`${count(fitting.length)} added`);
       refocus(now.length);
-      return [...now, ...fitting];
+      return { added: fitting, removed: [] };
     });
   };
   const remove = (image: UploadedImage, at: number) => {
-    setProblem("");
+    clearProblem();
     refocus(at);
-    change((now) => now.filter((one) => one.id !== image.id));
+    change(() => ({ added: [], removed: [image.id] }));
     announce("Image removed");
   };
 
-  const room = Math.max(0, max - images.length - reading);
+  const show = (id: string | null) => {
+    setOpen(id);
+    if (id !== null) lookAgain(id);
+  };
   return (
     <FileInput
       ref={root}
@@ -190,7 +213,7 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, load, max
       value={NO_FILES}
       accept={TYPES}
       multiple={max > 1}
-      maxFiles={room}
+      maxFiles={Math.max(0, max - images.length)}
       maxSize={BIGGEST_FILE}
       disabled={disabled}
       announcement={() => null}
@@ -204,15 +227,15 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, load, max
         {max === 1 || images.length === 0 ? null : <span className="shrink-0 tabular-nums">{images.length} of {max}</span>}
       </div>
       <FileInputDropzone target={alone ? "document" : "element"} className="group/drop flex min-w-0 flex-wrap gap-2">
-        <Tiles images={images} pictureOf={pictureOf} onOpen={setOpen} onRemove={disabled ? undefined : remove} />
+        <Tiles images={images} pictureOf={pictureOf} onOpen={show} onRemove={disabled ? undefined : remove} />
         {Array.from({ length: reading }, (_, at) => <span key={at} aria-hidden="true" className="size-16 animate-pulse rounded-md bg-foreground/12 motion-reduce:animate-none" data-brne="image-upload-reading" />)}
-        {images.length >= max || (disabled && images.length > 0) ? null : <Add small={images.length + reading > 0} hidden={room === 0} max={max} disabled={disabled} />}
+        {images.length >= max || (disabled && images.length > 0) ? null : <Add small={images.length + reading > 0} hidden={images.length + reading >= max} max={max} disabled={disabled} />}
       </FileInputDropzone>
       {problem === "" ? null : <p role="alert" className="m-0 text-[11px] leading-4 wrap-anywhere text-destructive-text" data-brne="image-upload-problem">{problem}</p>}
-      <View images={images} pictureOf={pictureOf} open={open} onOpenChange={setOpen} />
+      <View images={images} pictureOf={pictureOf} open={open} onOpenChange={show} />
     </FileInput>
   );
 }
 
 export { ImageUpload };
-export type { ImageAnswer, UploadedImage };
+export type { ImageAnswer, ImageChange, UploadedImage };

@@ -40,13 +40,19 @@ export function apply(ctx: WidgetContext): void {
         handler: ({ id }) => files.read(id),
       },
       {
-        name: 'setImages',
+        name: 'changeImages',
         kind: 'mutation',
-        description: 'Only for the window: store the images that the user added or left. A new one has its picture in src.',
-        args: z.object({ images: z.array(sentImage).max(MOST) }),
-        handler: async ({ images }, w) => {
-          const kept = await files.keep(images, w.state.images)
-          return w.update((state) => ({ ...state, images: kept }))
+        description: 'Only for the window: store the images that the user added, each with its picture in src, and delete the images that the user removed.',
+        args: z.object({ added: z.array(sentImage).max(MOST), removed: z.array(imageId) }),
+        handler: async ({ added, removed }, w) => {
+          const { images } = w.state
+          const stays = (image: StoredImage) => !removed.includes(image.id)
+          const fresh = added.filter((image) => !images.some(({ id }) => id === image.id))
+          if (fresh.length > 0 && images.filter(stays).length + fresh.length > MOST) throw new Error(`Only ${String(MOST)} images fit here.`)
+          const stored = await files.add(fresh)
+          const next = await w.update((state) => ({ ...state, images: [...state.images.filter(stays), ...stored] }))
+          await files.remove(images.filter((image) => !stays(image)))
+          return next
         },
       },
     ],

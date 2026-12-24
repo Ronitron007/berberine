@@ -26,7 +26,10 @@ function hasText(event: ClipboardEvent, files: readonly File[]): boolean {
   return typing || !text.split(/[\r\n]+/u).every((line) => files.some((file) => file.name === line.trim()));
 }
 
-/** Gives the pasted files to one part of the page, and never when the clipboard has text. */
+/**
+ * Gives the pasted files to one part of the page, never when the clipboard has text, and only when one is an image: the
+ * rest of the page can want another file.
+ */
 export function usePaste(part: RefObject<HTMLElement | null>, onFiles: (files: File[]) => void): void {
   const latest = useRef(onFiles);
   useLayoutEffect(() => { latest.current = onFiles; });
@@ -34,10 +37,14 @@ export function usePaste(part: RefObject<HTMLElement | null>, onFiles: (files: F
     const paste = (event: ClipboardEvent) => {
       const files = [...event.clipboardData?.files ?? []];
       if (files.length === 0 || !(event.target instanceof Node) || nearest(event.target) !== part.current) return;
-      const text = hasText(event, files);
-      if (!text) event.preventDefault();
-      if (!text || part.current.contains(event.target)) event.stopImmediatePropagation();
-      if (!text) latest.current(files);
+      if (hasText(event, files)) {
+        if (part.current.contains(event.target)) event.stopImmediatePropagation();
+        return;
+      }
+      if (!files.some((file) => file.type.startsWith("image/"))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      latest.current(files);
     };
     window.addEventListener("paste", paste, true);
     return () => { window.removeEventListener("paste", paste, true); };

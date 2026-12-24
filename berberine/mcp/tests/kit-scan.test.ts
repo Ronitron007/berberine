@@ -17,7 +17,7 @@ const RULES: Record<string, string[]> = {
   'number-input': ['tag=input + type=number'],
   'date-picker': ['tag=input + type=date'],
   'input': ['tag=input + type=!hidden,checkbox,radio,range,number,date,file + attr=!role'],
-  'image-upload': ['tag=input + type=file'],
+  'image-upload': ['tag=input + type=file + attr=accept~image'],
   'switch': ['role=switch'],
   'alert': ['role=alert'],
   'status-line': ['role=status'],
@@ -41,7 +41,9 @@ function compile(text: string): CompiledRule {
     if (key === 'tag') rule.tag = raw
     if (key === 'type') rule.type = not ? { exclude: list } : { allow: list }
     if (key === 'role') rule.role = list
-    if (key === 'attr') rule.attr = { ...rule.attr, [not ? 'absent' : 'present']: [...(not ? rule.attr?.absent ?? [] : rule.attr?.present ?? []), ...list] }
+    const [name = '', text] = raw.split('~')
+    if (key === 'attr' && text !== undefined) rule.attr = { ...rule.attr, holds: [{ name, text }] }
+    else if (key === 'attr') rule.attr = { ...rule.attr, [not ? 'absent' : 'present']: [...(not ? rule.attr?.absent ?? [] : rule.attr?.present ?? []), ...list] }
     if (key === 'hasChild') rule.hasChild = [...rule.hasChild ?? [], ...list.map(ref)]
     if (key === 'notInside') rule.notInside = [...rule.notInside ?? [], ...list.map(ref)]
   }
@@ -74,7 +76,7 @@ describe('attributes the scan can not read (S2)', () => {
     expect(await usesOf('<input />')).toEqual(['input.tsx'])
   })
 
-  it.each(['<input type={kind} />', '<input {...props} />', '<input type="text" {...props} />'])('gives no input hint for %s', async (jsx) => {
+  it.each(['<input type="file" />', '<input type="file" accept=".pdf,.epub" />', '<input type="file" accept={kind} />', '<input type={kind} />', '<input {...props} />', '<input type="text" {...props} />'])('gives no input hint for %s', async (jsx) => {
     expect(await usesOf(jsx)).toEqual([])
   })
 

@@ -1,95 +1,135 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import type { UploadedImage } from "./read.ts";
 
 /** How a call of the host ended. An answer of `useCall` fits. */
 export type ImageAnswer = { ok: true; result?: unknown } | { ok: false; message: string };
 
-type Change = (images: UploadedImage[]) => void | Promise<ImageAnswer>;
-type Edit = (images: readonly UploadedImage[]) => readonly UploadedImage[];
+/** What a person did: the images that came, or the ids of the images that go. */
+export interface ImageChange {
+  added: UploadedImage[];
+  removed: string[];
+}
 
-const REFRESH_MS = 3000;
-const idsOf = (images: readonly UploadedImage[]) => images.map((one) => one.id).join(" ");
+interface Pending extends ImageChange {
+  key: number;
+}
+
+interface ImagesOptions {
+  value: readonly UploadedImage[] | undefined;
+  onValueChange: ((images: UploadedImage[]) => void) | undefined;
+  save: ((change: ImageChange) => Promise<ImageAnswer>) | undefined;
+  onProblem: (problem: string) => void;
+}
+
+type Load = (image: UploadedImage) => Promise<ImageAnswer>;
+
+const UNSEEN_MS = 10_000;
+const LOAD_AGAIN_MS = [1000, 3000];
 const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
+const has = (images: readonly UploadedImage[], id: string) => images.some((one) => one.id === id);
 
-interface Held {
-  images: readonly UploadedImage[];
-  /** The ids that the page gave when the change started. */
-  from: string;
-  saved: boolean;
+function changed(images: readonly UploadedImage[], { added, removed }: ImageChange): readonly UploadedImage[] {
+  return [...images, ...added.filter((one) => !has(images, one.id))].filter((one) => !removed.includes(one.id));
+}
+
+/** Whether the list of the host does not show this change yet. A remove also waits for the add of its image. */
+function unseen(given: readonly UploadedImage[], change: Pending, earlier: readonly Pending[]): boolean {
+  if (change.added.some((one) => !has(given, one.id))) return true;
+  return change.removed.some((id) => has(given, id) || earlier.some((one) => has(one.added, id)));
 }
 
 /**
- * The images of the page, or its own when the page gives none. Changes run one after the other. While the host saves one,
- * the new list shows. It stays until the page gives another list, and a refusal takes it back.
+ * The images of the page, or its own when the page gives none. With `save`, the host owns the list: the part sends only
+ * what a person did, one change after the other, and shows it on top of the list of the host until that list has it. So an
+ * old list of the host can hide nothing and undo nothing.
  */
-export function useImages(value: readonly UploadedImage[] | undefined, onValueChange: Change | undefined, onProblem: (problem: string) => void) {
+export function useImages({ value, onValueChange, save, onProblem }: ImagesOptions) {
   const [own, setOwn] = useState<readonly UploadedImage[]>([]);
-  const [held, setHeld] = useState<Held | null>(null);
+  const [pending, setPending] = useState<readonly Pending[]>([]);
   const [, drawAgain] = useReducer((times: number) => times + 1, 0);
   const given = value ?? own;
-  const fresh = held?.saved === true && held.from !== idsOf(given);
-  const shown = held === null || fresh ? given : held.images;
+  const images = useMemo(() => pending.reduce(changed, given), [pending, given]);
   const queue = useRef(Promise.resolve());
-  const latest = useRef({ images: shown, given, kept: value === undefined, onValueChange, onProblem });
-  useLayoutEffect(() => { latest.current = { images: shown, given, kept: value === undefined, onValueChange, onProblem }; });
-
+  const lastKey = useRef(0);
+  const latest = useRef({ images, onValueChange, save, onProblem });
+  useLayoutEffect(() => { latest.current = { images, onValueChange, save, onProblem }; });
   useEffect(() => {
-    if (held?.saved !== true) return;
-    const timer = setTimeout(() => { setHeld(null); }, fresh ? 0 : REFRESH_MS);
-    return () => { clearTimeout(timer); };
-  }, [held, fresh]);
+    setPending((now) => {
+      const left = now.filter((one, at) => unseen(given, one, now.slice(0, at)));
+      return left.length === now.length ? now : left;
+    });
+  }, [given, pending]);
 
-  const run = async (edit: Edit) => {
-    const now = latest.current;
-    const next = edit(now.images);
-    if (idsOf(next) === idsOf(now.images)) return;
-    latest.current = { ...now, images: next };
-    if (now.kept) setOwn(next);
-    drawAgain();
-    const saving = now.onValueChange?.([...next]);
-    if (saving === undefined) return;
-    const holding = { images: next, from: idsOf(now.given), saved: false };
-    setHeld(holding);
-    const answer = await saving.catch((error: unknown): ImageAnswer => ({ ok: false, message: messageOf(error) }));
-    if (answer.ok) {
-      setHeld({ ...holding, saved: true });
+  const drop = (key: number) => { setPending((now) => now.filter((one) => one.key !== key)); };
+  const send = async (change: ImageChange, key: number) => {
+    const answer = await (latest.current.save?.(change) ?? Promise.resolve({ ok: true as const })).catch((error: unknown): ImageAnswer => ({ ok: false, message: messageOf(error) }));
+    if (!answer.ok) {
+      drop(key);
+      latest.current.onProblem(answer.message === "" ? "The images were not saved." : answer.message);
       return;
     }
-    latest.current = { ...latest.current, images: now.images };
-    if (now.kept) setOwn(now.images);
-    setHeld(null);
-    now.onProblem(answer.message === "" ? "The images were not saved." : answer.message);
+    setOwn((now) => changed(now, change));
+    setTimeout(() => { drop(key); }, UNSEEN_MS);
   };
-  const change = (edit: Edit) => {
-    const next = () => run(edit);
-    queue.current = queue.current.then(next, next);
+  const change = (edit: (images: readonly UploadedImage[]) => ImageChange) => {
+    const now = latest.current;
+    const done = edit(now.images);
+    if (done.added.length + done.removed.length === 0) return;
+    const next = changed(now.images, done);
+    latest.current = { ...now, images: next };
+    if (now.save === undefined) {
+      setOwn(next);
+      drawAgain();
+      now.onValueChange?.([...next]);
+      return;
+    }
+    lastKey.current += 1;
+    const key = lastKey.current;
+    setPending((all) => [...all, { ...done, key }]);
+    const run = () => send(done, key);
+    queue.current = queue.current.then(run, run);
   };
-  return { images: shown, change };
+  return { images, change };
 }
 
-/** The picture of each image: its own, the one that a person just picked, or the one that `load` gives. Null: it is gone. */
-export function usePictures(images: readonly UploadedImage[], load: ((image: UploadedImage) => Promise<ImageAnswer>) | undefined) {
-  const [pictures, setPictures] = useState<Readonly<Record<string, string | null>>>({});
-  const asked = useRef<string[]>([]);
+/**
+ * The picture of each image: its own, the one that a person just picked, or the one that `load` gives. Null: it is gone.
+ * A load that fails runs two more times, and `lookAgain` asks for a picture that is gone one more time.
+ */
+export function usePictures(images: readonly UploadedImage[], load: Load | undefined) {
+  const [pictures, setPictures] = useState<Readonly<Record<string, string | null | undefined>>>({});
+  const asked = useRef(new Set<string>());
+  const latest = useRef(load);
+  useLayoutEffect(() => { latest.current = load; });
+
+  const put = useCallback((id: string, picture: string | null | undefined) => {
+    setPictures((now) => ({ ...Object.fromEntries(Object.entries(now).filter(([one]) => asked.current.has(one))), [id]: picture }));
+  }, []);
+  const ask = useCallback(async (image: UploadedImage, waits: readonly number[]) => {
+    const answer = await (latest.current?.(image) ?? Promise.resolve({ ok: false as const, message: "no load" })).catch((error: unknown): ImageAnswer => ({ ok: false, message: messageOf(error) }));
+    const [wait, ...later] = waits;
+    if (answer.ok && typeof answer.result === "string" && answer.result !== "") put(image.id, answer.result);
+    else if (wait === undefined || latest.current === undefined) put(image.id, null);
+    else setTimeout(() => { if (asked.current.has(image.id)) void ask(image, later); }, wait);
+  }, [put]);
+
   useEffect(() => {
-    const ids = images.map((one) => one.id);
-    const put = (id: string, picture: string | null) => {
-      setPictures((now) => ({ ...Object.fromEntries(Object.entries(now).filter(([one]) => asked.current.includes(one))), [id]: picture }));
-    };
-    asked.current = asked.current.filter((id) => ids.includes(id));
+    asked.current = new Set([...asked.current].filter((id) => has(images, id)));
     for (const image of images) {
-      if (asked.current.includes(image.id)) continue;
-      asked.current.push(image.id);
-      if (image.src !== undefined) put(image.id, image.src);
-      else if (load === undefined) put(image.id, null);
-      else {
-        load(image).then(
-          (answer) => { put(image.id, answer.ok && typeof answer.result === "string" && answer.result !== "" ? answer.result : null); },
-          (error: unknown) => { console.error(`ImageUpload "${image.name}":`, error); put(image.id, null); },
-        );
-      }
+      if (asked.current.has(image.id)) continue;
+      asked.current.add(image.id);
+      if (image.src === undefined) void ask(image, LOAD_AGAIN_MS);
+      else put(image.id, image.src);
     }
-  }, [images, load]);
-  return (image: UploadedImage): string | null | undefined => image.src ?? pictures[image.id];
+  }, [images, ask, put]);
+  useEffect(() => () => { asked.current = new Set(); }, []);
+
+  const lookAgain = (id: string) => {
+    const image = images.find((one) => one.id === id);
+    if (image === undefined || pictures[id] !== null || load === undefined) return;
+    put(id, undefined);
+    void ask(image, []);
+  };
+  return { pictureOf: (image: UploadedImage): string | null | undefined => image.src ?? pictures[image.id], lookAgain };
 }

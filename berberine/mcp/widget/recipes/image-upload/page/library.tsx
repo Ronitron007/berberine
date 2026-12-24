@@ -19,7 +19,7 @@ const Images = defineComponent({
         label="Images"
         max={4}
         value={props.images}
-        onValueChange={(images) => call('setImages', { images })}
+        save={({ added, removed }) => call('changeImages', { added, removed })}
         load={({ id }) => call('image', { id })}
       />
     )

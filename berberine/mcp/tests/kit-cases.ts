@@ -33,7 +33,7 @@ export const RULE_ROWS = [
     ['number-input', '<input type="number" />', '<input type="number">'],
     ['date-picker', '<input type="date" />', '<input type="date">'],
     ['input', '<input type="email" />', '<input>'],
-    ['image-upload', '<input type="file" />', '<input type="file">'],
+    ['image-upload', '<input type="file" accept="image/*" />', '<input type="file" accept="image/*">'],
     ['switch', '<div role="switch" aria-checked={on} />', '<div role="switch">'],
     ['alert', '<p role="alert">Bad</p>', '<p role="alert">'],
     ['status-line', '<span role="status">Saved</span>', '<span role="status">'],

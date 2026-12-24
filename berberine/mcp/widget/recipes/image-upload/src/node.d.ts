@@ -6,7 +6,6 @@ declare module 'node:path' {
 }
 declare module 'node:fs/promises' {
   export function mkdir(path: string, options: { recursive: true, mode: number }): Promise<string | undefined>
-  export function readdir(path: string): Promise<string[]>
   export function readFile(path: string): Promise<Bytes>
   export function rm(path: string, options: { force: true }): Promise<void>
   export function writeFile(path: string, bytes: Uint8Array, options: { mode: number }): Promise<void>

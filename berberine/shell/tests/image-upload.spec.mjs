@@ -8,6 +8,7 @@ const JPEG = 'data:image/jpeg;base64,/9j/4AAQ'
 let pngOf = () => PNG
 let size = { width: 40, height: 20 }
 let canvases = []
+let fills = []
 let root = null
 
 beforeEach(() => {
@@ -15,11 +16,13 @@ beforeEach(() => {
   pngOf = () => PNG
   size = { width: 40, height: 20 }
   canvases = []
+  fills = []
   vi.stubGlobal('createImageBitmap', (file) => file.name.startsWith('broken') ? Promise.reject(new Error('no image')) : Promise.resolve({ ...size, close: () => {} }))
   Element.prototype.checkVisibility = () => true
+  Element.prototype.getAnimations = () => []
   HTMLCanvasElement.prototype.getContext = function getContext() {
     canvases.push(this)
-    return { fillRect: () => {}, drawImage: () => {} }
+    return { fillRect(...box) { fills.push([this.fillStyle, ...box]) }, drawImage: () => {} }
   }
   HTMLCanvasElement.prototype.toDataURL = (type) => type === 'image/png' ? pngOf() : JPEG
 })
@@ -60,19 +63,26 @@ async function paste(target, files, text) {
   return event
 }
 
-function Kept({ answer, onSent, start = [], ...props }) {
-  const [images, setImages] = useState(start)
-  return h(ImageUpload, {
-    label: 'Kept',
-    value: images,
-    onValueChange: async (next) => {
-      onSent?.(next)
-      const result = await answer?.(next) ?? { ok: true }
-      if (result.ok) setImages(next.map(({ src: _src, ...image }) => image))
-      return result
-    },
-    ...props,
+const bare = ({ src: _src, ...image }) => image
+
+function host(start = []) {
+  const answers = []
+  const page = { images: start, sent: [], load: undefined, props: {}, see: () => {}, refresh: () => act(async () => { page.see(page.images) }) }
+  page.answer = (result = { ok: true }) => act(async () => { answers.shift()(result) })
+  page.apply = ({ added, removed }) => { page.images = [...page.images, ...added.map(bare)].filter((one) => !removed.includes(one.id)) }
+  page.save = (change) => new Promise((done) => {
+    page.sent.push({ added: change.added.map((one) => one.name), removed: change.removed })
+    answers.push((result) => {
+      if (result.ok) page.apply(change)
+      done(result)
+    })
   })
+  page.Page = function Page() {
+    const [value, setValue] = useState(start)
+    page.see = setValue
+    return h(ImageUpload, { label: 'Kept', value, save: page.save, load: page.load, ...page.props })
+  }
+  return page
 }
 const stored = (id, name) => ({ id: `${id.repeat(32)}.png`, name, width: 40, height: 20 })
 
@@ -115,7 +125,7 @@ it('gives a paste to one part only: the one next to the focus, and else the firs
 
 it('says in one sentence why a file does not get in', async () => {
   await show(h(ImageUpload, { label: 'Shots', max: 2 }))
-  await paste(document.body, [file('notes.pdf', 'application/pdf')])
+  await paste(part('Shots').querySelector('button'), [file('notes.pdf', 'application/pdf')])
   expect(problem('Shots')).toBe('“notes.pdf” can’t be shown here, so use a PNG or JPEG image.')
   await paste(document.body, [file('broken.png')])
   expect(problem('Shots')).toBe('“broken.png” can’t be shown here, so use a PNG or JPEG image.')
@@ -130,64 +140,233 @@ it('says in one sentence why a file does not get in', async () => {
   await paste(document.body, [file('d.png'), file('e.png')])
   expect(names('Shots')).toEqual(['a.png', 'b.png'])
   expect(problem('Shots')).toBe('Only 2 images fit here, so 2 were left out.')
+  await press('Remove image 2 of 2, b.png')
+  await paste(document.body, [file('f.png'), file('g.png'), file('h.png')])
+  expect(names('Shots')).toEqual(['a.png', 'f.png'])
+  expect(problem('Shots')).toBe('Only 2 images fit here, so 2 were left out.')
 })
 
-it('makes a big picture small before it goes to the host, and a heavy png a jpeg', async () => {
-  const onSent = vi.fn()
+it('takes two pastes of one moment, up to the limit', async () => {
+  await show(h(ImageUpload, { label: 'Shots', max: 3 }))
+  await act(async () => { for (const pair of [['a.png', 'b.png'], ['c.png', 'd.png']]) document.body.dispatchEvent(pasteOf(pair.map((name) => file(name)))) })
+  await settle()
+  expect(names('Shots')).toEqual(['a.png', 'b.png', 'c.png'])
+  expect(problem('Shots')).toBe('Only 3 images fit here, so 1 was left out.')
+})
+
+it('leaves a paste with no image to the rest of the page', async () => {
+  await show(h(ImageUpload, { label: 'Shots' }))
+  const seen = vi.fn()
+  document.body.addEventListener('paste', seen, { once: true })
+  expect((await paste(document.body, [file('notes.pdf', 'application/pdf')])).defaultPrevented).toBe(false)
+  expect(seen).toHaveBeenCalledOnce()
+  expect(problem('Shots')).toBeUndefined()
+})
+
+it('gives the page the whole list, with each big picture made small, and a heavy png as a jpeg on white', async () => {
+  const onValueChange = vi.fn()
+  await show(h(ImageUpload, { label: 'Shots', onValueChange }))
+  await paste(document.body, [file('small.png')])
+  expect(fills).toEqual([])
   size = { width: 5000, height: 2500 }
   pngOf = () => `data:image/png;base64,${'A'.repeat(1_600_000)}`
-  await show(h(Kept, { onSent }))
-  await paste(document.body, [file()])
-  expect(onSent.mock.calls[0][0]).toEqual([{ id: expect.stringMatching(/^[0-9a-f]{32}\.jpg$/u), name: 'bug.png', width: 2000, height: 1000, src: JPEG }])
-  expect(canvases.every((canvas) => canvas.width === 2000 && canvas.height === 1000)).toBe(true)
+  await paste(document.body, [file('big.png')])
+  expect(onValueChange.mock.calls.at(-1)[0]).toEqual([
+    { id: expect.stringMatching(/^[0-9a-f]{32}\.png$/u), name: 'small.png', width: 40, height: 20, src: PNG },
+    { id: expect.stringMatching(/^[0-9a-f]{32}\.jpg$/u), name: 'big.png', width: 2000, height: 1000, src: JPEG },
+  ])
+  expect(canvases.slice(1).every((canvas) => canvas.width === 2000 && canvas.height === 1000)).toBe(true)
+  expect(fills).toEqual([['#fff', 0, 0, 2000, 1000]])
 })
 
-it('keeps the picture on screen while the host saves it, and asks load only for a stored image', async () => {
-  const saving = Promise.withResolvers()
-  const load = vi.fn(() => Promise.resolve({ ok: true, result: JPEG }))
-  await show(h(Kept, { start: [stored('a', 'old.png')], answer: () => saving.promise, load }))
-  await settle()
-  await paste(document.body, [file('new.png')])
-  expect(names('Kept')).toEqual(['old.png', 'new.png'])
-  await act(async () => { saving.resolve({ ok: true }) })
-  await settle()
-  expect([...part('Kept').querySelectorAll('img')].map((one) => one.src)).toEqual([JPEG, PNG])
-  expect(load.mock.calls.map(([image]) => image.name)).toEqual(['old.png'])
+it('shows no control that adds or removes while it is off', async () => {
+  await show(h(ImageUpload, { label: 'Off', disabled: true, value: [{ ...stored('a', 'a.png'), src: PNG }] }))
+  expect([...part('Off').querySelectorAll('button')].map((one) => one.getAttribute('aria-label'))).toEqual(['Show image 1 of 1, a.png'])
 })
 
-it('takes back a change that the host refuses, and shows its message', async () => {
-  await show(h(Kept, { start: [stored('a', 'old.png')], answer: () => Promise.resolve({ ok: false, message: 'The disk is full.' }) }))
-  await paste(document.body, [file('new.png')])
-  expect(names('Kept')).toEqual(['old.png'])
+it('sends each of three quick adds alone, and an old list of the host hides and drops none', async () => {
+  const page = host()
+  await show(h(page.Page))
+  for (const name of ['a.png', 'b.png']) await paste(document.body, [file(name)])
+  await page.answer()
+  const old = page.images
+  await page.answer()
+  await act(async () => { page.see(old) })
+  expect(names('Kept')).toEqual(['a.png', 'b.png'])
+  await paste(document.body, [file('c.png')])
+  await page.answer()
+  expect(names('Kept')).toEqual(['a.png', 'b.png', 'c.png'])
+  await page.refresh()
+  expect(names('Kept')).toEqual(['a.png', 'b.png', 'c.png'])
+  expect(page.images.map((one) => one.name)).toEqual(['a.png', 'b.png', 'c.png'])
+  expect(page.sent.map(({ added }) => added)).toEqual([['a.png'], ['b.png'], ['c.png']])
+})
+
+it('hides a removed image also while an old list of the host still has it', async () => {
+  const page = host(['a', 'b', 'c'].map((one) => stored(one, `${one}.png`)))
+  await show(h(page.Page))
+  await act(async () => { named('Remove image 1 of 3, a.png').click(); named('Remove image 2 of 3, b.png').click() })
+  expect(names('Kept')).toEqual(['c.png'])
+  await page.answer()
+  const old = page.images
+  await page.answer()
+  await act(async () => { page.see([...old]) })
+  expect(names('Kept')).toEqual(['c.png'])
+  await page.refresh()
+  expect(names('Kept')).toEqual(['c.png'])
+  expect(page.sent.map(({ removed }) => removed)).toEqual([[stored('a').id], [stored('b').id]])
+})
+
+it('removes an image whose add still runs, and does not show it again', async () => {
+  const page = host()
+  await show(h(page.Page))
+  await paste(document.body, [file('a.png')])
+  await press('Remove image 1 of 1, a.png')
+  expect(page.sent).toHaveLength(1)
+  await page.answer()
+  expect(page.sent).toHaveLength(2)
+  const old = page.images
+  await page.answer()
+  expect(names('Kept')).toEqual([])
+  await act(async () => { page.see(old) })
+  expect(names('Kept')).toEqual([])
+  await page.refresh()
+  expect(names('Kept')).toEqual([])
+  expect(page.images).toEqual([])
+})
+
+it('keeps what an agent added and removed while a person adds', async () => {
+  const page = host([stored('a', 'a.png')])
+  await show(h(page.Page))
+  await paste(document.body, [file('mine.png')])
+  page.images = [stored('b', 'agent.png')]
+  await page.refresh()
+  expect(names('Kept')).toEqual(['agent.png', 'mine.png'])
+  await page.answer()
+  await page.refresh()
+  expect(names('Kept')).toEqual(['agent.png', 'mine.png'])
+  page.images = [stored('b', 'agent.png')]
+  await page.refresh()
+  expect(names('Kept')).toEqual(['agent.png'])
+})
+
+it('takes back only the add that the host refuses, and shows its message', async () => {
+  const page = host()
+  await show(h(page.Page))
+  for (const name of ['bad.png', 'good.png']) await paste(document.body, [file(name)])
+  await page.answer({ ok: false, message: 'The disk is full.' })
+  expect(names('Kept')).toEqual(['good.png'])
   expect(problem('Kept')).toBe('The disk is full.')
+  await page.answer()
+  await page.refresh()
+  expect(names('Kept')).toEqual(['good.png'])
+  expect(page.sent.map(({ added }) => added)).toEqual([['bad.png'], ['good.png']])
+  vi.useFakeTimers()
+  await press('Remove image 1 of 1, good.png')
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+  expect(problem('Kept')).toBe('The disk is full.')
+  await page.answer({ ok: false, message: 'The host is busy.' })
+  await act(async () => { await vi.advanceTimersByTimeAsync(9000) })
+  expect(problem('Kept')).toBe('The host is busy.')
+  await press('Remove image 1 of 1, good.png')
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  expect(problem('Kept')).toBeUndefined()
+})
+
+it('shows a removed image again when the host refuses, also when the call throws', async () => {
+  await show(h(ImageUpload, { label: 'Kept', value: [stored('a', 'old.png')], save: () => Promise.reject(new Error('No host.')) }))
   await press('Remove image 1 of 1, old.png')
   await settle()
   expect(names('Kept')).toEqual(['old.png'])
+  expect(problem('Kept')).toBe('No host.')
 })
 
-it('takes back a refused change also when it keeps the images itself, and does not send it again', async () => {
-  const onValueChange = vi.fn((images) => Promise.resolve(images.some((one) => one.name === 'bad.png') ? { ok: false, message: 'No.' } : { ok: true }))
-  await show(h(ImageUpload, { label: 'Own', onValueChange }))
-  await act(async () => { for (const name of ['bad.png', 'good.png']) document.body.dispatchEvent(pasteOf([file(name)])) })
-  await settle()
-  expect(names('Own')).toEqual(['good.png'])
-  expect(onValueChange.mock.calls.map(([images]) => images.map((one) => one.name))).toEqual([['bad.png'], ['good.png']])
+it('keeps the saved images itself when the page gives no list', async () => {
+  const page = host()
+  await show(h(ImageUpload, { label: 'Own', save: page.save }))
+  await paste(document.body, [file('a.png')])
+  vi.useFakeTimers()
+  await page.answer()
+  await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+  expect(names('Own')).toEqual(['a.png'])
+  await press('Remove image 1 of 1, a.png')
+  await page.answer({ ok: false, message: 'No.' })
+  expect(names('Own')).toEqual(['a.png'])
 })
 
-it('sends two quick changes one after the other, each with the whole list', async () => {
-  const onSent = vi.fn()
-  await show(h(Kept, { start: [stored('a', 'a.png'), stored('b', 'b.png'), stored('c', 'c.png')], onSent, answer: () => new Promise((done) => { setTimeout(() => { done({ ok: true }) }, 5) }) }))
-  await act(async () => { named('Remove image 1 of 3, a.png').click(); named('Remove image 2 of 3, b.png').click() })
-  await settle()
-  await settle()
-  expect(onSent.mock.calls.map(([images]) => images.map((one) => one.name))).toEqual([['b.png', 'c.png'], ['c.png']])
-  expect(names('Kept')).toEqual(['c.png'])
+it('shows an image one time when the host has only one of two that came together', async () => {
+  const page = host()
+  await show(h(page.Page))
+  await paste(document.body, [file('a.png'), file('b.png')])
+  await page.answer()
+  page.images = page.images.slice(0, 1)
+  await page.refresh()
+  expect(names('Kept')).toEqual(['a.png', 'b.png'])
 })
 
-it('says that an image is gone when its file can not be read', async () => {
-  await show(h(Kept, { start: [stored('a', 'old.png')], load: () => Promise.resolve({ ok: false, message: 'gone' }) }))
+it('lets go of a saved image that the list of the host never has', async () => {
+  const page = host()
+  await show(h(page.Page))
+  await paste(document.body, [file('a.png')])
+  vi.useFakeTimers()
+  await page.answer()
+  await act(async () => { await vi.advanceTimersByTimeAsync(9000) })
+  expect(names('Kept')).toEqual(['a.png'])
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+  expect(names('Kept')).toEqual([])
+})
+
+it('keeps the picture of a new image on screen, and asks load only for a stored one', async () => {
+  const page = host([stored('a', 'old.png')])
+  page.load = vi.fn(() => Promise.resolve({ ok: true, result: JPEG }))
+  await show(h(page.Page))
+  await paste(document.body, [file('new.png')])
+  await page.answer()
+  await page.refresh()
   await settle()
-  expect(part('Kept').querySelector('img')).toBeNull()
+  expect([...part('Kept').querySelectorAll('img')].map((one) => one.src)).toEqual([JPEG, PNG])
+  await press('Show image 1 of 2, old.png')
+  await settle()
+  expect(page.load.mock.calls.map(([image]) => image.name)).toEqual(['old.png'])
+})
+
+it('loads a picture again after a load that failed or threw', async () => {
+  vi.useFakeTimers()
+  const load = vi.fn().mockResolvedValueOnce({ ok: false, message: 'busy' }).mockRejectedValueOnce(new Error('down')).mockResolvedValue({ ok: true, result: JPEG })
+  await show(h(ImageUpload, { label: 'Kept', value: [stored('a', 'old.png')], load }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+  expect(part('Kept').querySelector('img')?.src).toBe(JPEG)
+  expect(load).toHaveBeenCalledTimes(3)
+})
+
+it('says that an image is gone after three loads, and asks one more time when a person opens it', async () => {
+  vi.useFakeTimers()
+  const load = vi.fn(() => Promise.resolve({ ok: false, message: 'gone' }))
+  await show(h(ImageUpload, { label: 'Kept', value: [stored('a', 'old.png')], load }))
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+  expect(load).toHaveBeenCalledTimes(3)
+  const again = Promise.withResolvers()
+  load.mockReturnValue(again.promise)
+  await press('Show image 1 of 1, old.png')
+  expect(load).toHaveBeenCalledTimes(4)
+  await act(async () => { again.resolve({ ok: true, result: JPEG }) })
+  expect(part('Kept').querySelector('img')?.src).toBe(JPEG)
+  expect(document.querySelector('[data-brne=image-upload-view] img')?.src).toBe(JPEG)
+})
+
+it('says in the large view that an image is gone', async () => {
+  await show(h(ImageUpload, { label: 'Kept', value: [stored('a', 'old.png')] }))
   await press('Show image 1 of 1, old.png')
   expect(document.querySelector('[data-brne=image-upload-view]').textContent).toContain('This image is gone.')
+})
+
+it('asks no more for the picture of an image that left the list', async () => {
+  vi.useFakeTimers()
+  const page = host([stored('a', 'old.png')])
+  page.load = vi.fn(() => Promise.resolve({ ok: false, message: 'gone' }))
+  await show(h(page.Page))
+  page.images = []
+  await page.refresh()
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+  expect(page.load).toHaveBeenCalledTimes(1)
 })

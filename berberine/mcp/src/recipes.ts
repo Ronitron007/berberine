@@ -10,7 +10,7 @@ export interface Recipe {
 }
 
 const USE: Readonly<Record<string, string>> = {
-  'image-upload': 'How a widget keeps the images of an ImageUpload. The picture is a file on this Mac, and the state has only its id, name, and size: a picture in the state makes each read of the state slow. Copy src/images.ts and src/node.d.ts as they are, and take over the three actions of src/index.ts and the ImageUpload of page/library.tsx. Give imageFiles the slug of your widget. The second argument of keep is each image in the whole state before the call: keep deletes every other file. For images that the widget only passes on, such as in a draft, you need none of this: keep them in React state.',
+  'image-upload': 'How a widget keeps the images of an ImageUpload. The picture is a file on this Mac, and the state has only its id, name, and size: a picture in the state makes each read of the state slow. Copy src/images.ts and src/node.d.ts as they are, and take over the three actions of src/index.ts and the ImageUpload of page/library.tsx. Give imageFiles the slug of your widget. The page sends only the images that came and the ids that go, so send no whole list: it would undo a change that came in between. When each item of your widget has images, change the list of that item, and give files.remove only the images that leave it. For images that the widget only passes on, such as in a draft, you need none of this: keep them in React state.',
 }
 
 const recipesFolder = (): string => join(physicalPath(dirname(createRequire(import.meta.url).resolve('@berberine/mcp/package.json'))), 'widget', 'recipes')
