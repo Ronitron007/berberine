@@ -47,6 +47,7 @@ const textOf = (tag: ts.JSDocTag) => (ts.getTextOfJSDocComment(tag.comment) ?? '
 const listOf = (text: string) => text.split(',').map((one) => one.trim())
 const NAME = /^[a-z][a-z0-9-]*$/u
 const ATTR = /^[a-zA-Z][\w-]*$/u
+const HOLDS = /^([a-zA-Z][\w-]*)~([\w./-]+)$/u
 const refOf = (text: string): ElementRef | undefined => {
   const ref: ElementRef = text.startsWith('role:') ? { kind: 'role', value: text.slice(5) } : { kind: 'tag', value: text }
   return NAME.test(ref.value) ? ref : undefined
@@ -64,9 +65,12 @@ function addCondition(rule: CompiledRule, condition: string): string | undefined
   else if (key === 'attr' && list.length === 1 && ATTR.test(value)) {
     const side = not === '' ? 'present' : 'absent'
     rule.attr = { ...rule.attr, [side]: [...rule.attr?.[side] ?? [], value] }
+  } else if (key === 'attr' && not === '' && HOLDS.test(value)) {
+    const [, name = '', text = ''] = HOLDS.exec(value) ?? []
+    rule.attr = { ...rule.attr, holds: [...rule.attr?.holds ?? [], { name, text }] }
   } else if (key === 'hasChild' && not === '' && list.length === 1 && refs.length === 1) rule.hasChild = [...rule.hasChild ?? [], ...refs]
   else if (key === 'notInside' && not === '' && refs.length === list.length) rule.notInside = [...rule.notInside ?? [], ...refs]
-  else return 'is not one of tag=, type=, role=, attr=, hasChild=, notInside= with valid names, such as `tag=input`, `attr=!aria-pressed`, or `notInside=role:group,form`'
+  else return 'is not one of tag=, type=, role=, attr=, hasChild=, notInside= with valid names, such as `tag=input`, `attr=!aria-pressed`, `attr=accept~image`, or `notInside=role:group,form`'
   return undefined
 }
 

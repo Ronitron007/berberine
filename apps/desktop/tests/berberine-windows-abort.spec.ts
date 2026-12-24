@@ -59,6 +59,7 @@ const fake = await vi.hoisted(async () => {
     hide() { this.visible = false }
     setVisibleOnAllWorkspaces() {}
     setAlwaysOnTop() {}
+    setBackgroundColor() {}
     setMovable() {}
     setPosition() {}
     getPosition() { return [0, 0] }
@@ -81,7 +82,7 @@ vi.mock('electron', () => ({
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
-    attach() { return { setState: () => {} } }
+    attach() { return { setState: () => {}, load: () => {}, unload: () => {} } }
     watch() {}
     stop() {}
   },

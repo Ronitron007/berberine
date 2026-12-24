@@ -14,6 +14,7 @@ import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkSubscriptions } from './smoke-subscriptions.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkSwitcher } from './smoke-switcher.mjs'
+import { checkMainActivity } from './smoke-main-activity.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
 import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
@@ -140,7 +141,6 @@ const MAIN_PAGE_URL = 'dsh-app://w-main.widget/widget/main.html?slug=main'
 const MAIN_SHOTS = join(tmpdir(), 'berberine-main-page')
 const PANEL_SHOTS = join(tmpdir(), 'berberine-app-menu-bar')
 const SETTINGS_SHOTS = join(tmpdir(), 'berberine-main-settings')
-const SETTINGS_TAB = 2
 const WM_PANEL_SHOTS = join(tmpdir(), 'berberine-wm-panel')
 const WM_HEADER_SHOTS = join(tmpdir(), 'berberine-wm-header')
 const WM_HEADER_HEIGHT = 28
@@ -950,12 +950,12 @@ function wmMain(deadline, body) {
     const entry = this.windows.get('sample')
     if (entry === undefined || entry.window.isDestroyed()) return { error: 'sample has no window' }
     const { window, bar } = entry
-    const contents = bar.view.webContents
+    const contents = new Proxy({}, { get: (_, key) => { const live = bar.view?.webContents; const value = live?.[key]; return typeof value === 'function' ? value.bind(live) : value } })
     const pageContents = entry.page.webContents
     const HEADER = ${String(WM_HEADER_HEIGHT)}
     const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
     ${capturePageRetry.toString()}
-    const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === bar.view)
+    const barEntry = () => [...this.bars.bars.values()].find((item) => item.window === window)
     ${WM_DOCK_HELPERS}
     const read = () => {
       const data = this.data.get('sample')
@@ -964,11 +964,11 @@ function wmMain(deadline, body) {
       return {
         chip: readChip(), minimised: data?.minimised === true,
         visible: window.isVisible(), loaded: entry.loaded === true,
-        barView: children.includes(bar.view) && children.at(-1) === bar.view, barShown: bar.view.getVisible(),
-        pageView: children.includes(entry.page) && children.indexOf(entry.page) < children.indexOf(bar.view),
-        barLoaded: !contents.isLoading() && contents.getURL().startsWith('data:text/html'),
-        ownRenderer: contents.getOSProcessId() !== pageContents.getOSProcessId(),
-        bounds: window.getBounds(), barBounds: bar.view.getBounds(), pageBounds: entry.page.getBounds(),
+        barView: bar.view !== undefined && children.at(-1) === bar.view, barShown: bar.view?.getVisible() === true,
+        pageView: children.includes(entry.page) && children.indexOf(entry.page) === 0, views: children.length,
+        barLoaded: bar.view !== undefined && !contents.isLoading() && contents.getURL().startsWith('data:text/html'),
+        ownRenderer: bar.view !== undefined && contents.getOSProcessId() !== pageContents.getOSProcessId(),
+        bounds: window.getBounds(), barBounds: bar.view?.getBounds() ?? null, pageBounds: entry.page.getBounds(),
         menu: barEntry()?.menu === true,
         hover: barEntry()?.hover === true,
         focused: barEntry()?.focused === true,
@@ -1004,7 +1004,7 @@ function wmMain(deadline, body) {
       if (this.__smokeCursor === undefined) this.__smokeCursor = this.bars.cursorPoint
       this.bars.cursorPoint = () => point
     }
-    const input = (events) => { for (const event of events) contents.sendInputEvent(event) }
+    const input = (events) => { for (const event of events) contents.sendInputEvent?.(event) }
     const rect = async (name) => JSON.parse(await contents.executeJavaScript('JSON.stringify(document.querySelector(\\'[data-bar="' + name + '"]\\')?.getBoundingClientRect() ?? null)'))
     const hoverWindow = async () => {
       const { bounds } = read()
@@ -1037,8 +1037,9 @@ function wmMain(deadline, body) {
       const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.dataset.tip ?? item.getAttribute("title")])) })'))
       const shown = {}
       for (const name of ['window-button', 'more', 'layer-mark', 'lock-mark']) shown[name] = (await shownBox(name)) !== null
-      return { ...state, shown }
+      return { ...state, shown, pin: await pin() }
     }
+    const pin = async () => (await shownBox('layer-mark')) === null ? 'hidden' : contents.executeJavaScript('(() => { const [shape] = [...document.querySelectorAll("[data-bar=layer-mark] svg")].filter((item) => getComputedStyle(item).display !== "none"); return shape?.classList.contains("pin-off") ? "off" : "on" })()')
     // The screen rect of one element of the header: the window is frameless, so its content starts at its bounds.
     const screenRect = async (name) => {
       const box = await inView(name)
@@ -1107,7 +1108,7 @@ function wmMain(deadline, body) {
       const failed = await openMenu()
       if (failed !== undefined) return { failed }
       const value = JSON.parse(await contents.executeJavaScript('JSON.stringify({ layer: document.querySelector("[data-bar=layer]")?.getAttribute("aria-checked") ?? null, lock: document.querySelector("[data-bar=lock]")?.getAttribute("aria-checked") ?? null })'))
-      const layerMark = (await shownBox('layer-mark')) !== null
+      const layerMark = await pin()
       const lockMark = (await shownBox('lock-mark')) !== null
       hover({ x: -100000, y: -100000 })
       const closed = await until((wm) => !wm.menu, 3000)
@@ -1394,7 +1395,7 @@ async function checkWmHeader(deadline) {
   const shownAtRest = rest.header?.shown
   if (rest.header?.title !== 'Sample' || rest.value.title !== 'Sample') return `wm: at rest, the header does not show the title Sample: ${JSON.stringify({ header: rest.header, title: rest.value.title })}`
   if (shownAtRest?.['window-button'] !== false || shownAtRest.more !== false) return `wm: at rest, the header shows a control: ${JSON.stringify(shownAtRest)}`
-  if (shownAtRest['layer-mark'] !== true) return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(shownAtRest)}`
+  if (rest.header.pin !== 'on') return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(rest.header)}`
   if (rest.header.lockParts !== 0 || shownAtRest['lock-mark'] !== false) return `wm: the header has a lock control, or the lock mark of an unlocked window: ${JSON.stringify(rest.header)}`
   const tips = rest.header.tips ?? {}
   const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
@@ -1507,8 +1508,8 @@ async function checkWmAgentMarks(deadline) {
     if (read.lock !== null || read.lockMark !== args.locked) {
       return `wm: after window_set ${JSON.stringify(args)}, the menu shows Lock Position, or the lock mark is not ${args.locked ? 'on' : 'off'}: ${JSON.stringify(read)}`
     }
-    if (read.layerMark !== (want.layer === 'true')) {
-      return `wm: after window_set ${JSON.stringify(args)}, the header does not show the all-desktops mark ${want.layer === 'true' ? 'on' : 'off'}: ${JSON.stringify(read)}`
+    if (read.layerMark !== (want.layer === 'true' ? 'on' : 'off')) {
+      return `wm: after window_set ${JSON.stringify(args)}, the header does not show the pin ${want.layer === 'true' ? 'on' : 'crossed out'}: ${JSON.stringify(read)}`
     }
   }
   note(`wm agent marks: ${JSON.stringify(steps)}`)
@@ -1609,10 +1610,16 @@ async function checkWmWindowButton(deadline) {
   const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
   const unchip = () => wmMain(deadline, `
     if (read().chip === null) return { ok: true }
+    const from = Date.now()
     const pressed = await clickItem('sample')
     if (typeof pressed === 'string') return { failed: pressed }
     hover({ x: -100000, y: -100000 })
-    return until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null, 5000)`)
+    const opened = await until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null && wm.barLoaded, 5000)
+    let title = null
+    for (const end = Date.now() + 5000; opened.ok && title === null && Date.now() < end; await sleep(50)) {
+      title = await contents.executeJavaScript('(() => { const bar = document.querySelector("[data-berberine-bar]"); return bar === null || bar.hidden ? null : bar.querySelector("[data-bar=title]").textContent })()')
+    }
+    return { ok: opened.ok, drawnMs: Date.now() - from, title, pageFocused: pageContents.isFocused(), views: opened.value.views }`)
 
   for (const [name, count] of [['a click', 1], ['a double click', 2]]) {
     const clicked = await wmMain(deadline, `
@@ -1622,13 +1629,16 @@ async function checkWmWindowButton(deadline) {
       const chipped = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.host?.minimised === true && wm.pending === null, 5000)
       await sleep(500)
       const later = read()
-      return { ok: chipped.ok, chip: chipped.value.chip, visible: later.visible, minimised: later.host?.minimised }`)
+      return { ok: chipped.ok, chip: chipped.value.chip, visible: later.visible, minimised: later.host?.minimised, views: later.views }`)
     const record = await recordOf()
     note(`wm window button ${name}: ${JSON.stringify({ clicked, record })}`)
     if (clicked?.failed !== undefined) return `wm: ${String(clicked.failed)}`
     const reopened = await unchip()
+    note(`wm header after ${name} and an open: ${JSON.stringify(reopened)}`)
     if (clicked?.ok !== true || clicked.visible !== false || clicked.minimised !== true || record?.minimised !== true) return `wm: ${name} of the window button did not make the chip with minimised true in the record: ${JSON.stringify({ clicked, record })}`
     if (reopened?.ok !== true) return `wm: a click on the chip did not open the window again after ${name} of the window button: ${JSON.stringify(reopened)}`
+    if (clicked?.views !== 1) return `wm: a minimised window keeps its header view: ${JSON.stringify(clicked)}`
+    if (reopened?.ok === true && (reopened.title !== 'Sample' || reopened.views !== 2)) return `wm: the window of sample shows no drawn header after an open: ${JSON.stringify(reopened)}`
   }
 
   const area = await wmMain(deadline, `
@@ -1687,23 +1697,24 @@ async function checkWmMarks(deadline) {
       if (failed !== undefined) return failed
       const done = await until((wm) => test(wm) && wm.pending === null && !wm.menu, 5000)
       await sleep(300)
-      const shown = (await header()).shown
+      const layerMark = await pin()
       const after = read().bounds
       steps.push({
         name, ok: done.ok, top: done.value.top, allSpaces: done.value.allSpaces, host: { layer: done.value.host?.layer },
-        layerMark: shown['layer-mark'], kept: after.x === before.x && after.y === before.y,
+        layerMark, kept: after.x === before.x && after.y === before.y,
       })
       return undefined
     }
-    const failed = await step('layer-mark', (wm) => !wm.top && !wm.allSpaces && wm.host?.layer === 'normal')
-      ?? await step('layer', (wm) => wm.top && wm.allSpaces && wm.host?.layer === 'top')
+    const off = (wm) => !wm.top && !wm.allSpaces && wm.host?.layer === 'normal'
+    const on = (wm) => wm.top && wm.allSpaces && wm.host?.layer === 'top'
+    const failed = await step('layer-mark', off) ?? await step('layer-mark', on) ?? await step('layer', off) ?? await step('layer', on)
     hover({ x: -100000, y: -100000 })
     return { failed, steps }`)
   note(`wm marks: ${JSON.stringify(result)}`)
   if (result?.failed !== undefined) return `wm: ${String(result.failed)}: ${JSON.stringify(result.steps)}`
-  const want = { 'layer-mark': false, layer: true }
-  const wrong = result?.steps?.find((step) => !step.ok || !step.kept || step.layerMark !== want[step.name])
-  if (result?.steps?.length !== 2 || wrong !== undefined) {
+  const want = ['off', 'on', 'off', 'on']
+  const wrong = result?.steps?.find((step, at) => !step.ok || !step.kept || step.layerMark !== want[at])
+  if (result?.steps?.length !== want.length || wrong !== undefined) {
     return `wm: after a click of ${String(wrong?.name ?? 'the mark and the item')}, the window, the Host, or the mark of the header are wrong: ${JSON.stringify(wrong ?? result)}`
   }
   return undefined
@@ -3789,7 +3800,7 @@ async function checkMain(deadline) {
   const hideOnBlur = await withMenuBar(deadline, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   let page
   try {
-    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainRows({ target, deadline, note, evaluate,
+    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainActivity({ target, deadline, note, evaluate, pressMainTab, shootMain, mcpClient }) ?? await checkMainRows({ target, deadline, note, evaluate,
       cdpSession, cdpCall, clickMain, pollPage, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
       installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
@@ -3839,7 +3850,7 @@ async function checkMain(deadline) {
     await withMenuBar(deadline, 'function () { globalThis.__berberineSmokeFocus?.destroy(); delete globalThis.__berberineSmokeFocus; return true }').catch(() => undefined)
   }
 
-  await pressMainTab(target, SETTINGS_TAB, deadline)
+  await pressMainTab(target, 'Settings', deadline)
   const tabBefore = await activeMainTab(target, deadline)
   if (tabBefore !== 'Settings') return `main: the hidden panel did not switch to Settings before the second launch: ${String(tabBefore)}`
   const second = await launchAgain(atStart.execPath, Math.min(deadline, Date.now() + 60_000))
@@ -4051,9 +4062,9 @@ async function checkConnectPanel(deadline, soon) {
   return undefined
 }
 
-function pressMainTab(target, index, deadline) {
+function pressMainTab(target, title, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => {
-    document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    [...document.querySelectorAll('[data-brne=tab]')].find((tab) => tab.textContent === ${JSON.stringify(title)})?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     return true
   })()`, deadline)
 }
@@ -4107,7 +4118,7 @@ async function checkMainSettings(target, deadline) {
   const modeRow = (name) => (value) => value.modes?.find((mode) => mode.mode === name)
   const create = modeRow('create')
   const windowMode = modeRow('window')
-  await pressMainTab(target, SETTINGS_TAB, deadline)
+  await pressMainTab(target, 'Settings', deadline)
   const shown = await pollSettings(target, soon(), (value) => value.active === 'Settings' && create(value)?.checked === 'true' && value.port !== null && value.login !== null)
   note(`main settings first=${JSON.stringify(shown.value)}`)
   if (!shown.ok) return `main settings: the Settings tab did not show the modes, the port, and the login item: ${JSON.stringify(shown.value)}`
@@ -4234,7 +4245,7 @@ async function checkMainSettings(target, deadline) {
   if (!onShown.ok) return `main settings: the switch of create does not show on, or the tab shows a problem: ${JSON.stringify(onShown.value)}`
   const kit = await checkMainKit(target, deadline)
   if (kit !== undefined) return kit
-  await pressMainTab(target, 0, deadline)
+  await pressMainTab(target, 'Widgets', deadline)
   return undefined
 }
 
@@ -4390,7 +4401,7 @@ async function checkMainPage(target, closed, deadline) {
   if (read.dw.catalog !== 'berberine-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
   if (read.problems.length > 0) return `main: the page shows a problem: ${JSON.stringify(read.problems)}`
-  if (JSON.stringify(read.tabs) !== '["Widgets","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
+  if (JSON.stringify(read.tabs) !== '["Widgets","Activity","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
   await shootMain('main-page.png', deadline)
   await shootMain('panel.png', deadline, PANEL_SHOTS)
   const prefetch = await openRowWithPrefetch(target, 'sample', deadline)
@@ -4411,15 +4422,11 @@ async function checkMainPage(target, closed, deadline) {
   note(`main opened=${JSON.stringify(sampleRow(opened.value))}`)
   if (!opened.ok) return `main: the state of sample did not open: ${JSON.stringify(sampleRow(opened.value) ?? opened.value)}`
   if (!sampleRow(opened.value).turnOff || sampleRow(opened.value).remove) return `main: the controls of sample are wrong: ${JSON.stringify(sampleRow(opened.value))}`
-  const pressTab = (index) => evaluate(target.webSocketDebuggerUrl, `(() => {
-    document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-    return true
-  })()`, deadline)
   const activeTab = () => evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null", deadline)
-  await pressTab(SETTINGS_TAB)
+  await pressMainTab(target, 'Settings', deadline)
   await delay(300)
   const switched = await activeTab()
-  await pressTab(0)
+  await pressMainTab(target, 'Widgets', deadline)
   await delay(300)
   if (switched !== 'Settings' || await activeTab() !== 'Widgets') return `main: the tabs did not switch: ${String(switched)}`
   const kept = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true')
@@ -4551,7 +4558,7 @@ async function checkMainWindowSteps(target, deadline) {
     if (window?.ok !== true) return `main: after a click of the layer switch, isAlwaysOnTop() or isVisibleOnAllWorkspaces() of the window of sample is not ${String(top)}: ${JSON.stringify(window)}`
     const shownMarks = await wmMain(deadline, 'return marks()')
     note(`main layer ${layer} marks=${JSON.stringify(shownMarks)}`)
-    if (shownMarks?.layer !== String(top) || shownMarks.layerMark !== top || shownMarks.closed !== true) return `main: after a click of the layer switch, the header does not show Show on All Desktops ${top ? 'with' : 'without'} a check mark and its mark: ${JSON.stringify(shownMarks)}`
+    if (shownMarks?.layer !== String(top) || shownMarks.layerMark !== (top ? 'on' : 'off') || shownMarks.closed !== true) return `main: after a click of the layer switch, the header does not show Show on All Desktops ${top ? 'with' : 'without'} a check mark and its mark: ${JSON.stringify(shownMarks)}`
     const after = window.value.bounds
     if (after.x !== before.x || after.y !== before.y) return `main: a click of the layer switch moved the window of sample: ${JSON.stringify({ before, after })}`
   }

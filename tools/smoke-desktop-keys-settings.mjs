@@ -37,7 +37,7 @@ async function openSection(k, state) {
     if (state.target === undefined) await delay(250)
   }
   if (state.target === undefined) return `keys: no page at ${k.h.mainPageUrl}`
-  await k.h.pressMainTab(state.target, 2, k.deadline)
+  await k.h.pressMainTab(state.target, 'Settings', k.deadline)
   const first = await k.page(state, (v) => v.active === 'Settings' && v.rows?.length === 3)
   k.h.note(`keys section=${JSON.stringify(first.value)}`)
   if (!first.ok) return `keys: the Settings tab has no section Shortcuts with three rows: ${JSON.stringify(first.value)}`

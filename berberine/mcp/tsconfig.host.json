@@ -38,13 +38,23 @@
     "src/kit-search.ts",
     "src/kit-scan.ts",
     "src/settings-service.ts",
+    "src/call-index.ts",
+    "src/call-service.ts",
+    "src/recorded-calls.ts",
+    "src/process-identity.ts",
     "src/kit-matching-settings.ts",
     "src/kit-metrics.ts",
     "src/kit-tools.ts",
     "src/shown.ts",
     "src/list-answer.ts",
     "src/reach.ts",
-    "src/answers.ts"
+    "src/recipes.ts",
+    "src/answers.ts",
+    "src/berberine-version.ts",
+    "src/call-files.ts",
+    "src/call-record.ts",
+    "src/call-trace.ts",
+    "src/trace-setting.ts"
   ],
   "references": [
     {

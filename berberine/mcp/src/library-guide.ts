@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import type { PartMeta, PartsCatalog } from './kit-types.ts'
+import { recipesFor } from './recipes.ts'
 
 export function shellFile(name: string): Promise<string> {
   const require = createRequire(import.meta.url)
@@ -22,8 +23,10 @@ export async function partsProps(names: string[]): Promise<Record<string, unknow
   const asked = [...new Set(names.map((name) => name.replace(/^@berberine\/shell\/ui\//u, '').replace(/\.tsx$/u, '')))]
   const found = asked.filter((name) => Object.hasOwn(parts, name))
   const unknown = asked.filter((name) => !Object.hasOwn(parts, name))
+  const recipes = await recipesFor(found)
   return {
     parts: Object.fromEntries(found.map((name) => [`@berberine/shell/ui/${name}.tsx`, parts[name]])),
+    ...(recipes.length === 0 ? {} : { recipes }),
     ...(unknown.length === 0 ? {} : { unknown, nextStep: `There is no part ${unknown.join(', ')}. Name a part by its file. The parts are: ${Object.keys(parts).join(', ')}.` }),
   }
 }

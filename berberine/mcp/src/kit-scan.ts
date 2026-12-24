@@ -106,6 +106,7 @@ function insideAny(element: Element, refs: ElementRef[]): boolean {
 
 function attrsHold(element: Element, attr: NonNullable<CompiledRule['attr']>): boolean {
   if ((attr.present ?? []).some((name) => !element.attrs.has(name.toLowerCase()))) return false
+  if ((attr.holds ?? []).some(({ name, text }) => element.attrs.get(name.toLowerCase())?.text?.includes(text) !== true)) return false
   return (attr.absent ?? []).every((name) => !element.attrs.has(name.toLowerCase()) && !element.spread)
 }
 
@@ -134,6 +135,7 @@ function foundOf(element: Element, rule: CompiledRule): string {
   if (rule.type?.allow !== undefined) parts.push(`type="${String(valueOf(element, 'type'))}"`)
   if (rule.role !== undefined) parts.push(`role="${String(valueOf(element, 'role'))}"`)
   for (const name of rule.attr?.present ?? []) parts.push(element.attrs.get(name.toLowerCase())?.name ?? name)
+  for (const { name } of rule.attr?.holds ?? []) parts.push(`${name}="${String(valueOf(element, name))}"`)
   return `<${parts.join(' ')}>`
 }
 

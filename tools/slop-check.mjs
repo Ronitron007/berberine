@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { commentFailures, missingForComments } from './comment-lint/slop-rule.mjs'
@@ -210,46 +209,19 @@ function runOxlint(root, scope) {
   }
 }
 
-function runJscpdSubset(bin, paths, configObj) {
-  if (paths.length === 0) return { clones: 0, duplicatedLines: 0 }
-  const dir = mkdtempSync(join(tmpdir(), 'berberine-slop-jscpd-'))
-  try {
-    const cfgPath = join(dir, 'jscpd.json')
-    const outDir = join(dir, 'out')
-    writeFileSync(cfgPath, `${JSON.stringify(configObj)}\n`)
-    execFileSync(bin, ['--config', cfgPath, '--silent', '--output', outDir, ...paths], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-    const reportPath = join(outDir, 'jscpd-report.json')
-    if (!existsSync(reportPath)) return { clones: 0, duplicatedLines: 0 }
-    const report = JSON.parse(readFileSync(reportPath, 'utf8'))
-    const total = report.statistics?.total ?? { clones: 0, duplicatedLines: 0 }
-    return { clones: total.clones ?? 0, duplicatedLines: total.duplicatedLines ?? 0 }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+function stopWith(violation) {
+  console.error(`slop-check: FAIL (1 violation):\n  - ${violation}`)
+  process.exit(1)
 }
 
-function measureDuplication(root) {
-  const bin = resolveBin(root, 'jscpd')
-  if (!bin) throw new Error('jscpd binary not found in node_modules/.bin')
-  const productTargets = [
-    ...(existsSync(join(root, 'berberine')) ? [join(root, 'berberine')] : []),
-    ...readdirList(join(root, 'apps', 'desktop', 'src'), (f) => f.startsWith('berberine-') && f.endsWith('.ts')),
-  ]
-  const toolsTargets = existsSync(join(root, 'tools')) ? [join(root, 'tools')] : []
-  const base = { minTokens: 60, minLines: 6, mode: 'mild', reporters: ['json'], noColors: true, noTips: true }
-  const product = runJscpdSubset(bin, productTargets, {
-    ...base,
-    format: ['typescript', 'tsx'],
-    pattern: '**/*.{ts,tsx}',
-    ignore: ['**/node_modules/**', '**/lib/**', '**/dist/**', '**/tests/**', '**/*.spec.*', '**/*.test.*'],
-  })
-  const tools = runJscpdSubset(bin, toolsTargets, {
-    ...base,
-    format: ['javascript'],
-    pattern: '**/*.{mjs,js}',
-    ignore: ['**/node_modules/**', '**/*.test.mjs'],
-  })
-  return { product, tools }
+async function readDuplicates(root) {
+  const { measureDuplicates, ScanError } = await import('./duplicate-code/slop-rule.mjs')
+  try {
+    return measureDuplicates(root, resolveBin(root, 'jscpd'))
+  } catch (error) {
+    if (error instanceof ScanError) return stopWith(error.message)
+    throw error
+  }
 }
 
 function compareMap(label, hint, current, baseline, defaultLimit, hitLines, keyPrefix) {
@@ -293,14 +265,6 @@ function evaluateAgainstBaseline(current, baseline, hitLines) {
     failures.push(`R7 claude-md-budget: CLAUDE.md max line is ${current.claudeMd.maxLineChars} chars > limit ${bClaude.maxLineChars} (target <=${CLAUDE_TARGET_LINE_CHARS}).`)
   } else if (current.claudeMd.maxLineChars < bClaude.maxLineChars) improvements.push(`R7 claude-md maxLineChars: ${bClaude.maxLineChars} -> ${current.claudeMd.maxLineChars}`)
 
-  if (current.duplication && baseline.duplication) {
-    for (const [scopeName, key] of [['product', 'duplicatedLines'], ['product', 'clones'], ['tools', 'duplicatedLines'], ['tools', 'clones']]) {
-      const cur = current.duplication[scopeName][key]
-      const lim = baseline.duplication[scopeName][key]
-      if (cur > lim) failures.push(`R3 duplication (${scopeName}.${key}): ${cur} > limit ${lim}. Extract shared helper (e.g. tools/lib/).`)
-      else if (cur < lim) improvements.push(`R3 duplication (${scopeName}.${key}): ${lim} -> ${cur}`)
-    }
-  }
   return { failures, improvements }
 }
 
@@ -319,7 +283,7 @@ function buildRatchetedBaseline(current, previous) {
     limits: { maxFileLines: MAX_FILE_LINES, maxFnLines: MAX_FN_LINES, claudeTargetBytes: CLAUDE_TARGET_BYTES, claudeTargetLineChars: CLAUDE_TARGET_LINE_CHARS },
     fileLines: shrinkMap(current.fileLines, prev.fileLines ?? {}),
     fnLines: shrinkMap(current.fnLines, prev.fnLines ?? {}),
-    duplication: current.duplication ?? prev.duplication ?? { product: { clones: 0, duplicatedLines: 0 }, tools: { clones: 0, duplicatedLines: 0 } },
+    duplicates: current.duplicates ?? prev.duplicates ?? [],
     typeEscapes: shrinkMap(current.typeEscapes, prev.typeEscapes ?? {}),
     silentCatches: shrinkMap(current.silentCatches, prev.silentCatches ?? {}),
     singletons: shrinkMap(current.singletons, prev.singletons ?? {}),
@@ -336,16 +300,15 @@ function buildRatchetedBaseline(current, previous) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const { missing, stop } = missingForComments(opts.root)
-  if (stop !== undefined) {
-    console.error(`slop-check: FAIL (1 violation):\n  - ${stop}`)
-    process.exit(1)
-  }
+  if (stop !== undefined) stopWith(stop)
   const scope = collectScope(opts.root)
   const baselinePath = join(opts.root, 'tools', 'slop-baseline.json')
 
   const lintFailures = opts.skipLint ? [] : runOxlint(opts.root, scope)
   const { metrics, hitLines } = scanStaticMetrics(opts.root, scope)
-  if (!opts.skipDup) metrics.duplication = measureDuplication(opts.root)
+  if (missing.length > 0) console.warn(`slop-check: skipped ${missing.includes('typescript') ? 'R3 and R9' : 'R9'}, because these packages are missing: ${missing.join(', ')}. Run "corepack pnpm install --frozen-lockfile".`)
+  const duplicates = opts.skipDup || missing.includes('typescript') ? undefined : await readDuplicates(opts.root)
+  metrics.duplicates = duplicates?.groups
 
   if (opts.writeBaseline) {
     const fresh = buildRatchetedBaseline(metrics, null)
@@ -361,7 +324,9 @@ async function main() {
   }
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
   const { failures, improvements } = evaluateAgainstBaseline(metrics, baseline, hitLines)
-  const allFailures = [...lintFailures, ...failures, ...(missing.length === 0 ? await commentFailures(opts.root) : [])]
+  const copies = duplicates?.compare(baseline.duplicates ?? []) ?? { failures: [], improvements: [] }
+  improvements.push(...copies.improvements)
+  const allFailures = [...lintFailures, ...failures, ...copies.failures, ...(missing.length === 0 ? await commentFailures(opts.root) : [])]
 
   if (allFailures.length > 0) {
     console.error(`slop-check: FAIL (${allFailures.length} violation${allFailures.length === 1 ? '' : 's'}):`)

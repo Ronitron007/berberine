@@ -27,6 +27,12 @@ describe('the program of main', () => {
     expect(parsed.meta.orphaned ?? []).toEqual([])
   })
 
+  it('has the tabs Widgets, Activity, Connect, and Settings, and Activity runs no query of the program', () => {
+    expect(parsed.root.props.tabs.map((tab) => tab.props.title)).toEqual(['Widgets', 'Activity', 'Connect', 'Settings'])
+    expect(childNames(parsed.root, 'Activity')).toEqual(['CallActivity'])
+    expect(PROGRAM).not.toMatch(/Query\("calls?"/u)
+  })
+
   it('puts KitMatching in the Settings tab, directly after ModeSwitches', () => {
     const names = childNames(parsed.root, 'Settings')
     expect(names.indexOf('KitMatching')).toBeGreaterThan(-1)

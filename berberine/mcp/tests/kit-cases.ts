@@ -12,6 +12,8 @@ export const S7_CASES = [
   ['confirmation button', 'confirm-button'],
 ] as const
 
+export const IMAGE_NEEDS = ['image upload', 'upload', 'upload a photo', 'attach a screenshot', 'photo', 'paste a picture'] as const
+
 export const NO_KIT_NEED = '3d webgl shader graph'
 
 export const RULE_ROWS = [
@@ -31,6 +33,7 @@ export const RULE_ROWS = [
     ['number-input', '<input type="number" />', '<input type="number">'],
     ['date-picker', '<input type="date" />', '<input type="date">'],
     ['input', '<input type="email" />', '<input>'],
+    ['image-upload', '<input type="file" accept="image/*" />', '<input type="file" accept="image/*">'],
     ['switch', '<div role="switch" aria-checked={on} />', '<div role="switch">'],
     ['alert', '<p role="alert">Bad</p>', '<p role="alert">'],
     ['status-line', '<span role="status">Saved</span>', '<span role="status">'],

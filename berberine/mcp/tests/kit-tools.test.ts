@@ -181,6 +181,13 @@ describe('kit-tools Codex review fixes', () => {
     expect(JSON.stringify({ matches: briefAnswer.matches, sharedProps: briefAnswer.sharedProps }).length).toBeLessThan(lookups.length + JSON.stringify(namesGuide).length)
   })
 
+  it('widget_template gives the recipe of image-upload when a need matches it, and none for other needs', async () => {
+    const h = makeHarness()
+    const template = (needs: string[]) => h.call(VERSION_A, 'widget_template', { slug: 'kit-brief', brief: { summary: 'A log of today', needs } })
+    expect((await template(['attach a screenshot'])).recipes).toMatchObject([{ part: 'image-upload' }])
+    expect(await template(NEEDS)).not.toHaveProperty('recipes')
+  })
+
   it('S6: widget_template with empty brief {} returns brief-required and no files', async () => {
     const h = makeHarness()
     for (const args of [{ slug: 'x' }, { slug: 'x', brief: {} }, { slug: 'x', brief: { summary: 'ok' } }, { slug: 'x', brief: { summary: '  ', needs: ['  '] } }]) {
