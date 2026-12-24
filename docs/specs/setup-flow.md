@@ -49,7 +49,11 @@ Check the connection (`first_run.connect.check`) shows below the words of the fi
 
 - An app is open when a path has `/<bundle>/Contents/MacOS/` for one of its bundles. A command-line app is open when the name of a program is the name of its CLI.
 
+- A command-line app with no window app can run under the name `node`. Thus, when the host does not see it, the host gives no answer.
+
 - The row of the app gets the field `open`. When the process list can not be read, the field is absent, and the step asks for the restart.
+
+- The user adds the entry of a custom agent by hand. The first part says "Copied", and asks the user to paste the entry into the MCP config.
 
 - A custom agent has no `open` field. The step asks "Restart <name>, or start a new chat in it."
 
