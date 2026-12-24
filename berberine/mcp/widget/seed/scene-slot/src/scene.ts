@@ -13,8 +13,8 @@ const parser = createParser(SCHEMA, ROOT)
 
 const propsOf = z.record(z.string(), z.unknown())
 const part = z.union([
-  z.object({ typeName: z.string(), props: propsOf }).transform(({ typeName, props }) => ({ name: typeName, props })),
-  z.object({ k: z.literal('Comp'), name: z.string(), mappedProps: propsOf.default({}) }).transform(({ name, mappedProps }) => ({ name, props: mappedProps })),
+  z.object({ typeName: z.string(), props: propsOf }).transform(({ typeName, props }) => ({ name: typeName, props, args: [] })),
+  z.object({ k: z.literal('Comp'), name: z.string(), mappedProps: propsOf.default({}), args: z.array(z.unknown()).default([]) }).transform(({ name, mappedProps, args }) => ({ name, props: mappedProps, args })),
 ])
 const DEAD_STEPS = ['ToAssistant', 'OpenUrl', 'CopyToClipboard']
 
@@ -30,10 +30,28 @@ function deadParts(root: unknown): string[] {
   return [...found]
 }
 
-function strangers(text: string, ports: string[]): string[] {
-  const code = text.replace(/"(?:[^"\\]|\\.)*(?:"|$)/g, '""')
-  const own = new Set([...code.matchAll(/^\s*\$([A-Za-z_]\w*)\s*=/gm)].map((one) => one[1]))
-  return [...new Set([...code.matchAll(/\$([A-Za-z_]\w*)/g)].map((one) => one[1] ?? ''))].filter((id) => !own.has(id) && !ports.includes(id))
+const codeOf = (text: string): string => text.replace(/"(?:[^"\\]|\\.)*(?:"|$)/g, '""')
+const definedIn = (code: string): string[] => [...code.matchAll(/^\s*\$([A-Za-z_]\w*)\s*=(?!=)/gm)].map((one) => one[1] ?? '')
+
+const variable = z.object({ k: z.literal('StateRef'), n: z.string() })
+const CONTROLS = ['Slider', 'Toggle', 'Input', 'Select']
+const STEPS = ['Set', 'Reset']
+
+function movedPorts(root: unknown, own: string[], ports: string[]): string[] {
+  const found = new Set(own)
+  JSON.stringify(root, (_key, node: unknown) => {
+    const { data } = part.safeParse(node)
+    if (data === undefined) return node
+    const targets = [...(CONTROLS.includes(data.name) ? [data.props.value] : []), ...(STEPS.includes(data.name) ? data.args : [])]
+    for (const target of targets) found.add(variable.safeParse(target).data?.n.slice(1) ?? '')
+    return node
+  })
+  return ports.filter((id) => found.has(id))
+}
+
+function strangers(code: string, own: string[], ports: string[]): string[] {
+  const used = [...code.matchAll(/\$([A-Za-z_]\w*)/g)].map((one) => one[1] ?? '')
+  return [...new Set(used)].filter((id) => !own.includes(id) && !ports.includes(id))
 }
 
 export function check(text: string, ports: string[]): string[] {
@@ -43,7 +61,11 @@ export function check(text: string, ports: string[]): string[] {
   if (meta.unresolved.length > 0) errors.push(`these names are used but never defined: ${meta.unresolved.join(', ')}`)
   if (queryStatements.length + mutationStatements.length > 0) errors.push('Query and Mutation do not work in the slot "scene"')
   errors.push(...deadParts(root))
-  const unknown = strangers(text, ports)
+  const code = codeOf(text)
+  const own = definedIn(code)
+  const moved = movedPorts(root, own, ports)
+  if (moved.length > 0) errors.push(`the drawing can only read ${moved.map((id) => `$${id}`).join(', ')}: put the control in the slot "main", or give the variable of the drawing another name`)
+  const unknown = strangers(code, own, ports)
   if (unknown.length > 0) errors.push(`these variables are not defined, and they are no port: ${unknown.map((id) => `$${id}`).join(', ')}. The ports are: ${ports.map((id) => `$${id}`).join(', ')}`)
   if (errors.length === 0 && (root === null || !/^\s*root\s*=/m.test(text))) errors.push('the text has no root statement. Start with: root = Stack([fig])')
   return errors
@@ -109,8 +131,8 @@ const HEIGHT_WORDS = / \(options: \{height: \d+\} to \{height: \d+\}\)|height\?:
 export const guide = (ports: string[]): string => `Draw in this slot with draw, edit, open, and drop, and the argument slot: "scene".
 - To stream, send draw with partial: true and the whole text so far, or edit with partial: true and the next statements. End with a call without partial. A part shows as soon as its statement is complete.
 - When a call says that the user stopped the drawing, send no more partial text.
-- These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. Do not define them. A control in the slot "main" moves them.
+- These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. The drawing can only read them, and a control in the slot "main" moves them. For a control inside the drawing, define a variable with another name.
 - Query, Mutation, Photo, @ToAssistant, @OpenUrl, @CopyToClipboard, the share of a Button, and a Button with no action do not work here, also where the text below names them: draw refuses them. In an action, use only @Set and @Reset.
 - The window sets the height of a Figure: it fills the space that the Text and the controls leave, so leave options.height out. Two lines of Text and one row of controls fit in a small window, above or below the Figure.
 
-${GUIDE.replace(HEIGHT_WORDS, '')}`
+${GUIDE.replace(HEIGHT_WORDS, '').replaceAll('$explode', '$apart').replace('Slider("explode"', 'Slider("apart"')}`
