@@ -84,7 +84,7 @@ vi.mock('electron', () => ({
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
-    attach() { return { setState: () => {} } }
+    attach() { return { setState: () => {}, load: (then?: () => void) => { then?.() }, unload: () => {} } }
     watch() {}
     stop() {}
   },

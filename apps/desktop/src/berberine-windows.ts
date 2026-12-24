@@ -17,7 +17,7 @@ import { bringWidget, WidgetSwitcher } from './berberine-switcher.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
-import { activateFor } from './berberine-window-front.ts'
+import { activateFor, frontWindow } from './berberine-window-front.ts'
 import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
@@ -250,7 +250,7 @@ export class DesktopWidgetWindows {
     const contents = page.webContents
     const stamp = this.pages?.pages.get(slug)
     const bar = this.bars.attach(slug, window, contents, { layer: data.layer, title: this.titleOf(slug) })
-    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], row, page, bar, nativeMove: false, nativeMoving: false }
+    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], row, page, bar, nativeMove: false, nativeMoving: false, show: () => { this.show(slug, entry) } }
     this.windows.set(slug, entry)
     this.switcher.order.opened(slug)
     this.startup.mark('window-created', { slug, minimised: data.minimised })
@@ -296,18 +296,25 @@ export class DesktopWidgetWindows {
   private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    if (this.data.get(slug)?.minimised === true) window.hide()
-    else if (entry.loaded === true && !window.isVisible()) {
-      window.showInactive()
-      this.bars.watch()
-    }
+    if (this.data.get(slug)?.minimised === true) {
+      window.hide()
+      entry.bar.unload()
+    } else entry.bar.load(entry.loaded === true && !window.isVisible() ? entry.show : undefined)
     this.syncDock()
     this.report(slug, entry)
   }
 
+  private show(slug: string, entry: WidgetWindow): void {
+    if (entry.window.isDestroyed() || this.stopped) return
+    entry.window.showInactive()
+    this.bars.watch()
+    this.report(slug, entry)
+  }
+
   private report(slug: string, entry: WidgetWindow): void {
-    const state: WindowState = this.data.get(slug)?.minimised === true ? 'minimised'
-      : entry.loaded === true ? 'visible' : 'not-loaded'
+    const minimised = this.data.get(slug)?.minimised === true
+    if (!minimised && entry.loaded === true && !entry.window.isVisible()) return
+    const state: WindowState = minimised ? 'minimised' : entry.loaded === true ? 'visible' : 'not-loaded'
     this.startup.windowState(slug, state)
   }
 
@@ -334,10 +341,7 @@ export class DesktopWidgetWindows {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
       this.startup.mark('load-end', { slug, load })
-      if (this.data.get(slug)?.minimised !== true) {
-        window.showInactive()
-        this.bars.watch()
-      }
+      if (this.data.get(slug)?.minimised !== true) entry.bar.load(entry.show)
       this.report(slug, entry)
     }
     const failed = (error: unknown): void => {
@@ -563,9 +567,19 @@ export class DesktopWidgetWindows {
   private openFromDock(slug: string): void {
     this.minimiseChosen(slug, false)
     const entry = this.windows.get(slug)
-    if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return
-    activateFor(entry.window)
-    entry.window.focus()
+    if (entry === undefined) return
+    entry.bar.load(() => {
+      if (entry.window.isDestroyed() || !entry.window.isVisible()) return
+      activateFor(entry.window)
+      entry.window.focus()
+    })
+  }
+
+  front(slug: string): boolean {
+    const entry = this.windows.get(slug)
+    if (entry === undefined || entry.window.isDestroyed() || entry.loaded !== true || this.data.get(slug)?.minimised === true) return false
+    entry.bar.load(() => { frontWindow(entry.window) })
+    return true
   }
 
   private dragged(slug: string, point: ScreenPoint, done: boolean, start: ScreenPoint): void {

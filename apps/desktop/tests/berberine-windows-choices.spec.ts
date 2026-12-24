@@ -74,7 +74,7 @@ vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
     constructor(controls: { minimise: (slug: string) => void }) { fake.bar.controls = controls }
-    attach() { return { setState: () => {} } }
+    attach() { return { setState: () => {}, load: (then?: () => void) => { then?.() }, unload: () => {} } }
     watch() {}
     stop() {}
     dragging() { return false }

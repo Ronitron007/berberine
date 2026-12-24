@@ -4,6 +4,7 @@ import { exposeSwitcher, isSwitcherPage } from './berberine-switcher-preload.ts'
 import { LAYER_MARK, parseBarMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage, type WidgetLayer } from './berberine-window-bar-protocol.ts'
 
 let state: WidgetBarMessage | undefined
+let ready = false
 
 const send = (command: WidgetBarCommand): void => { ipcRenderer.send(WIDGET_BAR_IPC.command, command) }
 const control = (name: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-bar="${name}"]`)
@@ -51,6 +52,8 @@ function apply(): void {
   control('layer')?.setAttribute('aria-checked', String(state.layer === 'top'))
   applyLockMark(state.locked)
   applyLayerMark(state.layer)
+  if (!ready) send('ready')
+  ready = true
 }
 
 ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {

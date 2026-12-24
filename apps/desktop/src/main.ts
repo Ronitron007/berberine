@@ -97,8 +97,6 @@ import { DesktopSetupWindow, FIRST_RUN_RECORD, isFirstStart } from './berberine-
 import { DesktopLoginItem } from './berberine-login-item.ts'
 // berberine-trim: window_manager.tools. The tool widget_screenshot captures the page of a widget window.
 import { captureWidget } from './berberine-screenshot.ts'
-// berberine-trim: added import; main_widget.widgets.list.
-import { frontWindow, windowOfPage } from './berberine-window-front.ts'
 // berberine-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/berberine-mcp at each start.
 import { mcpAdapterPath, writeMcpAdapterScript } from './berberine-mcp-adapter-path.ts'
 // berberine-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
@@ -761,7 +759,7 @@ async function main(): Promise<void> {
       // berberine-trim: added option; window_manager.shortcuts. The section Shortcuts of the Settings tab.
       onShortcuts: request => widgetShortcuts.answer(request),
       // berberine-trim: added option; main_widget.widgets.list. A row click of the panel brings its window to the front.
-      onFront: slug => frontWindow(windowOfPage(widgetWindows.captureTarget(slug)?.page)),
+      onFront: slug => widgetWindows.front(slug),
       // berberine-trim: added option; skins.switch. Electron main is the only writer of the theme source.
       onSkin: (mode) => { nativeTheme.themeSource = mode },
       // berberine-trim: added option; startup_telemetry.log_file.

@@ -130,6 +130,7 @@ function make() {
   let cursor = { x: -1000, y: -1000 }
   bars.cursorPoint = () => cursor
   const bar = bars.attach('sample', window as never, new EventEmitter() as never, { layer: 'top', title: 'Sample' })
+  bar.load()
   const view = fake.view
   const contents = fake.contents
   if (view === undefined || contents === undefined) throw new Error('the bars made no header view')

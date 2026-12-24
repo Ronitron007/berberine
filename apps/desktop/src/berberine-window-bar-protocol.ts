@@ -8,7 +8,7 @@ export const LAYER_MARK: Readonly<Record<WidgetLayer, { readonly label: string; 
 }
 
 export type WidgetBarCommand =
-  | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'header-double-click' | 'unlock'
+  | 'ready' | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'header-double-click' | 'unlock'
 
 export interface WidgetBarState {
   readonly watching: boolean
@@ -26,7 +26,7 @@ export interface WidgetBarMessage extends WidgetBarState {
 }
 
 const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>([
-  'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click', 'unlock',
+  'ready', 'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click', 'unlock',
 ])
 
 export function parseBarCommand(value: unknown): WidgetBarCommand | undefined {
