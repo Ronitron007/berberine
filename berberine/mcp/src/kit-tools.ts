@@ -10,6 +10,7 @@ import { KitMetricsTracker, type KitSwitches, type MetricsRun } from './kit-metr
 import { scanWidgetPage, type PageScanResult } from './kit-scan.ts'
 import { matchBrief, matchProgramNeeds } from './kit-search.ts'
 import { loadPartsCatalog, PARTS_INPUT, partsProps } from './library-guide.ts'
+import { recipesFor } from './recipes.ts'
 import type { GatedMode } from './settings-service.ts'
 import { MODE_NAMES } from './settings-service.ts'
 
@@ -188,7 +189,8 @@ async function answerTemplate(input: { slug?: string | undefined, title?: string
   const files = await templateFiles(name, input.title ?? 'My widget')
   if (setting.askFirst === false || parsed === undefined) return { files, nextStep: TEMPLATE_NEXT }
   const found = matchBrief(parsed, await loadPartsCatalog())
-  return { files, matches: found.results, sharedProps: found.sharedProps, nextStep: TEMPLATE_NEXT }
+  const recipes = await recipesFor(found.results.flatMap(({ best }) => best?.part ?? []))
+  return { files, matches: found.results, sharedProps: found.sharedProps, ...(recipes.length === 0 ? {} : { recipes }), nextStep: TEMPLATE_NEXT }
 }
 
 function registerInstall<Ctx>(mcp: ToolRegistry<Ctx>, deps: KitToolDeps<Ctx>): void {

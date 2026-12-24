@@ -4,7 +4,7 @@ export interface CompiledRule {
   tag?: string
   type?: { allow?: string[]; exclude?: string[] }
   role?: string[]
-  attr?: { present?: string[]; absent?: string[] }
+  attr?: { present?: string[]; absent?: string[]; holds?: { name: string; text: string }[] }
   hasChild?: ElementRef[]
   notInside?: ElementRef[]
 }
