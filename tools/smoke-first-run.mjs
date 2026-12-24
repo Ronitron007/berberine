@@ -141,6 +141,8 @@ async function reopen(h) {
   return { page }
 }
 
+const PICKS = ['canvas', 'morning']
+
 async function walkSteps(h) {
   const { page, failed } = await reopen(h)
   if (failed !== undefined) return failed
@@ -166,24 +168,23 @@ async function walkSteps(h) {
   const listed = await h.adapterToolsList(AGENT_ID, soon(h))
   h.note(`first-run tools/list of ${AGENT_ID}=${JSON.stringify(listed)}`)
   if (!listed.names.includes('widget_list')) return `first-run: the fixed path did not answer tools/list: ${JSON.stringify(listed)}`
-  const connected = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-state]')?.dataset.state ?? null", soon(h, 5000)), (value) => value === 'connected', soon(h))
+  const connected = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-restart]')?.dataset.state ?? null", soon(h, 5000)), (value) => value === 'connected', soon(h))
   if (!connected.ok) return `first-run: the first call did not show Connected on the step Connect: ${JSON.stringify(connected.value)}`
-  if (await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]') !== null", soon(h, 5000)) !== true) return 'first-run: the step Connect does not keep the first request after the first call'
-  const inView = await h.evaluate(page.webSocketDebuggerUrl, `(() => {
-    const box = document.querySelector('[data-brne=setup-scroll]')?.getBoundingClientRect()
-    const copy = document.querySelector('[data-brne=setup-request-copy]')?.getBoundingClientRect()
-    const text = document.querySelector('[data-brne=setup-request-text]')?.getBoundingClientRect()
-    if (box === undefined || copy === undefined || text === undefined) return { ok: false }
-    const inside = (r) => r.top >= box.top && r.bottom <= box.bottom
-    return { ok: inside(text) && inside(copy), box: [box.top, box.bottom], text: [text.top, text.bottom], copy: [copy.top, copy.bottom] }
-  })()`, soon(h, 5000))
-  if (inView?.ok !== true) return `first-run: the first request is not in view with no scroll: ${JSON.stringify(inView)}`
   await shoot(h, page, 'connected')
-  await click(h, page, '[data-brne=setup-more]')
-  if (!(await waitStep(h, page, 'try')).ok) return 'first-run: More ideas did not show the step More ideas'
-  await shoot(h, page, 'try')
-  await click(h, page, '[data-brne=setup-made]')
-  if (!(await waitStep(h, page, 'done')).ok) return 'first-run: I made a widget did not show Done'
+  await click(h, page, '[data-brne=setup-restarted]')
+  if (!(await waitStep(h, page, 'widgets')).ok) return 'first-run: Continue did not show the step Pick widgets'
+  for (const slug of PICKS) await click(h, page, `[data-brne=setup-widget][data-widget=${slug}]`)
+  const fits = await h.evaluate(page.webSocketDebuggerUrl, "(() => { const box = document.querySelector('[data-brne=setup-scroll]'); return box !== null && box.scrollHeight <= box.clientHeight })()", soon(h, 5000))
+  if (fits !== true) return 'first-run: the four widgets do not fit with no scroll'
+  await shoot(h, page, 'widgets')
+  await click(h, page, '[data-brne=setup-widgets-next]')
+  if (!(await waitStep(h, page, 'ask')).ok) return 'first-run: Continue did not show the step Ask'
+  const text = await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]')?.textContent ?? ''", soon(h, 5000))
+  const named = ['handoff', 'canvas', 'scene-slot', 'morning'].filter((slug) => text.includes(`"${slug}"`))
+  if (JSON.stringify(named) !== JSON.stringify(PICKS)) return `first-run: the text to copy names ${JSON.stringify(named)}, not the picks ${JSON.stringify(PICKS)}`
+  await shoot(h, page, 'ask')
+  await click(h, page, '[data-brne=setup-asked]')
+  if (!(await waitStep(h, page, 'done')).ok) return 'first-run: Done of the step Ask did not show Done'
   await shoot(h, page, 'done')
   const done = await poll(() => readRecord(h.record), (value) => value?.status === 'done', soon(h, 10_000))
   if (!done.ok) return `first-run: Done did not write done: ${JSON.stringify(done.value)}`

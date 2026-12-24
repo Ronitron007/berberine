@@ -6,7 +6,8 @@ export function zedWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
     id: 'zed',
     name: 'Zed',
-    afterAdd: 'Zed loads it at once. Open the Agent panel to see the tools.',
+    afterAdd: 'Zed loads berberine at once. Open the Agent panel to see the tools.',
+    noRestart: true,
     bundles: ['Zed.app'],
     clis: ['zed'],
     file: ({ home }) => join(home, '.config', 'zed', 'settings.json'),

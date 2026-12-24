@@ -408,6 +408,7 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   windowKnown(slug: string): boolean
   setWindow(slug: string, change: unknown, author: WindowAuthor): Promise<WindowData>
   setLook(slug: string, change: unknown): Promise<WidgetLook>
+  startMinimised(slug: string): Promise<void>
   forgetWindow(slug: string): Promise<void>
   commit(slug: string, name: string | undefined): void
   committed(slug: string): string | undefined
@@ -655,6 +656,10 @@ export class WidgetRecordsService extends Service {
 
   setLook(slug: string, change: Readonly<Record<string, unknown>>): Promise<WidgetLook> {
     return guard(() => runtimeOf(this).setLook(slug, change))
+  }
+
+  startMinimised(slug: string): Promise<void> {
+    return guard(() => runtimeOf(this).startMinimised(slug))
   }
 
   forgetWindow(slug: string): Promise<void> {
@@ -1659,6 +1664,9 @@ export function apply(ctx: Context, config: Config): void {
   async function forgetWindow(slug: string): Promise<void> {
     await changeWindow(slug, () => null)
   }
+  async function startMinimised(slug: string): Promise<void> {
+    await changeWindow(slug, (current) => current === undefined ? changedRecord(current, { minimised: true }, 'agent', WINDOW_CHOICES) : undefined)
+  }
   async function writeWindowDefaults(registration: Registration): Promise<void> {
     const { slug, window: defaults } = registration
     if (!windowed(slug)) return
@@ -1756,6 +1764,7 @@ export function apply(ctx: Context, config: Config): void {
     windowKnown: (slug) => windowRoutes.has(slug),
     setWindow: (slug, change, author) => admit(async () => setWindow(slug, parseWindowChange(change), author)),
     setLook: (slug, change) => admit(() => setLook(slug, change)),
+    startMinimised: (slug) => admit(() => startMinimised(slug)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     notes: (slug) => admit(() => notes.notes(slug)),
     changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),

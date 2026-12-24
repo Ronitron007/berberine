@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { findOnPath } from './cli.ts'
 import { editConfig, readConfig } from './safe-edit.ts'
-import { ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv } from './model.ts'
+import { ENTRY_NAME, type AfterAdd, type ChatAppId, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 export function found(env: ConnectEnv, bundles: readonly string[], clis: readonly string[]): boolean {
   return bundles.some((bundle) => env.appRoots.some((root) => existsSync(join(root, bundle))))
@@ -15,10 +15,11 @@ export function homeText(env: ConnectEnv, file: string): string {
 
 export const adapterArgs = (id: ChatAppId): string[] => ['--app', id]
 
-export interface JsonWriterSpec {
+export const afterAddOf = ({ afterAdd, noRestart, noCall }: AfterAdd): AfterAdd => ({ afterAdd, ...(noRestart === undefined ? {} : { noRestart }), ...(noCall === undefined ? {} : { noCall }) })
+
+export interface JsonWriterSpec extends AfterAdd {
   id: ChatAppId
   name: string
-  afterAdd: string
   bundles: readonly string[]
   clis: readonly string[]
   file: (env: ConnectEnv) => string
@@ -34,7 +35,9 @@ export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter
   return {
     id: spec.id,
     name: spec.name,
-    afterAdd: spec.afterAdd,
+    ...afterAddOf(spec),
+    configFile: homeText(env, file),
+    programs: { bundles: spec.bundles, clis: spec.clis },
     detect: () => Promise.resolve(found(env, spec.bundles, spec.clis)),
     state: async () => {
       const servers = (await readConfig(file))?.[serversKey]
@@ -46,7 +49,7 @@ export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter
       const command: unknown = entry !== null && typeof entry === 'object' ? (entry as Record<string, unknown>).command : undefined
       return typeof command === 'string' ? command : undefined
     },
-    preview: (adapterPath) => `${homeText(env, file)}: "${serversKey}": { "${entryName}": ${JSON.stringify(spec.entry(adapterPath))} }`,
+    preview: (adapterPath) => `"${serversKey}": { "${entryName}": ${JSON.stringify(spec.entry(adapterPath))} }`,
     add: (adapterPath) => editConfig(file, keys, spec.entry(adapterPath)),
     remove: () => editConfig(file, keys, undefined),
   }

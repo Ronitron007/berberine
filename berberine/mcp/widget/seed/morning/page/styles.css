@@ -1,0 +1,145 @@
+/* The styles of the widget page. The base sheet gives Tailwind, the DSH tokens, and the classes of the shadcn pieces. */
+@import "@berberine/shell/page.css";
+@source "./";
+
+/* brne-core:begin. Do not change this block: the install compares it with the template. */
+@layer brne-core {
+  .brne-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }
+  .brne-state { display: flex !important; flex-direction: column !important; gap: 6px !important; align-items: flex-start !important; padding: 12px !important; color: var(--muted-foreground) !important; }
+  .brne-state strong { color: var(--foreground) !important; font-weight: 500 !important; }
+  .brne-state--error strong { color: var(--dsw-alias-state-error-primary) !important; }
+  .brne-skeleton { height: 12px !important; width: 100% !important; border-radius: var(--dsw-radius-xs) !important; background: var(--dsw-alias-bg-skeleton, var(--muted)) !important; }
+  .brne-skeleton + .brne-skeleton { width: 70% !important; }
+}
+/* brne-core:end */
+
+.dawn{--quiet:color-mix(in srgb,var(--muted-foreground) 24%,transparent);color:var(--foreground);font-size:14px;line-height:1.5;overflow-wrap:anywhere;max-width:1200px;margin:0 auto}
+.dawn .title{font-size:28px;line-height:1.1;font-weight:650;letter-spacing:-.02em;margin-bottom:10px}
+.dawn h2,.dawn summary{font-size:14px;font-weight:550}
+.dawn small,.dawn time,.dawn .said,.dawn .quiet,.dawn .past span{color:var(--muted-foreground)}
+.dawn .bad{color:var(--destructive-text)}
+.sky{position:relative;height:150px;overflow:hidden;border-radius:14px}
+.sky>*{position:absolute}
+.sky .sun{width:52px;height:52px;border-radius:50%;transform:translateX(-50%)}
+.sky .hills{left:0;bottom:0;width:100%;height:36%}
+.sky .stars{inset:0;width:100%;height:60%}
+.sky .rise,.sky .set{bottom:7px;font-size:12px;color:#fff;font-variant-numeric:tabular-nums}
+.sky .rise{left:14px}.sky .set{right:14px}
+.places{inset:0;display:flex;gap:6px;padding:6px;background:rgb(15 17 45/.55)}
+.places div{flex:1;display:grid;place-items:center;text-align:center;border-radius:10px;border:2px dashed rgb(255 255 255/.55);color:#fff;font-size:17px;font-weight:550}
+.places .on{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+.board{display:grid;gap:28px;margin-top:20px}
+.ruler{display:grid;gap:6px;align-content:start}
+.row{display:grid;grid-template-columns:58px minmax(0,1fr);column-gap:14px}
+.row time{text-align:right;font-size:12px;padding-top:12px;font-variant-numeric:tabular-nums}
+.top,.later,.own,.done p,.was,.dawn li{cursor:grab;user-select:none;touch-action:none}
+.carrying,.carrying *{cursor:grabbing!important}
+.top,.later{position:relative;border-radius:6px;outline-offset:2px}
+.top{display:flex;flex-direction:column;padding:22px 24px;color:var(--primary-foreground);background:var(--primary)}
+.top p{margin-top:8px}
+.top .foot{margin-top:auto;padding-top:16px;font-size:13px}
+.top.running{background:linear-gradient(var(--primary) var(--spent),color-mix(in srgb,var(--primary) 72%,white) 0)}
+.later{padding:10px 14px;background:color-mix(in srgb,var(--muted-foreground) 11%,transparent);color:color-mix(in srgb,var(--foreground) 72%,transparent)}
+.later small{float:right;margin-left:12px}
+.later:hover,.later:focus-visible{color:var(--foreground)}
+.held{opacity:.35}
+.before::before,.after::before{content:'';position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--foreground)}
+.before::before{top:-5px}.after::before{bottom:-5px}
+.takes.before::before,.takes.after::before{inset:0;height:auto;background:none;border:2px dashed var(--foreground);border-radius:6px}
+.edge{position:absolute;left:0;right:0;bottom:-3px;height:12px;cursor:ns-resize!important}
+.edge::after{content:'';position:absolute;left:50%;bottom:5px;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:currentColor;opacity:0}
+.top .edge::after,.later:hover .edge::after{opacity:.4}
+.booked{padding:10px 14px;border-radius:6px;border:1px solid var(--muted-foreground)}
+.done p{padding:8px 14px;color:var(--muted-foreground);text-decoration:line-through;text-decoration-color:var(--success)}
+.done p:hover,.done p:focus-visible{color:var(--foreground);text-decoration-color:color-mix(in srgb,var(--success) 45%,transparent)}
+.done small{margin-left:10px;display:inline-block}
+.nothing{padding:28px 12px}
+.words{display:block;width:100%;white-space:pre-wrap;border-radius:3px;cursor:text}
+textarea.words{field-sizing:content;resize:none;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;touch-action:auto;user-select:text}
+textarea.title{font-size:28px;font-weight:650;line-height:1.1}
+textarea.words:focus{box-shadow:0 1px 0 currentColor}
+.words+.words{margin-top:4px}
+.lines{margin-top:12px;display:grid;gap:6px}
+.lines p,.slip>p,.reply,.lesson{display:flex;gap:14px;justify-content:space-between;align-items:baseline}
+.lines p{margin:0!important}
+.lines b,.reply b{font-weight:600}
+.slip{font-size:14px;line-height:1.45}
+.dawn .stamp{flex:none;padding:0;font-size:11px;font-variant-numeric:tabular-nums;color:inherit;opacity:.72}
+.lines textarea::placeholder{color:inherit;opacity:.7}
+.look .reply,.notes .reply{color:var(--muted-foreground)}
+.opened{color:var(--foreground)}
+.top .bad{color:inherit;font-weight:550}
+.past{border-bottom:1px solid var(--quiet);padding-bottom:8px;margin-bottom:6px}
+.past summary,aside summary{cursor:pointer;list-style:none}
+.past summary{display:flex;gap:14px;margin-left:72px}
+.past summary strong{flex:none;font-weight:550}
+.past summary span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.past[open] summary span{display:none}
+.look{padding:8px 14px 10px;max-width:62ch}
+.was{margin-top:12px;font-size:13px}
+.was span{font-size:14px}
+.was div{display:flex;align-items:center;gap:8px;color:var(--muted-foreground)}
+.was b{height:8px;background:var(--primary)}
+.was .guessed{background:none;border:1px solid var(--muted-foreground)}
+aside{display:grid;gap:18px;align-content:start;min-width:0}
+aside .said:empty{display:none}
+.notes{display:grid;gap:10px}
+.slip{padding:9px 13px;border-radius:2px;background:color-mix(in srgb,var(--warning) 18%,var(--card))}
+.away{background:color-mix(in srgb,var(--muted-foreground) 14%,transparent)}
+.away strong{font-weight:550}
+.choose{display:flex;gap:6px;margin-top:8px}
+.slip:nth-child(odd){transform:rotate(-.6deg)}
+.dawn ol{margin:6px 0 12px;padding:0;list-style:none}
+.dawn li{position:relative;padding:7px 0;border-bottom:1px solid var(--quiet)}
+.lesson{padding:7px 0}
+.feed{margin-top:10px;color:var(--muted-foreground)}
+.feed strong,.feed span{display:block}
+.feed strong{color:var(--foreground);font-weight:500}
+.ghost{position:fixed;z-index:50;max-width:300px;padding:9px 14px;border-radius:6px;transform:translate(-20px,16px) rotate(-1.5deg);background:var(--foreground);color:var(--background);font-size:15px;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:1000px){
+ .dawn{padding:14px 20px}
+ .dawn .title{font-size:36px}
+ .sky{height:190px}
+ .board{grid-template-columns:minmax(0,1fr) 290px;gap:36px}
+}
+.board>*,.ruler>*,.row>*,.top>*,.lines p>span{min-width:0}
+
+@media(min-width:1900px){
+ .dawn{max-width:1560px;font-size:17px}
+ .dawn .title,textarea.title{font-size:46px}
+ .dawn small,.dawn time,.slip,.dawn .stamp{font-size:14px}
+ .sky{height:240px}
+ .board{grid-template-columns:minmax(0,1fr) 360px;gap:48px}
+}
+
+.long summary{cursor:pointer;list-style:none;color:var(--muted-foreground)}
+.long summary::-webkit-details-marker{display:none}
+.long[open] summary span{display:none}
+.long p{white-space:pre-wrap;color:var(--muted-foreground);margin-top:4px}
+.slip.own>p{display:block}
+.slip.own>.stamp{display:block;margin-top:2px}
+.older .notes{margin-top:10px}
+aside .past summary{margin-left:0;flex-wrap:wrap}
+aside .past .row{display:block}
+.row time{white-space:nowrap}
+.dawn .unsent{color:inherit;font-weight:600}
+@media(min-width:1900px){.row{grid-template-columns:78px minmax(0,1fr)}.past summary{margin-left:92px}}
+aside{grid-template-columns:minmax(0,1fr)}
+aside>*,aside .notes>*{min-width:0}
+aside .past summary span{white-space:normal}
+.mine>div{padding:9px 0;border-bottom:1px solid var(--quiet)}
+.mine small,.mine .stamp{display:block}
+.mine small:empty{display:none}
+
+aside .kept{margin:0;padding:10px 12px;border-radius:6px;background:var(--muted)}
+aside .kept small{display:block;margin-top:2px;color:var(--muted-foreground)}
+
+.touches p{padding:10px 0 4px;font-size:13px;color:var(--muted-foreground)}
+.mornings{display:flex;flex-flow:row-reverse wrap;justify-content:flex-end;column-gap:min(22px,2%);overflow:hidden;margin-bottom:10px;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
+.mornings div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;white-space:nowrap}
+.mornings b{font-weight:500}
+.mornings i{width:2px;margin:2px 0;border-radius:1px;background:color-mix(in srgb,var(--muted-foreground) 45%,transparent)}
+.mornings .on{color:var(--foreground)}
+.mornings .on b{font-weight:650}
+.mornings .on i{background:currentColor}
+@media(min-width:1900px){.touches p,.mornings{font-size:14px}}

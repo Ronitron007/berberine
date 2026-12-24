@@ -127,11 +127,11 @@ The writers of this table follow the rules of `connect.writers`. Each entry has 
 
 | Agent | ID | How the writer adds the entry | Found by | After the add |
 |---|---|---|---|---|
-| Hermes | `hermes` | It edits `$HERMES_HOME/config.yaml`, else `~/.hermes/config.yaml`, key `mcp_servers`. | the folder of the config, `Hermes.app`, or the CLI `hermes` | Hermes loads it in about one minute. Run `/reload mcp` to load it at once. |
-| Gemini CLI | `gemini-cli` | It edits `~/.gemini/settings.json`, key `mcpServers`. | the CLI `gemini` | A new Gemini CLI session sees berberine. |
-| Zed | `zed` | It edits `~/.config/zed/settings.json`, key `context_servers`. | `Zed.app` or the CLI `zed` | Zed loads it at once. Open the Agent panel to see the tools. |
-| Windsurf | `windsurf` | It edits `~/.codeium/windsurf/mcp_config.json`, key `mcpServers`. | `Windsurf.app` or `Devin.app` | Windsurf can need a restart. |
-| LM Studio | `lm-studio` | It edits `~/.lmstudio/mcp.json`, key `mcpServers`. | `LM Studio.app` | LM Studio can need a restart. |
+| Hermes | `hermes` | It edits `$HERMES_HOME/config.yaml`, else `~/.hermes/config.yaml`, key `mcp_servers`. | the folder of the config, `Hermes Agent.app`, `Hermes.app`, or the CLI `hermes` | Start a new chat in Hermes and send a message. |
+| Gemini CLI | `gemini-cli` | It edits `~/.gemini/settings.json`, key `mcpServers`. | the CLI `gemini` | Close the Gemini CLI session, then start a new one. |
+| Zed | `zed` | It edits `~/.config/zed/settings.json`, key `context_servers`. | `Zed.app` or the CLI `zed` | Zed loads berberine at once. Open the Agent panel to see the tools. |
+| Windsurf | `windsurf` | It edits `~/.codeium/windsurf/mcp_config.json`, key `mcpServers`. | `Windsurf.app` or `Devin.app` | Quit Windsurf with ⌘Q, then open it again. |
+| LM Studio | `lm-studio` | It edits `~/.lmstudio/mcp.json`, key `mcpServers`. | `LM Studio.app` | Quit LM Studio with ⌘Q, then open it again. |
 
 - The writer of Hermes edits YAML with the document API of the package `yaml`. It keeps the comments, the order, and the other keys. It changes only the key `mcp_servers.berberine`.
 
@@ -209,13 +209,15 @@ The writers of this table follow the rules of `connect.writers`. Each entry has 
 
 ### The steps `first_run.wizard.steps`
 
+On 2026-12-24 the operator changed the steps after the pick. `docs/specs/setup-flow.md` replaces the steps Connect and More ideas below, the move to Done at a new widget, and the part `first_run.wizard.first_request`.
+
 The wizard has five steps. A row of dots shows the step. Each step except Done has Back and Skip setup. The page of the wizard takes the list of widgets at the first answer of the query `widgets`, and again at each pick of an agent, before the operator copies a request. In the steps Connect and More ideas, the first widget that is not in that list moves the wizard to Done. Thus a widget that the first call makes counts, also when it comes before a step shows (`first_run.wizard.first_request`).
 
 1. **Welcome.** The step tells what berberine does, in three short lines. Ask your chat app for a widget in plain words. The widget stays on your desktop when the chat ends. Find your widgets from the menu bar icon. The button is Get started.
 
 2. **Choose your chat app.** The title is "Which chat app do you use on this Mac?" The step shows Claude Desktop and Codex as Claude and ChatGPT, the found one first (`first_run.wizard.plain`). Each choice has a mark in words: Connected, Needs repair (an entry that names another adapter, `first_run.connect.drift`, with the same words as the row of the step Connect), Needs setup (an entry that waits for its first call, or a missing CLI of `first_run.connect.prereq`), or Installed. With no found agent and no custom agent, a note tells what berberine needs, with Check again and Set up later. Set up later is Skip setup. Under Other apps, the step shows the search field and the list of `first_run.agents.search`, the custom agents, and Other MCP agent last. A search opens Other apps. A click on an agent picks it, and the wizard goes to the next step.
 
-3. **Connect.** Before the add, the step tells what Connect changes, how Disconnect removes it, and that widgets run with the permissions of the Mac user. For ChatGPT, it tells that ChatGPT and Codex share the entry. The row of the picked agent shows its state, and its exact entry or command under Technical details, which the operator can open before Connect. A missing CLI turns Connect off and shows "<app> needs one more setup step on this Mac.", the manual steps under a fold, and Check again (`first_run.connect.prereq`). For a custom agent, the step shows the name field and the two forms to copy. When the entry is saved, the title becomes "Send your first request in <app>", and the step shows the first request at once, with Copy (`first_run.wizard.first_request`). The step does not go on at the first call. The button Choose another app goes back to the pick. After the save, More ideas goes to the next step, and I made a widget goes to Done.
+3. **Connect.** Before the add, the step tells what Connect changes, how Disconnect removes it, and that widgets run with the permissions of the Mac user. For ChatGPT, it tells that ChatGPT and Codex share the entry. The row of the picked agent shows its state, and its exact entry or command under Details, which the operator can open before Connect. A missing CLI turns Connect off and shows "<app> needs one more setup step on this Mac.", the manual steps under a fold, and Check again (`first_run.connect.prereq`). For a custom agent, the step shows the name field and the two forms to copy. When the entry is saved, the title becomes "Send your first request in <app>", and the step shows the first request at once, with Copy (`first_run.wizard.first_request`). The step does not go on at the first call. The button Choose another app goes back to the pick. After the save, More ideas goes to the next step, and I made a widget goes to Done.
 
 4. **More ideas.** The step shows the example requests of `first_run.wizard.examples`, each with a Copy button. The button I made a widget goes to Done.
 

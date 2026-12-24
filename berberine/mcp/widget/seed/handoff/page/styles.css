@@ -1,0 +1,89 @@
+/* The styles of the widget page. The base sheet gives Tailwind, the DSH tokens, and the classes of the shadcn pieces. */
+@import "@berberine/shell/page.css";
+@source "./";
+
+/* brne-core:begin. Do not change this block: the install compares it with the template. */
+@layer brne-core {
+  .brne-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }
+  .brne-state { display: flex !important; flex-direction: column !important; gap: 6px !important; align-items: flex-start !important; padding: 12px !important; color: var(--muted-foreground) !important; }
+  .brne-state strong { color: var(--foreground) !important; font-weight: 500 !important; }
+  .brne-state--error strong { color: var(--dsw-alias-state-error-primary) !important; }
+  .brne-skeleton { height: 12px !important; width: 100% !important; border-radius: var(--dsw-radius-xs) !important; background: var(--dsw-alias-bg-skeleton, var(--muted)) !important; }
+  .brne-skeleton + .brne-skeleton { width: 70% !important; }
+}
+/* brne-core:end */
+
+.sync { --wait: #855c00; --tick: #297d75; display: grid; grid-template-columns: minmax(180px, 38%) minmax(0, 1fr); height: 100vh; margin: -12px; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+@media (prefers-color-scheme: dark) { .sync { --wait: #e0b04a; --tick: #3f9f95; } }
+.sync.alone { grid-template-columns: minmax(0, 1fr); }
+.sync .list, .sync .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.sync .list { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
+.sync .rows, .sync .body { flex: 1; min-height: 0; overflow-y: auto; }
+.sync .rows { padding: 12px 6px; }
+.sync h3, .sync summary { padding: 2px 10px 4px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.sync h3.waits { color: var(--wait); }
+.sync .group + .group, .sync .group + details { margin-top: 14px; }
+.sync summary { cursor: pointer; }
+.sync .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; width: 100%; padding: 6px 10px; border-radius: 8px; text-align: left; cursor: pointer; }
+.sync .row b { font-size: 13px; font-weight: 500; line-height: 1.35; }
+.sync .row small, .sync time { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.sync .row p { display: none; }
+.sync .row:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+.sync .row[aria-current=true] { background: color-mix(in srgb, var(--foreground) 11%, transparent); }
+.sync .row:focus-visible, .sync .back:focus-visible, .sync .view button:focus-visible, .sync summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.sync .foot { display: flex; align-items: center; min-height: 48px; padding: 8px 16px; }
+.sync .view { display: flex; margin-left: -6px; }
+.sync .view button { padding: 3px 6px; border-radius: 6px; font-size: 12px; color: var(--muted-foreground); cursor: pointer; }
+.sync .view button:hover { color: var(--foreground); }
+.sync .view button[aria-pressed=true] { color: var(--foreground); font-weight: 600; }
+.sync .body { padding: 14px 18px 12px; }
+.sync .byline { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted-foreground); }
+.sync h2 { margin: 6px 0 4px; font-size: 18px; font-weight: 600; line-height: 1.25; text-wrap: balance; }
+.sync .calm { margin: 0; padding: 4px 10px; font-size: 14px; font-weight: 500; color: var(--muted-foreground); }
+.sync .leftoff { color: var(--muted-foreground); }
+.sync .chat .foot { gap: 6px; border-top: 1px solid var(--border); }
+.sync .back { display: none; }
+.sync .todos { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 1px; }
+.sync .todos li { display: flex; align-items: flex-start; gap: 10px; margin-left: -6px; padding: 6px; border-radius: 8px; cursor: grab; }
+.sync .todos li:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+.sync .todos li.lifted { opacity: .35; }
+.sync .todos li.over { box-shadow: inset 0 2px 0 var(--ring); }
+.sync .todos .box { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 2px; border-radius: 5px; border: 1.5px solid var(--muted-foreground); cursor: pointer; }
+.sync .todos .box:hover { border-color: var(--tick); }
+.sync .todos .box[aria-pressed=true] { background: var(--tick); border-color: var(--tick); }
+.sync .todos .box[aria-pressed=true]::after { content: ''; width: 4px; height: 8px; margin-top: -2px; border: solid #fff; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.sync .todos .goal { flex: 1; min-width: 0; }
+.sync .todos .stages { list-style: none; margin: 4px 0 2px; padding: 0; display: grid; gap: 2px; }
+.sync .todos .stages li { gap: 6px; margin: 0; padding: 0; cursor: inherit; font-size: 12px; color: var(--muted-foreground); }
+.sync .todos .stages li:hover { background: none; }
+.sync .todos .stages li::before { content: '○'; flex: none; width: 12px; text-align: center; }
+.sync .todos .stages .past::before { content: '✓'; }
+.sync .todos .stages .now { color: var(--foreground); font-weight: 600; }
+.sync .todos .stages .now::before { content: '●'; }
+.sync .todos .did span { color: var(--muted-foreground); text-decoration: line-through; }
+.sync .todos .away { flex: none; padding: 0 4px; color: var(--muted-foreground); opacity: 0; cursor: pointer; }
+.sync .todos li:hover .away, .sync .todos .away:focus-visible { opacity: 1; }
+.sync .closed { margin-top: 6px; font-size: 12px; color: var(--muted-foreground); }
+.sync .closed .fold { padding: 2px; color: inherit; cursor: pointer; }
+.sync .closed .fold:hover { color: var(--foreground); }
+.sync .closed ol { list-style: none; margin: 4px 0 0; padding: 0 0 0 26px; display: grid; gap: 2px; }
+.sync .closed li { display: flex; gap: 10px; align-items: baseline; }
+.sync .closed li span { flex: 1; }
+.sync .closed .back-in { color: inherit; cursor: pointer; opacity: 0; }
+.sync .closed li:hover .back-in, .sync .closed .back-in:focus-visible { opacity: 1; color: var(--foreground); }
+.sync [role=status]:not(:empty), .sync > .list > [role=alert] { padding: 6px 16px; font-size: 12px; }
+.sync [role=status] { color: var(--muted-foreground); }
+.sync [role=alert] { color: var(--destructive-text); }
+.sync .chat > [role=alert] { padding: 6px 18px; font-size: 13px; }
+.sync .nothing { min-height: 60vh; padding-inline: 24px; }
+@media (max-width: 499px) {
+  .sync { grid-template-columns: minmax(0, 1fr); }
+  .sync .list { background: none; }
+  .sync .row { padding-block: 7px; }
+  .sync .row b { font-size: 14px; }
+  .sync .row p { display: block; grid-column: 1; overflow: hidden; font-size: 12.5px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+  .sync .row[aria-current=true]:not(:hover) { background: none; }
+  .sync:not(.picked) .chat, .sync.picked .list { display: none; }
+  .sync .back { display: block; align-self: flex-start; margin: 8px 0 -8px 10px; padding: 3px 8px; border-radius: 6px; font-size: 13px; color: var(--muted-foreground); cursor: pointer; }
+  .sync .back:hover { color: var(--foreground); }
+}

@@ -17,7 +17,7 @@ import type { StoredLines } from './list-answer.ts'
 import { rowsError } from './reach.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
-import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord } from './shell-hash.ts'
+import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord, sourceHash } from './shell-hash.ts'
 import { testGate } from './test-gate.ts'
 import type { TestRunWidget } from './testrun-child.ts'
 
@@ -93,7 +93,13 @@ type InstalledBundle = Pick<BundleInfo, 'name' | 'installed' | 'source'>
 interface WidgetMeta extends StoredLines {
   slug: string
   source: string
+  sourceHash?: string
   installedAt: string
+}
+
+interface BundleSource {
+  dir: string
+  hash: string
 }
 
 export interface CreationServices {
@@ -382,7 +388,7 @@ async function clearFolder(folder: string, keepPage: boolean): Promise<void> {
   if (!entries.some(isPageEntry)) await rmdir(folder).catch(() => undefined)
 }
 
-async function writeBundle(folder: string, name: string, widget: TestRunWidget, code: string, returns: WidgetReturns, source: string, keepPage: boolean, disabled: boolean): Promise<void> {
+async function writeBundle(folder: string, name: string, widget: TestRunWidget, code: string, returns: WidgetReturns, source: BundleSource, keepPage: boolean, disabled: boolean): Promise<void> {
   await clearFolder(folder, keepPage)
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'package.json'), `${JSON.stringify({
@@ -397,7 +403,7 @@ async function writeBundle(folder: string, name: string, widget: TestRunWidget, 
   await writeFile(join(folder, 'index.js'), code)
   await writeFile(join(folder, RETURNS_FILE), JSON.stringify(returns))
   await writeFile(join(folder, 'cordis.patch.yml'), patchText(name, disabled))
-  const meta: WidgetMeta = { slug: widget.slug, source, installedAt: new Date().toISOString(), title: widget.title, ...(widget.about === null ? {} : { about: widget.about }) }
+  const meta: WidgetMeta = { slug: widget.slug, source: source.dir, sourceHash: source.hash, installedAt: new Date().toISOString(), title: widget.title, ...(widget.about === null ? {} : { about: widget.about }) }
   await writeFile(join(folder, META_FILE), `${JSON.stringify(meta, null, 2)}\n`)
 }
 
@@ -775,17 +781,18 @@ export class WidgetInstaller {
 
   private async installNow(dir: string, expected: string | undefined, gaps: GapRule, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
+    const source: BundleSource = { dir, hash: await sourceHash(dir) }
     const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit, gaps)
     onSlug(outcome.widget?.slug)
     try {
-      return await this.installGated(dir, expected, outcome)
+      return await this.installGated(source, expected, outcome)
     } catch (error) {
       if (outcome.page !== undefined && !outcome.page.reused && outcome.widget !== undefined) await this.dropBuild(outcome.widget.slug, outcome.page.name)
       throw error
     }
   }
 
-  private async installGated(dir: string, expected: string | undefined, outcome: GatesOutcome): Promise<InstallOutcome> {
+  private async installGated(source: BundleSource, expected: string | undefined, outcome: GatesOutcome): Promise<InstallOutcome> {
     const failed = outcome.gates.find((gate) => !gate.ok)
     if (failed !== undefined || outcome.widget === undefined || outcome.code === undefined || outcome.returns === undefined) {
       const gate = failed?.gate ?? 'test'
@@ -822,7 +829,7 @@ export class WidgetInstaller {
     const name = old === undefined || old === secondBundleName(slug) ? bundleName(slug) : secondBundleName(slug)
     const folder = this.folderOfName(slug, name)
     const off = (await this.turnedOffSlugs()).has(slug)
-    await writeBundle(folder, name, widget, code, returns, dir, folder === this.folderOf(slug), off)
+    await writeBundle(folder, name, widget, code, returns, source, folder === this.folderOf(slug), off)
 
     const before = await this.services.records.programRecord(slug)
     this.services.records.holdLift(slug)
@@ -909,9 +916,8 @@ export class WidgetInstaller {
     return (await this.meta(slug, names))?.source
   }
 
-  async hasReturns(slug: string): Promise<boolean> {
-    const [name] = await this.installedNames(slug)
-    return name !== undefined && existsSync(join(this.folderOfName(slug, name), RETURNS_FILE))
+  async installedHash(slug: string): Promise<string | undefined> {
+    return (await this.metas([slug])).get(slug)?.sourceHash
   }
 
   async sources(slugs: readonly string[]): Promise<Map<string, string>> {

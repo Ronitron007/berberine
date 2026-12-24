@@ -23,6 +23,7 @@ beforeEach(() => {
   fake.windows.length = 0
   fake.listeners.clear()
   fake.lateFocus = false
+  fake.held = undefined
   fake.app.active = true
   fake.app.removeAllListeners()
   vi.spyOn(console, 'info').mockImplementation(() => {})
@@ -116,6 +117,39 @@ describe('a pick through the windows of Electron main', () => {
     if (process.platform === 'darwin') expect(appFocus).toHaveBeenCalledWith({ steal: true })
     await new Promise((resolve) => { setTimeout(resolve, 30) })
     expect(posts).toEqual([])
+  })
+
+  describe('a widget opened from the dock while its page loads for the first time', () => {
+    async function opened() {
+      let loaded = (): void => {}
+      fake.held = { slug: 'docked', end: new Promise((resolve) => { loaded = resolve }) }
+      const { open, sample, docked, sends, command } = await start()
+      open.switcher.press(1)
+      command({ session: sends.at(-1)!.session, pick: 'docked' })
+      expect(docked.visible).toBe(false)
+      return { sample, docked, finish: async () => { loaded(); await vi.waitFor(() => { expect(docked.visible).toBe(true) }) } }
+    }
+
+    it('gets the focus when the page is there', async () => {
+      const { docked, finish } = await opened()
+      await finish()
+      expect(docked.focused).toBe(true)
+    })
+
+    it('does not take the focus from a widget that the user went to in the meantime', async () => {
+      const { sample, docked, finish } = await opened()
+      sample.focus()
+      await finish()
+      expect({ sample: sample.focused, docked: docked.focused }).toEqual({ sample: true, docked: false })
+    })
+
+    it('does not take the focus after a long load', async () => {
+      const { docked, finish } = await opened()
+      const now = Date.now()
+      vi.spyOn(Date, 'now').mockReturnValue(now + 60_000)
+      await finish()
+      expect(docked.focused).toBe(false)
+    })
   })
 
   it('two widgets that take the focus in one turn do not take it from each other again', async () => {

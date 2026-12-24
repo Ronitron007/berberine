@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 export const FIRST_RUN_RECORD = 'first-run.json'
 
-export const FIRST_RUN_STEPS = ['welcome', 'pick', 'connect', 'try', 'done'] as const
+export const FIRST_RUN_STEPS = ['welcome', 'pick', 'connect', 'try', 'widgets', 'ask', 'done'] as const
 
 export const FIRST_RUN_STATUSES = ['done', 'skipped'] as const
 
