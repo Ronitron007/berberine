@@ -3,26 +3,12 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
 import { ChatPage } from './chat-page.tsx'
-import { ageOf, chatList, clothsOf, keyOf, openCount, type Chat } from './data.ts'
-import { Shelf } from './shelf.tsx'
+import { ChatGroup, PutAway } from './chat-list.tsx'
+import { chatList, keyOf, openCount, type Chat } from './data.ts'
 import { useView, ViewSwitch } from './view-switch.tsx'
 
 const AGE_MS = 30_000
 const NO_CHATS = 'Claude Code sessions of the Claude app come here by themselves. In any other chat, ask your agent to save it in Sync.'
-
-function PutAway({ chats, now, choose }: { chats: Chat[], now: number, choose: (key: string) => void }) {
-  return (
-    <details className="fold">
-      <summary>Put away · {chats.length}</summary>
-      {chats.map((chat) => (
-        <button type="button" key={keyOf(chat)} className="line" onClick={() => { choose(keyOf(chat)) }}>
-          <span>{chat.title}</span>
-          <time>{ageOf(now, chat.updatedAt)}</time>
-        </button>
-      ))}
-    </details>
-  )
-}
 
 function Chats({ entries, problem }: { entries: Chat[], problem: string | undefined }) {
   const [now, setNow] = useState(Date.now)
@@ -30,7 +16,6 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
     const timer = setInterval(() => { setNow(Date.now()) }, AGE_MS)
     return () => { clearInterval(timer) }
   }, [])
-  const [said, say] = useState('')
   const [chosen, choose] = useState('')
   const [view, setView] = useView()
   const chats = view === 'open' ? entries.filter((chat) => openCount(chat) > 0) : entries
@@ -38,27 +23,30 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
   const away = chats.filter((chat) => chat.done)
   const waiting = open.filter((chat) => chat.waiting)
   const others = open.filter((chat) => !chat.waiting)
-  const shown = chats.find((chat) => keyOf(chat) === chosen) ?? waiting[0] ?? others[0]
-  const cloths = clothsOf([...waiting, ...others, ...away])
+  const picked = chats.find((chat) => keyOf(chat) === chosen)
+  const shown = picked ?? waiting[0] ?? others[0]
   const shownKey = shown === undefined ? '' : keyOf(shown)
+  if (entries.length === 0) return <Empty className="nothing" title="No chats yet" hint={problem ?? NO_CHATS} />
   return (
-    <section className="handoffs">
-      {entries.length > 0 && <ViewSwitch view={view} onView={setView} />}
-      <Shelf waiting={waiting} others={others} cloths={cloths} chosen={shownKey} choose={choose} />
-      {shown !== undefined && <ChatPage key={shownKey} chat={shown} cloth={cloths.get(shownKey) ?? ''} view={view} now={now} say={say} />}
-      {shown === undefined && away.length > 0 && <h2 className="calm">Every chat is put away</h2>}
-      {entries.length > 0 && chats.length === 0 && <h2 className="calm">No open to-dos</h2>}
-      {entries.length === 0 && <Empty className="nothing" title="No chats yet" hint={NO_CHATS} />}
-      <div role="status">{said}</div>
-      {problem !== undefined && <p role="alert">{problem}</p>}
-      {away.length > 0 && <PutAway chats={away} now={now} choose={choose} />}
+    <section className={['sync', picked && 'picked', shown === undefined && 'alone'].filter(Boolean).join(' ')}>
+      <nav className="list" aria-label="Chats">
+        <div className="rows">
+          <ChatGroup label="Waiting on you" chats={waiting} isWaiting chosen={shownKey} choose={choose} />
+          <ChatGroup label="Open" chats={others} chosen={shownKey} choose={choose} />
+          {open.length === 0 && <h2 className="calm">{away.length > 0 ? 'Every chat is put away' : 'No open to-dos'}</h2>}
+          <PutAway chats={away} now={now} chosen={shownKey} choose={choose} />
+        </div>
+        {problem !== undefined && <p role="alert">{problem}</p>}
+        <div className="foot"><ViewSwitch view={view} onView={(next) => { if (picked === undefined) choose(''); setView(next) }} /></div>
+      </nav>
+      {shown !== undefined && <ChatPage key={shownKey} chat={shown} view={view} now={now} onBack={() => { choose('') }} />}
     </section>
   )
 }
 
 const Handoff = defineComponent({
   name: 'Handoff',
-  description: 'Where each conversation stopped, as books on a shelf',
+  description: 'Where each conversation stopped, and what it still has to do',
   props: z.object({ value: z.unknown().nullable() }),
   component: function Handoff({ props }) {
     if (props.value === null || props.value === undefined) return <div className="brne-skeleton" aria-label="Loading chats" />

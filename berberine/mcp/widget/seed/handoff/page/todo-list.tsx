@@ -57,7 +57,7 @@ export function ClosedTodos({ todos, busy, run }: { todos: Todo[], busy: boolean
           {todos.map((todo) => (
             <li key={todo.id}>
               <span>{todo.text}</span>
-              <button type="button" className="back" disabled={busy} aria-label={`Put back: ${todo.text}`} onClick={() => { run('reopen', { id: todo.id }) }}>Put back</button>
+              <button type="button" className="back-in" disabled={busy} aria-label={`Put back: ${todo.text}`} onClick={() => { run('reopen', { id: todo.id }) }}>Put back</button>
             </li>
           ))}
         </ol>
