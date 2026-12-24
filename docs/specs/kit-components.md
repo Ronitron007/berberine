@@ -124,6 +124,14 @@ The order of the work is the column "Order" of `page_parts`. "First" means that 
 
 - The scan at install must give `status-card.tsx` for an `<article>`. A copied part with `data-slot="status-card"` gets no hint.
 
+## Image upload `kit_components.image_upload`
+
+`ImageUpload` takes images by button, paste, and drop. The page makes each image small before it goes to the host. The state of a widget holds the id, the name, and the size of an image, and never the picture.
+
+The host half keeps the picture as a file, as the recipe in `berberine/mcp/widget/recipes/image-upload/` shows. Text in a paste always wins. One paste goes to one part.
+
+The Remove of the main widget does not delete the folder `widget-files/<slug>/`, because the host does not know these files.
+
 ## Not in this spec `kit_components.out`
 
 - The move of Button, Input, Checkbox, Switch, Tabs, Progress, and Separator to UI SDK is `ui_sdk.existing`.

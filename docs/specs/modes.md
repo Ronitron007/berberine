@@ -20,7 +20,7 @@ The full list of modes is `interact`, `create`, `kit`, `library`, and `plugin`. 
 |---|---|---|---|
 | `interact` | Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input | `widget_describe`, `widget_call`, `widget_changes` | No |
 | `create` | Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription | `widget_template`, `widget_install`, `widget_reload`, `widget_remove` | Yes, by the setting `modes.create` |
-| `window` | Read and change the window of a widget, also a field with an operator choice (`window_manager.agent_choices`) | `window_get`, `window_set`, `widget_turn_on` (`widget_reach`) | Yes, by the setting `modes.window` |
+| `window` | Read and change the window of a widget, also a field with an operator choice (`window_manager.agent_choices`) | `window_get`, `window_set`, `widget_turn_on`, `widget_turn_off` (`widget_reach`) | Yes, by the setting `modes.window` |
 | `memory` | Keep notes about how to use a widget, for the next agent (`contract.notes`) | `widget_memory` | Yes, by the setting `modes.memory` |
 
 `widget_list` and `widget_guide` are shared tools. They belong to no single mode, and they always answer.

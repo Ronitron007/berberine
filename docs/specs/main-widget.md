@@ -102,7 +102,7 @@ The research for this spec is in `main_widget.research`.
 
 - The child of `main` has its own component set, `deepwidgets-main@1`. The set holds the parts of the tabs, such as the widget tiles and the state viewer.
 
-- The page has three tabs: Widgets (`main_widget.widgets`), Connect (`connect.wizard`), and Settings (`main_widget.settings`). A Quit control sits at the end of the tab bar. It is not a tab. The first tab stays Widgets, so `deepwidgets-panel-first-tab` still opens it (`main_widget.provisional`).
+- The page has four tabs: Widgets (`main_widget.widgets`), Activity (`tool_trace`), Connect (`connect.wizard`), and Settings (`main_widget.settings`). A Quit control sits at the end of the tab bar. It is not a tab. The first tab stays Widgets, so `deepwidgets-panel-first-tab` still opens it (`main_widget.provisional`).
 
 ## The program of a built-in widget `main_widget.seed`
 
@@ -228,7 +228,7 @@ The tiles of the Widgets tab use the query `widgets`, and the detail uses the qu
 
 - On 2026-12-17, the operator ended the second state, Hidden. Before that day, Hide took a window off the screen with no item in the dock.
 
-- An agent can also open and minimise a window (`window_manager.agent_minimise`). An agent can turn a widget on with `widget_turn_on` (`widget_reach.turn_on`).
+- An agent can also open and minimise a window (`window_manager.agent_minimise`). An agent can turn a widget on with `widget_turn_on` (`widget_reach.turn_on`), and off with `widget_turn_off` when the user asks for it (`widget_reach.turn_off`).
 
 ## The Settings tab `main_widget.settings`
 

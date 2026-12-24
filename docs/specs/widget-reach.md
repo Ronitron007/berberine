@@ -13,6 +13,7 @@ The panel of the app has all of this: the full list, the status, and Turn on.
 | Decision | Source |
 |---|---|
 | `widget_list` gives each widget, also one that is off, with its status | The operator, 2026-12-23 |
+| An agent can turn a widget off, only when the user asks to turn that widget off. | The operator, feature request, built on 2026-12-24 |
 | An agent can turn a widget on. This replaces the part of `window_manager.one_state` of 2026-12-16 that says that only the operator can. | The operator, 2026-12-23 |
 
 ## The list `widget_reach.list`
@@ -62,7 +63,23 @@ The panel of the app has all of this: the full list, the status, and Turn on.
 
 - The description says when to use it: only when the request of the user needs this widget. The agent then tells the user that it turned the widget on.
 
-- There is no tool to turn a widget off.
+- The tool `widget_turn_off` turns a widget off (`widget_reach.turn_off`).
+
+## Turn off `widget_reach.turn_off`
+
+- The tool `widget_turn_off` takes a slug. It is in the mode `window`, and it uses the path of Turn off in the panel. The state and the window data stay. The widget stays off after a restart.
+
+- An agent uses it only when the user asks to turn that widget off, and then tells the user. For a window that is in the way, the agent minimises it.
+
+- `main` and an unknown slug give `unknown-widget`. A widget that is off already gives its row with no change.
+
+- A held `widget_await` ends with `removed`. When its `kinds` leave out `removed`, it ends at its time limit.
+
+- A linked widget keeps its last value. The link works again after a Turn on.
+
+- Calls of `widget_turn_on` and `widget_turn_off` for one slug run in order. This order does not cover a click in the panel at the same moment.
+
+- After 20 s the answer is `timeout`, and the Turn off goes on in the host.
 
 ## Errors `widget_reach.errors`
 
@@ -80,7 +97,7 @@ The panel of the app has all of this: the full list, the status, and Turn on.
 
 ## What stays `widget_reach.same`
 
-- A Turn off of the user stays through a reinstall, a reload, and an agent `widget_remove`. Only a Turn on, from the panel or from `widget_turn_on`, and the Remove of `main` clear it.
+- A Turn off of the user or of an agent stays through a reinstall, a reload, and an agent `widget_remove`. Only a Turn on, from the panel or from `widget_turn_on`, and the Remove of `main` clear it.
 
 - An agent still gets no action of `main`.
 
