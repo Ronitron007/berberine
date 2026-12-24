@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.16",
+    "date": "2026-12-24",
+    "notes": "Three new widgets come with the app. Sync shows your Claude Code chats from this Mac, with what each one waits for and the to-dos that you gave it. 3D scene draws a model that you can turn and change. Morning helps you plan the day. The setup guide lets you pick from four widgets, and the text that you copy changes with your picks. It also tells you when your chat app needs a restart. The panel has a new tab, Activity: it shows what your agents called, what they sent, and what came back. These records and the record of widget use stay on your Mac, and one switch turns them off. An agent can now turn a widget off when you ask. The pin in a window header now changes to unpin, so you can pin the window again. A minimised widget now closes its header, so less runs in the background. An app update now also updates the widgets that come with the app and keeps their content."
+  },
+  {
     "version": "0.3.15",
     "date": "2026-12-24",
     "notes": "Your agents can now see every widget you have, also the ones that are turned off or failed to start, and turn one on when you need it. When an agent opens a widget that another app covers, the widget now comes to the front. When something goes wrong, an agent now gets a clear reason and the next step, so it gets stuck less often. An agent is also told when a widget ignored something that it sent."
