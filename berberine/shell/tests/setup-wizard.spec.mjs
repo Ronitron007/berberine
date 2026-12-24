@@ -24,7 +24,7 @@ afterEach(() => {
 })
 
 const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
-const app = (id, name, found) => ({ id, name, found, entry: false, adapterPath: FIXED, preview: `entry of ${id} with ${FIXED}`, afterAdd: `Restart ${name}.` })
+const app = (id, name, found) => ({ id, name, found, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id} with ${FIXED}`, afterAdd: `Restart ${name}.` })
 
 function stubMain() {
   const state = {
@@ -101,7 +101,12 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
     expect(stepOf(node)).toBe('connect')
     const row = node.querySelector('[data-brne=connect-app][data-app=cursor]')
     expect(row.dataset.state).toBe('not-connected')
-    expect(row.querySelector('[data-brne=connect-details] [data-brne=connect-preview]').textContent).toContain(FIXED)
+    const entry = row.querySelector('[data-brne=connect-preview]')
+    expect(entry.textContent).toContain(FIXED)
+    const fold = entry.closest('details')
+    expect(fold.open).toBe(false)
+    expect(fold.querySelector('summary').textContent).toBe('Details')
+    expect(fold.querySelector('[data-brne=connect-changes]').textContent).toBe('Changes to your ~/.cursor/mcp.json')
     expect(node.querySelector('[data-brne=setup-first-request]')).toBeNull()
 
     await click(row.querySelector('[data-brne=connect]'))

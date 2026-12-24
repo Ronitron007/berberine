@@ -25,7 +25,7 @@ afterEach(() => {
 
 const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
 const NAMED = ['claude-desktop', 'cursor', 'hermes']
-const apps = NAMED.map((id) => ({ id, name: id, found: true, entry: false, adapterPath: FIXED, preview: `entry of ${id}`, afterAdd: 'Restart it.' }))
+const apps = NAMED.map((id) => ({ id, name: id, found: true, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id}`, afterAdd: 'Restart it.' }))
 
 function render(custom, calls = []) {
   const tools = {

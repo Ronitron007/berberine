@@ -23,6 +23,7 @@ export function hermesWriter(env: ConnectEnv): ChatAppWriter {
     id: 'hermes',
     name: 'Hermes',
     afterAdd: 'Hermes loads it in about one minute. Run /reload mcp to load it at once.',
+    configFile: homeText(env, file),
     detect: () => Promise.resolve(existsSync(folder) || found(env, ['Hermes.app'], ['hermes'])),
     state: async () => {
       const current = await entryOf(file, entryName)
@@ -32,7 +33,7 @@ export function hermesWriter(env: ConnectEnv): ChatAppWriter {
       const command = (await entryOf(file, entryName))?.command
       return typeof command === 'string' ? command : undefined
     },
-    preview: (adapterPath) => `${homeText(env, file)}: "${SERVERS}": { "${entryName}": ${JSON.stringify(entry(adapterPath))} }`,
+    preview: (adapterPath) => `"${SERVERS}": { "${entryName}": ${JSON.stringify(entry(adapterPath))} }`,
     add: (adapterPath) => editText(file, hermesEdit(file, entryName, entry(adapterPath))),
     remove: () => editText(file, hermesEdit(file, entryName, undefined)),
   }
