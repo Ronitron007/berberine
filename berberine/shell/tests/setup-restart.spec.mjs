@@ -32,6 +32,22 @@ describe('setup_flow.connect: the restart part', () => {
     expect(stepOf(node)).toBe('widgets')
   })
 
+  it('a press that still checks does nothing after the user goes back', async () => {
+    const main = stubMain()
+    const { node } = await added(main)
+    await tried(goOn(node))
+    await tried(goOn(node), () => node.querySelector('[data-brne=setup-back]').click())
+    expect(stepOf(node)).toBe('pick')
+  })
+
+  it('shows a call by itself while the page waits, with no press and no frame of the host', async () => {
+    const main = stubMain()
+    const { node } = await added(main)
+    main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
+    await vi.waitFor(() => { expect(restart(node).dataset.state).toBe('connected') }, { timeout: 3_000 })
+    expect(stepOf(node)).toBe('connect')
+  })
+
   it('a call from before the add does not count', async () => {
     const main = stubMain()
     Object.assign(main.state.apps.find((item) => item.id === 'cursor'), { lastRequestAt: Date.now() - 600_000 })

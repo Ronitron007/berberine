@@ -58,8 +58,9 @@ export function connectActions(deps: ConnectActionsDeps) {
       const at = last[id]
       const change = changes.get(id)
       const missing = writer.missing?.()
+      const open = running === undefined ? undefined : isOpen(running, writer.programs)
       return {
-        id, name: writer.name, found: isFound, ...(running === undefined ? {} : { open: isOpen(running, writer.programs) }), entry, ...(command === undefined ? {} : { command }), adapterPath: path,
+        id, name: writer.name, found: isFound, ...(open === undefined ? {} : { open }), entry, ...(command === undefined ? {} : { command }), adapterPath: path,
         configFile: writer.configFile, preview: writer.preview(path), ...afterAddOf(writer), ...(missing === undefined ? {} : { missing }),
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }

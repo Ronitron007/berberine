@@ -176,6 +176,9 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     expect(restart(node).dataset.state).toBe('ask')
     expect(goOn(node).textContent).toBe('I have restarted')
     expect(node.querySelector('.brnes-title').textContent).toBe('Connect Goose')
+    expect(node.textContent).toContain('Paste the entry that you copied into the MCP config of Goose.')
+    expect(node.querySelector('[data-brne=setup-added-button]').textContent).toBe('Copied')
+    expect(restart(node).textContent).toContain('Restart Goose, or start a new chat in it.')
 
     main.state.custom.agents[0].lastRequestAt = Date.now()
     await frame()

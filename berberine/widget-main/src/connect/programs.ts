@@ -6,6 +6,7 @@ export async function runningPrograms(run: ConnectEnv['run']): Promise<readonly 
   return code === 0 ? output.split('\n').map((line) => line.trim()).filter((line) => line !== '') : undefined
 }
 
-export function isOpen(running: readonly string[], { bundles, clis }: AppPrograms): boolean {
-  return running.some((path) => bundles.some((bundle) => path.includes(`/${bundle}/Contents/MacOS/`)) || clis.includes(basename(path)))
+export function isOpen(running: readonly string[], { bundles, clis }: AppPrograms): boolean | undefined {
+  const open = running.some((path) => bundles.some((bundle) => path.includes(`/${bundle}/Contents/MacOS/`)) || clis.includes(basename(path)))
+  return open || bundles.length > 0 ? open : undefined
 }

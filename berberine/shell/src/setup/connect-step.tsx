@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Check, RefreshCw } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
 import { ConnectRow, connectState, lastCallText } from '../main-widget/connect.tsx'
-import { CUSTOM_AFTER_ADD, CustomAgentRow, OtherAgentRow } from '../main-widget/custom-agents.tsx'
+import { CustomAgentRow, OtherAgentRow } from '../main-widget/custom-agents.tsx'
 import type { ConnectApp } from '../main-widget/schema.ts'
 import { AdapterCheckView } from '../main-widget/wait-check.tsx'
 import { pickedAgent, pickedApp, pickedConnected, pickedName, type ConnectData, type PickedAgent } from './picked.ts'
@@ -50,11 +50,17 @@ function RestartPart({ name, connected, closed, noRestart, ask, hint, heard, onN
 }) {
   const [silent, setSilent] = useState(false)
   const [checking, setChecking] = useState(false)
+  const shown = useRef(false)
+  useEffect(() => {
+    shown.current = true
+    return () => { shown.current = false }
+  }, [])
   const ready = connected || closed || noRestart
   async function press(): Promise<void> {
     if (ready) { onNext(false); return }
     setChecking(true)
     const answered = await heard()
+    if (!shown.current) return
     setChecking(false)
     if (answered || silent) onNext(!answered)
     else setSilent(true)
@@ -110,18 +116,19 @@ export function ConnectStep(props: ConnectStepProps) {
       </StepBody>
     )
   }
+  const byHand = app === undefined
   const check = <AdapterCheckView appId={app?.id ?? agent?.id ?? ''} check={app?.check ?? data.custom?.check} base={app === undefined ? data.base.custom : data.base.apps} refresh={refresh} lead="Still nothing after a restart? berberine can test its own side." />
   return (
-    <StepBody title={`Connect ${name}`} lead={`berberine is now in the settings of ${name}.`} actions={actions} dw="connect">
+    <StepBody title={`Connect ${name}`} lead={byHand ? `Paste the entry that you copied into the MCP config of ${name}.` : `berberine is now in the settings of ${name}.`} actions={actions} dw="connect">
       <ol className="brnes-parts">
         <li className="brnes-part" data-brne="setup-added">
           <span className="brnes-part-mark" data-done="true" aria-hidden="true"><Check /></span>
           <div className="brnes-part-body">
-            <span className="brnes-part-head"><strong className="brnes-part-title">Add berberine to {name}</strong><Button variant="outline" size="xs" disabled data-brne="setup-added-button"><Check />Added</Button></span>
+            <span className="brnes-part-head"><strong className="brnes-part-title">Add berberine to {name}</strong><Button variant="outline" size="xs" disabled data-brne="setup-added-button"><Check />{byHand ? 'Copied' : 'Added'}</Button></span>
             <details className="brnes-other" data-brne="setup-row-details"><summary>Connection details</summary>{row}</details>
           </div>
         </li>
-        <RestartPart name={name} connected={connected} closed={app?.open === false} noRestart={app?.noRestart === true} ask={app?.afterAdd ?? CUSTOM_AFTER_ADD} hint={app?.noCall ?? ''} heard={heard} onNext={onNext} check={check} />
+        <RestartPart name={name} connected={connected} closed={app?.open === false} noRestart={app?.noRestart === true} ask={app?.afterAdd ?? `Restart ${name}, or start a new chat in it.`} hint={app?.noCall ?? ''} heard={heard} onNext={onNext} check={check} />
       </ol>
     </StepBody>
   )

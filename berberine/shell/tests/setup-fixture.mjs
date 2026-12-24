@@ -79,9 +79,9 @@ export async function render(main) {
 
 export const stepOf = (node) => node.querySelector('[data-brne=setup]')?.dataset.step
 export const click = async (element) => { await act(async () => { element.click() }); await settle() }
-export const tried = async (element) => {
+export const tried = async (element, during = () => {}) => {
   vi.useFakeTimers({ toFake: ['setTimeout'] })
-  await act(async () => { element.click(); await vi.advanceTimersByTimeAsync(5_000) })
+  await act(async () => { element.click(); await vi.advanceTimersByTimeAsync(500); during(); await vi.advanceTimersByTimeAsync(5_000) })
   vi.useRealTimers()
 }
 export const restart = (node) => node.querySelector('[data-brne=setup-restart]')
