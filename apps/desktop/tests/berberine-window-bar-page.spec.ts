@@ -52,6 +52,11 @@ describe('the header page', () => {
     expect([at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]).toEqual([...[at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]].sort((a, b) => a - b))
   })
 
+  it('uses a tight padding and gap in each header under 110 px, so that the controls of a locked window fit at 80 px', () => {
+    const narrow = /@media \(width < 110px\)\{\n([\s\S]*?)\n\}/.exec(PAGE)?.[1]?.split('\n').map(rule => rule.trim())
+    expect(narrow).toContain('[data-bar=header]{padding:0 1px;column-gap:1px}')
+  })
+
   it('gives each control and the mark a tooltip that says what a click does, as a label and not as a title', () => {
     expect(tip('window-button')).toBe(WINDOW_BUTTON_TOOLTIP)
     expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise.')
