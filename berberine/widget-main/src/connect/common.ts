@@ -35,6 +35,7 @@ export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter
     id: spec.id,
     name: spec.name,
     afterAdd: spec.afterAdd,
+    configFile: homeText(env, file),
     detect: () => Promise.resolve(found(env, spec.bundles, spec.clis)),
     state: async () => {
       const servers = (await readConfig(file))?.[serversKey]
@@ -46,7 +47,7 @@ export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter
       const command: unknown = entry !== null && typeof entry === 'object' ? (entry as Record<string, unknown>).command : undefined
       return typeof command === 'string' ? command : undefined
     },
-    preview: (adapterPath) => `${homeText(env, file)}: "${serversKey}": { "${entryName}": ${JSON.stringify(spec.entry(adapterPath))} }`,
+    preview: (adapterPath) => `"${serversKey}": { "${entryName}": ${JSON.stringify(spec.entry(adapterPath))} }`,
     add: (adapterPath) => editConfig(file, keys, spec.entry(adapterPath)),
     remove: () => editConfig(file, keys, undefined),
   }

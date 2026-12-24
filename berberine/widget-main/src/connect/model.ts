@@ -28,6 +28,7 @@ export interface ChatAppWriter {
   id: ChatAppId
   name: string
   afterAdd: string
+  configFile: string
   detect: () => Promise<boolean>
   state: () => Promise<boolean>
   command: () => Promise<string | undefined>

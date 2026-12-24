@@ -69,7 +69,7 @@ const BUTTON: Record<ConnectButton, { action: ConnectAction, text: string, dw: s
 
 const ANSWER_SCHEMA = z.object({ change: ConnectChangeSchema })
 
-function TechText({ app, state }: { app: ConnectApp, state: ConnectState }) {
+function EntryText({ app, state }: { app: ConnectApp, state: ConnectState }) {
   return (
     <>
       {state === 'needs-repair' ? (
@@ -78,6 +78,7 @@ function TechText({ app, state }: { app: ConnectApp, state: ConnectState }) {
           <code className="brnem-preview" title={app.command} data-brne="connect-current-command">{app.command ?? 'The entry has no command.'}</code>
         </span>
       ) : null}
+      <span className="brnem-path text-[11px]" data-brne="connect-changes">Changes to your <code>{app.configFile}</code></span>
       <code className="brnem-preview" title={app.preview} data-brne="connect-preview">{app.preview}</code>
     </>
   )
@@ -147,10 +148,10 @@ export function ConnectRow({ app, base, refresh, now, help = true, blocked = fal
       </div>
       {details ? (
         <details className="brnem-tech" data-brne="connect-details">
-          <summary>Technical details</summary>
-          <TechText app={app} state={state} />
+          <summary>Details</summary>
+          <EntryText app={app} state={state} />
         </details>
-      ) : <TechText app={app} state={state} />}
+      ) : <EntryText app={app} state={state} />}
       {app.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCallText(app.lastRequestAt, now)}</span>}
       {state === 'waiting' && help ? <WaitingHelp appId={app.id} hint={app.afterAdd} since={addStart(app)} now={now} check={app.check} base={base} refresh={refresh} /> : null}
       <ChangeFailure app={app} change={change} />
