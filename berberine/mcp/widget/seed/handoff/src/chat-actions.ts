@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { z } from 'zod'
-import { action, APP, brief, isSame, key, later, linkOf, note, settle } from './entries'
+import { action, APP, brief, isSame, key, later, linkOf, note, openTodos, settle } from './entries'
 
 const MAX_OTHER_CHATS = 80
 
@@ -32,8 +32,8 @@ export const chatActions = [
         const old = state.entries.find((entry) => isSame(entry, args))
         const rest = state.entries.filter((entry) => entry !== old)
         if (rest.filter((entry) => entry.source !== APP).length >= MAX_OTHER_CHATS) {
-          const oldestDone = rest.findLastIndex((entry) => entry.done && entry.source !== APP)
-          if (oldestDone < 0) throw new Error('Mark a chat done before adding a new one.')
+          const oldestDone = rest.findLastIndex((entry) => entry.done && entry.source !== APP && openTodos(entry).length === 0)
+          if (oldestDone < 0) throw new Error(`Sync holds ${String(MAX_OTHER_CHATS)} chats from other places, and that is the limit. Ask the user to put one away that has no open to-dos.`)
           rest.splice(oldestDone, 1)
         }
         return settle([{ ...args, updatedAt: now, done: false, ...(old?.todos ? { todos: old.todos } : {}) }, ...rest], now, state.problem)

@@ -6,6 +6,7 @@ export const SLUG = 'handoff'
 export const TITLE = 'Sync'
 export const APP = 'Claude app'
 export const MAX_TODOS = 20
+export const MAX_BUSY_CHATS = 100
 const KEEP_DONE_MS = 24 * 3_600_000
 
 export const text = (limit: number) => z.string().trim().min(1).max(limit)
@@ -36,7 +37,7 @@ export interface Todo {
   stages?: z.infer<typeof stage>[]
 }
 
-export type Entry = z.infer<typeof note> & { place?: string, updatedAt: number, done: boolean, todos?: Todo[] }
+export type Entry = z.infer<typeof note> & { place?: string, updatedAt: number, done: boolean, gone?: true, todos?: Todo[] }
 
 export interface State {
   entries: Entry[]
@@ -54,7 +55,7 @@ export const action = <const N extends string, A, R>(one: WidgetAction<State, A,
 const isShown = (todo: Todo) => todo.closedAt === undefined
 const isWaiting = (entry: Entry) => entry.waiting && !entry.done
 const todosOf = (entry: Entry) => entry.todos ?? []
-const openTodos = (entry: Entry) => todosOf(entry).filter((todo) => !todo.done && isShown(todo))
+export const openTodos = (entry: Entry) => todosOf(entry).filter((todo) => !todo.done && isShown(todo))
 const endedTodos = (entry: Entry) => todosOf(entry).filter((todo) => todo.done || !isShown(todo))
 
 export const isSame = (a: Key, b: Key) => a.source === b.source && a.chatId === b.chatId
@@ -79,7 +80,12 @@ export async function changeTodos(w: Scope, chat: Key, change: (list: Todo[]) =>
     }
     const todos = change(todosOf(match))
     if (todos.filter(isShown).length > MAX_TODOS) throw new Error(`A chat holds ${String(MAX_TODOS)} to-dos. Take away done ones first.`)
-    return settle(state.entries.map((entry) => (entry === match ? { ...entry, todos } : entry)), later(state), state.problem)
+    const next = { ...match, todos }
+    const startsWork = chat.source === APP && openTodos(match).length === 0 && openTodos(next).length > 0
+    if (startsWork && state.entries.filter((entry) => entry.source === APP && openTodos(entry).length > 0).length >= MAX_BUSY_CHATS) {
+      throw new Error(`Nothing changed: ${String(MAX_BUSY_CHATS)} chats of the Claude app hold open to-dos, and that is the limit. Ask the user which old to-dos to tick or close first.`)
+    }
+    return settle(state.entries.map((entry) => (entry === match ? next : entry)), later(state), state.problem)
   })
   return { todos: entries.find((entry) => isSame(entry, chat))?.todos ?? [] }
 }
@@ -98,7 +104,11 @@ export function merge(entries: Entry[], chats: Chat[]): Entry[] {
     const hasWork = old !== undefined && openTodos(old).length > 0
     return { ...chat, source: APP, done: same ? old.done : finished && !hasWork, ...(old?.todos ? { todos: old.todos } : {}) }
   })
-  return [...entries.filter((entry) => entry.source !== APP), ...fromApp]
+  const listed = new Set(chats.map((chat) => chat.chatId))
+  const gone = [...before.values()]
+    .filter((entry) => !listed.has(entry.chatId) && todosOf(entry).length > 0)
+    .map((entry): Entry => ({ ...entry, gone: true }))
+  return [...entries.filter((entry) => entry.source !== APP), ...fromApp, ...gone]
 }
 
 export function sweepTodos(state: State, now: number): State {
@@ -109,7 +119,9 @@ export function sweepTodos(state: State, now: number): State {
   }
   const needs = (entry: Entry) => todosOf(entry).some((todo) => !keep(todo) || stamp(todo) !== todo)
   if (!state.entries.some(needs)) return state
-  const entries = state.entries.map((entry) => (needs(entry) ? { ...entry, todos: todosOf(entry).map(stamp).filter(keep) } : entry))
+  const entries = state.entries
+    .map((entry) => (needs(entry) ? { ...entry, todos: todosOf(entry).map(stamp).filter(keep) } : entry))
+    .filter((entry) => entry.gone !== true || todosOf(entry).length > 0)
   return settle(entries, Math.max(now, state.updatedAt + 1), state.problem)
 }
 
