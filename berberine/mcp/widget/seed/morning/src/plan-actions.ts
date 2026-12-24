@@ -5,7 +5,8 @@ import type { Idea } from './order'
 import { areaList, dayKey, id, message, plan, type Plan } from './schemas'
 import { looseNote, speak } from './talk'
 
-function planned(state: State, { day, agenda, ideas: sent, guess }: Plan): State {
+function planned(state: State, { day, agenda, ideas: sent, guess }: Plan, now: string): State {
+  if (day !== now) throw new Error(`Nothing changed: this plan is for ${day}, but today is ${now}. A day runs from 4 AM to 4 AM. Publish the plan of today with day: "${now}".`)
   const { core } = state
   const over = new Set(core.log.filter((entry) => (entry.kind === 'drop' || entry.kind === 'done') && entry.reopened !== true).map((entry) => entry.id))
   const mine = core.ideas.filter((idea) => idea.id.startsWith('own-') || idea.id === core.running?.id)
@@ -33,7 +34,7 @@ export function planActions(day: Day) {
     action({
       name: 'publish', kind: 'mutation', args: plan,
       description: 'For the planning agent: replace the ideas, appointments and guess of today. The own cards and words of the user stay. Call guide once before the first plan.',
-      handler: (args, w) => day.edit(w, (state) => planned(state, args)),
+      handler: (args, w) => day.edit(w, (state, now) => planned(state, args, now)),
     }),
     action({
       name: 'areas', kind: 'mutation', args: z.object({ areas: areaList }),

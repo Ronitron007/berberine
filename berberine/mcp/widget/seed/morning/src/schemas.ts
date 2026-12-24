@@ -22,7 +22,7 @@ const agenda = z.array(z.object({
 export type Agenda = z.infer<typeof agenda>
 
 export const plan = z.object({
-  day: dayKey,
+  day: dayKey.describe('today, as get gives it in today. A day runs from 4 AM to 4 AM, so at 2 AM it is still the day before. Another day is refused'),
   agenda,
   ideas: z.array(idea).max(12).default([]),
   guess: z.object({ id, because: z.string().trim().min(1).max(160) }).optional()
