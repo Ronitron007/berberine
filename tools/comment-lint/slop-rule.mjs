@@ -1,7 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
-import { ownIndexFiles, ownPaths, stagedPaths } from './git.mjs'
+import { isCommitting, ownFiles, stagedPaths, worktreeSource } from './git.mjs'
 import { isChecked } from './scope.mjs'
 
 const NEEDED_PACKAGES = ['typescript', 'css-tree']
@@ -25,15 +23,10 @@ export function missingForComments(root) {
   return { missing, stop: `R9 comments: cannot read the staged code, because these packages are missing: ${missing.join(', ')}. ${INSTALL}` }
 }
 
-const worktreeSource = (root, path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '')
-
-const worktreeFiles = (root) => ownPaths(root).filter(isChecked).map((path) => ({ path, source: worktreeSource(root, path) }))
-
 export async function commentFailures(root) {
   const { findComments } = await import('./rules.mjs')
-  const isCommit = stagedPaths(root).length > 0
-  const files = isCommit ? ownIndexFiles(root, isChecked) : worktreeFiles(root)
-  return files.flatMap(({ path, source }) => {
+  const isCommit = isCommitting(root)
+  return ownFiles(root, isChecked).flatMap(({ path, source }) => {
     const lines = findComments(path, source).map((comment) => comment.line)
     if (lines.length === 0) return []
     const onlyStaged = isCommit && findComments(path, worktreeSource(root, path)).length === 0

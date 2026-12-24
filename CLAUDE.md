@@ -256,6 +256,8 @@ Some skills that you use point to a skill in a "Do not use" row, or to Agent Not
 
 - Branch names start with `rohan/`. Branch from `origin/main` and open PRs against `main`. Never force-push.
 
+- Before you write a helper, search for one that does the job. The pre-commit hook refuses a function that repeats another one, also with other names (rule R3 of `tools/slop-check.mjs`).
+
 - Never commit secrets.
 
 ## Code comments `head.comments`
