@@ -68,6 +68,13 @@ function metricLines() {
   return readFileSync(metricsFile, 'utf8').trim().split('\n').filter((line) => line !== '').map((line) => JSON.parse(line))
 }
 
+function withFullIndex(guide) {
+  const { index, parts } = JSON.parse(readFileSync(join(repo, 'berberine/shell/dist/parts.json'), 'utf8'))
+  const names = Object.keys(parts).sort().join(', ')
+  if (!guide.includes(names)) throw new Error('the create guide has no names list to replace with the full index')
+  return guide.replace(names, () => index)
+}
+
 async function startHost(port) {
   mkdirSync(home, { recursive: true })
   const out = []
@@ -119,17 +126,18 @@ async function main() {
   check('absent key: widget_template needs a brief and gives no files without it', plainFiles?.error?.code === 'brief-required' && plainFiles.files === undefined, JSON.stringify(plainFiles?.error ?? plainFiles?.files?.length))
   let lookups = ''
   for (const part of PARTS) lookups += JSON.stringify(await call('widget_guide', { mode: 'create', parts: [part] }))
-  const legacyGuideAndLookups = JSON.stringify(absentGuide).length + lookups.length
+  const fullGuideAndLookups = JSON.stringify({ ...absentGuide, guide: withFullIndex(String(absentGuide?.guide)) }).length + lookups.length
   const plainDir = join(work, 'kit-plain')
   writeFiles(plainDir, legacyTemplate('kit-plain', 'Kit plain').body.files)
   const absentInstall = await call('widget_install', { dir: plainDir })
-  check('absent key: widget_install has no kitHints and writes no metrics file', absentInstall?.error === undefined && absentInstall?.kitHints === undefined && !existsSync(metricsFile), JSON.stringify(absentInstall?.error ?? absentInstall?.kitHints))
+  const afterAbsent = metricLines()
+  check('absent key: widget_install scans the page and writes one metrics line with both switches on', absentInstall?.error === undefined && Array.isArray(absentInstall?.kitHints) && afterAbsent.length === 1 && afterAbsent[0].slug === 'kit-plain' && afterAbsent[0].switches?.askFirst === true && afterAbsent[0].switches?.scanAtInstall === true, JSON.stringify({ error: absentInstall?.error, hints: absentInstall?.kitHints, lines: afterAbsent }))
 
   writeSettings({ askFirst: true, scanAtInstall: true })
   const namesGuide = await call('widget_guide', { mode: 'create' })
   const briefAnswer = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief', brief: { summary: 'A board of today', needs: NEEDS } })
   const aMatchLen = JSON.stringify(namesGuide).length + JSON.stringify({ matches: briefAnswer?.matches, sharedProps: briefAnswer?.sharedProps }).length
-  check('version A: the matches of a 5-need brief are shorter than the guide plus 5 parts lookups', aMatchLen < legacyGuideAndLookups, `${String(aMatchLen)} < ${String(legacyGuideAndLookups)}`)
+  check('version A: the matches of a 5-need brief are shorter than the guide with the full index plus 5 parts lookups', aMatchLen < fullGuideAndLookups, `${String(aMatchLen)} < ${String(fullGuideAndLookups)}`)
   const alternatives = (briefAnswer?.matches ?? []).flatMap((row) => row.alternatives ?? [])
   check('version A: the brief answer has matches and props only for the best part', Array.isArray(briefAnswer?.files) && briefAnswer.matches?.length === 5 && Object.keys(briefAnswer.sharedProps ?? {}).length >= 1 && alternatives.every((item) => item.props === undefined), JSON.stringify(briefAnswer?.error ?? briefAnswer?.matches?.length))
   const missing = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief' })
@@ -144,8 +152,8 @@ async function main() {
   const scanned = await call('widget_install', { dir: selectDir })
   const gateNames = (scanned?.gates ?? []).map((gate) => gate.gate)
   check('version A: a select page installs with kitHints, note, and the 7 gates', scanned?.error === undefined && scanned.kitHints?.some((hint) => hint.use === 'select.tsx') === true && typeof scanned.kitHintsNote === 'string' && scanned.kitHintsNote.toLowerCase().includes('custom') && GATES.every((name) => gateNames.includes(name)) && !JSON.stringify(scanned.warnings ?? []).includes('select.tsx') && !JSON.stringify(scanned.warnings ?? []).includes('custom'), JSON.stringify(scanned?.error ?? { gates: gateNames, hints: scanned?.kitHints, note: scanned?.kitHintsNote, warnings: scanned?.warnings }))
-  const afterA = metricLines()
-  check('version A: the passing install writes one metrics line', afterA.length === 1 && afterA[0].action === 'install' && afterA[0].switches?.askFirst === true && afterA[0].rawControls?.count >= 1, JSON.stringify(afterA))
+  const afterA = metricLines().slice(afterAbsent.length)
+  check('version A: the passing install writes one metrics line', afterA.length === 1 && afterA[0].slug === 'kit-select' && afterA[0].action === 'install' && afterA[0].switches?.askFirst === true && afterA[0].rawControls?.count >= 1, JSON.stringify(afterA))
 
   writeSettings({ askFirst: false, scanAtInstall: true })
   await call('widget_guide', { mode: 'create' })
