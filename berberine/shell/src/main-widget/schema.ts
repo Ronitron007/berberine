@@ -146,6 +146,7 @@ export const ConnectAppSchema = z.object({
   entry: z.boolean(),
   command: z.string().optional(),
   adapterPath: z.string(),
+  configFile: z.string(),
   preview: z.string(),
   afterAdd: z.string(),
   missing: z.string().optional(),

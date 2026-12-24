@@ -22,6 +22,7 @@ export interface ConnectAppRow {
   entry: boolean
   command?: string
   adapterPath: string
+  configFile: string
   preview: string
   afterAdd: string
   missing?: string
@@ -55,7 +56,7 @@ export function connectActions(deps: ConnectActionsDeps) {
       const missing = writer.missing?.()
       return {
         id, name: writer.name, found: isFound, entry, ...(command === undefined ? {} : { command }), adapterPath: path,
-        preview: writer.preview(path), afterAdd: writer.afterAdd, ...(missing === undefined ? {} : { missing }),
+        configFile: writer.configFile, preview: writer.preview(path), afterAdd: writer.afterAdd, ...(missing === undefined ? {} : { missing }),
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }
     }))

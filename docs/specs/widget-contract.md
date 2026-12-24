@@ -100,7 +100,7 @@ The author writes one line for the widget and one line for each action. The code
 
 - Reload in the panel is an act of the operator, and the operator can not fix the source. Thus the action `reload` of `main` gives a warning for a missing `about` or `description`, and for a result type that the gate `output` refuses. The widget installs. `gaps` names each missing line, and `returns` of each refused action is null. Each other failure of a gate still refuses.
 
-- A seed widget that the app installed before this spec installs again at the next host start, one time, with the rules of `skins.old_pages`. A seed widget that the operator removed stays removed.
+- A seed widget that the app installed before this spec installs again at the next host start, one time, because its install record has no source hash (`canvas.ship.update`). A seed widget that the operator removed stays removed.
 
 - The built-in widgets `sample`, `canvas`, and `main` get their lines in the unit `contract.text`.
 

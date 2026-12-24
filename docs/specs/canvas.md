@@ -115,6 +115,28 @@ Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle
 
 - Reason for the path of `widget_install`: a folder that the app copies into the profile does not load by itself. It also needs the profile dependency, the bundle entry, and the link in `node_modules`. `widget_remove` needs them too. The path of `widget_install` makes all of them, so the canvas is the same as a widget of an agent.
 
+## An update of a shipped widget `canvas.ship.update`
+
+- A seed widget is a widget that the app installs from its folder `widget/seed/<slug>/`. This part is for each seed widget, not only for the canvas.
+
+- Each install writes the source hash into the install record of the widget, `berberine-widget.json`. The source hash is one hash of the path and the content of each file in `src/` and `page/`. It leaves out `node_modules` and hidden files.
+
+- The installer reads the hash before the gates run. Thus a file that changes during an install gives a different hash at the next start.
+
+- At a start of the desktop app, the host installs a seed widget again in two cases. In the first case, the hash in the record is not the hash of the seed folder in the app. In the second case, the page is stale (`skins.old_pages`).
+
+- A record with no hash is from an older app. The host installs that widget again, one time. This replaces the rule for a widget with no stored output types (`contract.existing`).
+
+- The rules of `skins.old_pages` stay. A seed widget that the operator removed stays removed. A widget that an agent installed from another folder stays as it is.
+
+- The install keeps the state, the notes, the window data, and Turn off, as each install does.
+
+- When the new install fails, the old version stays, and the next start tries again.
+
+- The new version gets the state that the old version stored. Thus a change of a seed widget must read the old state. No gate checks this today.
+
+- Reason: from 0.3.12 to 0.3.13, the source of the canvas changed and the page shell did not. The page was thus not stale, and a rule for only that change carried the new version.
+
 ## The host half with packages `canvas.host_packages`
 
 - The 3D mode measures the contact between parts in the host half, with `three` and `three-mesh-bvh`. Both ran in plain Node in a spike (`canvas_build.spike_contact`).
@@ -144,5 +166,3 @@ Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle
 - `canvas.open.svg_export`: Quickdraw 0.3.0 has no SVG export.
 
 - `canvas.open.covered_view`: a covered window draws nothing until it shows. The results of the calls do not depend on it.
-
-- `canvas.open.seed_update`: an update of the app does not install a new version of the canvas. The operator or an agent does it with `widget_reload`.
