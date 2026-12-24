@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
 
-const VIEWS = [{ value: 'open', label: 'Open to-dos' }, { value: 'all', label: 'All' }] as const
+const VIEWS = [{ value: 'all', label: 'All' }, { value: 'open', label: 'Open to-dos' }] as const
 export type View = (typeof VIEWS)[number]['value']
 const STORED = 'sync.view'
 
@@ -27,5 +26,9 @@ export function useView(): [View, (view: View) => void] {
 }
 
 export function ViewSwitch({ view, onView }: { view: View, onView: (view: View) => void }) {
-  return <SegmentedControl label="Show" hideLabel className="view" options={VIEWS} value={view} onValueChange={onView} />
+  return (
+    <div role="group" aria-label="Show" className="view">
+      {VIEWS.map(({ value, label }) => <button key={value} type="button" aria-pressed={value === view} onClick={() => { onView(value) }}>{label}</button>)}
+    </div>
+  )
 }
