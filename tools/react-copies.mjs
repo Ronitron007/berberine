@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * The one-React check of the unit react19.move (spec react19). Each build runs with its real Vite config and one more
- * plugin that records each module with code in an output chunk:
- * - The shell build: the config berberine/shell/vite.config.ts, with the pages index.html and main.html.
- * - A page build of the page template: the folder page/ of berberine/mcp/widget/template in a staging folder, next
- *   to a node_modules folder with links to the 10 core packages of the app (kit.core), as the gate page-build stages
- *   a page. buildPage of page-build-child.js builds it with the config of that gate.
- * - A page with kit extras: a CLI host with a new DSH_HOME (tools/fixtures/kit-cli.mjs) adds `recharts@^3` and
- *   `prop-types` to its kit, and the chart page of tools/fixtures/chart-page.mjs, which imports both, builds next to the
- *   core and the extras that `folders()` of the kit gives (kit.gates).
- * - A page build of the page template on the core in app.asar.unpacked of a built berberine.app, which the packaged
- *   kit links (packaged_app). The app is BERBERINE_SMOKE_APP, else the output of package:mac:arm64:unsigned.
- * In each build, the modules of react must come from exactly one package folder, and the modules of react-dom too. Both
- * packages must have version 19. The check finds the package of a module from the nearest package.json with a name. In
- * the page with kit extras, react-is must also come from one folder, the react-is of the app (kit.folder). In
- * app.asar.unpacked, exactly one folder must hold each of react, react-dom, and react-is, each with version 19.
- * Prints `react-copies: pass` and exits 0 only when each check passes.
- * Needs `corepack pnpm run build:artifacts` and `package:mac:arm64:unsigned` first, and the npm registry. A run starts a
- * host: take the machine lock of the smoke checks. It writes only in a new folder in $TMPDIR, and removes that folder at
- * the end.
- */
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -33,7 +12,6 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SHELL = join(ROOT, 'berberine/shell')
 const TEMPLATE = join(ROOT, 'berberine/mcp/widget/template')
 const APP = process.env.BERBERINE_SMOKE_APP ?? join(ROOT, 'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/berberine.app')
-// The real path, as the gate stages a page: on macOS, $TMPDIR is under /var, a link to /private/var.
 const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-react-copies-')))
 const results = []
 
@@ -42,7 +20,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${detail}`}`)
 }
 
-/** A plugin that adds the id of each module with rendered code in an output chunk to `modules`. */
 function recorder(modules) {
   return {
     name: 'react-copies-recorder',
@@ -55,7 +32,6 @@ function recorder(modules) {
   }
 }
 
-/** The name, the version, and the real folder of the package of a file: the nearest package.json with a name. */
 function packageOf(file) {
   for (let dir = dirname(file); ; dir = dirname(dir)) {
     const manifest = join(dir, 'package.json')
@@ -67,11 +43,9 @@ function packageOf(file) {
   }
 }
 
-/** Each folder of the package `name` that a module of the build comes from, with its version. */
 function copies(modules, name) {
   const found = new Map()
   for (const raw of modules) {
-    // A plugin marks a virtual module with \0, and a query names a part of a file, such as ?commonjs-exports.
     const file = (raw.startsWith('\0') ? raw.slice(1) : raw).split('?')[0] ?? raw
     if (!isAbsolute(file) || !existsSync(file)) continue
     const owner = packageOf(file)
@@ -80,7 +54,6 @@ function copies(modules, name) {
   return [...found].map(([dir, version]) => ({ version, dir }))
 }
 
-/** Exactly one copy of react and one of react-dom, version 19, each in a folder that `where` accepts. */
 function checkCopies(build, modules, where = () => true) {
   for (const name of ['react', 'react-dom']) {
     const found = copies(modules, name)
@@ -88,17 +61,12 @@ function checkCopies(build, modules, where = () => true) {
   }
 }
 
-/** The real folder of the package `name` that the package folder `from` resolves. */
 function folder(from, name) {
   const found = (createRequire(join(from, 'package.json')).resolve.paths(name) ?? []).map((path) => join(path, name)).find((path) => existsSync(join(path, 'package.json')))
   if (found === undefined) throw new Error(`no ${name} from ${from}`)
   return realpathSync(found)
 }
 
-/**
- * The real folder of each core package, as `appCoreFolders()` of the kit resolves them from `kit`, the folder of
- * @berberine/widget-kit, and `shell`, the folder of @berberine/shell (kit.core).
- */
 function coreFrom(kit, shell) {
   const lang = folder(kit, '@openuidev/react-lang')
   return {
@@ -128,7 +96,6 @@ async function shellBuild() {
   return modules
 }
 
-/** Build the page of `dir` next to the core and the extras of `folders`, and give its modules. */
 async function pageBuild(name, dir, folders) {
   const staging = join(work, name, 'staging')
   mkdirSync(staging, { recursive: true })
@@ -138,7 +105,6 @@ async function pageBuild(name, dir, folders) {
   return modules
 }
 
-/** A page with the kit extras recharts and prop-types: one react, one react-dom, and the react-is of the app. */
 async function kitPage() {
   const build = 'a page with kit extras'
   const host = await startKitHost(join(work, 'kit'))
@@ -163,7 +129,6 @@ async function kitPage() {
   }
 }
 
-/** Each folder of the packages `names` in the node_modules folder `modules`, at any depth, with its version. */
 function installed(modules, names) {
   const found = Object.fromEntries(names.map((name) => [name, []]))
   const walk = (dir) => {
@@ -183,7 +148,6 @@ function installed(modules, names) {
   return found
 }
 
-/** The core in app.asar.unpacked: one react, react-dom, and react-is on disk, and one react in a page build on it. */
 async function packagedCore() {
   const build = 'the core in app.asar.unpacked'
   const modules = join(APP, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules')

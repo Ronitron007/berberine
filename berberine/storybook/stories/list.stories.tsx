@@ -36,7 +36,6 @@ const TICKETS = [
   { id: 'c', title: 'A new icon for the menu bar', note: 'Grace', state: 'Waits', tone: 'default' },
 ] as const
 
-/** A page that opens the pressed ticket. The control at the end of a row works alone. */
 function Tickets({ refuses = false }: { refuses?: boolean }) {
   const [open, setOpen] = useState<string>('b')
   return (
@@ -62,16 +61,13 @@ export const Pressed: Story = { render: () => <Tickets />, play: async ({ canvas
   await userEvent.click(canvas.getByText('The panel closes too early'))
   await expect(press).toHaveBeenLastCalledWith('a')
   await expect(selected()).toEqual(['The panel closes too early'])
-  // A bar marks the open row, so the mark is more than a colour.
   await expect(rows().map((row) => getComputedStyle(row, '::after').width)).toEqual(['4px', 'auto', 'auto'])
-  // The whole row is the button, up to its corners.
   for (const row of rows()) {
     const { left, right, top, bottom } = row.getBoundingClientRect()
     for (const [x, y] of [[left + 4, top + 4], [right - 4, top + 4], [left + 4, bottom - 5], [right - 4, bottom - 5]] as const) {
       await expect(document.elementFromPoint(x, y)).toBe(row.querySelector('[data-brne=list-row-button]'))
     }
   }
-  // A slot with no control presses the row too, one time.
   press.mockClear()
   await userEvent.click(canvas.getByText('3 min ago'))
   await expect(press).toHaveBeenCalledExactlyOnceWith('c')
@@ -81,7 +77,6 @@ export const AControlWorksAlone: Story = { render: () => <Tickets />, play: asyn
   await userEvent.click(canvas.getByRole('button', { name: 'Archive The panel closes too early' }))
   await expect(archive).toHaveBeenCalledExactlyOnceWith('The panel closes too early')
   await expect(press).not.toHaveBeenCalled()
-  // The keyboard reaches the row and its control.
   await userEvent.click(document.body)
   await userEvent.tab()
   await expect(canvas.getByRole('button', { name: /^The panel closes too early/ })).toHaveFocus()
@@ -92,7 +87,6 @@ export const AControlWorksAlone: Story = { render: () => <Tickets />, play: asyn
   await expect(archive).toHaveBeenCalledTimes(2)
   await expect(press).toHaveBeenCalledTimes(1)
 } }
-/** An Avatar and a time press the row too, and the pointer still finds the full time. */
 export const People: Story = { args: { label: 'People', children: ['Ada Lovelace', 'Grace Hopper'].map((name) => (
   <ListRow key={name} leading={<Avatar name={name} silent />} title={name} note={<>Wrote <TimeText value="2025-11-04T14:02:00Z" /></>} trailing={<TimeText value="2025-11-03T09:00:00Z" />} onPress={() => { press(name) }} />
 )) }, play: async () => {
@@ -106,13 +100,11 @@ export const People: Story = { args: { label: 'People', children: ['Ada Lovelace
   }
   await expect(press).toHaveBeenCalledTimes(3)
 } }
-/** The parent owns the selection, so a press that it refuses changes nothing. */
 export const Refused: Story = { render: () => <Tickets refuses />, play: async ({ canvas }) => {
   await userEvent.click(canvas.getByText('The panel closes too early'))
   await expect(press).toHaveBeenCalledWith('a')
   await expect(selected()).toEqual(['Tabs go back after a drag'])
 } }
-/** A press in the popup of a slot stays in the popup. */
 export const WithAPopup: Story = { parameters: { tall: true }, render: () => (
   <List label="Tickets">
     <ListRow
@@ -126,7 +118,6 @@ export const WithAPopup: Story = { parameters: { tall: true }, render: () => (
   await userEvent.click(await canvas.findByText('Opened by Ada'))
   await expect(press).not.toHaveBeenCalled()
 } }
-/** A Checkbox at the start, as in a list of tasks. */
 export const Tasks: Story = {
   render: function Render() {
     const [done, setDone] = useState<readonly string[]>(['a'])

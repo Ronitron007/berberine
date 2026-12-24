@@ -1,11 +1,7 @@
-/**
- * Checks the pass rule of the front step of DSH_SMOKE_KEYS (tools/smoke-desktop-keys-front.mjs) with no app. Run it
- * with `node --test tools/smoke-desktop-keys-front.test.mjs`.
- */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { test } from 'node:test'
-import { berberinePids, frontRule, processTree } from './smoke-desktop-keys-front.mjs'
+import { berberinePids, frontRule, processTree, stopHolder } from './smoke-desktop-keys-front.mjs'
 
 const MAIN = 500
 const BERBERINE = [MAIN, 501, 502, 503]
@@ -13,7 +9,6 @@ const HOLDER = 900
 const EDITOR = 700
 const SPACE = 4
 
-/** One read: the front app, the Space, the places of the cover window and of sample, and the focus events of sample. */
 const read = (front, cover, sample, space = SPACE, focus = 0) => ({ front, space, cover, sample, focus })
 
 test('before Bring all to front, the window of the second app over sample passes with the second app in front', () => {
@@ -80,5 +75,16 @@ test('berberinePids reads ps: it gives this process and a child of it', async ()
     assert.ok(pids.includes(child.pid))
   } finally {
     child.kill()
+  }
+})
+
+test('stopHolder ends a second app that ignores SIGTERM', { timeout: 15_000 }, async () => {
+  const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); console.log('on'); setInterval(() => {}, 1000)"], { stdio: ['ignore', 'pipe', 'ignore'] })
+  try {
+    await new Promise((resolve) => { child.stdout.once('data', resolve) })
+    await stopHolder({ process: child })
+    assert.equal(child.signalCode, 'SIGKILL')
+  } finally {
+    child.kill('SIGKILL')
   }
 })

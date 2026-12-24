@@ -69,10 +69,21 @@ describe('widgetRoute (agent_library.serving.routes)', () => {
     expect(widgetRoute('demo', '/api/widgets/demo/..%5Csample/call', true)).toEqual({ kind: 'status', status: 400 })
     expect(widgetRoute('demo', '/api/widgets/events', true)).toEqual({ kind: 'status', status: 404 })
     expect(widgetRoute('demo', '/api/widgets/demo', true)).toEqual({ kind: 'status', status: 404 })
-    // window_manager.route: the window route of the operator is not under /api/widgets/<slug>/, so a page can not reach it.
     for (const path of ['/', '/index.html', '/assets/index.js', '/api/trace', '/plugins/x.js', '/widgetx', '/api/widget-windows/demo']) {
       expect(widgetRoute('demo', path, true)).toEqual({ kind: 'status', status: 404 })
     }
+  })
+})
+
+describe('the records of main (trace.tab)', () => {
+  const asPage = (path: string) => widgetRoute('sample', new URL(path, 'dsh-app://w-sample.widget/widget/?slug=sample').pathname, true)
+
+  it.each(['/api/widgets/main/call', '../api/widgets/main/call', '/api/widgets/sample/../main/call', '/api/widgets/sample/%2e%2e/main/call'])('are refused to the page of another widget: %s', (path) => {
+    expect(asPage(path)).toEqual({ kind: 'status', status: 403 })
+  })
+
+  it('are out of reach over the origin of main, because a page can connect only to its own origin', () => {
+    expect(WIDGET_CSP).toContain("connect-src 'self';")
   })
 })
 

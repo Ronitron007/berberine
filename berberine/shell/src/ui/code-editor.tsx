@@ -10,10 +10,6 @@ import { clsx } from "clsx";
 
 import { changesTo } from "./code-editor-changes.ts";
 
-// berberine `kit_components.content`: one closed CodeEditor on the packages of CodeMirror 6. The props are ours
-// (`ui_sdk.surface`), and it takes no extension: a CodeMirror package of the widget kit has its own copy of
-// `@codemirror/state`, and an editor refuses a part of another copy.
-
 export interface CodeEditorProps {
   /** The accessible name, such as "Source of plan.md". It does not show. */
   label: string;
@@ -90,7 +86,6 @@ const FIXED: Extension = [
   history(),
   bracketMatching(),
   indentOnInput(),
-  // A Tab gives the indent that the text has already.
   indentUnit.compute(["doc"], (state) => /^(?: {2}| {4}|\t)(?=\S)/mu.exec(state.sliceDoc(0, 5000))?.[0] ?? "  "),
   keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
   syntaxHighlighting(COLOURS),
@@ -140,7 +135,6 @@ function useEditor(box: RefObject<HTMLElement | null>, text: string, settings: E
     const listener = EditorView.updateListener.of((update) => {
       if (!update.docChanged || update.transactions.some((change) => change.annotation(FROM_PARENT) === true)) return;
       latest.current(update.state.doc.toString());
-      // A parent that keeps its text draws nothing new, so the part looks at `value` again.
       changed();
     });
     const view = new EditorView({ parent: box.current, state: EditorState.create({ extensions: [setup.of([]), FIXED, listener] }) });
@@ -158,14 +152,12 @@ function useEditor(box: RefObject<HTMLElement | null>, text: string, settings: E
     const now = view?.state.doc.toString();
     if (view === null || now === undefined || now === text) return;
     const changes = view.state.changes(changesTo(now, text));
-    // The lines on the screen stay there. CodeMirror does this by itself only until a person presses a line.
     const atTop = view.scrollDOM.scrollTop === 0;
     view.dispatch({
       changes,
       effects: atTop ? [] : view.scrollSnapshot().map(changes) ?? [],
       annotations: [FROM_PARENT.of(true), Transaction.addToHistory.of(false)],
     });
-    // At the top, the snapshot holds the new lines. A person who writes there keeps the old ones, and a reader sees the new top.
     if (atTop && view.hasFocus && now !== "") view.scrollDOM.scrollTop = view.lineBlockAt(changes.mapPos(0, 1)).top;
   }, [text, changes]);
   return editor;
@@ -183,7 +175,6 @@ function CodeEditor({ label, value, onValueChange, language, readOnly = false, w
   const help = useId();
   const support = useLanguage(language);
   const locked = readOnly || onValueChange === undefined;
-  // CodeMirror ends each line with "\n". The text of a Windows file goes out as it came in.
   const windows = value.includes("\r\n");
   const text = value.replace(/\r\n?/gu, "\n");
   const settings = useMemo(() => [

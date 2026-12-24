@@ -1,7 +1,3 @@
-/**
- * The dock (dock.window): its place and size, the order of its items, the parse of its channel, and its window with fakes
- * of Electron. The place is a pure function of the work area, the count of items, and the hover state.
- */
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,7 +5,7 @@ const fake = vi.hoisted(() => ({
   listeners: new Map<string, (event: unknown, value: unknown) => void>(),
   windows: new Array<object>(),
   area: { x: 0, y: 25, width: 1512, height: 920 },
-  menus: new Array<{ template: { label?: string; click?: () => void }[]; popup: { window: unknown; callback: () => void } | undefined }>(),
+  menus: new Array<{ template: { label?: string; type?: string; click?: () => void }[]; popup: { window: unknown; callback: () => void } | undefined }>(),
 }))
 
 vi.mock('electron', async () => {
@@ -46,7 +42,7 @@ vi.mock('electron', async () => {
     BrowserWindow: FakeWindow,
     ipcMain: { on: (channel: string, listener: (event: unknown, value: unknown) => void) => { fake.listeners.set(channel, listener) } },
     Menu: {
-      buildFromTemplate: (template: { label?: string; click?: () => void }[]) => {
+      buildFromTemplate: (template: { label?: string; type?: string; click?: () => void }[]) => {
         const menu = { template, popup: undefined as { window: unknown; callback: () => void } | undefined }
         fake.menus.push(menu)
         return { popup: (options: { window: unknown; callback: () => void }) => { menu.popup = options } }
@@ -125,7 +121,6 @@ describe('the dock channel', () => {
     expect(parseDockMessage({ items: [{ ...item, look: 'x' }], hover: false })).toEqual({ items: [{ ...item, look: undefined }], hover: false })
     expect(parseDockMessage({ items: [{ ...item, value: 7 }], hover: false })).toBeUndefined()
     expect(parseDockMessage({ items: [], hover: 'yes' })).toBeUndefined()
-    // dock.attention: an item keeps a whole attentionAt, and a bad one gives no dot.
     expect(parseDockMessage({ items: [{ ...item, attentionAt: 1800 }], hover: false })?.items[0]?.attentionAt).toBe(1800)
     for (const bad of [1.5, '1800', null]) expect(parseDockMessage({ items: [{ ...item, attentionAt: bad }], hover: false })?.items[0]?.attentionAt).toBeUndefined()
     expect(parseDockCommand({ open: 'sample' })).toEqual({ open: 'sample' })
@@ -153,7 +148,7 @@ describe('the dock window', () => {
   const make = () => {
     const open = vi.fn()
     let cursor = { x: -1, y: -1 }
-    const dock = new WidgetDock({ open }, () => cursor, 'bar-preload.cjs')
+    const dock = new WidgetDock({ open, turnOff: vi.fn() }, () => cursor, 'bar-preload.cjs')
     return { dock, open, setCursor: (point: { x: number; y: number }) => { cursor = point } }
   }
 
@@ -225,11 +220,12 @@ describe('the dock window', () => {
     dock.stop()
   })
 
-  it('shows the menu of an item for a right click from its own page, with Open and Settings… (dock.window.menu)', () => {
+  it('shows the menu of an item for a right click from its own page, with Open, Settings…, and Close (dock.window.menu)', () => {
     vi.useFakeTimers()
     const open = vi.fn()
     const settings = vi.fn()
-    const owner: { open: (slug: string) => void; settings?: (slug: string) => void } = { open }
+    const turnOff = vi.fn()
+    const owner: ConstructorParameters<typeof WidgetDock>[0] = { open, turnOff }
     let cursor = { x: -1, y: -1 }
     const dock = new WidgetDock(owner, () => cursor, 'bar-preload.cjs')
     dock.setItems([entry('sample', 1), entry('canvas', 2)])
@@ -238,15 +234,14 @@ describe('the dock window', () => {
     const receive = fake.listeners.get(WIDGET_DOCK_IPC.command)
     const sender = window.webContents
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    // With no panel, the menu has Open only.
+    const labels = (menu: (typeof fake.menus)[number] | undefined) => menu?.template.map(item => item.label ?? item.type)
     receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'sample' })
-    expect(fake.menus.map(menu => menu.template.map(item => item.label))).toEqual([['Open']])
+    expect(fake.menus.map(labels)).toEqual([['Open', 'separator', 'Close']])
     owner.settings = settings
     receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'canvas' })
     const menu = fake.menus.at(-1)
-    expect(menu?.template.map(item => item.label)).toEqual(['Open', 'Settings…'])
+    expect(labels(menu)).toEqual(['Open', 'Settings…', 'separator', 'Close'])
     expect(menu?.popup?.window).toBe(window)
-    // The dock stays wide while the menu shows, also with the mouse on the menu outside the dock.
     vi.advanceTimersByTime(100)
     expect(window.bounds).toEqual(dockLayout(fake.area, 2, true).bounds)
     menu?.template[1]?.click?.()
@@ -254,10 +249,13 @@ describe('the dock window', () => {
     expect(open).not.toHaveBeenCalled()
     menu?.template[0]?.click?.()
     expect(open.mock.calls).toEqual([['canvas']])
+    expect(turnOff).not.toHaveBeenCalled()
+    menu?.template.at(-1)?.click?.()
+    expect(turnOff.mock.calls).toEqual([['canvas']])
+    expect(open).toHaveBeenCalledTimes(1)
     menu?.popup?.callback()
     vi.advanceTimersByTime(100)
     expect(window.bounds).toEqual(dockLayout(fake.area, 2, false).bounds)
-    // A command from another frame, from another sender, or for a slug with no item shows no menu.
     receive?.({ sender, senderFrame: { name: 'child' } }, { menu: 'sample' })
     receive?.({ sender: new EventEmitter(), senderFrame: undefined }, { menu: 'sample' })
     receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'other' })

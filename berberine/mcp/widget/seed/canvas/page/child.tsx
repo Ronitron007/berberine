@@ -1,7 +1,3 @@
-/**
- * The child of the canvas page. It puts the tool provider of the core in a context, so the board can call the
- * page-only mutation `sync` with the records that the operator changed.
- */
 import { Renderer } from '@openuidev/react-lang'
 import type { ChildProps } from '@berberine/widget-kit'
 import { library } from './library.tsx'

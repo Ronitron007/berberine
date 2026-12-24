@@ -13,12 +13,6 @@ import {
 
 import { clsx } from "clsx";
 
-// berberine `ui_sdk.controls`: one closed Combobox on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). It is a Select
-// with a text field: typed text filters the options by label. The props are ours, and no UI SDK part, prop, or change
-// detail goes out (`ui_sdk.surface`). The classes use the token map of page.css (`ui_sdk.theme`). The keys and the
-// focus are those of UI SDK. `autoHighlight` is an option of UI SDK: the first match is highlighted while a person
-// types, so Enter chooses it.
-
 /** One option of a Combobox. */
 export interface ComboboxOption {
   value: string;

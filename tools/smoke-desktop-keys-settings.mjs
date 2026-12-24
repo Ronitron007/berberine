@@ -1,12 +1,3 @@
-/**
- * The steps of DSH_SMOKE_KEYS in the section Shortcuts of the Settings tab (`window_manager.shortcuts.change`).
- * tools/smoke-desktop-keys.mjs runs them after the window steps.
- * - The panel shows with no key focus: another app, such as an editor of the operator, keeps the front. Thus the keys
- *   that the operator types there and the focus changes of that app do not reach the panel during a recording. The
- *   check presses each key over the DevTools protocol, with the focus emulation of the page.
- * - Only the close step gives the panel the key focus, because a close ends a recording through the blur of the panel.
- *   That step runs at most 3 times.
- */
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -15,7 +6,6 @@ const SHOTS = join(tmpdir(), 'berberine-shortcuts')
 const ESCAPE = { key: 'Escape', code: 'Escape', keyCode: 27, modifiers: 0 }
 const CLASH_NOTE = 'If another app uses the same key, both react.'
 
-/** Read the section Shortcuts of the Settings tab. */
 export const SECTION_READ = `JSON.stringify((() => {
   const section = document.querySelector('[data-brne=settings-shortcuts]')
   return {
@@ -29,11 +19,6 @@ export const SECTION_READ = `JSON.stringify((() => {
   }
 })())`
 
-/**
- * Show the panel under the icon with no key focus. `showWindow()` of electron-menubar positions the panel, marks it
- * visible, and then calls `show()` of the window with no await before it. For that one call, `show()` of the panel is
- * `showInactive()`.
- */
 const SHOW_INACTIVE = `async function () {
   const panel = this.panel
   panel.show = () => { panel.showInactive() }
@@ -41,7 +26,6 @@ const SHOW_INACTIVE = `async function () {
   return true
 }`
 
-/** Open the panel on the Settings tab and read the section Shortcuts. */
 async function openSection(k, state) {
   state.hideOnBlur = await k.h.holdPanelOpen(k.soon())
   await k.h.withMenuBar(k.deadline, SHOW_INACTIVE)
@@ -53,7 +37,7 @@ async function openSection(k, state) {
     if (state.target === undefined) await delay(250)
   }
   if (state.target === undefined) return `keys: no page at ${k.h.mainPageUrl}`
-  await k.h.pressMainTab(state.target, 2, k.deadline)
+  await k.h.pressMainTab(state.target, 'Settings', k.deadline)
   const first = await k.page(state, (v) => v.active === 'Settings' && v.rows?.length === 3)
   k.h.note(`keys section=${JSON.stringify(first.value)}`)
   if (!first.ok) return `keys: the Settings tab has no section Shortcuts with three rows: ${JSON.stringify(first.value)}`
@@ -63,14 +47,12 @@ async function openSection(k, state) {
   return undefined
 }
 
-/** Click Change in the row of Minimise all, after the page records nothing. Gives the poll of the recording. */
 async function change(k, state) {
   const done = (await k.page(state, (v) => v.busy === 'false' && v.recording === '')).value.done
   await k.h.clickMain(state.target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]', k.deadline)
   return k.page(state, (v) => v.done > done && v.recording === 'minimise')
 }
 
-/** Escape, a close of the panel, and a blur of the panel that only Electron main sees each end a recording. */
 async function checkRecordingEnds(k, state) {
   let recording = await change(k, state)
   if (!recording.ok) return `keys: Change did not start a recording: ${JSON.stringify(recording.value)}`
@@ -84,7 +66,6 @@ async function checkRecordingEnds(k, state) {
   const reopened = await k.page(state, (v) => v.active === 'Settings' && v.busy === 'false' && v.recording === '')
   if (!reopened.ok) return `keys: after the close of the panel, the page still records: ${JSON.stringify(reopened.value)}`
 
-  // The page gets no blur event, so only the handler of browser-window-blur in main.ts can end the recording of Electron main.
   recording = await change(k, state)
   if (!recording.ok) return `keys: Change before the blur of the panel did not start a recording: ${JSON.stringify(recording.value)}`
   await k.h.withMenuBar(k.deadline, "function () { this.panel.emit('blur', { preventDefault () {} }); return true }")
@@ -92,18 +73,11 @@ async function checkRecordingEnds(k, state) {
   k.h.note(`keys after panel blur=${JSON.stringify(blurred.value)}`)
   if (!blurred.ok) return `keys: a blur of the panel did not end the recording of Electron main: ${JSON.stringify(blurred.value)}`
   await k.press(state, ESCAPE)
-  // A refresh of the page can end its recording first, with no call. So the check waits only for the end.
   const settled = await k.page(state, (v) => v.busy === 'false' && v.recording === '')
   if (!settled.ok) return `keys: after the blur of the panel, Escape did not end the recording of the page: ${JSON.stringify(settled.value)}`
   return undefined
 }
 
-/**
- * A close of the panel ends a recording through the blur of the panel, so this step gives the panel the key focus. Then
- * another app can take the focus, or get keys of the operator into the panel, while the step runs. Thus the step runs
- * at most 3 times, and each failed try ends what is left of its recording. A try counts only when Electron main still
- * records and the panel still has the key focus right before the close, so another end can not pass for the close.
- */
 async function checkClose(k, state) {
   let last
   for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -111,7 +85,6 @@ async function checkClose(k, state) {
     const focused = () => k.h.withMenuBar(k.deadline, 'function () { return this.panel.isFocused() }')
     const keyed = await k.h.pollUntil(focused, (value) => value === true, k.soon(5000), 100)
     const recording = keyed.ok ? await change(k, state) : { ok: false, value: 'the panel did not take the key focus' }
-    // The try counts only when Electron main still records and the panel still has the key focus at the close.
     const before = recording.ok ? await k.shortcuts('function () { return this.recording?.id ?? null }') : null
     const keyedAtClose = before === 'minimise'
       && await k.h.withMenuBar(k.deadline, 'function () { const focused = this.panel.isFocused(); this.menubar.hideWindow(); return focused }')
@@ -132,7 +105,6 @@ async function checkClose(k, state) {
   return `keys: ${last}`
 }
 
-/** A recorded ⌃⌥⌘K, then ⌥⇧K, Turn off, and Reset. */
 async function checkChanges(k, state) {
   const row = (value) => value?.rows?.find((item) => item.id === 'minimise')
   let recording = await change(k, state)
@@ -167,7 +139,6 @@ async function checkChanges(k, state) {
   return undefined
 }
 
-/** An end of the renderer of the panel ends a recording: the page can send nothing, so Electron main ends it itself. */
 async function checkRendererEnd(k, state) {
   const recording = await change(k, state)
   if (!recording.ok) return `keys: Change before the end of the renderer did not start a recording: ${JSON.stringify(recording.value)}`
@@ -175,12 +146,10 @@ async function checkRendererEnd(k, state) {
   const ended = await k.recordingEnds()
   k.h.note(`keys after renderer end=${JSON.stringify(ended.value)}`)
   if (!ended.ok) return `keys: the end of the renderer of the panel did not end the recording: ${JSON.stringify(ended.value)}`
-  // The panel loads its page again (berberine-menu-bar.ts). Wait for it, so a later check finds the page.
   const loaded = await k.h.pollUntil(() => k.h.withMenuBar(k.deadline, 'function () { const c = this.panel.webContents; return !c.isCrashed() && !c.isLoading() }'), (value) => value === true, k.soon(), 250)
   return loaded.ok ? undefined : 'keys: the panel did not load its page again after the end of its renderer'
 }
 
-/** The steps of the section Shortcuts. Gives a failure text, or undefined when each step passes. */
 export async function checkSettings(k, state) {
   return await openSection(k, state) ?? await checkRecordingEnds(k, state) ?? await checkChanges(k, state)
     ?? await checkRendererEnd(k, state)

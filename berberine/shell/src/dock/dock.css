@@ -1,15 +1,8 @@
-/* The dock page (dock.window, dock.provisional): one solid soft surface with no material, as the header. Items have no
-   border, badge, or stripe: the icon on its colour is the whole item at rest. On hover, the title and the chip value
-   show left of the icon, and the icons keep their place at the right edge.
-   The page loads the token sheet, and each colour reads a skin token (skins.rule, skins.surfaces): the surface is the
-   card, the text is the text, and the title is the muted text of the skin. */
 @import "../berberine-tokens.css";
-/* On body, where the token sheet declares the skin maps, so each var() resolves to the active skin. */
 body { --brnd-surface: var(--dsw-alias-bg-layer-1); --brnd-fg: var(--dsw-alias-label-primary); --brnd-muted: var(--dsw-alias-label-secondary); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--brnd-fg); font: 12px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 #root { height: 100%; }
-.brnd-dock { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: var(--brnd-surface); border-radius: 12px; box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1); }
-.brnd-dock::-webkit-scrollbar { display: none; }
+.brnd-dock { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow-x: hidden; overflow-y: auto; background: var(--brnd-surface); border-radius: 12px; box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1); }
 .brnd-dock[data-hover='true'] { padding-left: 10px; }
 .brnd-item { all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 28px; border-radius: 6px; cursor: default; }
 .brnd-item:focus-visible { outline: 2px solid var(--brnd-fg); outline-offset: 1px; }
@@ -18,14 +11,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .brnd-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--brnd-muted); }
 .brnd-value { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-variant-numeric: tabular-nums; }
 .brnd-dock[data-hover='true'] .brnd-item:hover .brnd-title { color: var(--brnd-fg); }
-/* A glyph uses the system face at weight 600, as the icon of the panel does (`.brnem-look` of main.css): the Q of
-   Bricolage Grotesque has a flat tail that reads as an underline. `text-box` trims the line to the cap height, so a
-   glyph sits in the middle of the square, as a Lucide icon does. */
 .brnd-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; text-box: trim-both cap alphabetic; }
-/* dock.attention (dock.provisional): the dot is a circle of 8 points, the accent fill with its border (Hive with a Bark
-   rim on the light skin), at the top-right corner of the item. It goes 2 points past the corner, so it stays inside
-   the padding of the column also in the jiggle. The jiggle is one rotation of 8 degrees to each side, three times in
-   600 ms. Only a page with no reduced motion runs it: with prefers-reduced-motion: reduce, the item shows the dot only. */
 .brnd-dot { position: absolute; top: -2px; right: -2px; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-button-primary-fill); border: 1px solid var(--dsw-alias-button-primary-border); pointer-events: none; }
 @keyframes brnd-jiggle {
   0%, 100% { transform: rotate(0deg); }

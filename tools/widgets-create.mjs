@@ -1,80 +1,17 @@
 #!/usr/bin/env node
-/**
- * Check of widget creation (unit widget.creation, spec widget_phase2.creation).
- *
- * Host part: it boots the CLI host (web profile) on a free loopback port. An MCP SDK client does the
- * token handshake with the proof check of mcp.json, then:
- * - widget_template and widget_guide give the template files and the guide;
- * - widget_install of the template: the widget shows in widget_list, and widget_call works;
- * - a second install of the slug replaces the bundle, and the state stays;
- * - widget_reload picks up an edited file;
- * - a reinstall that passes the gates and fails in the host is rolled back: the old bundle and the state stay;
- * - a bundle with a raw setTimeout, a globalThis., window., or self. timer, or an endless loop (also
- *   one with a break of a nested switch, in a .mts file) is refused by the lint gate;
- * - a bundle that calls fetch and console.log passes the gates;
- * - a bundle whose apply throws is refused by the test run gate;
- * - widget_remove removes the widget, and a new install gets the old state back and sets its new seed program;
- * - a host restart loads the agent widget again.
- * Modes (spec modes): widget_describe gives source for an installed widget; with modes.create false in the settings
- * file, widget_install, widget_reload, and widget_remove return mode-off and change no widget; true again works with
- * no restart; a file that does not parse turns no mode off.
- * Row names (unit widget.agent_rows, spec widget_phase2.creation.rows), read from the Loader over the host inspector:
- * - an agent bundle gets the row id berberine-agent-<slug>;
- * - an install of the slug `sample` is refused with slug-taken, and the built-in sample stays live;
- * - a profile with an agent bundle of the older row id berberine-widget-<slug> has one row after a
- *   reinstall of the slug, and the state stays;
- * - a bundle named berberine-widget-<slug> from another folder is not the agent bundle: widget_remove keeps it;
- * - a crash in an agent widget is blamed on its berberine-agent-<slug> row, and the next host start quarantines it.
- * Page gates (agent_library.build_gate), with the fixtures of tools/fixtures/page-widget.mjs:
- * - a bundle with a good page (components with zod schemas) installs in the CLI host with the warning that the render
- *   check was skipped. <profile>/berberine-widgets/<slug>/page is a link to the build page-<hash>, with the base
- *   /widget/<slug>/;
- * - a replace with the same sources keeps the build; new sources get a new build, and a slug keeps its last 3 builds;
- * - a good page installs with no fence warning;
- * - the install refuses a page with a type error, an import of a package that is not on the list, a changed fixed
- *   file, a changed brne-core block, an @plugin, a postcss.config.mjs, and a symbolic link. The old bundle and its page
- *   link stay, and no .tmp build or staging copy stays;
- * - the fences report (agent_library.fence_warn): a page that imports a file outside the page folder, and each page
- *   that pulls a secret file from outside page/ (a stylesheet @import, also with no space and with a comment, a bare
- *   image-set() string, and new URL in a .tsx file), installs. So does an off-list import that resolves
- *   (react-dom/server). Its answer has a warning that names the file or the import, and the host log has a line for
- *   it. The page link points at the new build, and no .tmp build or staging copy stays. widget_reload of such a page
- *   logs a line too;
- * - a bundle with no page/ installs with the host gates only. The page link goes, and the builds stay.
- * The mode library (agent_library.guide), in the CLI host:
- * - berberine_modes lists interact, create, library, and window. library_template gives five files: the fixed files of the
- *   template, and an example child with the catalog <slug>@1 and an example library that extends the shell library;
- * - a bundle from widget_template and library_template, with only catalog set in src/index.ts, passes each gate;
- * - with { "modes": { "library": false } }, library_template, widget_install of a bundle with page/, and widget_reload
- *   of a slug with page/ return mode-off with the mode library. So does an install whose page/ comes during the host
- *   gates. A bundle with no page/ installs, and the installed page keeps its page link.
- * Allowed set (agent_library.fence_warn), before the host starts: allowedFolders follows the development dependencies
- * of the shell and the kit only, so it does not hold a workspace package that only the theme names as one.
- * Window part: it runs tools/smoke-desktop.mjs with DSH_SMOKE_CREATE set to a bundle with a good page and
- * DSH_SMOKE_CREATE_CASES set to render cases that install first: a page that loops forever (not-ready), a page whose
- * component throws (render-error), a page that overrides a brne-core style (lost-core-styles), each with the next step of
- * the gate page-render that tells the agent to fix the component or the styles, and a page with no body
- * height and wide content (two warnings), a bundle of widget_template and library_template with no catalog
- * (wrong-catalog, with a next step that names CATALOG_ID), and the same bundle with catalog set and a program that uses
- * the example component (its window shows it). The good page then passes the render check, and its window opens at the
- * widget origin of its slug (agent_library.serving): the page component shows, its own program gives 200 and the
- * program of sample 403, an install with new page sources shows the new page in the open window, an install with no
- * page/ shows the shared shell, and two renderer ends in 60 s leave the shared shell with the notice. Skip the
- * window part with WIDGETS_CREATE_DESKTOP=0. It needs the machine lock of the smoke checks.
- * Prints `widgets-create: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` (and the desktop build for the window part) first.
- */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedFunction } from './in-host.mjs'
 import { CHILD, FRAME_CHILD, FRAME_HTML, LIBRARY, LOOPING_CHILD, NEXT_LIBRARY, LOST_STYLES, THROWING_LIBRARY, WARNING_STYLES, templateText, writePageWidget } from './fixtures/page-widget.mjs'
+import { returnsPart } from './widgets-mcp-returns.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -125,12 +62,10 @@ async function startHost(port, env = {}) {
     })
     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
   })
-  // The login cookie, for the program route of the runtime.
   const login = await fetch(url, { redirect: 'manual' })
   cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
 }
 
-/** The program text that the runtime serves for `slug`. */
 async function programText(port, slug) {
   const answer = await fetch(`http://127.0.0.1:${String(port)}/api/widgets/${slug}/program`, { headers: { cookie } })
   return (await answer.json().catch(() => null))?.text ?? `(status ${String(answer.status)})`
@@ -145,10 +80,6 @@ async function stopHost() {
   clearTimeout(timer)
 }
 
-/**
- * Run `body` in the host with `loader` (the one Loader) and `arg` in scope, over the inspector. Gives the value
- * that `body` returns.
- */
 async function inHost(body, arg = null) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -188,13 +119,8 @@ async function inHost(body, arg = null) {
   }
 }
 
-/** The Loader row ids of the bundles of `slug`: the agent row and the built-in (or older agent) row. */
 const rowsOf = (slug) => inHost('return [...loader.entries()].map((entry) => entry.options.id).filter((id) => id === `berberine-agent-${arg}` || id === `berberine-agent-${arg}.b` || id === `berberine-widget-${arg}`).sort()', slug)
 
-/**
- * Install the local bundle folder `folder` with the plugin manager of the host. It runs outside the hmr transaction
- * store of the inspector call, as DSH watchConfig does, so it does not nest in a running transaction.
- */
 const installInHost = (folder) => inHost(`
   const manager = loader.ctx.get('pluginManager')
   const hmr = loader.ctx.get('hmr')
@@ -204,7 +130,6 @@ const installInHost = (folder) => inHost(`
   const result = hmr === undefined ? await run() : await hmr.executing.exit(run)
   return { application: result.application, error: result.error }`, folder)
 
-/** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect(base) {
   const portFile = join(home, 'berberine', 'mcp.json')
   let answer
@@ -229,7 +154,6 @@ function body(result) {
   try { return JSON.parse(result.content?.[0]?.text ?? 'null') } catch { return null }
 }
 
-/** Write the template files of `slug` into `work/agent/<name>`, with `edit` applied to src/index.ts. */
 function writeWidget(name, files, edit = (text) => text) {
   const dir = join(work, 'agent', name)
   for (const file of files) {
@@ -248,7 +172,6 @@ const addToApply = (code) => (text) => {
 const addAction = (action) => (text) => text.replace("      { name: 'reset',", `      ${action},\n      { name: 'reset',`)
 
 const SLUG = 'create-check'
-/** A Loader entry id ends with the row id of its options, as in tools/widgets-blame.mjs. */
 const isRow = (row, id) => typeof row === 'string' && (row === id || row.endsWith(`:${id}`))
 
 async function hostPart() {
@@ -265,31 +188,30 @@ async function hostPart() {
   const slugs = async () => (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
   try {
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort()
-    const want = ['berberine_modes', 'library_template', 'widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'window_get', 'window_set']
-    check('tools/list has berberine_modes, the six interact tools, the five create tools, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
+    const want = ['berberine_modes', 'widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_memory', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'widget_turn_off', 'widget_turn_on', 'window_get', 'window_set']
+    check('tools/list has berberine_modes, the six interact tools, the four create tools, the window tools window_get, window_set, widget_turn_on, and widget_turn_off, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
 
     const guide = await call('widget_guide', { mode: 'create' })
     const text = guide.body?.guide ?? ''
-    check('widget_guide gives the widget API types and the OpenUI guide of the component set', !guide.isError && text.includes('interface WidgetContext') && text.includes('Card(') && text.includes('shadcn-widgets@1'), JSON.stringify(guide.body?.error ?? { characters: text.length }))
+    check('widget_guide gives the widget API types and the page rules, and no OpenUI text', !guide.isError && text.includes('interface WidgetContext') && text.includes('# The page: page/') && ['@Run', '## Syntax Rules', 'OpenUI'].every((word) => !text.includes(word)) && text.length <= 20_500, JSON.stringify(guide.body?.error ?? { characters: text.length }))
     const chat = ['@ToAssistant', '@OpenUrl', 'ENTIRE response'].filter((part) => text.includes(part))
     check('widget_guide has no chat preamble and no steps that the shell ignores', chat.length === 0, JSON.stringify(chat))
 
-    const template = await call('widget_template', { slug: SLUG, title: 'Create Check' })
-    const files = template.body?.files ?? []
-    check('widget_template gives src/index.ts with the slug filled in', !template.isError && files.length === 1 && files[0].path === 'src/index.ts' && files[0].text.includes(`'${SLUG}'`), JSON.stringify(template.body?.error ?? files.map((file) => file.path)))
+    const template = await call('widget_template', { slug: SLUG, title: 'Create Check', brief: BRIEF })
+    check('widget_template gives six files, with the slug filled in src/index.ts', !template.isError && template.body?.files?.length === 6 && template.body.files[0].path === 'src/index.ts' && template.body.files[0].text.includes(`'${SLUG}'`), JSON.stringify(template.body?.error ?? template.body?.files?.map((file) => file.path)))
+    const files = legacyTemplate(SLUG, 'Create Check').body.files
 
-    check('widget_template and its src/index.ts name the create mode for widget_guide', /widget_guide with mode "create"/.test(template.body?.nextStep ?? '') && /widget_guide with mode "create"/.test(files[0]?.text ?? ''), JSON.stringify(template.body?.error ?? template.body?.nextStep))
+    check('widget_template and its src/index.ts name the create mode for widget_guide', /widget_guide with mode "create"/.test(template.body?.nextStep ?? '') && /widget_guide with mode "create"/.test(template.body?.files?.[0]?.text ?? ''), JSON.stringify(template.body?.error ?? template.body?.nextStep))
 
     const dir = writeWidget(SLUG, files)
     const started = Date.now()
     const installed = await call('widget_install', { dir })
-    check('widget_install of the template passes the gates and applies', !installed.isError && installed.body?.slug === SLUG && installed.body?.application === 'applied' && installed.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,test',
+    check('widget_install of the template passes the gates and applies', !installed.isError && installed.body?.slug === SLUG && installed.body?.application === 'applied' && installed.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,output,test',
       `${String(Date.now() - started)} ms ${JSON.stringify(installed.body)}`)
     check('widget_list shows the installed widget', (await slugs()).includes(SLUG), JSON.stringify(await slugs()))
     const agentRows = await rowsOf(SLUG)
     check('an agent bundle gets the row id berberine-agent-<slug>', JSON.stringify(agentRows) === JSON.stringify([`berberine-agent-${SLUG}`]), JSON.stringify(agentRows))
 
-    // The built-in sample has the row berberine-widget-sample. An agent bundle of the slug is refused.
     const clash = await call('widget_install', { dir: writeWidget('create-sample', files, (text) => text.replaceAll(`'${SLUG}'`, "'sample'")) })
     const sampleRows = await rowsOf('sample')
     const sample = await call('widget_call', { slug: 'sample', action: 'get' })
@@ -305,8 +227,7 @@ async function hostPart() {
     check('widget_describe gives source, the absolute install folder, for an installed widget', described.body?.source === dir, JSON.stringify(described.body?.error ?? described.body?.source))
     await modesPart(call, slugs, files, dir)
 
-    // A second install of the slug: a new action and a new seed program. The state stays.
-    const replaced = await call('widget_install', { dir: writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'double', kind: 'mutation', handler: (_args, w) => w.update((state) => ({ count: state.count * 2 })) }")(text).replace('Stat("Count"', 'Stat("Count v2"')) })
+    const replaced = await call('widget_install', { dir: writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'double', kind: 'mutation', description: 'Double the count.', handler: (_args, w) => w.update((state) => ({ count: state.count * 2 })) }")(text).replace('Stat("Count"', 'Stat("Count v2"')) })
     const replacedDescribe = await call('widget_describe', { slug: SLUG })
     const replacedActions = replacedDescribe.body?.actions?.map((action) => action.name) ?? []
     const afterReplace = await call('widget_call', { slug: SLUG, action: 'get' })
@@ -314,15 +235,12 @@ async function hostPart() {
       `${JSON.stringify(replaced.body)} actions=${JSON.stringify(replacedDescribe.body?.error ?? replacedActions)} count=${JSON.stringify(afterReplace.body)}`)
     check('the replace sets the new seed program', replaced.body?.programUpdated === true, JSON.stringify(replaced.body?.error ?? replaced.body?.programUpdated))
 
-    // widget_reload reads the folder of the last install again.
-    writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'triple', kind: 'mutation', handler: (_args, w) => w.update((state) => ({ count: state.count * 3 })) }")(text))
+    writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'triple', kind: 'mutation', description: 'Triple the count.', handler: (_args, w) => w.update((state) => ({ count: state.count * 3 })) }")(text))
     const reloaded = await call('widget_reload', { slug: SLUG })
     const tripled = await call('widget_call', { slug: SLUG, action: 'triple', requestId: 'create-2' })
     check('widget_reload picks up the edited file', !reloaded.isError && tripled.body?.result?.count === 6, JSON.stringify([reloaded.body, tripled.body]))
 
-    // A reinstall that passes the gates (the stand-in widgets service of the test run has no
-    // setProgram) and throws in the host. The old bundle comes back with its actions and state.
-    const broken = await call('widget_install', { dir: writeWidget(`${SLUG}-broken`, files, (text) => addAction("{ name: 'broken', kind: 'query', handler: () => 0 }")(addToApply("if ('setProgram' in ctx.widgets) throw new Error('host only failure')")(text))) })
+    const broken = await call('widget_install', { dir: writeWidget(`${SLUG}-broken`, files, (text) => addAction("{ name: 'broken', kind: 'query', description: 'Give 0.', handler: () => 0 }")(addToApply("if ('setProgram' in ctx.widgets) throw new Error('host only failure')")(text))) })
     const rolledDescribe = await call('widget_describe', { slug: SLUG })
     const rolledActions = rolledDescribe.body?.actions?.map((action) => action.name) ?? []
     const rolledState = await call('widget_call', { slug: SLUG, action: 'get' })
@@ -333,18 +251,14 @@ async function hostPart() {
     const timerError = timer.body?.error
     check('a bundle with a raw setTimeout is refused by the lint gate', timer.isError && timerError?.code === 'gate-failed' && timerError?.gate === 'lint' && timerError?.diagnostics?.some((line) => line.includes('setTimeout')) && typeof timerError?.nextStep === 'string',
       JSON.stringify(timerError))
-    // A type error: tsgolint prints it with the real path of the staging folder.
-    const typed = await call('widget_install', { dir: writeWidget('create-type', files, (text) => addToApply("const wrong: number = 'text'\n  ctx.logger.info(wrong)")(text).replaceAll(`'${SLUG}'`, "'create-type'")) })
-    const typeLines = (typed.body?.error?.diagnostics ?? []).filter((line) => /^\S+:\d+:\d+: /.test(line))
-    check('the gate diagnostics name the files relative to the source folder', typed.body?.error?.gate === 'lint' && typeLines.some((line) => line.includes('TS2322')) && typeLines.every((line) => line.startsWith('src/')), JSON.stringify(typed.body))
+    await typesPart(call, slugs, files)
 
     const globalTimer = await call('widget_install', { dir: writeWidget('create-global-timer', files, (text) => addToApply("globalThis.setTimeout(() => { ctx.logger.info('tick') }, 10)\n  window.setInterval(() => { ctx.logger.info('tick') }, 10)\n  self.setTimeout(() => { ctx.logger.info('tick') }, 10)")(text).replaceAll(`'${SLUG}'`, "'create-global-timer'")) })
     const globalError = globalTimer.body?.error
     const banned = (globalError?.diagnostics ?? []).filter((line) => line.includes('no-restricted-properties'))
     check('a bundle with globalThis.setTimeout, window.setInterval, and self.setTimeout is refused by the lint gate', globalTimer.isError && globalError?.gate === 'lint' && banned.length === 3, JSON.stringify(globalError))
 
-    // The web globals stay typed: fetch (a closed loopback port, so no network) and console.
-    const webDir = writeWidget('create-web', files, (text) => addAction("{ name: 'load', kind: 'query', handler: async () => { const answer = await fetch(new URL('http://127.0.0.1:9/')).catch(() => undefined); return answer?.status ?? 0 } }")(addToApply("console.log('create-web', new TextEncoder().encode('a').length)")(text)).replaceAll(`'${SLUG}'`, "'create-web'"))
+    const webDir = writeWidget('create-web', files, (text) => addAction("{ name: 'load', kind: 'query', description: 'Load a page of the web.', handler: async () => { const answer = await fetch(new URL('http://127.0.0.1:9/')).catch(() => undefined); return answer?.status ?? 0 } }")(addToApply("console.log('create-web', new TextEncoder().encode('a').length)")(text)).replaceAll(`'${SLUG}'`, "'create-web'"))
     const web = await call('widget_install', { dir: webDir })
     check('a bundle that calls fetch and console.log passes the gates', !web.isError && web.body?.application === 'applied', JSON.stringify(web.body?.error ?? web.body?.gates))
     if (!web.isError) await call('widget_remove', { slug: 'create-web' })
@@ -353,7 +267,6 @@ async function hostPart() {
     const loopError = looper.body?.error
     check('a bundle with while (true) and no exit is refused by the lint gate', looper.isError && loopError?.gate === 'lint' && loopError?.diagnostics?.some((line) => line.includes('no-endless-loop')), JSON.stringify(loopError))
 
-    // The break leaves only the switch. The loop is in a .mts file and runs late, past the test window.
     const mtsDir = writeWidget('create-loop-mts', files, (text) => `import { spin } from './spin.mjs'\n${addToApply('ctx.timeout(() => { spin(1) }, 2_000)')(text).replaceAll(`'${SLUG}'`, "'create-loop-mts'")}`)
     writeFileSync(join(mtsDir, 'src', 'spin.mts'), 'export function spin(n: number): void {\n  while (true) {\n    switch (n) {\n      case -1: break\n    }\n  }\n}\n')
     const mtsLoop = await call('widget_install', { dir: mtsDir })
@@ -371,7 +284,6 @@ async function hostPart() {
     check('widget_remove removes the widget', !removed.isError && !(await slugs()).includes(SLUG), JSON.stringify(removed.body))
     const notAgent = await call('widget_remove', { slug: 'sample' })
     check('widget_remove refuses a widget that is not an agent bundle', notAgent.isError && notAgent.body?.error?.code === 'not-installed', JSON.stringify(notAgent.body))
-    // The new install has a new seed program. The remove kept the stored program of the replace (v2).
     const back = await call('widget_install', { dir: writeWidget(`${SLUG}-v3`, files, (text) => text.replace('Stat("Count"', 'Stat("Count v3"')) })
     const kept = await call('widget_call', { slug: SLUG, action: 'get' })
     check('a new install after the remove gets the stored state back', !back.isError && kept.body?.result?.count === 6, JSON.stringify([back.body?.error ?? back.body?.application, kept.body]))
@@ -388,7 +300,6 @@ async function hostPart() {
     await client.close()
   }
 
-  // A host start loads the installed bundle from the profile again.
   await stopHost()
   await startHost(port)
   client = await connect(base)
@@ -397,10 +308,9 @@ async function hostPart() {
     const restartedGet = await call('widget_call', { slug: SLUG, action: 'get' })
     check('after a host restart the agent widget loads at start with its state', restarted.includes(SLUG) && restartedGet.body?.result?.count === 6, JSON.stringify([restarted, restartedGet.body]))
 
-    // An unhandled rejection in an agent widget ends the host. The test run gate skips the action: its args refuse {}.
     const crashSlug = 'create-crash'
     const crashDir = writeWidget(crashSlug, [{ path: 'src/index.ts', text: readFileSync(join(work, 'agent', SLUG, 'src', 'index.ts'), 'utf8') }], (text) =>
-      addAction("{ name: 'crash', kind: 'mutation', args: z.object({ now: z.literal(true) }), handler: () => { void Promise.reject(new Error('agent crash on purpose')); return 0 } }")(text).replaceAll(`'${SLUG}'`, `'${crashSlug}'`))
+      addAction("{ name: 'crash', kind: 'mutation', description: 'End the host.', args: z.object({ now: z.literal(true) }), handler: () => { void Promise.reject(new Error('agent crash on purpose')); return 0 } }")(text).replaceAll(`'${SLUG}'`, `'${crashSlug}'`))
     const crashInstall = await call('widget_install', { dir: crashDir })
     if (crashInstall.isError) throw new Error(`the install of ${crashSlug} failed: ${JSON.stringify(crashInstall.body)}`)
     const exited = new Promise((resolve) => { if (child.exitCode !== null) resolve(); else child.once('exit', resolve) })
@@ -428,11 +338,26 @@ async function hostPart() {
 
 const GATED = 'create-gated'
 
-/**
- * The gate of the mode create (spec modes, modes.refusal). With `{ "modes": { "create": false } }`, widget_install,
- * widget_reload, and widget_remove return mode-off and change no widget. widget_template and widget_guide still answer.
- * After the file goes back to true, widget_install works with no restart. A file that does not parse turns no mode off.
- */
+async function typesPart(call, slugs, files) {
+  for (const [part, pattern, line, field] of [
+    ['no about', /^ {4}about: .*\n/m, '', 'about to the widget definition'],
+    ['an empty about', /^ {4}about: .*\n/m, "    about: '',\n", 'about to the widget definition'],
+    ['no description of reset', /(name: 'reset', kind: 'mutation',) description: '[^']*',/, '$1', 'description to the action reset'],
+  ]) {
+    const slug = `create-gap-${part.split(' ')[0]}-${field.split(' ')[0]}`
+    const gap = await call('widget_install', { dir: writeWidget(slug, files, (text) => {
+      if (!pattern.test(text)) throw new Error(`the template changed: no match for ${String(pattern)}`)
+      return text.replace(pattern, line).replaceAll(`'${SLUG}'`, `'${slug}'`)
+    }) })
+    check(`a bundle with ${part} is refused, and the next step names ${field}`,
+      gap.isError && gap.body?.error?.code === 'gate-failed' && gap.body.error.nextStep?.startsWith(`In src/index.ts, add ${field}. `) === true && !(await slugs()).includes(slug), JSON.stringify(gap.body))
+  }
+
+  const typed = await call('widget_install', { dir: writeWidget('create-type', files, (text) => addToApply("const wrong: number = 'text'\n  ctx.logger.info(wrong)")(text).replaceAll(`'${SLUG}'`, "'create-type'")) })
+  const typeLines = (typed.body?.error?.diagnostics ?? []).filter((line) => /^\S+:\d+:\d+: /.test(line))
+  check('the gate diagnostics name the files relative to the source folder', typed.body?.error?.gate === 'lint' && typeLines.some((line) => line.includes('TS2322')) && typeLines.every((line) => line.startsWith('src/')), JSON.stringify(typed.body))
+}
+
 async function modesPart(call, slugs, files, dir) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const gatedDir = writeWidget(GATED, files, (text) => text.replaceAll(`'${SLUG}'`, `'${GATED}'`))
@@ -462,15 +387,14 @@ async function modesPart(call, slugs, files, dir) {
   }
   const after = await snapshot()
   check('with create off, no widget changes', JSON.stringify(after) === JSON.stringify(before) && !after.slugs.includes(GATED), `before=${JSON.stringify(before)} after=${JSON.stringify(after)}`)
-  const template = await call('widget_template', { slug: GATED })
+  const template = await call('widget_template', { slug: GATED, title: 'Gated', brief: BRIEF })
   const guide = await call('widget_guide', { mode: 'create' })
-  check('with create off, widget_template and widget_guide still answer', !template.isError && template.body?.files?.length === 1 && !guide.isError && typeof guide.body?.guide === 'string', JSON.stringify([template.body?.error ?? template.isError, guide.body?.error ?? guide.isError]))
+  check('with create off, widget_template and widget_guide still answer', !template.isError && template.body?.files?.length === 6 && !guide.isError && typeof guide.body?.guide === 'string', JSON.stringify([template.body?.error ?? template.isError, guide.body?.error ?? guide.isError]))
 
   writeFileSync(settingsFile, `${JSON.stringify({ modes: { create: true } })}\n`)
   const back = await call('widget_install', { dir: gatedDir })
   check('after modes.create goes back to true, widget_install works with no restart', !back.isError && back.body?.slug === GATED && (await slugs()).includes(GATED), JSON.stringify(back.body?.error ?? back.body?.application))
 
-  // modes.settings: a missing key means that each mode is on.
   for (const content of [{}, { modes: {} }]) {
     writeFileSync(settingsFile, `${JSON.stringify(content)}\n`)
     const shown = (await call('berberine_modes')).body
@@ -491,12 +415,6 @@ async function modesPart(call, slugs, files, dir) {
 
 const LEGACY = 'create-legacy'
 
-/**
- * A profile with an agent bundle of the older row id berberine-widget-<slug>. The check makes it from an install
- * of the slug: it keeps a copy of the bundle folder, removes the bundle, renames the copy, and installs it with the
- * plugin manager. Then a reinstall of the slug leaves one row, and the state. The older bundle uses the folder of the
- * current name, so the new version goes under the second name berberine-agent-<slug>.b (widget_fv.replace).
- */
 async function legacyPart(call, slugs) {
   const source = writeWidget(LEGACY, [{ path: 'src/index.ts', text: readFileSync(join(work, 'agent', SLUG, 'src', 'index.ts'), 'utf8').replaceAll(`'${SLUG}'`, `'${LEGACY}'`) }])
   const first = await call('widget_install', { dir: source })
@@ -535,10 +453,6 @@ async function legacyPart(call, slugs) {
 
 const FOREIGN = 'create-foreign'
 
-/**
- * A bundle with the older row name berberine-widget-<slug> that is not from the agent folder. It is a plain plugin
- * with no widget. widget_remove of the agent widget <slug> removes only the agent bundle.
- */
 async function foreignPart(call) {
   const source = writeWidget(FOREIGN, [{ path: 'src/index.ts', text: readFileSync(join(work, 'agent', SLUG, 'src', 'index.ts'), 'utf8').replaceAll(`'${SLUG}'`, `'${FOREIGN}'`) }])
   const agent = await call('widget_install', { dir: source })
@@ -563,24 +477,18 @@ async function foreignPart(call) {
 }
 
 const PAGE = 'create-page'
-const PAGE_GATES = 'compile,lint,test,page-files,page-types,page-build,page-render'
+const PAGE_GATES = 'compile,lint,output,test,page-files,page-types,page-build,page-render'
 const BUILD = /^page-[0-9a-f]{16}$/
 
-/** The builds page-<hash> in the folder of a slug, and the leftovers of the gates: .tmp builds. */
 function pageEntries(slugDir) {
   const names = existsSync(slugDir) ? readdirSync(slugDir) : []
   return { builds: names.filter((name) => BUILD.test(name)).sort(), tmp: names.filter((name) => name.endsWith('.tmp')) }
 }
 
-/** The target of the page link of a slug, or null when the link is not there. */
 function linkTarget(pageDir) {
   try { return lstatSync(pageDir).isSymbolicLink() ? readlinkSync(pageDir) : 'not a link' } catch { return null }
 }
 
-/**
- * The page gates (agent_library.build_gate) in the CLI host. The render check does not run here: the install answer
- * has the warning that it was skipped. The window part checks the render check in the desktop app.
- */
 async function pagePart(call, slugs) {
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
   const slugDir = join(profileDir, 'berberine-widgets', PAGE)
@@ -591,8 +499,6 @@ async function pagePart(call, slugs) {
   check('a bundle with a good page, whose components have zod schemas, passes the page gates in the CLI host', !good.isError && good.body?.application === 'applied' && good.body?.gates?.map((gate) => gate.gate).join() === PAGE_GATES && (await slugs()).includes(PAGE) && LIBRARY.includes('z.object('),
     JSON.stringify(good.body?.error ?? good.body?.gates?.map((gate) => [gate.gate, gate.ok, gate.diagnostics])))
   check('in a CLI host, the install answer has the warning that the render check was skipped', good.body?.warnings?.some((line) => line.includes('render check') && line.includes('skipped')) === true, JSON.stringify(good.body?.error ?? good.body?.warnings))
-  // agent_library.fence_warn: the good page imports page.css of the shell, Tailwind, and the DSH token sheets. The
-  // narrower walk of allowedFolders must keep each of them.
   const goodFence = good.body?.gates?.find((gate) => gate.gate === 'page-build')?.warnings
   check('a good page installs with no fence warning', Array.isArray(goodFence) && goodFence.length === 0 && good.body?.warnings?.some((line) => line.includes('outside the page folder')) === false,
     JSON.stringify({ error: good.body?.error, fence: goodFence, warnings: good.body?.warnings }))
@@ -600,11 +506,9 @@ async function pagePart(call, slugs) {
   check('<profile>/berberine-widgets/<slug>/page is a link to the build page-<hash>, with the base /widget/<slug>/', good.body?.page === pageDir && BUILD.test(first ?? '') && index.includes(`/widget/${PAGE}/assets/`),
     `page=${JSON.stringify(good.body?.error ?? good.body?.page)} link=${String(first)} index=${index.slice(0, 300)}`)
 
-  // A replace puts the new version under the second name, in <slug>.b. The same sources keep their build.
   const again = await call('widget_install', { dir: join(work, 'agent', PAGE) })
   check('a replace with the same sources keeps the build and the link', !again.isError && again.body?.replaced === true && linkTarget(pageDir) === first && pageEntries(slugDir).builds.length === 1 && !existsSync(join(`${slugDir}.b`, 'page')),
     JSON.stringify(again.body?.error ?? pageEntries(slugDir)))
-  // Four new sources: each gets a new build, and the slug keeps the last 3 builds.
   let last = first
   for (const round of [1, 2, 3, 4]) {
     const answer = await call('widget_install', { dir: writePageWidget(join(work, 'agent', `${PAGE}-v${String(round)}`), PAGE, { 'page/library.tsx': `${LIBRARY}// round ${String(round)}\n` }) })
@@ -618,7 +522,6 @@ async function pagePart(call, slugs) {
 
   const outside = join(work, 'outside.ts')
   writeFileSync(outside, 'export const outside = 1\n')
-  // Secret files in the widget root. From the staging copy of page/, ../../../ is the widget root.
   const widgetRoot = join(profileDir, 'berberine-widgets')
   writeFileSync(join(widgetRoot, 'secret-page.css'), '.secret-leak { color: red; }\n')
   writeFileSync(join(widgetRoot, 'secret-page.txt'), 'SECRET-PAGE-TEXT')
@@ -653,10 +556,6 @@ async function pagePart(call, slugs) {
   const offList = offAnswer.body?.error?.nextStep ?? ''
   check('the next step of a refused page names the allowed imports', offList.includes('@openuidev/react-lang') && offList.includes('zod') && offList.includes('@berberine/shell/ui/*'), JSON.stringify(offAnswer.body))
 
-  // agent_library.fence_warn: a page that reaches a file outside page/ installs. Its answer has a warning of the gate
-  // page-build that names the file, and the host log has one line for the install. The host log is the buffer of the
-  // Cordis logger: the CLI host has no console exporter, so a logger line is not on stdout. Each case uses the slug
-  // FENCE, and widget_remove clears it, so the slug PAGE and the later cases do not change.
   const FENCE = 'create-fence'
   const fenceLines = async () => await inHost(`return loader.ctx.logger.buffer.filter((m) => m.type === 'warn' && String(m.args[0]).includes(arg)).map((m) => ({ sn: m.sn, text: String(m.args[0]) }))`, `mcp: the page of ${FENCE} installed with`)
   const warned = [
@@ -666,7 +565,6 @@ async function pagePart(call, slugs) {
     { name: 'a stylesheet @import of a secret file with a comment', files: sheet('@import/**/"../../../secret-page.css";'), file: 'secret-page.css' },
     { name: 'a bare image-set() string of a secret file', files: { 'page/styles.css': `${styles}.leak { background-image: image-set("../../../secret-page.txt" 1x); }\n` }, file: 'secret-page.txt' },
     { name: 'new URL of a secret file in a .tsx file', files: { 'page/child.tsx': `${CHILD}\nexport const leak = new URL('../../../secret-page.txt', import.meta.url).href\n` }, file: 'secret-page.txt', reload: true },
-    // react-dom has a staging link, so this import passes the type gate and resolves. It is not on the list.
     { name: 'an off-list import that resolves, react-dom/server', files: { 'page/child.tsx': `import { renderToString } from 'react-dom/server'\n${CHILD}\nexport const render = renderToString\n` }, file: '"react-dom/server"', page: 'page/child.tsx', text: 'is not on the list of allowed imports' },
   ]
   const fenceSlugDir = join(profileDir, 'berberine-widgets', FENCE)
@@ -677,12 +575,10 @@ async function pagePart(call, slugs) {
     const answer = await call('widget_install', { dir: writePageWidget(join(work, 'agent', `${FENCE}-${String(index)}`), FENCE, item.files) })
     const fence = answer.body?.gates?.find((gate) => gate.gate === 'page-build')?.warnings ?? []
     const names = (line) => line.includes(item.text ?? 'outside the page folder') && line.includes(item.file) && (item.page === undefined || line.startsWith(`${item.page}:`))
-    // The tool logs before it answers.
     const lines = await newLines(seen)
     check(`the install applies ${item.name}, with a fence warning that names the file, and one host log line`,
       !answer.isError && answer.body?.application === 'applied' && fence.some(names) && answer.body?.warnings?.some(names) === true && lines.length === 1 && lines[0].includes(item.file),
       JSON.stringify({ error: answer.body?.error, fence, log: lines }))
-    // The slug had no build before this case, so its one build is the new one.
     const entries = pageEntries(fenceSlugDir)
     const target = linkTarget(join(fenceSlugDir, 'page'))
     const stagingLeft = existsSync(staging) ? readdirSync(staging) : []
@@ -704,168 +600,104 @@ async function pagePart(call, slugs) {
   check('after the fence cases, the slug of the fence cases has no folder, and the page of the slug create-page stays', !existsSync(join(profileDir, 'berberine-widgets', FENCE)) && linkTarget(pageDir) === last,
     `fence=${String(existsSync(join(profileDir, 'berberine-widgets', FENCE)))} link=${String(linkTarget(pageDir))}`)
 
-  // A bundle with no page/: the host gates only. The page link goes, and the builds stay.
   const plain = join(work, 'agent', `${PAGE}-plain`)
   writePageWidget(plain, PAGE)
   rmSync(join(plain, 'page'), { recursive: true })
   const noPage = await call('widget_install', { dir: plain })
-  check('a bundle with no page/ installs with the host gates only; the page link goes, and the builds stay', !noPage.isError && noPage.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,test' && noPage.body?.page === undefined && linkTarget(pageDir) === null && pageEntries(slugDir).builds.length === 3,
+  check('a bundle with no page/ installs with the host gates only; the page link goes, and the builds stay', !noPage.isError && noPage.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,output,test' && noPage.body?.page === undefined && linkTarget(pageDir) === null && pageEntries(slugDir).builds.length === 3,
     JSON.stringify(noPage.body?.error ?? { gates: noPage.body?.gates?.map((gate) => gate.gate), entries: pageEntries(slugDir) }))
   await call('widget_remove', { slug: PAGE })
 }
 
 const LIBRARY_SLUG = 'create-library'
-const LIBRARY_FILES = ['page/index.html', 'page/main.tsx', 'page/styles.css', 'page/child.tsx', 'page/library.tsx']
-/** The line of the template definition that the catalog goes after. */
-const TITLE_LINE = "    title: '__TITLE__',"
-/** The text of the example Note in the program of the window part. */
-const LIBRARY_NOTE = 'the example component of library_template'
-/** The bundle folders of the window part, written by libraryPart while the host runs. */
+const TEMPLATE_FILES = ['src/index.ts', 'page/index.html', 'page/main.tsx', 'page/styles.css', 'page/child.tsx', 'page/library.tsx']
+const BRIEF = { summary: 'A counter', needs: ['a count', 'a button that adds 1'] }
+const LIBRARY_NOTE = 'Add 1'
 const libraryWindow = { wrong: '', note: '' }
 
-/**
- * Write a bundle from widget_template and library_template of `slug` into `dir`, with no change, or with `catalog`
- * set in src/index.ts, and with `program` edits of the program text.
- */
-async function libraryBundle(call, slug, dir, { catalog = false, program = (text) => text } = {}) {
-  const template = (await call('widget_template', { slug, title: 'Library check' })).body?.files ?? []
-  const page = (await call('library_template', { slug })).body?.files ?? []
-  if (page.length !== LIBRARY_FILES.length) throw new Error(`library_template gave ${String(page.length)} files for ${slug}`)
-  const source = template.find((file) => file.path === 'src/index.ts')?.text ?? ''
-  const titleLine = TITLE_LINE.replace('__TITLE__', 'Library check')
-  if (!source.includes(titleLine)) throw new Error('the template changed: no title line')
-  const edited = program(catalog ? source.replace(titleLine, `${titleLine}\n    catalog: '${slug}@1',`) : source)
-  for (const file of [{ path: 'src/index.ts', text: edited }, ...page]) {
+async function templateBundle(call, slug, dir, { catalog = true } = {}) {
+  const answer = await call('widget_template', { slug, title: 'Library check', brief: BRIEF })
+  const files = answer.body?.files ?? []
+  if (JSON.stringify(files.map((file) => file.path)) !== JSON.stringify(TEMPLATE_FILES)) throw new Error(`widget_template gave ${JSON.stringify(files.map((file) => file.path))} for ${slug}`)
+  const line = `    catalog: '${slug}@1',\n`
+  for (const file of files) {
+    let text = file.text
+    if (file.path === 'src/index.ts' && !catalog) {
+      if (!text.includes(line)) throw new Error('the template changed: no catalog line')
+      text = text.replace(line, '')
+    }
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })
-    writeFileSync(join(dir, file.path), file.text)
+    writeFileSync(join(dir, file.path), text)
   }
   return dir
 }
 
-/**
- * The mode library (agent_library.guide) in the CLI host. berberine_modes lists it, library_template gives the five
- * page files, and a bundle from widget_template and library_template with catalog set passes each page gate. With
- * modes.library false, library_template, widget_install of a bundle with page/, and widget_reload of a slug with
- * page/ return mode-off, a bundle with no page/ installs, and the page link of the installed page stays.
- */
 async function libraryPart(call, slugs) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
   const pageDir = join(profileDir, 'berberine-widgets', LIBRARY_SLUG, 'page')
   const modes = (await call('berberine_modes')).body?.modes ?? []
-  const library = modes.find((mode) => mode.name === 'library')
-  check('berberine_modes lists interact, create, library, and window; library has the setting modes.library and the tool library_template',
-    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library', 'window']) && library?.on === true && library?.setting === 'modes.library' && JSON.stringify(library?.tools) === JSON.stringify(['library_template']),
+  check('berberine_modes lists interact, create, window, and memory, and no mode library',
+    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && modes.every((mode) => mode.on === true),
     JSON.stringify(modes))
 
-  const answer = await call('library_template', { slug: LIBRARY_SLUG })
+  const answer = await call('widget_template', { slug: LIBRARY_SLUG, title: 'Library check', brief: BRIEF })
   const files = answer.body?.files ?? []
   const text = (path) => files.find((file) => file.path === path)?.text
-  check('library_template gives five files: the three fixed files of the template, and the example child and library',
-    !answer.isError && JSON.stringify(files.map((file) => file.path)) === JSON.stringify(LIBRARY_FILES) && ['index.html', 'main.tsx', 'styles.css'].every((name) => text(`page/${name}`) === templateText(name)),
+  check('widget_template gives six files, src/index.ts first: the three fixed files of the template, and the example child and library',
+    !answer.isError && JSON.stringify(files.map((file) => file.path)) === JSON.stringify(TEMPLATE_FILES) && ['index.html', 'main.tsx', 'styles.css'].every((name) => text(`page/${name}`) === templateText(name)),
     JSON.stringify(answer.body?.error ?? files.map((file) => file.path)))
-  check('the example child names the catalog <slug>@1, and the example library extends the library of the shell with one component',
-    text('page/child.tsx')?.includes(`export const CATALOG_ID = '${LIBRARY_SLUG}@1'`) === true && text('page/library.tsx')?.includes("from '@berberine/shell/library'") === true && text('page/library.tsx')?.includes('widgetLibrary.extend(') === true,
+  check('the template sets catalog to the id of the example child, and the example library extends the library of the shell with one component',
+    text('src/index.ts')?.includes(`catalog: '${LIBRARY_SLUG}@1'`) === true && text('page/child.tsx')?.includes(`export const CATALOG_ID = '${LIBRARY_SLUG}@1'`) === true && text('page/library.tsx')?.includes("from '@berberine/shell/library'") === true && text('page/library.tsx')?.includes('widgetLibrary.extend(') === true,
     JSON.stringify(answer.body?.nextStep))
+  const retired = await call('library_template', { slug: LIBRARY_SLUG }).catch((error) => ({ isError: true, body: String(error?.message ?? error) }))
+  check('the tool library_template is gone', retired.isError === true, JSON.stringify(retired.body))
 
-  const dir = await libraryBundle(call, LIBRARY_SLUG, join(work, 'agent', LIBRARY_SLUG), { catalog: true })
+  const dir = await templateBundle(call, LIBRARY_SLUG, join(work, 'agent', LIBRARY_SLUG))
   const installed = await call('widget_install', { dir })
-  check('a bundle from widget_template and library_template, with only catalog set, passes each gate in the CLI host',
+  check('a bundle from widget_template, with no change, passes each gate in the CLI host',
     !installed.isError && installed.body?.application === 'applied' && installed.body?.gates?.map((gate) => gate.gate).join() === PAGE_GATES && installed.body?.gates?.every((gate) => gate.ok) && installed.body?.page === pageDir,
     JSON.stringify(installed.body?.error ?? installed.body?.gates?.map((gate) => [gate.gate, gate.ok, gate.diagnostics, gate.warnings])))
   const pageFence = installed.body?.gates?.find((gate) => gate.gate === 'page-build')?.warnings
-  check('the page of library_template installs with no fence warning', Array.isArray(pageFence) && pageFence.length === 0, JSON.stringify(pageFence))
-  const link = linkTarget(pageDir)
+  check('the page of widget_template installs with no fence warning', Array.isArray(pageFence) && pageFence.length === 0, JSON.stringify(pageFence))
 
-  const otherDir = await libraryBundle(call, `${LIBRARY_SLUG}-off`, join(work, 'agent', `${LIBRARY_SLUG}-off`), { catalog: true })
-  // The bundle of the race: its page/ waits aside, and comes into the folder while the host gates of the install run.
-  const raceSlug = `${LIBRARY_SLUG}-race`
-  const raceDir = await libraryBundle(call, raceSlug, join(work, 'agent', raceSlug), { catalog: true })
-  const racePage = join(work, 'race-page')
-  renameSync(join(raceDir, 'page'), racePage)
-  // The bundles of the window part: one with no catalog (wrong-catalog), and one whose program uses the example Note.
-  libraryWindow.wrong = await libraryBundle(call, `${LIBRARY_SLUG}-wrong`, join(work, 'agent', `${LIBRARY_SLUG}-wrong`))
-  libraryWindow.note = await libraryBundle(call, `${LIBRARY_SLUG}-note`, join(work, 'agent', `${LIBRARY_SLUG}-note`), {
-    catalog: true,
-    program: (text) => {
-      if (!text.includes('root = Card([')) throw new Error('the template changed: its program has no root Card')
-      return text.replace('root = Card([', `root = Card([Note("${LIBRARY_NOTE}"), `)
-    },
-  })
+  libraryWindow.wrong = await templateBundle(call, `${LIBRARY_SLUG}-wrong`, join(work, 'agent', `${LIBRARY_SLUG}-wrong`), { catalog: false })
+  libraryWindow.note = await templateBundle(call, `${LIBRARY_SLUG}-note`, join(work, 'agent', `${LIBRARY_SLUG}-note`))
 
-  // agent_library.guide.mode: the setting stops an install of a page, not a page.
   writeFileSync(settingsFile, `${JSON.stringify({ modes: { library: false } })}\n`)
-  const shown = (await call('berberine_modes')).body?.modes ?? []
-  check('with modes.library false, berberine_modes shows library off and create on',
-    shown.find((mode) => mode.name === 'library')?.on === false && shown.find((mode) => mode.name === 'create')?.on === true, JSON.stringify(shown))
-  const refused = {
-    library_template: await call('library_template', { slug: LIBRARY_SLUG }),
-    'widget_install of a bundle with page/': await call('widget_install', { dir: otherDir }),
-    'widget_install of the installed page': await call('widget_install', { dir }),
-    'widget_reload of a slug with page/': await call('widget_reload', { slug: LIBRARY_SLUG }),
-  }
-  for (const [name, refusal] of Object.entries(refused)) {
-    const error = refusal.body?.error
-    check(`with library off, ${name} returns mode-off naming the mode library, its setting, and the settings file`,
-      refusal.isError && error?.code === 'mode-off' && error.mode === 'library' && error.setting === 'modes.library' && error.settingsFile === settingsFile && error.message.includes('modes.library'),
-      JSON.stringify(refusal.body))
-  }
-  // The race: the folder has no page/ when the call comes, and page/ comes 400 ms later, while the host gates run. The
-  // one look at page/ after the host gates finds it, and the switch refuses it.
-  const racing = call('widget_install', { dir: raceDir })
-  await new Promise((done) => { setTimeout(done, 400) })
-  renameSync(racePage, join(raceDir, 'page'))
-  const wroteAt = Date.now()
-  const race = await racing
-  const answeredAt = Date.now()
-  const raceError = race.body?.error
-  const raceLink = join(profileDir, 'berberine-widgets', raceSlug, 'page')
-  check('with library off, a page/ written 400 ms after widget_install, while the host gates run, gives mode-off with the mode library, and no page link',
-    answeredAt > wroteAt && race.isError && raceError?.code === 'mode-off' && raceError.mode === 'library' && raceError.setting === 'modes.library' && raceError.settingsFile === settingsFile
-      && linkTarget(raceLink) === null && !(await slugs()).includes(raceSlug),
-    JSON.stringify({ answerMs: answeredAt - wroteAt, body: race.body, link: linkTarget(raceLink) }))
-  check('with library off, the refused page installs change no widget, and the installed page keeps its page link',
-    !(await slugs()).includes(`${LIBRARY_SLUG}-off`) && (await slugs()).includes(LIBRARY_SLUG) && linkTarget(pageDir) === link && link !== null,
-    JSON.stringify({ slugs: await slugs(), link, now: linkTarget(pageDir) }))
-  const plainDir = writeWidget(`${LIBRARY_SLUG}-plain`, [{ path: 'src/index.ts', text: (await call('widget_template', { slug: `${LIBRARY_SLUG}-plain` })).body?.files?.[0]?.text ?? '' }])
+  const { modes: shown = [], settingsError } = (await call('berberine_modes')).body ?? {}
+  check('with an old key modes.library false, berberine_modes shows each mode on and no error',
+    JSON.stringify(shown.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && shown.every((mode) => mode.on === true) && settingsError === undefined,
+    JSON.stringify({ modes: shown.map((mode) => [mode.name, mode.on]), settingsError }))
+  const again = await call('widget_install', { dir })
+  check('with an old key modes.library false, widget_install of the page applies', !again.isError && again.body?.application === 'applied', JSON.stringify(again.body?.error ?? again.body?.application))
+  const reloadedOld = await call('widget_reload', { slug: LIBRARY_SLUG })
+  check('with an old key modes.library false, widget_reload of the page applies', !reloadedOld.isError && reloadedOld.body?.application === 'applied', JSON.stringify(reloadedOld.body?.error ?? reloadedOld.body?.application))
+  const plainDir = writeWidget(`${LIBRARY_SLUG}-plain`, legacyTemplate(`${LIBRARY_SLUG}-plain`, 'Plain').body.files)
   const plain = await call('widget_install', { dir: plainDir })
-  check('with library off, a bundle with no page/ installs with the host gates only',
-    !plain.isError && plain.body?.application === 'applied' && plain.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,test',
+  check('a bundle with no page/ still installs with the host gates only',
+    !plain.isError && plain.body?.application === 'applied' && plain.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,output,test',
     JSON.stringify(plain.body?.error ?? plain.body?.gates?.map((gate) => gate.gate)))
-  const guide = await call('widget_guide', { mode: 'library' })
-  check('with library off, widget_guide with mode library still answers, with the list of the parts',
-    !guide.isError && guide.body?.guide?.includes('\n- stat.tsx: Stat.') === true,
-    JSON.stringify(guide.body?.error ?? guide.body?.guide?.length))
   rmSync(settingsFile)
-
-  const reloaded = await call('widget_reload', { slug: LIBRARY_SLUG })
-  check('with the settings file gone, widget_reload of the page applies', !reloaded.isError && reloaded.body?.application === 'applied', JSON.stringify(reloaded.body?.error ?? reloaded.body?.application))
+  check('the page widget is live', (await slugs()).includes(LIBRARY_SLUG), JSON.stringify(await slugs()))
   for (const slug of [LIBRARY_SLUG, `${LIBRARY_SLUG}-plain`]) await call('widget_remove', { slug })
+  await returnsPart({ tool: call, check, dir: join(work, 'agent', 'returns-check') })
 }
 
-/**
- * Window part: the desktop smoke runs the render cases, then installs a bundle with a good page over MCP and finds
- * its window.
- */
 async function desktopPart() {
-  // agent_library.serving: the good page also emits frame.html, which tries to frame the page of sample.
   const dir = writePageWidget(join(work, 'agent', 'create-window'), 'create-window', { 'page/child.tsx': FRAME_CHILD, 'page/frame.html': FRAME_HTML })
   const styles = templateText('styles.css')
-  // The next step of a render failure that is not wrong-catalog (PAGE_NEXT_STEP['page-render'] of page-gate.ts).
   const renderStep = 'Fix the component or the styles at each diagnostic'
   const cases = [
     { dir: writePageWidget(join(work, 'agent', 'create-window-loop'), 'create-window-loop', { 'page/child.tsx': LOOPING_CHILD }), refuse: 'not-ready', nextStep: renderStep },
     { dir: writePageWidget(join(work, 'agent', 'create-window-throw'), 'create-window-throw', { 'page/library.tsx': THROWING_LIBRARY }), refuse: 'render-error', nextStep: renderStep },
     { dir: writePageWidget(join(work, 'agent', 'create-window-lost'), 'create-window-lost', { 'page/styles.css': `${styles}${LOST_STYLES}` }), refuse: 'lost-core-styles', nextStep: renderStep },
     { dir: writePageWidget(join(work, 'agent', 'create-window-warn'), 'create-window-warn', { 'page/styles.css': `${styles}${WARNING_STYLES}` }), warnings: ['has no height', 'wider than the window'] },
-    // agent_library.guide: the bundle of widget_template and library_template with no catalog, then with catalog set
-    // and a program that uses the example component Note.
     { dir: libraryWindow.wrong, refuse: 'wrong-catalog', nextStep: 'CATALOG_ID of page/child.tsx' },
-    { dir: libraryWindow.note, shows: LIBRARY_NOTE },
+    { dir: libraryWindow.note, shows: LIBRARY_NOTE, selector: 'button' },
   ]
   const casesFile = join(work, 'render-cases.json')
   writeFileSync(casesFile, JSON.stringify(cases))
-  // agent_library.serving: the same bundle with new page sources, and with no page/.
   const next = writePageWidget(join(work, 'agent', 'create-window-next'), 'create-window', { 'page/library.tsx': NEXT_LIBRARY })
   const plain = writePageWidget(join(work, 'agent', 'create-window-plain'), 'create-window')
   rmSync(join(plain, 'page'), { recursive: true })
@@ -878,15 +710,9 @@ async function desktopPart() {
   smoke.stderr.on('data', (chunk) => { text += chunk })
   const code = await new Promise((resolve) => smoke.once('close', resolve))
   const last = text.trim().split('\n').slice(-3).join(' | ')
-  check('desktop: the render check refuses a page that loops (not-ready), a component that throws (render-error), a lost brne-core style (lost-core-styles), and a page whose catalog is not the catalog of the widget (wrong-catalog); it warns of no body height and wide content; the page of library_template with catalog set shows its example component in its window; then a good page passes, and its window opens at the widget origin of its slug and shows its component; its own program gives 200 and the program of sample 403; new page sources show the new page, no page/ shows the shared shell, two renderer ends in 60 s leave the shared shell with the notice, and a page change ends the notice in the same window; each widget response has the CSP header, and a second HTML file of a page can not frame the page of sample; widget_remove closes the window', code === 0, `smoke exit ${String(code)}: ${last}`)
+  check('desktop: the render check refuses a page that loops (not-ready), a component that throws (render-error), a lost brne-core style (lost-core-styles), and a page whose catalog is not the catalog of the widget (wrong-catalog); it warns of no body height and wide content; the page of widget_template shows its example component in its window; then a good page passes, and its window opens at the widget origin of its slug and shows its component; its own program gives 200 and the program of sample 403; new page sources show the new page, no page/ shows the shared shell, two renderer ends in 60 s leave the shared shell with the notice, and a page change ends the notice in the same window; each widget response has the CSP header, and a second HTML file of a page can not frame the page of sample; widget_remove closes the window', code === 0, `smoke exit ${String(code)}: ${last}`)
 }
 
-/**
- * agent_library.fence_warn, with no host: allowedFolders follows the development dependencies of the shell and the
- * kit only. The theme `@deepseek-ai/dsh-client-ui-theme` is a development dependency of the shell, so the walk
- * reaches it. The theme names `@deepseek-ai/dsh-client-ui-primitives` only as a development dependency, so the walk
- * does not reach that package. The walk before this unit did.
- */
 async function allowedPart() {
   const { allowedFolders } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/page-build-child.js')).href)
   const modules = join(work, 'allowed', 'node_modules')

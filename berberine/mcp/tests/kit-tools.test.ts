@@ -1,5 +1,3 @@
-// Handler-level tests for Kit Matching tools (spec `kit_matching`, S1, S6, S7, S8, S11).
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/kit-tools.test.ts
 import type { CallToolResult, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,7 +8,11 @@ import type { InstallOutcome } from '../src/creation.ts'
 import type { KitMatchingSetting } from '../src/kit-matching-settings.ts'
 import { KitMetricsTracker } from '../src/kit-metrics.ts'
 import { bindKitMatching, createKitAdmitter, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
-import { createApiText, shellFile } from '../src/library-guide.ts'
+import { makeOutcome } from './install-outcome.ts'
+import { DESIGN_GUIDE } from '../src/design-guide.ts'
+import { createGuideText } from '../src/create-guide.ts'
+import { partNames, shellFile } from '../src/library-guide.ts'
+import { LISTEN_HINT, SLOT_HINT } from '../src/interact-guide.ts'
 
 interface TestContext { mcpReq: { signal: AbortSignal } }
 type KitDeps = Parameters<typeof registerKitTools<TestContext>>[1]
@@ -20,6 +22,9 @@ const VERSION_B: KitMatchingSetting = { file: '/tmp/s.json', set: true, askFirst
 const ABSENT: KitMatchingSetting = { file: '/tmp/s.json', set: false, askFirst: undefined, scanAtInstall: undefined }
 const NEEDS = ['file tabs with rename', 'audio scrubber', 'code editor', 'date picker', 'confirmation button']
 const PARTS = ['closable-tabs', 'player-bar', 'code-editor', 'date-picker', 'confirm-button']
+const OPENUI_MUTANT = process.env.GUIDE_MUTANT === '1'
+const OPENUI_TEXT = ['@Run', 'Mutation(', '## Syntax Rules', 'OpenUI', 'ENTIRE response']
+const WIDGET_TYPES = readFileSync(new URL('../widget/widget.d.ts', import.meta.url), 'utf8')
 const LEAK = /\b(parts|brief|needs)\b/i
 
 interface RegisteredTool {
@@ -37,25 +42,6 @@ function bodyOf(result: CallToolResult): Record<string, unknown> {
   if (result.structuredContent !== undefined) return result.structuredContent
   const first = result.content[0]
   return first?.type === 'text' ? (JSON.parse(first.text) as Record<string, unknown>) : {}
-}
-
-function makeOutcome(slug: string): InstallOutcome {
-  return {
-    slug,
-    replaced: false,
-    application: 'applied',
-    programUpdated: false,
-    gates: [
-      { gate: 'compile', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'lint', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'test', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-files', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-types', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-build', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-render', ok: true, ms: 1, diagnostics: [], warnings: [] },
-    ],
-    warnings: [],
-  }
 }
 
 function makeHarness(options?: {
@@ -120,8 +106,9 @@ function makeHarness(options?: {
       lenient,
       agentId: 'agent-1',
       metrics,
-      guideText: async (askFirst?: boolean) => `${createApiText('A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs.', askFirst)}\n${await shellFile('guide.md')}`,
+      guideText: async (askFirst?: boolean) => `${createGuideText(WIDGET_TYPES, await partNames(), askFirst)}${OPENUI_MUTANT ? await shellFile('guide.md') : ''}`,
       windowGuide: '# window guide',
+      memoryGuide: '# memory guide',
     })
     return registered
   }
@@ -156,29 +143,55 @@ function makeHarness(options?: {
   }
 }
 
-describe('kit-tools Codex review fixes', () => {
-  it('S7: Version A 5-need guide + brief response beats legacy guide + 5 lookups + plain files', async () => {
+describe('listen_loop.hints in the answers of install and reload', () => {
+  it('gives the listening hint and the Slot hint after an install and a reload', async () => {
     const h = makeHarness()
-    const absentGuide = await h.call(ABSENT, 'widget_guide', { mode: 'library' })
-    const plainFiles = await h.call(ABSENT, 'library_template', { slug: 'kit-brief' })
-    let lookups = ''
-    for (const part of PARTS) lookups += JSON.stringify(await h.call(ABSENT, 'widget_guide', { mode: 'library', parts: [part] }))
-    const legacyGuideAndLookups = JSON.stringify(absentGuide).length + lookups.length
-    const legacyTotal = legacyGuideAndLookups + JSON.stringify(plainFiles).length
+    for (const [name, args] of [['widget_install', { dir: h.widgetDir }], ['widget_reload', { slug: 'demo' }]] as const) {
+      const answer = await h.call(ABSENT, name, args)
+      expect(answer.nextStep).toEqual(expect.stringContaining(LISTEN_HINT))
+      expect(answer.nextStep).toEqual(expect.stringContaining(SLOT_HINT))
+    }
+  })
+})
 
-    const namesGuide = await h.call(VERSION_A, 'widget_guide', { mode: 'library' })
-    const briefAnswer = await h.call(VERSION_A, 'library_template', { slug: 'kit-brief', brief: { summary: 'A board of today', needs: NEEDS } })
-    const aTotal = JSON.stringify(namesGuide).length + JSON.stringify(briefAnswer).length
-    const aMatchOnly = JSON.stringify(namesGuide).length + JSON.stringify({ matches: briefAnswer.matches, sharedProps: briefAnswer.sharedProps }).length
+describe('kit-tools Codex review fixes', () => {
+  it('defaults absent kitMatching keys to Ask first and Scan at install on', async () => {
+    const h = makeHarness()
+    const missingBrief = await h.call(ABSENT, 'widget_template', { slug: 'kit-brief' })
+    expect(missingBrief.files).toBeUndefined()
+    expect((missingBrief.error as { code?: string })?.code).toBe('brief-required')
 
-    expect(aTotal).toBeLessThan(legacyTotal)
-    expect(aMatchOnly).toBeLessThan(legacyGuideAndLookups)
+    const withBrief = await h.call(ABSENT, 'widget_template', { slug: 'kit-brief', brief: { summary: 'A board of today', needs: NEEDS } })
+    expect(Array.isArray(withBrief.matches)).toBe(true)
+
+    const installed = await h.call(ABSENT, 'widget_install', { dir: h.widgetDir })
+    expect(installed.kitHints).toEqual([
+      { found: '<button>', use: 'button.tsx', places: ['page/view.tsx:2:10'] },
+    ])
+    expect(typeof installed.kitHintsNote).toBe('string')
   })
 
-  it('S6: library_template with empty brief {} returns brief-required and no files', async () => {
+  it('S7: Version A 5-need guide + brief response stays compact compared to 5 separate lookups', async () => {
+    const h = makeHarness()
+    let lookups = ''
+    for (const part of PARTS) lookups += JSON.stringify(await h.call(VERSION_A, 'widget_guide', { mode: 'create', parts: [part] }))
+    const namesGuide = await h.call(VERSION_A, 'widget_guide', { mode: 'create' })
+    const briefAnswer = await h.call(VERSION_A, 'widget_template', { slug: 'kit-brief', brief: { summary: 'A board of today', needs: NEEDS } })
+    expect(Array.isArray(briefAnswer.matches)).toBe(true)
+    expect(JSON.stringify({ matches: briefAnswer.matches, sharedProps: briefAnswer.sharedProps }).length).toBeLessThan(lookups.length + JSON.stringify(namesGuide).length)
+  })
+
+  it('widget_template gives the recipe of image-upload when a need matches it, and none for other needs', async () => {
+    const h = makeHarness()
+    const template = (needs: string[]) => h.call(VERSION_A, 'widget_template', { slug: 'kit-brief', brief: { summary: 'A log of today', needs } })
+    expect((await template(['attach a screenshot'])).recipes).toMatchObject([{ part: 'image-upload' }])
+    expect(await template(NEEDS)).not.toHaveProperty('recipes')
+  })
+
+  it('S6: widget_template with empty brief {} returns brief-required and no files', async () => {
     const h = makeHarness()
     for (const args of [{ slug: 'x' }, { slug: 'x', brief: {} }, { slug: 'x', brief: { summary: 'ok' } }, { slug: 'x', brief: { summary: '  ', needs: ['  '] } }]) {
-      const res = await h.call(VERSION_A, 'library_template', args)
+      const res = await h.call(VERSION_A, 'widget_template', args)
       expect(res.files).toBeUndefined()
       expect((res.error as { code?: string; nextStep?: string })?.code).toBe('brief-required')
       expect((res.error as { nextStep?: string })?.nextStep).toContain('summary')
@@ -211,11 +224,11 @@ describe('kit-tools Codex review fixes', () => {
       },
     })
     h.setNow(0)
-    await h.call(VERSION_A, 'widget_guide', { mode: 'library' })
+    await h.call(VERSION_A, 'widget_guide', { mode: 'create' })
     const heldInstall = h.call(VERSION_A, 'widget_install', { dir: h.widgetDir })
     await installEntered
     h.setNow(80)
-    await h.call(VERSION_B, 'widget_guide', { mode: 'library' })
+    await h.call(VERSION_B, 'widget_guide', { mode: 'create' })
     h.setNow(90)
     releaseInstall()
     await heldInstall
@@ -232,15 +245,85 @@ describe('kit-tools Codex review fixes', () => {
     const h = makeHarness()
     const tools = await h.toolsFor(VERSION_B)
     const guideSchemaJson = tools.widget_guide?.inputSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })
-    const libSchemaJson = tools.library_template?.inputSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })
+    const libSchemaJson = tools.widget_template?.inputSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })
     expect(JSON.stringify({ desc: tools.widget_guide?.description, schema: guideSchemaJson })).not.toMatch(LEAK)
-    expect(JSON.stringify({ desc: tools.library_template?.description, schema: libSchemaJson })).not.toMatch(LEAK)
+    expect(JSON.stringify({ desc: tools.widget_template?.description, schema: libSchemaJson })).not.toMatch(LEAK)
 
-    const libGuide = await h.call(VERSION_B, 'widget_guide', { mode: 'library' })
-    expect(String(libGuide.guide)).not.toMatch(LEAK)
     const createGuide = await h.call(VERSION_B, 'widget_guide', { mode: 'create' })
-    expect(String(createGuide.guide)).not.toContain('ready parts such as')
-    expect(String(createGuide.guide)).toContain('shadcn-widgets@1')
+    expect(String(createGuide.guide)).not.toMatch(LEAK)
+  })
+
+  it('gives the design rules with the create guide in each version, and not with the props of named parts', async () => {
+    const h = makeHarness()
+    for (const version of [VERSION_A, VERSION_B, ABSENT]) {
+      expect((await h.call(version, 'widget_guide', { mode: 'create' })).design).toBe(DESIGN_GUIDE)
+      for (const mode of ['interact', 'window']) expect(await h.call(version, 'widget_guide', { mode })).not.toHaveProperty('design')
+    }
+    for (const [args, design] of [[{ needs: ['a key number'] }, DESIGN_GUIDE], [{ parts: ['stat'] }, undefined]] as const) expect((await h.call(VERSION_A, 'widget_guide', { mode: 'create', ...args })).design).toBe(design)
+  })
+
+  describe('one way to make a widget', () => {
+    it('the tools and the modes have no second way', async () => {
+      const h = makeHarness()
+      for (const setting of [VERSION_A, VERSION_B, ABSENT]) {
+        const tools = await h.toolsFor(setting)
+        expect(Object.keys(tools).sort()).toEqual(['widget_guide', 'widget_install', 'widget_reload', 'widget_template'])
+        const schema = JSON.stringify(tools.widget_guide?.inputSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }))
+        expect(schema).not.toContain('library')
+        expect(String(tools.widget_guide?.description)).not.toContain('library')
+        const answer = await h.call(setting, 'widget_guide', { mode: 'library' })
+        expect((answer.error as { code?: string }).code).toBe('invalid-args')
+      }
+    })
+
+    it('the create guide has the host half and the page, and no OpenUI text, in version A, version B, and with the key absent', async () => {
+      const h = makeHarness()
+      const sample = await shellFile('guide.md')
+      for (const word of OPENUI_TEXT.filter((word) => word !== 'ENTIRE response')) expect(sample).toContain(word)
+      for (const setting of [VERSION_A, VERSION_B, ABSENT]) {
+        const guide = String((await h.call(setting, 'widget_guide', { mode: 'create' })).guide)
+        for (const text of ['# The host half: src/index.ts', '# The page: page/', 'interface WidgetContext', 'page-render', 'catalog: \'my-widget@1\'']) expect(guide).toContain(text)
+        for (const word of OPENUI_TEXT) expect(guide).not.toContain(word)
+        expect(guide).toContain('change PROGRAM in src/index.ts')
+        expect(guide).toContain('.catch((error: unknown)')
+        expect(guide).not.toContain(sample.slice(0, 1500))
+        expect(guide).toContain('root = Card([Steps(s.count)])')
+        expect(guide.length).toBeLessThanOrEqual(20_500)
+      }
+    })
+
+    it('Ask first has the parts and the brief; version B has none of that text', async () => {
+      const h = makeHarness()
+      const a = String((await h.call(VERSION_A, 'widget_guide', { mode: 'create' })).guide)
+      expect(a).toContain('widget_template with a slug, a title, and a brief')
+      expect(a).toContain('## Build from the widget kit')
+      expect(a).toContain('stat, ')
+      const b = String((await h.call(VERSION_B, 'widget_guide', { mode: 'create' })).guide)
+      expect(b).not.toMatch(LEAK)
+      expect(b).toContain('widget_template with a slug and a title')
+      const answer = await h.call(VERSION_B, 'widget_template', { slug: 'one-way', title: 'One way' })
+      for (const file of answer.files as { path: string, text: string }[]) expect(file.text, file.path).not.toMatch(LEAK)
+    })
+
+    it('widget_template gives the six files with src/index.ts first, and the catalog set', async () => {
+      const h = makeHarness()
+      for (const setting of [VERSION_A, VERSION_B]) {
+        const answer = await h.call(setting, 'widget_template', { slug: 'one-way', title: 'One way', brief: { summary: 'A board of today', needs: NEEDS } })
+        const files = answer.files as { path: string, text: string }[]
+        expect(files.map((file) => file.path)).toEqual(['src/index.ts', 'page/index.html', 'page/main.tsx', 'page/styles.css', 'page/child.tsx', 'page/library.tsx'])
+        expect(files[0]?.text).toContain("catalog: 'one-way@1'")
+        expect(files[4]?.text).toContain("CATALOG_ID = 'one-way@1'")
+        expect(files[0]?.text).toContain('One way')
+      }
+    })
+
+    it('parts with mode create gives the props of those parts and no guide', async () => {
+      const h = makeHarness()
+      const answer = await h.call(VERSION_A, 'widget_guide', { mode: 'create', parts: ['stat', 'no-part'] })
+      expect(answer.guide).toBeUndefined()
+      expect(Object.keys(answer.parts as object)).toEqual(['@berberine/shell/ui/stat.tsx'])
+      expect(answer.unknown).toEqual(['no-part'])
+    })
   })
 
   it('S11 admission queue: delayed older read cannot revert newer epoch while handler dispatch stays independent', async () => {
@@ -266,13 +349,13 @@ describe('kit-tools Codex review fixes', () => {
     })
 
     h.setNow(0)
-    await h.call(VERSION_A, 'widget_guide', { mode: 'library' })
+    await h.call(VERSION_A, 'widget_guide', { mode: 'create' })
     holdNextRead = true
     const delayedAInstall = h.call(VERSION_A, 'widget_install', { dir: h.widgetDir })
     await readEntered
 
     h.setNow(80)
-    const bGuide = h.call(VERSION_B, 'widget_guide', { mode: 'library' }).then((out) => {
+    const bGuide = h.call(VERSION_B, 'widget_guide', { mode: 'create' }).then((out) => {
       bGuideDone = true
       return out
     })
@@ -307,8 +390,8 @@ describe('kit-tools Codex review fixes', () => {
         return snapshot
       },
     })
-    await expect(h.call(VERSION_A, 'widget_guide', { mode: 'library' })).rejects.toThrow('transient settings read failure')
-    const ok = await h.call(VERSION_B, 'widget_guide', { mode: 'library' })
-    expect(ok.mode).toBe('library')
+    await expect(h.call(VERSION_A, 'widget_guide', { mode: 'create' })).rejects.toThrow('transient settings read failure')
+    const ok = await h.call(VERSION_B, 'widget_guide', { mode: 'create' })
+    expect(ok.mode).toBe('create')
   })
 })

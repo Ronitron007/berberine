@@ -1,13 +1,3 @@
-/**
- * The controls and the fields of one widget (`main_widget.widgets`). The rows and the detail view of the Widgets tab
- * (`widget-board.tsx`, `list-row.tsx`) use them. The detail view reads the query `widget` of main. A row reads it when
- * the pointer enters it or its body gets focus, so the detail usually shows at once. On a change frame, only an open
- * detail reads `widget` again (`main_widget.refresh.prefetch`). The controls are Open or Minimise for a widget with a window
- * (`main_widget.window_state`), Turn off or Turn on, Reload for a failed widget, and Remove for an agent widget. A widget
- * with a window also shows its layer, its lock, and its position, with a switch for the layer, a switch for the lock,
- * and Reset position (`window_manager.panel`).
- * @module @berberine/shell/main-widget/widget-row
- */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Eye, EyeOff, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
 import { z } from 'zod'
@@ -31,12 +21,10 @@ function Muted({ children }: { children: ReactNode }) {
   return <span className="text-muted-foreground">{children}</span>
 }
 
-/** The program rev, and its text when the operator opens it. The text loads again when the rev changes. */
 function ProgramField({ slug, rev }: { slug: string, rev: number }) {
   const call = useCall()
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState<{ rev: number, text: string } | { error: string } | undefined>(undefined)
-  // A refusal stays until the operator closes the text. A text of another rev loads again.
   const stale = loaded === undefined || ('rev' in loaded && loaded.rev !== rev)
   useEffect(() => {
     if (!open || !stale) return
@@ -82,14 +70,9 @@ export const BUSY_TEXT: Record<Control, string> = {
   reload: 'Reloading…',
 }
 
-/**
- * The wait and the refusal of the controls of one widget. The widget keeps them, not its face: a move from the tile to
- * the detail, or a switch of the tab, does not lose a call that still waits, and the buttons stay off until it ends.
- */
 export interface RowControl {
   busy: Control | undefined
   error: { message: string, nextStep?: string } | undefined
-  /** Call the action `control` of main with the slug of the widget and `args`. */
   run: (control: Control, args?: Record<string, unknown>) => Promise<boolean>
   clearError: () => void
 }
@@ -110,11 +93,6 @@ export function useRowControl(slug: string, onChanged: () => void): RowControl {
   return { busy, error, run, clearError: () => { setError(undefined) } }
 }
 
-/**
- * Open or Minimise for a widget with a window, Turn off or Turn on, Reload for a failed widget, a widget that safe mode
- * keeps off, or a stale page (`skins.old_pages`), and Remove for an agent widget. Remove asks first, or at once with
- * `confirmRemove`. A refusal shows below.
- */
 export function Controls({ widget, control, confirmRemove = false }: { widget: Widget, control: RowControl, confirmRemove?: boolean }) {
   const { busy, error } = control
   const [confirming, setConfirming] = useState(confirmRemove && widget.agent)
@@ -125,7 +103,6 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
     setConfirming(false)
   }
 
-  // In safe mode the status stays safe-mode; `turnedOff` tells that the operator turned the widget off.
   const off = widgetOff(widget)
   const eye = eyeAction(widget)
   return (
@@ -145,8 +122,14 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
       ) : (
         <span className="flex flex-wrap items-center gap-2">
           {eye === undefined ? null : (
-            <Button size="xs" onClick={() => { void run(eye) }} disabled={busy !== undefined} data-brne={eye}>
-              {eye === 'minimise' ? <EyeOff /> : <Eye />}{busy === eye ? BUSY_TEXT[eye] : eye === 'minimise' ? 'Minimise' : 'Open'}
+            <Button size="xs" onClick={() => { void control.run('open', eye === 'minimise' ? { front: true } : {}) }} disabled={busy !== undefined}
+              data-brne={eye === 'minimise' ? 'front' : 'open'}>
+              <Eye />{busy === 'open' ? BUSY_TEXT.open : 'Open'}
+            </Button>
+          )}
+          {eye !== 'minimise' ? null : (
+            <Button variant="outline" size="xs" onClick={() => { void run('minimise') }} disabled={busy !== undefined} data-brne="minimise">
+              <EyeOff />{busy === 'minimise' ? BUSY_TEXT.minimise : 'Minimise'}
             </Button>
           )}
           {off ? (
@@ -176,7 +159,6 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
   )
 }
 
-/** The refusal of the last control, with its next step. */
 export function ControlError({ error }: { error: RowControl['error'] }) {
   if (error === undefined) return null
   return (
@@ -187,7 +169,6 @@ export function ControlError({ error }: { error: RowControl['error'] }) {
   )
 }
 
-/** One setting row of the window: a label, a note, and its control. */
 function WindowRow({ dw, label, note, children }: { dw: string, label: string, note: ReactNode, children: ReactNode }) {
   return (
     <div className="brnem-setting-row" data-brne={dw}>
@@ -200,12 +181,6 @@ function WindowRow({ dw, label, note, children }: { dw: string, label: string, n
   )
 }
 
-/**
- * window_manager.panel: the state, the layer, the lock, and the position of the widget window, each with its
- * control. A switch or the reset calls one action of main. The values come from the last query `widgets`, so a change on
- * the pill of the window shows here when the change frame of the host runs the query again. The field Window shows
- * On screen or Minimised.
- */
 export function WindowFields({ widget, control }: { widget: Widget, control: RowControl }) {
   const { windowData } = widget
   if (windowData === undefined) {
@@ -238,38 +213,24 @@ export function WindowFields({ widget, control }: { widget: Widget, control: Row
   )
 }
 
-/**
- * main_widget.refresh.prefetch: the answer of the query `widget` for one widget. `at` is the change count of the core when
- * the read started. An answer of an older count than the current one is stale.
- */
 interface DetailRead {
-  /**
-   * The newest details. Details replace them only when their read started at the same or a newer count, also while a
-   * later read runs, so frames that come faster than a read answers still bring each new answer. An error keeps them.
-   */
   good: { at: number, detail: WidgetDetail } | undefined
-  /** The error of a read newer than `good`. The next details of the same or a newer count clear it. */
   error: { at: number, message: string } | undefined
 }
 
 export interface DetailCache {
   read: DetailRead
-  /** The current change count. */
   at: number
-  /** Read `widget` of the widget, unless a read of the current count runs or gave the details. After an error, it reads again. */
   fetch: () => void
-  /** Mark the answer as stale, after a control changed the widget. */
   invalidate: () => void
 }
 
 export function useDetail(slug: string): DetailCache {
   const call = useCall()
   const changes = useChangeCount()
-  // A control changes the widget with no change frame for it. A local count makes the answer stale.
   const [own, setOwn] = useState(0)
   const at = changes + own
   const [read, setRead] = useState<DetailRead>({ good: undefined, error: undefined })
-  // The count of the last read that started, and the count of the last read that gave an error.
   const started = useRef(-1)
   const failed = useRef(-1)
   const fetch = useCallback(() => {
@@ -282,8 +243,6 @@ export function useDetail(slug: string): DetailCache {
         const parsed = WidgetDetailSchema.safeParse(answer.result)
         if (parsed.success) {
           const detail = parsed.data
-          // Details of an older read than the details on screen are dropped. A read again after an error has the same
-          // count, and its details replace the error.
           setRead((previous) => {
             if (previous.good !== undefined && previous.good.at > at) return previous
             return { good: { at, detail }, error: previous.error !== undefined && previous.error.at > at ? previous.error : undefined }
@@ -293,8 +252,6 @@ export function useDetail(slug: string): DetailCache {
         message = `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}`
       }
       if (started.current === at) failed.current = at
-      // An error that is older than the details or the error on screen is dropped. Else it shows beside the details, which
-      // stay.
       setRead((previous) => (previous.good !== undefined && previous.good.at >= at) || (previous.error !== undefined && previous.error.at > at)
         ? previous
         : { good: previous.good, error: { at, message } })
@@ -303,7 +260,6 @@ export function useDetail(slug: string): DetailCache {
   return { read, at, fetch, invalidate: () => { setOwn((value) => value + 1) } }
 }
 
-/** The fields of the query `widget`: the catalog, the state, the program, the actions, the source, and the rows. */
 function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, detail: WidgetDetail }) {
   const { catalog, state, program, actions, source, rows } = detail
   return (
@@ -342,7 +298,6 @@ function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, d
   )
 }
 
-/** The failure text of a failed widget, or the text of safe mode, then the line of a stale page (`skins.old_pages`). */
 export function StatusCallout({ widget }: { widget: Widget }) {
   const { status } = widget
   const stale = widget.stalePage === true ? <div className="brnem-callout" data-tone="warn" data-brne="stale-page">The page comes from an older build of the app. Reload builds it again.</div> : null
@@ -355,7 +310,6 @@ export function StatusCallout({ widget }: { widget: Widget }) {
   return stale
 }
 
-/** The kind line of the detail: built in or agent widget, and the face of the window. */
 function kindLine(widget: Widget): string {
   const parts = [widget.agent ? 'Agent widget' : 'Built in']
   if (widgetOff(widget)) parts.push('Off')
@@ -363,18 +317,9 @@ function kindLine(widget: Widget): string {
   return parts.join(' · ')
 }
 
-/**
- * The detail view of one widget (`main_widget.widgets.list`): the icon button of the look (`dock.look.panel`), the title,
- * the kind, and the status, then the controls, then the window, then the fields of the query `widget` under one closed
- * line, Details. That line shows the slug and the state rev.
- */
 export function DetailView({ widget, detail, control, onBack, icon, confirmRemove }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, icon?: ReactNode, confirmRemove?: boolean }) {
   const { fetch } = detail
-  // An open detail reads `widget` at the open, and again at each change frame and after each control.
   useEffect(() => { fetch() }, [fetch])
-  // At the open, an answer of a count before the open is stale: the detail shows the loading state until a newer answer
-  // lands. After that, it keeps its fields on screen while it reads again, and each newer answer replaces them. A
-  // failed read again keeps the fields, and its error shows beside them.
   const [openAt] = useState(detail.at)
   const { good, error } = detail.read
   const loaded = good !== undefined && good.at >= openAt ? good.detail : undefined
@@ -403,7 +348,6 @@ export function DetailView({ widget, detail, control, onBack, icon, confirmRemov
       <details className="brnem-facts" data-brne="facts">
         <summary>
           <span>Details</span>
-          {/* The rev mark shows only with the fields of the query widget: no mark while they load. */}
           {loaded === undefined ? <span><code className="font-mono">{widget.slug}</code> · loading</span> : (
             <span data-brne="state-rev" data-rev={rev === undefined ? '' : String(rev)}>
               <code className="font-mono">{widget.slug}</code> · {rev === undefined ? 'no state' : `rev ${String(rev)}`}

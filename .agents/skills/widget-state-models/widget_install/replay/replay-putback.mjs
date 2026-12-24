@@ -5,6 +5,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, program, afterRegister, compose, short, checks, recordOf, agentDeps } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-putback-'))
 const host = new Host(work)
@@ -16,7 +17,7 @@ const atApplyStart = (code) => (text) => {
 }
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tpl = legacyTemplateText('a', 'A')
   const deadline = Date.now() + 25_000
   const v1 = writeWidget(work, 'a-v1', tpl, compose(program('SEED-P1'), atApplyStart(`if (Date.now() > ${deadline}) throw new Error('old code no longer starts')`)))
   const r1 = await host.call('widget_install', { dir: v1 })

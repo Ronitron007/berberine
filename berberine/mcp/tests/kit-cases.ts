@@ -1,11 +1,9 @@
-// The cases of Kit Matching (spec `kit_matching`) that the fixture tests and the test of the real dist/parts.json share.
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { scanWidgetPage } from '../src/kit-scan.ts'
 import type { PartsCatalog } from '../src/kit-types.ts'
 
-/** The S7 needs and the part that must rank first for each. */
 export const S7_CASES = [
   ['file tabs with rename', 'closable-tabs'],
   ['audio scrubber', 'player-bar'],
@@ -17,10 +15,10 @@ export const S7_CASES = [
   ['container/card enclosure for each post', 'status-card'],
 ] as const
 
-/** A need that no part of the kit fits (S7). */
+export const IMAGE_NEEDS = ['image upload', 'upload', 'upload a photo', 'attach a screenshot', 'photo', 'paste a picture'] as const
+
 export const NO_KIT_NEED = '3d webgl shader graph'
 
-/** One row for each rule of section 3: the part, the JSX, and the element as the hint names it. */
 export const RULE_ROWS = [
     ['button', '<button onClick={on}>Go</button>', '<button>'],
     ['toggle', '<button aria-pressed={on}>Pin</button>', '<button aria-pressed>'],
@@ -38,6 +36,7 @@ export const RULE_ROWS = [
     ['number-input', '<input type="number" />', '<input type="number">'],
     ['date-picker', '<input type="date" />', '<input type="date">'],
     ['input', '<input type="email" />', '<input>'],
+    ['image-upload', '<input type="file" accept="image/*" />', '<input type="file" accept="image/*">'],
     ['switch', '<div role="switch" aria-checked={on} />', '<div role="switch">'],
     ['alert', '<p role="alert">Bad</p>', '<p role="alert">'],
     ['status-line', '<span role="status">Saved</span>', '<span role="status">'],
@@ -56,7 +55,6 @@ export const RULE_ROWS = [
 
 export const view = (jsx: string) => `export function View({ items, kind, props, on }: any) {\n  return (\n    <>\n      ${jsx}\n    </>\n  )\n}\n`
 
-/** Scan a widget folder with these files, the paths relative to the folder. */
 export async function scanWith(files: Record<string, string>, load: () => Promise<PartsCatalog>) {
   const dir = await mkdtemp(join(tmpdir(), 'kit-scan-'))
   for (const [path, text] of Object.entries(files)) {
@@ -66,7 +64,6 @@ export async function scanWith(files: Record<string, string>, load: () => Promis
   return scanWidgetPage(dir, load)
 }
 
-/** Labelled pages: each line holds one control, and the comment names the part that a hint on it must give, or none. */
 export const CORPUS = [
   ['<button onClick={on}>Save</button>', 'button'],
   ['<button aria-pressed={on}>Pin</button>', 'toggle'],
@@ -92,7 +89,6 @@ export const CORPUS = [
   ['<article data-slot="status-card"><h3>Post</h3></article>', ''],
 ] as const
 
-/** Scans each page of CORPUS: the hints in all, the wrong ones, and the labelled controls with no hint. */
 export async function corpusScore(load: () => Promise<PartsCatalog>) {
   let total = 0
   let wrong = 0

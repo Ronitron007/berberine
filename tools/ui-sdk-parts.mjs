@@ -1,41 +1,3 @@
-/**
- * The window check of the units `ui_sdk.select` and `ui_sdk.controls` (spec `ui_sdk`, `ui_sdk.select`,
- * `ui_sdk.controls`, `ui_sdk.value`, `ui_sdk.surface`): the controls of UI SDK in real widget windows of the dev app. tools/smoke-desktop.mjs runs it with DSH_SMOKE_UISDK=1 and
- * gives it its helpers. An MCP client installs the test widgets of tools/fixtures/ui-sdk-widgets.mjs with
- * widget_install, and the check drives each window with the DevTools protocol: Input.dispatchKeyEvent,
- * Input.dispatchMouseEvent with the button down for 80 ms, and Runtime.evaluate for each read. It finds each part by
- * its data-brne names and its ARIA roles. A key needs focus in the window, so the check turns on the focus emulation of
- * DevTools before the first key. It reads the host state with widget_describe and writes it with widget_call.
- * - The widget uisdk-shell renders in the shared shell with three Selects: Tone for host state, Mode for a $variable
- *   with an action, and Size for a filter of the page. Each bound value must show. The window must be 320 by 300.
- *   Tab must reach the Tone trigger. Enter must open the list with the focus on the selected item, ArrowDown must move
- *   one item, and Enter must choose it: the list closes, the focus goes back to the trigger, and widget_describe gives
- *   the new tone. A click must open the list at the top of the window inside the window. End must go to the last item,
- *   and Escape must close the list with the value kept and the focus on the trigger. A click on an item must choose
- *   it, and the action must write the host state. Tab in the open list must close it and move the focus to the next
- *   trigger. A widget_call write must show in Tone within 1 s. A choice in Mode must run its action. The list of Size,
- *   near the bottom of the window, must open above its trigger, inside the window.
- * - The widget uisdk-page has a page from library_template. Its library extends the shell library and adds Picker,
- *   which imports @berberine/shell/ui/select.tsx. The install must pass the page gates with 0 warnings. A choice
- *   with the keys must write the host state, a widget_call write must show within 1 s, and a click must choose in
- *   Picker.
- * - The widgets uisdk-controls (shared shell) and uisdk-controls-page (a page from library_template, as it is) render the
- *   Combobox, the Slider, the Dialog, and the Popover of the catalog. In each window: typed text must filter the options
- *   of the Tone Combobox, and Enter must choose the match and write the host state. ArrowRight and ArrowLeft must change
- *   the Slider, one run of the action for each key. A drag of the thumb over 5 steps must show the moving value and run
- *   the action one time. A widget_call write must show in the Combobox and in the Slider within 1 s. A click must open
- *   the Dialog in the window, a Button in it must run its action with the Dialog still open, and Escape, the close
- *   button, and a press on the backdrop must close it. After a scroll to the bottom, the list of the Size Combobox and
- *   the Popover must stay in the window, and the Popover must open above its trigger. Escape must close the Dialog and
- *   the Popover with the focus back on the trigger, and a press outside must close the Popover.
- * - Each page must have 0 console errors and 0 program errors. Each securitypolicyviolation event must be the eval
- *   probe of zod 4: the blocked URI eval, at the line and column of a script of the start load where zod runs
- *   `new Function("")`.
- * A failed install of the test gate with a stall (`widget.gate_stall`) runs one more time. The reload of a page, which
- * installs the listeners of the check, waits for the first load of the window.
- * The check writes results.json and the screenshots in $TMPDIR/berberine-ui-sdk-parts/. It gives undefined when
- * each step passes, or the reason of the first failed step.
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -43,20 +5,15 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { INITIAL_STATE, writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
-/** The folder of results.json and the screenshots. */
 const OUT = join(tmpdir(), 'berberine-ui-sdk-parts')
 const SHELL_SLUG = 'uisdk-shell'
 const PAGE_SLUG = 'uisdk-page'
 const CONTROLS_SLUG = 'uisdk-controls'
 const CONTROLS_PAGE_SLUG = 'uisdk-controls-page'
-/** The size of a widget window in points (`WINDOW_DEFAULTS` of berberine/widgets). */
 const WINDOW = { w: 320, h: 300 }
-/** The time limit of a host write: from the start of widget_call to the new text in the trigger. */
 const HOST_WRITE_MS = 1000
-/** The time limit of one DevTools command. A session of a page that went away gets no answer. */
 const SEND_MS = 10_000
 
-/** The read of the page: each Select, the open list, the focus, the text, and the diagnostics of the page. */
 const READ = `JSON.stringify((() => {
   const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } }
   const active = document.activeElement
@@ -76,7 +33,6 @@ const READ = `JSON.stringify((() => {
     dw: window.__dw ? { state: window.__dw.state, errors: window.__dw.errors } : null, errors: window.__uisdkErrors ?? null, stats }
 })())`
 
-/** Installed before each load: the listeners of the errors and of the securitypolicyviolation events. */
 const PRELOAD = `window.__uisdkCsp = []
 window.__uisdkErrors = []
 addEventListener('error', (event) => { window.__uisdkErrors.push('error ' + String(event.message)) })
@@ -87,12 +43,6 @@ document.addEventListener('securitypolicyviolation', (event) => {
 })
 `
 
-/**
- * Each securitypolicyviolation event, with the script of the start load that has the eval probe of zod 4 at its place.
- * The event names only the scheme of a dsh-app:// script, so the read looks at its line and column in each script and
- * module preload that the page names: zod runs `new Function("")` in a `try` there (`ui_sdk_spike.openui.csp`). An
- * event at another place, or from a lazy chunk, finds no script.
- */
 const CSP_READ = `(async () => {
   const urls = [...new Set([...document.querySelectorAll('script[src]')].map((el) => el.src).concat([...document.querySelectorAll('link[rel=modulepreload][href]')].map((el) => el.href)))]
   const texts = await Promise.all(urls.map(async (url) => { try { return { url, lines: (await (await fetch(url)).text()).split('\\n') } } catch { return { url, lines: [] } } }))
@@ -103,7 +53,6 @@ const CSP_READ = `(async () => {
   }))
 })()`
 
-/** The read of the controls of `ui_sdk.controls`: each Combobox, the Slider, the Dialog, the Popover, and the stats. */
 const CONTROLS_READ = `JSON.stringify((() => {
   const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } }
   const shown = (el) => el !== null && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0
@@ -145,7 +94,6 @@ const KEYS = {
   End: { code: 'End', windowsVirtualKeyCode: 35 },
 }
 
-/** The frames that the page draws in 500 ms. A window that draws no frames runs no transition, so a list never closes. */
 const FRAMES = 'new Promise((resolve) => { let count = 0; const start = performance.now(); const next = () => { count += 1; if (performance.now() - start < 500) requestAnimationFrame(next); else resolve(count) }; requestAnimationFrame(next) })'
 
 const openList = (value) => (value?.lists?.length === 1 ? value.lists[0] : undefined)
@@ -153,19 +101,13 @@ const current = (value) => openList(value)?.items?.find((item) => item.current)?
 const inWindow = (box, value) => box !== null && box.x >= 0 && box.y >= 0 && box.x + box.w <= value.vw && box.y + box.h <= value.vh
 const closedOn = (value, index) => value.lists.length === 0 && value.selects[index] !== undefined && value.selects[index].expanded !== 'true'
 
-/** A failed step: the check stops at the first one. */
 class StepFailed extends Error {}
 
-/**
- * Run the check. `h` holds the helpers of tools/smoke-desktop.mjs: `deadline`, `mcpClient`, `widgetUrl`,
- * `rendererPort`, `cdpSession`, and `note`.
- */
 export async function checkUiSdkParts(h) {
   mkdirSync(join(OUT, 'shots'), { recursive: true })
   const t0 = Date.now()
   const results = { started: new Date(t0).toISOString(), steps: [] }
   const save = () => { writeFileSync(join(OUT, 'results.json'), `${JSON.stringify(results, null, 1)}\n`) }
-  /** Record a step. When `ok` is false, the check stops with the name of the step. */
   const expect = (name, ok, data = {}) => {
     results.steps.push({ name, ok: Boolean(ok), at: Date.now() - t0, ...data })
     h.note(`uisdk ${ok ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(data).slice(0, 600)}`)
@@ -179,11 +121,7 @@ export async function checkUiSdkParts(h) {
     const result = await call('tools/call', { name, arguments: args })
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
-  const describe = async (slug) => (await tool('widget_describe', { slug })).body?.state
-  /**
-   * widget_install, one more time after a stall of the test gate (`widget.gate_stall`). While the kit of a new profile
-   * starts, a page install gives kit-unavailable at once (`kit.gates`), so the install runs again for up to 60 s.
-   */
+  const describe = async (slug) => (await tool('widget_changes', { slug })).body?.state
   const install = async (dir, name) => {
     let answer = await tool('widget_install', { dir })
     const kitWait = soon(60_000)
@@ -199,7 +137,6 @@ export async function checkUiSdkParts(h) {
     return answer
   }
 
-  /** The DevTools target of the window page of `slug` at its widget origin. */
   async function page(slug, mode) {
     const url = h.widgetUrl(slug, mode)
     while (Date.now() < h.deadline) {
@@ -213,7 +150,6 @@ export async function checkUiSdkParts(h) {
     throw new StepFailed(`uisdk: no window at ${url}`)
   }
 
-  /** One DevTools session on the page of a window, with the keys, the mouse, the reads, and the screenshots. */
   async function driver(target, tag) {
     const session = await h.cdpSession(target.webSocketDebuggerUrl, h.deadline)
     const send = async (method, params) => {
@@ -230,7 +166,6 @@ export async function checkUiSdkParts(h) {
     await send('Page.addScriptToEvaluateOnNewDocument', { source: PRELOAD })
     const evalValue = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }))?.result?.value
     const read = async () => JSON.parse(String(await evalValue(READ)))
-    /** Read the page until `accept` takes the value, or `ms` ends. */
     const until = async (accept, ms = 8000, every = 20, readWith = read) => {
       const end = soon(ms)
       let last
@@ -251,7 +186,6 @@ export async function checkUiSdkParts(h) {
       await send('Input.dispatchKeyEvent', { type: info.text === undefined ? 'rawKeyDown' : 'keyDown', ...base, ...(info.text === undefined ? {} : { text: info.text, unmodifiedText: info.text }) })
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base })
     }
-    /** A click as a person makes it: the button stays down for 80 ms. */
     const click = async (box) => {
       const x = Math.round(box.x + box.w / 2)
       const y = Math.round(box.y + box.h / 2)
@@ -264,16 +198,11 @@ export async function checkUiSdkParts(h) {
       const image = await send('Page.captureScreenshot', { format: 'png' })
       writeFileSync(join(OUT, 'shots', `${tag}-${name}.png`), Buffer.from(image.data, 'base64'))
     }
-    /**
-     * Load the page again with the listeners of PRELOAD, and wait until the program shows `count` Selects. The reload
-     * waits for the first load of the window: a reload during that load aborts it, and the window counts a failed load.
-     */
     const loadUntil = async (accept, readWith = read) => {
       const end = soon(15000)
       while (Date.now() < end && await evalValue("document.readyState === 'complete' && window.__dw?.state === 'ready'").catch(() => false) !== true) await delay(100)
       await delay(300)
       await send('Page.reload', { ignoreCache: false })
-      // Only the new document has the listeners of PRELOAD, so a read of the old document does not pass.
       const stop = soon(15000)
       let last
       while (Date.now() < stop) {
@@ -288,9 +217,7 @@ export async function checkUiSdkParts(h) {
       return { ok: false, value: last }
     }
     const load = (count) => loadUntil((value) => value.selects.length === count && value.selects.every((select) => (select.text ?? '') !== ''))
-    /** Text as a person types it, into the element with the focus. */
     const type = async (text) => { await send('Input.insertText', { text }) }
-    /** A drag with the left button from `from` along `points`, with a pause after each move, and a release at the end. */
     const drag = async (from, points, between) => {
       await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x, y: from.y })
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: from.x, y: from.y, button: 'left', buttons: 1, clickCount: 1 })
@@ -303,7 +230,6 @@ export async function checkUiSdkParts(h) {
       const last = points.at(-1) ?? from
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: last.x, y: last.y, button: 'left', buttons: 0, clickCount: 1 })
     }
-    /** The console errors, the program errors, and each securitypolicyviolation event that is not the zod probe. */
     const problems = async () => {
       const value = await read()
       const csp = JSON.parse(String(await evalValue(CSP_READ)))
@@ -313,10 +239,6 @@ export async function checkUiSdkParts(h) {
     return { session, send, evalValue, read, until, key, click, shot, load, loadUntil, type, drag, problems }
   }
 
-  /**
-   * The check of the four controls of `ui_sdk.controls` in the window of `slug`, with the program CONTROLS_PROGRAM.
-   * `tag` names the window in the steps: shell or page.
-   */
   async function checkControls(slug, mode, tag) {
     const c = await driver(await page(slug, mode), tag)
     const read = async () => JSON.parse(String(await c.evalValue(CONTROLS_READ)))
@@ -334,7 +256,6 @@ export async function checkUiSdkParts(h) {
     await c.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     const start = await describe(slug)
 
-    // The Combobox: typed text filters the options by label, and Enter chooses the first match.
     await c.evalValue("window.scrollTo(0, 0); const input = document.querySelector('[data-brne=combobox-input]'); input.focus(); input.select(); true")
     await c.type('fo')
     const filtered = await until((value) => value.lists.length === 1 && value.lists[0].items.map((item) => item.text).join() === 'Formal', 3000)
@@ -354,7 +275,6 @@ export async function checkUiSdkParts(h) {
     expect(`${tag}: a widget_call write shows in the Tone Combobox within ${String(HOST_WRITE_MS)} ms`, !toneWrite.isError && toneShown.ok && toneShown.at - started <= HOST_WRITE_MS,
       { ms: toneShown.ok ? toneShown.at - started : null, value: toneShown.value?.combos?.[0]?.value, error: toneWrite.body?.error })
 
-    // The Slider: each arrow key is one commit and one run of the action.
     await c.evalValue("document.querySelector('[data-brne=slider] [role=slider]').focus(); true")
     let before = await describe(slug)
     await c.key('ArrowRight')
@@ -366,7 +286,6 @@ export async function checkUiSdkParts(h) {
       right.ok && left.ok && left.value.slider.focused && afterKeys?.level === before.level && afterKeys?.changes === before.changes + 2,
       { right: right.value?.slider, left: left.value?.slider, state: afterKeys })
 
-    // A drag of the thumb over 5 steps: the thumb shows each step while it moves, and the action runs one time.
     before = await describe(slug)
     const placed = await read()
     const track = placed.slider.track
@@ -381,7 +300,6 @@ export async function checkUiSdkParts(h) {
       during.push({ shown: value.slider.value, changes: (await describe(slug))?.changes })
     })
     const dropped = await until((value) => value.slider.value === String(before.level + 5) && value.stats.Level === String(before.level + 5), 8000)
-    // A run at each move would arrive within this time too.
     await delay(1000)
     const afterDrag = await describe(slug)
     expect(`${tag}: a drag of the thumb over 5 steps shows each step while it moves and runs the action one time`,
@@ -393,8 +311,6 @@ export async function checkUiSdkParts(h) {
     expect(`${tag}: a widget_call write shows in the Slider within ${String(HOST_WRITE_MS)} ms`, !levelWrite.isError && levelShown.ok && levelShown.at - started <= HOST_WRITE_MS,
       { ms: levelShown.ok ? levelShown.at - started : null, value: levelShown.value?.slider?.value, error: levelWrite.body?.error })
 
-    // The Dialog: a click opens it in the window. A Button inside runs its action, and the box stays open. Escape, the
-    // close button, and a press on the backdrop close it. After Escape, the focus goes back to the trigger.
     await c.evalValue('window.scrollTo(0, 0); true')
     await delay(100)
     let state = await read()
@@ -433,7 +349,6 @@ export async function checkUiSdkParts(h) {
     expect(`${tag}: the close button and a press on the backdrop close the Dialog`, dialogClosed.ok && dialogOutside.ok,
       { closeButton: dialogClosed.ok, backdrop: dialogOutside.ok, dialog: dialogOutside.value?.dialog })
 
-    // Near the bottom of the window: the list of the Size Combobox and the Popover stay in the window.
     await c.evalValue('window.scrollTo(0, document.scrollingElement.scrollHeight); true')
     await delay(200)
     state = await read()
@@ -481,7 +396,6 @@ export async function checkUiSdkParts(h) {
 
   const work = await mkdtemp(join(tmpdir(), 'berberine-ui-sdk-parts-'))
   try {
-    // The widget in the shared shell.
     let started = Date.now()
     const shellInstall = await install(writeSelectShell(join(work, SHELL_SLUG), SHELL_SLUG), 'shell')
     expect('shell: widget_install passes', !shellInstall.isError, { ms: Date.now() - started, error: shellInstall.body?.error, warnings: shellInstall.body?.warnings })
@@ -497,7 +411,6 @@ export async function checkUiSdkParts(h) {
     await a.shot('rest')
     await a.send('Emulation.setFocusEmulationEnabled', { enabled: true })
 
-    // The keys: Tab to the Tone trigger, Enter opens, ArrowDown moves, Enter chooses.
     await a.evalValue('document.activeElement?.blur(); window.scrollTo(0, 0); true')
     const tabs = []
     for (let index = 0; index < 4; index += 1) {
@@ -523,7 +436,6 @@ export async function checkUiSdkParts(h) {
       keyChose.ok && keyChose.value.selects[0].text === 'Formal' && keyChose.value.selects[0].focused && afterKeys?.tone === 'formal' && afterKeys?.changes === INITIAL_STATE.changes + 1,
       { text: keyChose.value?.selects?.[0]?.text, active: keyChose.value?.active, state: afterKeys })
 
-    // The mouse: a click opens the Tone list at the top of the window. End goes to the last item. Escape closes it.
     await a.evalValue('window.scrollTo(0, 0); true')
     let state = await a.read()
     await a.click(state.selects[0].box)
@@ -544,7 +456,6 @@ export async function checkUiSdkParts(h) {
     expect('shell: Escape closes the list, keeps the value, and the focus goes back to the trigger', escaped.ok && escaped.value.selects[0].text === 'Formal' && escaped.value.selects[0].focused,
       { text: escaped.value?.selects?.[0]?.text, active: escaped.value?.active })
 
-    // A click on an item chooses it, and the action writes the host state.
     state = await a.read()
     await a.click(state.selects[0].box)
     await a.until((value) => openList(value) !== undefined, 3000)
@@ -557,7 +468,6 @@ export async function checkUiSdkParts(h) {
       warm !== undefined && mouseChose.ok && mouseChose.value.selects[0].text === 'Warm' && mouseChose.value.selects[0].focused && afterClick?.tone === 'warm' && afterClick?.changes === INITIAL_STATE.changes + 2,
       { item: warm?.box ?? null, text: mouseChose.value?.selects?.[0]?.text, active: mouseChose.value?.active, state: afterClick })
 
-    // Tab in the open list closes it and moves the focus to the next trigger, in the order of the page.
     await a.evalValue("document.querySelector('[data-brne=select-trigger]').focus(); true")
     await a.key('Enter')
     const tabOpen = await a.until((value) => openList(value) !== undefined, 3000)
@@ -568,14 +478,12 @@ export async function checkUiSdkParts(h) {
     expect('shell: Tab in the open list closes it, keeps the value, and moves the focus to the next trigger', tabOpen.ok && tabbed.ok && tabbed.value.selects[0].text === 'Warm' && tabbed2.ok,
       { active: tabbed.value?.active, text: tabbed.value?.selects?.[0]?.text, next: tabbed2.value?.active })
 
-    // A host write over widget_call shows in the Tone Select, whose value is a Query field.
     started = Date.now()
     const written = await tool('widget_call', { slug: SHELL_SLUG, action: 'setTone', args: { tone: 'terse' }, requestId: `uisdk-${String(started)}` })
     const refreshed = await a.until((value) => value.selects[0].text === 'Terse', 8000, 10)
     expect(`shell: a widget_call write shows in the Tone Select within ${String(HOST_WRITE_MS)} ms`, !written.isError && refreshed.ok && refreshed.at - started <= HOST_WRITE_MS,
       { ms: refreshed.ok ? refreshed.at - started : null, text: refreshed.value?.selects?.[0]?.text, error: written.body?.error })
 
-    // The Mode Select binds $mode, with an action: a choice runs setMode.
     await a.evalValue("document.querySelectorAll('[data-brne=select-trigger]')[1].focus(); true")
     await a.key('Enter')
     const modeOpen = await a.until((value) => openList(value) !== undefined && current(value) === 'auto', 3000)
@@ -587,7 +495,6 @@ export async function checkUiSdkParts(h) {
     expect('shell: a choice in the Mode Select ($mode) runs its action', modeOpen.ok && modeChose.ok && modeChose.value.selects[1].text === 'manual' && afterMode?.mode === 'manual',
       { text: modeChose.value?.selects?.[1]?.text, state: afterMode })
 
-    // The Size Select near the bottom of the window: its list opens above the trigger, in the window.
     await a.evalValue('window.scrollTo(0, document.scrollingElement.scrollHeight); true')
     await delay(200)
     state = await a.read()
@@ -611,9 +518,8 @@ export async function checkUiSdkParts(h) {
       shellProblems.errors.length === 0 && shellProblems.programErrors.length === 0 && shellProblems.csp.length === 0, shellProblems)
     a.session.close()
 
-    // The widget with a page from library_template: the page gates, the catalog Select, and the part in Picker.
-    const template = await tool('library_template', { slug: PAGE_SLUG })
-    expect('page: library_template gives the page files', !template.isError && (template.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: template.body?.error })
+    const template = await tool('widget_template', { slug: PAGE_SLUG, title: 'UI SDK page', brief: { summary: 'Tone picker', needs: ['Select a tone', 'Show the current selection in a custom Picker'] } })
+    expect('page: widget_template gives the page files', !template.isError && (template.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: template.body?.error })
     started = Date.now()
     const pageInstall = await install(writeSelectPage(join(work, PAGE_SLUG), PAGE_SLUG, template.body.files), 'page')
     const gates = (pageInstall.body?.gates ?? []).map((gate) => `${String(gate.gate)}:${String(gate.ok)}`)
@@ -665,14 +571,13 @@ export async function checkUiSdkParts(h) {
     await b.shot('final')
     b.session.close()
 
-    // The four controls of ui_sdk.controls, in the shared shell and on a page from library_template.
     started = Date.now()
     const controlsInstall = await install(writeControlsShell(join(work, CONTROLS_SLUG), CONTROLS_SLUG), 'controls shell')
     expect('controls shell: widget_install passes with 0 warnings', !controlsInstall.isError && (controlsInstall.body?.warnings ?? ['no warnings field']).length === 0,
       { ms: Date.now() - started, error: controlsInstall.body?.error, warnings: controlsInstall.body?.warnings })
     await checkControls(CONTROLS_SLUG, 'shell', 'controls shell')
-    const controlsTemplate = await tool('library_template', { slug: CONTROLS_PAGE_SLUG })
-    expect('controls page: library_template gives the page files', !controlsTemplate.isError && (controlsTemplate.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: controlsTemplate.body?.error })
+    const controlsTemplate = await tool('widget_template', { slug: CONTROLS_PAGE_SLUG, title: 'UI SDK controls page', brief: { summary: 'Tone and level controls', needs: ['Adjust level with a slider', 'Filter sizes with a combobox', 'Show details in a dialog', 'Open more options in a popover'] } })
+    expect('controls page: widget_template gives the page files', !controlsTemplate.isError && (controlsTemplate.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: controlsTemplate.body?.error })
     started = Date.now()
     const controlsPageInstall = await install(writeControlsPage(join(work, CONTROLS_PAGE_SLUG), CONTROLS_PAGE_SLUG, controlsTemplate.body.files), 'controls page')
     const controlsGates = (controlsPageInstall.body?.gates ?? []).map((gate) => `${String(gate.gate)}:${String(gate.ok)}`)

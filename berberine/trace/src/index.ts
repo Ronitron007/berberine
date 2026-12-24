@@ -1,11 +1,9 @@
-/** Host half of the trace: it keeps the trace messages and serves them on `/api/trace` and `/trace`. */
 import { readFileSync } from 'node:fs'
 import type { Context, Fiber, FiberState } from '@deepseek-ai/cordis'
 import type { Entry } from '@deepseek-ai/cordis-plugin-loader'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 
-/** Fields of one new trace message, before the host gives it a `seq`. */
 interface MessageFields {
   time: number
   process: string
@@ -17,7 +15,6 @@ interface MessageFields {
   snapshot?: boolean | undefined
 }
 
-/** One trace message. `addMessage` writes the fields in the order of this type. */
 interface TraceMessage {
   seq: number
   time: number
@@ -30,7 +27,6 @@ interface TraceMessage {
   snapshot?: true
 }
 
-/** One item of a `POST /api/trace` body that `goodMessage` accepts. */
 interface PostedMessage {
   time: number
   process: string
@@ -42,7 +38,6 @@ interface PostedMessage {
   snapshot?: boolean
 }
 
-/** One open `GET /api/trace` stream. */
 interface OpenStream {
   timer: NodeJS.Timeout | undefined
   controller: ReadableStreamDefaultController<Uint8Array> | undefined
@@ -54,13 +49,8 @@ const STATES = ['pending', 'loading', 'active', 'failed', 'disposed', 'unloading
 const PAGE = readFileSync(new URL('../page.html', import.meta.url), 'utf8')
 const encoder = new TextEncoder()
 
-/** Services the trace needs. */
 export const inject = ['webServer', 'connection', 'loader']
 
-/**
- * Trace the host rows and services, and serve the trace routes for the lifetime of the plugin.
- * @param ctx - host plugin context carrying the web server, the connection, and the loader.
- */
 export function apply(ctx: Context): void {
   const messages: TraceMessage[] = []
   const streams = new Set<OpenStream>()
@@ -108,7 +98,6 @@ export function apply(ctx: Context): void {
       detail: pluginDetail(entry, fiber),
       snapshot: snapshot === true,
     })
-    // Cordis rc.11: `entry.fiber` is a wrapper over the fiber. Key the set by the fiber itself.
     seen.add(fiber.ctx.fiber)
   }
 

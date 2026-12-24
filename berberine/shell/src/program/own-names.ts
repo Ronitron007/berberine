@@ -1,16 +1,7 @@
-/**
- * The own component of a page wins (`kit_in_programs.own`).
- * @module @berberine/shell/program/own-names
- */
 import type { Library, LibraryDefinition, LibraryExtension } from '@openuidev/react-lang'
 
 type Actions = NonNullable<LibraryDefinition['actions']>[number]
 
-/**
- * `extend` of OpenUI refuses a new component with the name of an entry. Then each new entry breaks the next install of a
- * page that has a component of that name. This `extend` gives such a component to `override` in place of `add`, so it stands
- * in each parent of the entry, and its `slots` are not read. The result has the same `extend`.
- */
 export function ownNamesWin<A extends Actions>(library: Required<Library<A>>): Required<Library<A>> {
   const extend = library.extend.bind(library)
   return Object.assign(library, {

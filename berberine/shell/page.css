@@ -1,29 +1,19 @@
-/* The base sheet of an agent page (`agent_library.build_gate.folder`). The fixed file `page/styles.css` of the
-   template imports it. It holds the same Tailwind layers, DSH token sheets, and token map as `src/styles.css`,
-   so a page that uses the shadcn pieces of this package looks like the shell page. The shell page does not use
-   this file: its own sheet stays as it is.
-   The layer `brne-core` comes first. For `!important` declarations, the first layer wins, so the `brne-core` block of
-   the page wins over each `!important` declaration of the other layers and of the agent styles.
-   ui_sdk.theme: UI SDK adds its run-time CSS in the layer `ui-sdk`. The layer comes before the page layers, so the page
-   styles win over it, as the UI SDK docs tell. */
 @layer brne-core, ui-sdk, theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* DSH token sheets copied into dist/tokens/ during @berberine/shell build so packaged page builds resolve them locally. */
 @import "./dist/tokens/base.css" layer(theme);
 @import "./dist/tokens/design-platform.css" layer(theme);
 
-/* Berberine rebrand: custom theme tokens (inlined during build) */
 @import "./dist/tokens/berberine-tokens.css" layer(theme);
-/* The shared Tailwind definitions of the look (design.tokens), the same file as src/glass.css. */
 @import "./dist/tokens/glass.css";
 
-/* The classes of the shadcn pieces and of the library that a page may import, and of the core state views. */
 @source "./src/ui";
 @source "./src/components";
 @source "./src/program";
+@source not "./src/program/icon-data.json";
+@source "./src/slot";
 @source "./src/charts-impl.tsx";
 @source "../widget-kit/src";
 
@@ -84,7 +74,6 @@ body {
   --popover-foreground: var(--dsw-alias-label-primary);
   --primary: var(--dsw-alias-button-primary-fill);
   --primary-foreground: var(--dsw-alias-button-primary-text);
-  /* The border of the accent fill, its pressed fill, and the border of a thumb on it (skins.tokens). */
   --primary-border: var(--dsw-alias-button-primary-border);
   --primary-pressed: var(--bb-accent-pressed);
   --thumb-border: var(--bb-thumb-border);
@@ -96,10 +85,7 @@ body {
   --accent-foreground: var(--dsw-alias-label-primary);
   --destructive: var(--bb-error-fill);
   --destructive-foreground: var(--bb-on-berry);
-  /* The error text on a page or a card (skins.tokens): --destructive is the error fill. The brne-core block of each
-     page reads --dsw-alias-state-error-primary, so that token is the error text. */
   --destructive-text: var(--dsw-alias-state-error-primary);
-  /* The states of an Alert (skins.tokens): the text, the fill, and the border of info, success, and warning. */
   --info: var(--bb-info-text);
   --info-fill: var(--bb-info-fill);
   --info-border: var(--bb-info-border);
@@ -111,10 +97,8 @@ body {
   --warning-border: var(--bb-warning-border);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
-  /* The fill of a field (Input, Select trigger, Switch off): the well of the brand, not the line colour of --input. */
   --well: var(--dsw-alias-bg-skeleton);
   --ring: var(--bb-focus);
-  /* The backdrop of a Dialog. */
   --backdrop: var(--bb-backdrop);
   --chart-1: var(--bb-chart-1);
   --chart-2: var(--bb-chart-2);
@@ -130,9 +114,6 @@ body {
   body { color: var(--foreground); font-family: var(--dsw-font-family); font-size: 13px; line-height: 18px; }
 }
 
-/* The native window is opaque white under the transparent body, so the card fills the window. Here and not in the
-   fixed brne-core block of the template, so a page built before this rule passes `page-files` and gets it at its
-   next build. */
 @layer brne-core {
   .brne-surface { min-height: 100vh; }
 }

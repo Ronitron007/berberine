@@ -1,0 +1,81 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { CallOutcome, WidgetActionDescription } from '@berberine/widgets'
+import type { CallToolResult } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+import type { WidgetInstaller } from './creation.ts'
+import { STALE_PAGE_HINT, useHint } from './interact-guide.ts'
+import { adviseAuthor } from './output-gate.ts'
+import { ReachError } from './reach.ts'
+import { stalePages } from './shell-hash.ts'
+import { hasSlot, shownAnswer, type ShownDeps } from './shown.ts'
+
+const ARGS_LIMIT = 4_000
+const ARGS_STEP = 'Fix args to match the JSON Schema in args of this error, then call widget_call again.'
+const LARGE_ARGS_STEP = 'Fix args to match the args schema of this action in widget_describe, then call widget_call again.'
+
+export function ignoredInput(schema: z.ZodType, input: unknown): string[] {
+  if (!(schema instanceof z.ZodObject) || schema.def.catchall !== undefined || typeof input !== 'object' || input === null) return []
+  return Object.keys(input).filter((name) => !Object.hasOwn(schema.shape, name))
+}
+
+const IGNORED_LIMIT = 20
+
+export function withIgnored(answer: CallToolResult, names: readonly string[]): CallToolResult {
+  if (names.length === 0) return answer
+  const more = names.length - IGNORED_LIMIT
+  const ignored = more > 0 ? [...names.slice(0, IGNORED_LIMIT), `and ${String(more)} more`] : names
+  if (answer.structuredContent === undefined) return { ...answer, content: [...answer.content, { type: 'text', text: JSON.stringify({ ignored }) }] }
+  const body = { ...answer.structuredContent, ignored }
+  return { ...answer, content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body }
+}
+
+export function agentAction(action: WidgetActionDescription): Partial<WidgetActionDescription> {
+  const { name, kind, description } = action
+  return description?.startsWith('Only for the page') === true ? { name, kind, description } : action
+}
+
+export async function describeAnswer({ widgets, widgetRecords }: Context, installer: WidgetInstaller | undefined, slug: string): Promise<Record<string, unknown>> {
+  const { rev: _rev, actions, ...description } = widgets.describe(slug)
+  const source = await installer?.source(slug)
+  const notes = await widgetRecords.notes(slug)
+  const located = { ...description, actions: actions.map(agentAction), notes, ...(source === undefined ? {} : { source }) }
+  if (description.off !== undefined) return located
+  const hint = useHint(hasSlot(widgets.get(slug).data))
+  if (installer === undefined || !(await stalePages(installer.root, [slug])).has(slug)) return { ...located, hint }
+  return { ...located, stalePage: true, hint: `${STALE_PAGE_HINT} ${hint}` }
+}
+
+export function argsError(error: unknown, readSchema: () => unknown): unknown {
+  if (!(error instanceof Error) || error.name !== 'WidgetError' || !('code' in error) || error.code !== 'invalid-args') return error
+  let args: unknown
+  try {
+    args = readSchema()
+  } catch {
+    // ignore-error: a schema that JSON Schema can not hold, or a widget that just ended, gives no args
+    args = undefined
+  }
+  if (args === undefined || JSON.stringify(args).length > ARGS_LIMIT) return new ReachError('invalid-args', error.message, LARGE_ARGS_STEP)
+  return new ReachError('invalid-args', error.message, ARGS_STEP, { args })
+}
+
+export interface CallInput {
+  slug: string
+  action: string
+  args?: Record<string, unknown> | undefined
+  requestId?: string | undefined
+}
+
+export async function callAnswer({ widgets, widgetRecords }: Context, agentId: string, { slug, action, args = {}, requestId }: CallInput, signals: { request: AbortSignal, stop: AbortSignal }, ignored: string[]): Promise<Record<string, unknown>> {
+  ignored.push(...widgetRecords.ignoredArgs(slug, action, args))
+  let outcome: CallOutcome
+  try {
+    outcome = await widgets.call(slug, action, args, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
+  } catch (error) {
+    throw argsError(error, () => widgets.describe(slug).actions.find((item) => item.name === action)?.args)
+  }
+  const advised = adviseAuthor(outcome)
+  if (outcome.resultLost === true) return { ...advised, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_changes with the slug. Do not send this requestId again for a new operation.' }
+  if (action !== 'draw' && action !== 'edit') return { ...advised }
+  const deps: ShownDeps = { state: (one) => widgets.get(one).data, minimised: (one) => widgetRecords.windowData(one).minimised, hasWindows: process.connected, listen: widgets.listen.bind(widgets), stop: signals.stop }
+  return { ...advised, result: await shownAnswer(deps, slug, args, outcome.result, signals.request) }
+}

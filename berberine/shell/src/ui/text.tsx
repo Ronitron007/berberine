@@ -2,9 +2,6 @@ import type { ReactNode } from "react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.facts_records`: text or a heading in a few fixed sizes. It is plain markup: UI SDK has no
-// control for it. The TextContent of the catalog `shadcn-widgets@1` draws with it, so it loads no UI SDK (`ui_sdk.lazy`).
-
 export interface TextProps {
   /** The text. It can hold a Badge, a StatusDot, or a TimeText, and no block such as a Card. */
   children?: ReactNode;
@@ -29,7 +26,7 @@ const SIZES = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", 
  * Text or a heading in a few fixed sizes.
  * @match-words text, heading, title text, paragraph
  * @match-none no tag, role, or type marks a heading or text in a fixed size; h1 to h6 and p are too common.
- * @program later: programs.facts
+ * @program Text
  */
 function Text({ children, heading, size = heading === undefined ? "sm" : "base", heavy = heading !== undefined, muted = false, className }: TextProps) {
   const Tag = heading === undefined ? "p" : (`h${String(heading)}` as "h2" | "h3" | "h4");

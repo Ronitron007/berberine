@@ -1,12 +1,3 @@
-/**
- * berberine menu bar: the menu bar icon of the app on macOS and the panel under it, which shows the page of the main
- * widget. The specs are `main_widget.menu_bar` and `main_widget.panel` in `docs/specs/main-widget.md`.
- * The app has no Dock icon because its `Info.plist` sets `LSUIElement`; this module never calls `app.dock.hide()`.
- * `electron-menubar` puts the panel under the icon, shows it on the active Space and over an app in full screen,
- * and hides it when it loses focus. The item "Setup Guide…" of the menu, and a `window.open` of the setup page from the
- * panel, open the setup window (`first_run.wizard.reopen` in `docs/specs/first-run.md`).
- * @module berberine-menu-bar
- */
 import { BrowserWindow, Menu, nativeImage, Tray, type App } from 'electron'
 import { Menubar } from 'electron-menubar'
 import { widgetHost } from './berberine-origin.ts'
@@ -14,94 +5,53 @@ import { DETAIL_DEADLINE_MS, showPanelDetail } from './berberine-panel-detail.ts
 import { SETUP_URL } from './berberine-setup-window.ts'
 import { followSkinFill } from './berberine-skin.ts'
 
-/** The page of the main widget on the widget origin of `main`: the second entry of the shared shell. */
 export const PANEL_URL = `dsh-app://${widgetHost('main')}/widget/main.html?slug=main`
-/** The panel size of `main_widget.provisional`. The operator can not resize it. */
 const PANEL_WIDTH = 420
 const PANEL_HEIGHT = 600
-/**
- * menubar binds the click and the menu of the icon after it starts, then makes the panel and emits `before-load`. A
- * failure there only goes to console.error in menubar. With no `before-load` in this time, the menu bar counts as failed
- * (`main_widget.menu_bar.start`). menubar emits `ready` only after a first load of the panel that ends, so the deadline
- * does not wait for `ready`: a first load that an end of the renderer stops would count as a failure.
- */
 export const START_DEADLINE_MS = 30_000
-/** A second end of the renderer of the panel in this time counts as a failure of the menu bar. */
 export const PANEL_CRASH_WINDOW_MS = 60_000
-/**
- * The DOM event that makes the page of main show its first tab, the Widgets tab (`main_widget.provisional`). Same name
- * as `berberine/shell/src/main-widget/library.tsx`.
- */
 export const PANEL_FIRST_TAB_EVENT = 'berberine-panel-first-tab'
 
-/** What Electron main gives the menu bar. */
 export interface DesktopMenuBarOptions {
   readonly about: () => void
-  /** Trigger an explicit update check, download, or restart from the menu bar right-click menu. */
   readonly checkForUpdates?: () => void
-  /** `trayTemplate.png`; Electron picks `trayTemplate@2x.png` next to it on a Retina display. */
   readonly iconPath: string
-  /** Request quit through the same confirmation as every other quit entry. */
   readonly quit: () => void
-  /** The menu bar can not work: Electron main shows the fatal dialog, the way out of an app with no Dock icon. */
   readonly failed: (error: Error) => void
-  /** The operator looks at the app: the panel shows or takes the focus. */
   readonly attention: () => void
-  /** Open the setup window (`first_run.wizard.reopen`): the menu item "Setup Guide…" and the panel call this. */
   readonly setupGuide: () => void
-  /** The first load of the page of the panel ended (`first_run.wizard.first_start`). Called one time. */
   readonly panelLoaded?: () => void
 }
 
-/** The menu bar icon for the whole run, and the panel with the page of the main widget. */
 export class DesktopMenuBar {
-  /** The menu bar icon. */
   readonly tray: Tray
-  /** The menu of a right click on the icon. */
   contextMenu: Menu
   private readonly menubar: Menubar
   private readonly options: DesktopMenuBarOptions
   private updateMenuLabel = 'Check for Updates…'
   private readonly startDeadline: ReturnType<typeof setTimeout>
-  /** True from a click on the icon while the panel shows, until the panel hides: the operator closed the panel. */
   private closingByClick = false
-  /** The window of this app that had the keys when the panel opened, such as a floating widget window. */
   private focusedBefore: BrowserWindow | undefined
-  /** The times of the recent ends of the renderer of the panel. */
   private crashes: number[] = []
-  /** True after dispose(): a loop of a detail stops. */
   private disposed = false
-  /** The count of the requests of a detail: a newer request stops the loop of an older one. */
   private detailRequests = 0
 
-  /**
-   * Create the icon and the panel. The panel loads its page at once, from disk, so it needs no Host to load
-   * (`main_widget.panel`). The page shows the loading state of the core until the Host is ready.
-   * @param app - the Electron application.
-   * @param options - the icon path, the quit action, the failure report, and the attention of the operator.
-   */
   constructor(app: App, options: DesktopMenuBarOptions) {
     const image = nativeImage.createFromPath(options.iconPath)
     if (image.isEmpty()) throw new Error(`berberine-menu-bar: no icon at ${options.iconPath}`)
     image.setTemplateImage(true)
     this.options = options
     this.tray = new Tray(image)
-    // This listener runs before the click listener of menubar, which menubar adds once it starts.
     this.tray.on('click', () => { this.closingByClick = this.panel?.isVisible() === true })
     this.contextMenu = this.buildContextMenu()
     this.menubar = new Menubar(app, {
       tray: this.tray,
-      // menubar takes our Tray, but the ESM build of 11.1.1 still reads __dirname for a default icon when `icon` is
-      // not an existing file, and __dirname does not exist in ESM. The image skips that read.
       icon: image,
       index: PANEL_URL,
       tooltip: 'berberine',
-      // A right click opens the menu; a left click toggles the panel.
       contextMenu: this.contextMenu,
       preloadWindow: true,
-      // true only stops menubar from calling app.dock.hide(): LSUIElement already keeps the Dock icon away.
       showDockIcon: true,
-      // Electron main routes a relaunch to open(), also while a widget window is visible.
       activateWithApp: false,
       browserWindow: {
         width: PANEL_WIDTH,
@@ -113,9 +63,6 @@ export class DesktopMenuBar {
         skipTaskbar: true,
         hiddenInMissionControl: true,
         title: 'berberine',
-        // main_widget.refresh.open: the page reads data only while `document.visibilityState` is visible. Electron 44
-        // follows hide() and show() of the panel, but a window that starts with show false reports visible until its
-        // first show, unless this is false.
         paintWhenInitiallyHidden: false,
         webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
       },
@@ -127,10 +74,8 @@ export class DesktopMenuBar {
       clearTimeout(this.startDeadline)
       const panel = this.menubar.window
       const loaded = options.panelLoaded
-      // The first start waits for a page that loaded: the first load, or the load after an end of the renderer.
       if (panel !== undefined && loaded !== undefined) panel.webContents.once('did-finish-load', () => { loaded() })
     })
-    // panel_close_takes_widget_focus: menubar emits `show` before the panel takes the focus.
     this.menubar.on('show', () => {
       const focused = BrowserWindow.getFocusedWindow() ?? undefined
       this.focusedBefore = focused === this.panel ? this.focusedBefore : focused
@@ -144,18 +89,13 @@ export class DesktopMenuBar {
     this.menubar.on('before-load', () => {
       const panel = this.menubar.window
       if (panel === undefined) return
-      // skins.surfaces: the fill of the panel is the card colour of the active skin, and follows a change of the skin.
       followSkinFill(panel, panel)
-      // first_run.wizard.reopen: the button Setup guide of the Connect tab opens the setup page; Electron main opens the
-      // setup window in its place. Each other window is denied.
       panel.webContents.setWindowOpenHandler((details) => {
         if (details.url === SETUP_URL) options.setupGuide()
         return { action: 'deny' }
       })
       panel.webContents.on('will-navigate', (event) => { event.preventDefault() })
       panel.on('focus', () => { options.attention() })
-      // The panel is the only window of the app: an ended renderer loads the page again, as a widget window does
-      // (agent_library.serving.failures). A second end in PANEL_CRASH_WINDOW_MS is a failure of the menu bar.
       panel.webContents.on('render-process-gone', (_event, details) => {
         if (details.reason === 'clean-exit' || panel.isDestroyed()) return
         const now = Date.now()
@@ -170,17 +110,10 @@ export class DesktopMenuBar {
     })
   }
 
-  /** The panel window, after menubar created it. */
   get panel(): BrowserWindow | undefined {
     return this.menubar.window
   }
 
-  /**
-   * Update the label of the right-click update menu item (for example "Update Available…" or "Restart to Update").
-   * No-op when `checkForUpdates` was not wired or the label is unchanged. The new menu goes to menubar, which shows it
-   * on a right click. `setContextMenu` of the Tray would bind the menu to the left click on macOS, in place of the panel.
-   * @param label - Menu item label reflecting the current update state.
-   */
   setUpdateMenuLabel(label: string): void {
     if (this.options.checkForUpdates === undefined || this.updateMenuLabel === label) return
     this.updateMenuLabel = label
@@ -202,17 +135,9 @@ export class DesktopMenuBar {
     ])
   }
 
-  /**
-   * Show the panel under the icon with key focus. A second launch, a `berberine://open` link, and the menu item call this.
-   * `show()` of menubar activates the app, so the panel takes keyboard focus.
-   * @param options - `firstTab`: the page shows its first tab, the Widgets tab, as a second launch asks
-   *   (`main_widget.provisional`). The page only switches its tab; it loads nothing again. `detail`: the page shows the
-   *   detail of the widget of this slug on the Widgets tab, as Settings… of a dock item asks (`dock.window.menu`).
-   */
   open(options: { readonly firstTab?: boolean, readonly detail?: string } = {}): void {
     const panel = this.panel
     if (options.firstTab === true && panel !== undefined && !panel.isDestroyed()) {
-      // A page that still loads gets the event after its load. It then shows its first tab anyway.
       void panel.webContents.executeJavaScript(`window.dispatchEvent(new Event(${JSON.stringify(PANEL_FIRST_TAB_EVENT)})); true`)
         .catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not show its first tab', error) })
     }
@@ -227,15 +152,6 @@ export class DesktopMenuBar {
     void this.menubar.showWindow().catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not open', error) })
   }
 
-  /**
-   * Give the keys back to the window or the app that had them, after a click on the icon closed the panel. When a window
-   * of this app had the keys before the panel opened, and it still shows, it takes them again
-   * (panel_close_takes_widget_focus): the operator typed in a floating widget. Else the panel activated this app, and
-   * with no window left the keys of the operator would go nowhere. app.hide() makes macOS activate the app before it,
-   * but it also hides each window of this app, so each floating window that showed shows again at once with no focus.
-   * A spike on Electron 44.7.0 kept the app before it in front. A hide at a loss of focus does not call this: the focus
-   * is already in another window or app.
-   */
   private giveFocusBack(app: App): void {
     const panel = this.panel
     const before = this.focusedBefore
@@ -249,7 +165,6 @@ export class DesktopMenuBar {
     for (const window of shown) window.showInactive()
   }
 
-  /** Remove the panel and the icon; called once the quit is confirmed so no dead icon outlives the process. */
   dispose(): void {
     this.disposed = true
     clearTimeout(this.startDeadline)

@@ -1,9 +1,12 @@
 /**
  * A widget bundle: one widget, written in TypeScript. Change the slug, the title, the state,
  * the actions, and the program. Keep `name`, `inject`, and `apply`.
+ * - about says in one line what the widget is for and when to use it. description says in one line what an action does,
+ *   and what makes it different from an action that looks alike. Each has 1 to 300 characters, and the install refuses a
+ *   widget without them.
  * - A timer uses ctx.interval or ctx.timeout, never setTimeout or setInterval.
  * - Await each promise, or end it with .catch().
- * - The program is OpenUI Lang. Call widget_guide with mode "create" for the components.
+ * - The program puts the component of page/library.tsx in the window. Call widget_guide with mode "create" for the page.
  * - window gives the first layer and size of a new widget, for example
  *   window: { layer: 'normal', width: 400, height: 200, resizable: true, chip: 'count' }. A reinstall keeps the window
  *   as it is. chip names one key of the state: a minimised window is an item in the dock, which shows the title and
@@ -14,7 +17,7 @@
  *   the user wins.
  * - w.attention() in a mutation, or ctx.widgets.attention(SLUG) in a timer, asks for the eye of the user. It acts only
  *   while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens.
- *   While the dot shows, a second request within 10 s does nothing. Ask for an event that needs the user, not for each write.
+ *   While the dot shows, a second request within 10 s does nothing. Ask for an event that the user must see, not for each write.
  * - In the app, a header of 28 points is on top of the window, and the page starts under it. The size in window is the
  *   size of the page. The header shows the title, so the program does not show the title again. The menu of the header
  *   opens over the top-right corner of the page: 184 by 106 points.
@@ -28,10 +31,8 @@ interface State {
   count: number
 }
 
-const PROGRAM = `root = Card([Stat("Count", s.count), Row([Button("Add 1", Action([@Run(add), @Run(s)])), Button("Reset", Action([@Run(reset), @Run(s)]), "outline")])])
-s = Query("get", {}, {count: 0})
-add = Mutation("add", {by: 1})
-reset = Mutation("reset", {})
+const PROGRAM = `root = Card([Counter(s.count)])
+s = Query("get", {}, {count: null})
 `
 
 export const name = `widget-${SLUG}`
@@ -41,17 +42,20 @@ export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: SLUG,
     title: '__TITLE__',
+    about: 'A counter. Replace this line: say what the widget is for and when to use it.',
+    catalog: '__SLUG__@1',
     program: PROGRAM,
     initialState: { count: 0 } satisfies State as State,
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the count.', handler: (_args, w) => w.state },
       {
         name: 'add',
         kind: 'mutation',
+        description: 'Add by to the count, 1 when the call gives no number.',
         args: z.object({ by: z.number().int().default(1) }),
         handler: ({ by }, w) => w.update((state) => ({ count: state.count + by })),
       },
-      { name: 'reset', kind: 'mutation', handler: (_args, w) => w.update(() => ({ count: 0 })) },
+      { name: 'reset', kind: 'mutation', description: 'Set the count back to 0.', handler: (_args, w) => w.update(() => ({ count: 0 })) },
     ],
   })
 }

@@ -326,7 +326,10 @@ describe('connect.writers: detect and preview', () => {
   it('previews the exact entry or the exact command', async () => {
     const { env } = await setup()
     const writers = connectWriters(env)
-    expect(writers.cursor.preview(ADAPTER)).toBe(`~/.cursor/mcp.json: "mcpServers": { "berberine": {"command":"${ADAPTER}","args":["--app","cursor"]} }`)
+    expect(writers.cursor.configFile).toBe('~/.cursor/mcp.json')
+    expect(writers.cursor.preview(ADAPTER)).toBe(`"mcpServers": { "berberine": {"command":"${ADAPTER}","args":["--app","cursor"]} }`)
+    expect(writers['claude-code'].configFile).toBe('~/.claude.json')
+    expect(writers.codex.configFile).toBe('~/.codex/config.toml')
     expect(writers['claude-code'].preview(ADAPTER)).toBe(`claude mcp add --scope user berberine -- ${ADAPTER} --app claude-code`)
     expect(writers.codex.preview('/path with space/berberine-mcp')).toBe("codex mcp add berberine -- '/path with space/berberine-mcp' --app codex")
   })

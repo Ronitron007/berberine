@@ -6,7 +6,6 @@ import { PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
 import { addTemplateBundles, TEMPLATE_BEFORE_RECORD, TEMPLATE_RECORD, withTemplateBundles } from '../src/berberine-profile-bundles.ts'
 
 const TEMPLATE = PROFILE_TEMPLATES.web!.bundles
-/** The template bundles that a profile with no record never had, in template order. */
 const NEW_SINCE_BASELINE = TEMPLATE.filter(name => !TEMPLATE_BEFORE_RECORD.includes(name))
 const MAIN = '@berberine/widget-main'
 const SAMPLE = '@berberine/widget-sample'

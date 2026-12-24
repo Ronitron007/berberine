@@ -1,16 +1,9 @@
-/* The setup page (first_run.wizard). Plain CSS on the tokens of styles.css and berberine-tokens.css, after main.css.
-   It reads skin tokens only (skins.rule), so each skin gives its values: the sheet has no block for one skin.
-   The setup window has no material (design.material), so the page paints its own backdrop: the page fill with the
-   soft glows of the skin, Hive and Berry on the light skin and Hive only on the dark skin. The card is the one frosted glass of the stack (design.blur): it blurs that backdrop.
-   The controls on the card get their depth from the parts (design.depth), and no control sets backdrop-filter. */
-
 body {
   min-height: 100vh;
   background:
     radial-gradient(60% 55% at 12% 8%, var(--bb-glow-brand), transparent 70%),
     radial-gradient(55% 50% at 92% 96%, var(--bb-glow-error), transparent 72%),
     var(--background);
-  /* The muted text on glass is one step nearer the text colour than on a solid fill (design.density). */
   --muted-foreground: color-mix(in srgb, var(--dsw-alias-label-secondary) 82%, var(--dsw-alias-label-primary));
 }
 
@@ -25,7 +18,6 @@ body {
 .brnes-dot[data-state='done'] { background: var(--primary-border); }
 .brnes-dot[data-state='current'] { width: 22px; background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary-border); }
 
-/* The frosted card (design.density, Frosted): the diagonal fill, the blur, a light rim, and a soft drop. */
 .brnes-card {
   position: relative;
   display: flex;
@@ -37,7 +29,6 @@ body {
   border-radius: 22px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--bb-glass-mist) 78%, transparent), color-mix(in srgb, var(--bb-glass-mist) 64%, transparent));
   backdrop-filter: blur(22px) saturate(120%);
-  /* The light rim and the soft drop come from the soft depth pair of the skin (design.depth). */
   box-shadow: inset 0 1px 0 var(--bb-depth-hilite), inset 0 0 0 1px color-mix(in srgb, var(--bb-depth-hilite) 50%, transparent), 0 1px 2px color-mix(in srgb, var(--bb-depth-shadow) 60%, transparent), 0 18px 40px -12px var(--bb-depth-shadow);
 }
 @media (prefers-reduced-transparency: reduce) { .brnes-card { backdrop-filter: none; background: color-mix(in srgb, var(--bb-glass-mist) 95%, transparent); } }
@@ -45,13 +36,10 @@ body {
 @media (forced-colors: active) { .brnes-card { backdrop-filter: none; background: Canvas; box-shadow: none; border: 1px solid CanvasText; } }
 
 .brnes-step { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; min-height: 0; }
-/* The part of a step that scrolls (scroll-region.tsx). The padding keeps the soft shadows of the rows in view. Each edge
-   with more content fades, because the overlay scrollbar of macOS gives no cue. */
 .brnes-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: -4px -8px; padding: 4px 8px; }
 .brnes-scroll[data-fade='bottom'] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
 .brnes-scroll[data-fade='top'] { mask-image: linear-gradient(to top, #000 calc(100% - 28px), transparent); }
 .brnes-scroll[data-fade='both'] { mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
-/* The actions of a step, out of the scroll: they show at each size of the window. */
 .brnes-step-foot { display: flex; flex: none; flex-direction: column; gap: 10px; }
 .brnes-help { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-border) 20%, transparent); }
 .brnes-step > * { animation: brnes-in 240ms ease both; }
@@ -63,7 +51,6 @@ body {
 .brnes-lead { margin: -4px 0 0; max-width: 52ch; font-size: 13px; line-height: 19px; color: var(--muted-foreground); }
 .brnes-lead strong { color: var(--foreground); font-weight: 600; }
 
-/* Welcome and Done: the content in the middle of the card. */
 .brnes-welcome { align-items: center; justify-content: center; gap: 18px; text-align: center; }
 .brnes-hero { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; background: color-mix(in srgb, var(--well) 55%, transparent); box-shadow: -2px -2px 0 var(--bb-depth-hilite), 3px 4px 12px var(--bb-depth-shadow); }
 .brnes-hero--done { background: var(--primary); color: var(--primary-foreground); box-shadow: inset 0 0 0 1px var(--primary-border), 3px 4px 12px var(--bb-depth-shadow); }
@@ -72,7 +59,6 @@ body {
 .brnes-points li { display: flex; align-items: center; gap: 10px; }
 .brnes-points svg { flex: none; width: 18px; height: 18px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 55%, transparent); color: var(--primary-foreground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-border) 45%, transparent); }
 
-/* Pick your agent: two columns of raised choices. */
 .brnes-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .brnes-choice {
   all: unset;
@@ -106,13 +92,11 @@ body {
 .brnes-page .brnem-filter { margin: 0; }
 .brnes-page .brnem-filter input { height: 34px; border-radius: 10px; }
 
-/* Connect: the row of the picked agent on a plate (design.blur: a plate, not a second glass). */
 .brnes-plate { margin: 0; padding: 4px 16px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--card) 85%, transparent); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 2px 6px var(--bb-depth-shadow); }
 .brnes-plate .brnem-connect-row { gap: 8px; padding: 12px 0; font-size: 13px; }
 .brnes-plate .brnem-preview { font-size: 11.5px; line-height: 16px; padding: 6px 8px; }
 .brnes-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-/* Try it: the example requests. */
 .brnes-examples { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .brnes-example { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 10px 10px 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--card) 80%, transparent); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow); }
 .brnes-example-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--foreground); }
@@ -127,3 +111,26 @@ body {
 .brnes-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; color: var(--muted-foreground); }
 .brnes-foot [data-brne='setup-back'], .brnes-foot [data-brne='setup-skip'] { color: var(--muted-foreground); }
 .brnes-foot [data-brne='setup-back']:hover, .brnes-foot [data-brne='setup-skip']:hover { color: var(--foreground); }
+
+.brnes-choices--featured .brnes-choice { min-height: 48px; }
+.brnes-choices--featured .brnes-choice-name { font-size: 15px; font-weight: 600; }
+.brnes-choices--featured > li:last-child { grid-column: auto; }
+.brnes-choices--featured > li:last-child .brnes-choice { border-style: solid; background: color-mix(in srgb, var(--card) 80%, transparent); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow); }
+.brnes-mark[data-kind='needs-setup'], .brnes-mark[data-kind='needs-repair'] { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--foreground); }
+.brnes-other { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.brnes-other > summary, .brnes-page details > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--foreground); }
+.brnes-other > summary:focus-visible, .brnes-page details > summary:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; border-radius: 4px; }
+.brnes-other[open] > * + * { margin-top: 8px; }
+.brnes-note { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--card) 85%, transparent); font-size: 13px; line-height: 19px; color: var(--foreground); }
+.brnes-note p { margin: 0; }
+.brnes-page .brnem-tech > summary { font-size: 12px; color: var(--muted-foreground); }
+.brnes-page .brnem-tech[open] { display: flex; flex-direction: column; gap: 6px; }
+
+.brnes-first { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.brnes-state { display: block; margin: 0; font-size: 14px; line-height: 20px; color: var(--foreground); }
+.brnes-state[data-state='connected'] { display: flex; align-items: center; gap: 6px; color: var(--success); font-weight: 600; }
+.brnes-state svg { width: 16px; height: 16px; flex: none; }
+.brnes-request { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 10px 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--card) 90%, transparent); }
+.brnes-request-text { font-size: 14px; line-height: 20px; color: var(--foreground); user-select: text; -webkit-user-select: text; cursor: text; }
+.brnes-request-note { grid-column: 1 / -1; min-height: 0; font-size: 12px; color: var(--muted-foreground); }
+.brnes-request-note:empty { display: none; }

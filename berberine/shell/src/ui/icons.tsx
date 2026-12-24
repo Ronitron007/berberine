@@ -4,6 +4,6 @@
  * An icon is silent for a screen reader. The control around it has the label.
  * @match-words icons, icon set, glyphs, symbols
  * @match-none icons are svg shapes or imports with no tag, role, or type that marks the set.
- * @program later: programs.facts
+ * @program Icon
  */
 export * from "lucide-react";

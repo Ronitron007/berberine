@@ -7,7 +7,6 @@ type Story = StoryObj<typeof Skeleton>
 
 const region = () => document.querySelector('[data-ui-sdk-announcer]')
 
-/** A screen reader hears one message, and nothing of the shapes. */
 export const Default: Story = { play: async ({ canvas }) => {
   await waitFor(() => expect(region()).toHaveTextContent('Loading the notes'))
   await expect(canvas.getByText('Loading the notes')).toBeInTheDocument()
@@ -27,6 +26,5 @@ const post = (
     <div className="flex flex-1 flex-col gap-2"><SkeletonShape className="w-1/3" /><SkeletonShape /></div>
   </div>
 )
-/** The shapes of a list of posts. */
 export const Posts: Story = { args: { label: 'Loading the board', children: <>{post}{post}{post}</>, className: 'gap-4' } }
 export const Cards: Story = { args: { label: 'Loading the cards', className: 'grid grid-cols-2', children: [1, 2, 3, 4].map((key) => <SkeletonShape key={key} kind="box" />) } }

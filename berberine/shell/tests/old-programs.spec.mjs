@@ -1,12 +1,3 @@
-/**
- * The check that each old program still works (`kit_in_programs.result`). The catalog id stays `shadcn-widgets@1`, so a
- * program from before the spec `kit_in_programs` must give the same page. Each program below uses an entry of that time
- * with its arguments of that time, and renders with the real renderer of OpenUI. The HTML must be the HTML of
- * `fixtures/old-programs.json`, which commit 36de20914e gave. A program with a text in the children of an entry must still
- * give its program error, and draw nothing for the text.
- * The fixture is the old behavior. Save it again, with SAVE_OLD_PROGRAMS=1, only when an old entry gets a new look on purpose.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Renderer } from '@openuidev/react-lang'
@@ -19,7 +10,6 @@ const FIXTURE = join(import.meta.dirname, 'fixtures', 'old-programs.json')
 const SAVE = process.env.SAVE_OLD_PROGRAMS === '1'
 const saved = SAVE ? {} : JSON.parse(readFileSync(FIXTURE, 'utf8'))
 
-/** One program for each old entry. With `press`, the check presses that button and takes the HTML after it. */
 const PROGRAMS = {
   Card: { text: 'root = Card([TextContent("One"), Stat("Two", 2)])' },
   Row: { text: 'root = Card([Row([Button("One"), Badge("Two"), Input("three")])])' },
@@ -61,13 +51,10 @@ s = Query("state", {}, {volume: 10})` },
 s = Query("state", {}, {tasks: []})` },
 }
 
-/** The answer of each Query. */
 const STATE = { tone: 'warm', volume: 35, tasks: [{ title: 'Write', done: true }, { title: 'Check', done: false }] }
-/** The size of each element. A chart draws nothing at the size 0 of jsdom. */
 const SIZE = { x: 0, y: 0, top: 0, left: 0, right: 320, bottom: 200, width: 320, height: 200 }
 
 beforeAll(() => {
-  // React runs act() only where the environment says that it supports act().
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback) { this.callback = callback }
@@ -76,7 +63,6 @@ beforeAll(() => {
     disconnect() {}
   })
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(SIZE)
-  // jsdom has no animations. UI SDK asks for them when a popup opens.
   Element.prototype.getAnimations ??= () => []
 })
 afterAll(() => {
@@ -91,10 +77,6 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-/**
- * The HTML of the page with its popups. React and recharts count their ids over the whole run, so each id gets its number in
- * this page: a program gives the same HTML alone and after the other ones. recharts measures its texts in a span of its own.
- */
 function pageHtml() {
   document.getElementById('recharts_measurement_span')?.remove()
   const ids = []
@@ -104,7 +86,6 @@ function pageHtml() {
   })
 }
 
-/** Waits until no lazy part of the page loads and the HTML of the page is the same two times in a row. */
 async function settle() {
   let last
   await vi.waitFor(async () => {
@@ -116,7 +97,6 @@ async function settle() {
   }, { timeout: 10_000, interval: 10 })
 }
 
-/** Renders a program. Gives the HTML of the page, with the popups, and the program errors. */
 async function draw({ text, press }) {
   const container = document.body.appendChild(document.createElement('div'))
   const errors = []

@@ -1,9 +1,3 @@
-/**
- * The search field and the order of the rows of the Connect tab of main (spec first_run, part first_run.agents.search,
- * unit first_run.agents). The agents that this computer has come first, in the order of the host, then the others. The
- * field filters the rows by the name and the ID, with case ignored.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -28,7 +22,6 @@ afterEach(() => {
 
 const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
 
-/** The named agents in the order of the spec tables, as the host gives them. */
 const AGENTS = [
   ['claude-desktop', 'Claude Desktop'], ['claude-code', 'Claude Code'], ['cursor', 'Cursor'], ['vscode', 'VS Code with Copilot'],
   ['codex', 'Codex and ChatGPT desktop'], ['hermes', 'Hermes'], ['gemini-cli', 'Gemini CLI'], ['zed', 'Zed'], ['windsurf', 'Windsurf'],
@@ -36,7 +29,7 @@ const AGENTS = [
 ]
 const FOUND = new Set(['cursor', 'hermes', 'zed', 'claude-code'])
 const apps = AGENTS.map(([id, name]) => ({
-  id, name, found: FOUND.has(id), entry: false, adapterPath: FIXED, preview: `entry of ${id}`, afterAdd: 'Restart it.',
+  id, name, found: FOUND.has(id), entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id}`, afterAdd: 'Restart it.',
 }))
 
 function render() {

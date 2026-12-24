@@ -1,12 +1,3 @@
-/**
- * The section Shortcuts of the Settings tab of main (spec window_manager, part window_manager.shortcuts.change, unit
- * wm.shortcuts). Change asks Electron main to stop the keys first, and only then the page records. The recorder of
- * @tanstack/react-hotkeys gives the physical code with ⌥ down, so the page sends `KeyK` and the modifiers of the press,
- * and Electron main checks them. Escape, Backspace, and the time limit of 30 s each stop the recording and call
- * the action shortcut with stop-record. A recording does not start when Electron main refuses it, and the refusal shows in the row.
- * The row Switch widgets (spec switcher, part switcher.settings) shows its next key and tells how to use both keys.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -37,7 +28,6 @@ const shortcuts = {
   file: '/home/berberine/shortcuts.json',
 }
 
-/** Mount the section with a host stub that records each call and answers with `answer(name)`. */
 function mount(answer = () => ({ state: shortcuts })) {
   const calls = []
   const tools = { callTool: ({ name, arguments: args }) => { calls.push({ name, args }); return Promise.resolve({ content: [], structuredContent: answer(name) }) } }
@@ -49,12 +39,10 @@ function mount(answer = () => ({ state: shortcuts })) {
   return { node, calls }
 }
 
-/** The change of each call of the action `shortcut`. */
 const ops = (calls) => calls.map((call) => (call.name === 'shortcut' ? call.args.op : call.name))
 
 const tick = () => act(async () => { await new Promise((done) => { setTimeout(done, 0) }) })
 
-/** Dispatch one key press on the document, as the browser does with ⌥ down: `key` is the typed character. */
 function press(init) {
   act(() => {
     document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
@@ -98,7 +86,6 @@ describe('window_manager.shortcuts.change: the section Shortcuts', () => {
     expect(ops(calls)).toEqual(['record'])
     expect(calls[0].args).toEqual({ op: 'record', id: 'minimise' })
     expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('minimise')
-    // On macOS, ⌥K types ˚: the recorder must still give the physical code.
     press({ key: '˚', code: 'KeyK', keyCode: 75, ctrlKey: true, altKey: true, metaKey: true })
     await tick()
     expect(ops(calls)).toEqual(['record', 'set'])

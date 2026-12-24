@@ -4,9 +4,6 @@ import { clsx } from "clsx";
 
 import { nothing } from "./slot.ts";
 
-// berberine `kit_components.content`: a box for a drawing, with tools over its corners. It is plain markup on
-// `ResizeObserver`: UI SDK has no control for it.
-
 export interface StageSize {
   /** In points, the unit of CSS, of an svg, and of the pointer. */
   width: number;
@@ -76,7 +73,6 @@ function useSize(box: RefObject<HTMLElement | null>): Measured | null {
       const { width, height } = entry.contentRect;
       setSize({ width, height, ratio: devicePixelRatio, pixels: { width: wholePixels(width, pixels.inlineSize), height: wholePixels(height, pixels.blockSize) } });
     });
-    // This box also changes with the ratio, such as on another display.
     observer.observe(box.current, { box: "device-pixel-content-box" });
     return () => { observer.disconnect(); };
   }, [box]);
@@ -97,11 +93,9 @@ function Canvas({ label, size, draw }: { label: string; size: Measured; draw: (c
     const context = canvas.current?.getContext("2d");
     if (canvas.current === null || context === null || context === undefined) return;
     const { pixels, ...points } = size;
-    // This also empties the canvas and takes back each setting of the last drawing.
     canvas.current.width = pixels.width;
     canvas.current.height = pixels.height;
     context.scale(pixels.width / points.width, pixels.height / points.height);
-    // Chrome reads `currentColor` from the style attribute only, and it is black without one.
     canvas.current.style.color = "";
     canvas.current.style.color = context.fillStyle = context.strokeStyle = getComputedStyle(canvas.current).color;
     return draw(context, points) ?? undefined;
@@ -127,14 +121,13 @@ function Row({ start, end, className }: { start: ReactNode; end: ReactNode; clas
  * A box for a canvas or an svg, with room for tools and hints in its corners.
  * @match-words stage, drawing area, canvas surface, code drawn surface
  * @match-none no tag, role, or type marks a drawing surface; it is a canvas or div with code.
- * @program none: It holds a drawing that code makes. A program has no drawing and no function to give.
+ * @program Stage
  */
 function Stage({ label, draw, children, topLeft, topRight, bottomLeft, bottomRight, className }: StageProps) {
   const box = useRef<HTMLDivElement>(null);
   const size = useSize(box);
   return (
     <div className={clsx("relative isolate min-h-0 min-w-0 [:where(&)]:aspect-video [:where(&)]:size-full", className)} data-brne="stage">
-      {/* The drawing is out of the flow, so it can not change the size that it gets. */}
       <div
         ref={box}
         {...(draw === undefined ? { role: "group", "aria-label": label } : {})}

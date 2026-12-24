@@ -1,28 +1,13 @@
-/**
- * The attention of a widget (spec `dock`, part `dock.attention`) for the check DSH_SMOKE_WM=1 of `tools/smoke-desktop.mjs`.
- * It installs the widget of `tools/fixtures/attention-widget.mjs` and minimises it. Its action `ask` calls `w.attention()`:
- * the item must start one jiggle animation and show the Hive dot, and the check saves attention.png in
- * $TMPDIR/berberine-wm-dock/. A click on the item opens the window and clears the dot: minimised again, the item has no
- * dot. With reduced motion (`Emulation.setEmulatedMedia` in the dock page), the next `ask` shows the dot with no
- * animation. At the end, the check opens the window and removes the widget. This module is not a check by itself: the
- * smoke check calls it with its helpers, as `tools/smoke-dock-window.mjs` does.
- * @module tools/smoke-dock-attention
- */
 import { attentionSource } from './fixtures/attention-widget.mjs'
 import { installWidget, WM_DOCK_SHOTS } from './smoke-dock-window.mjs'
 
 const SLUG = 'attention-smoke'
 const S = JSON.stringify(SLUG)
-/** The name of the CSS animation of the jiggle in berberine/shell/src/dock/dock.css. */
 const JIGGLE = 'brnd-jiggle'
-/** The colours of the dot: a Hive fill (#FFC41F) with a Bark rim (#8A6608). */
 const HIVE = 'rgb(255, 196, 31)'
 const BARK = 'rgb(138, 102, 8)'
+const ROOT = 'rgb(201, 154, 14)'
 
-/**
- * A script for the dock page: start an empty log of the animation events of the items in
- * `document.body.dataset.smokeAnimations`. It adds its listeners one time. Gives true with reduced motion.
- */
 const LOG_ANIMATIONS = `(() => {
   document.body.dataset.smokeAnimations = '[]'
   if (document.body.dataset.smokeLogging !== 'true') {
@@ -38,7 +23,6 @@ const LOG_ANIMATIONS = `(() => {
   return matchMedia('(prefers-reduced-motion: reduce)').matches
 })()`
 
-/** A script for the dock page: the item of the widget, its dot, its jiggle mark, its running animations, and the log. */
 const READ_ITEM = `JSON.stringify((() => {
   const item = document.querySelector('[data-brnd=item][data-slug=${SLUG}]')
   const icon = item?.querySelector('[data-brnd=icon]') ?? null
@@ -47,6 +31,7 @@ const READ_ITEM = `JSON.stringify((() => {
   const square = icon?.getBoundingClientRect()
   const style = dot === null ? null : getComputedStyle(dot)
   return {
+    dark: matchMedia('(prefers-color-scheme: dark)').matches,
     item: item !== null, label: item?.getAttribute('aria-label') ?? null, jiggle: icon?.dataset.jiggle ?? null,
     running: icon === null ? [] : icon.getAnimations().map((animation) => animation.animationName ?? null),
     dot: dot === null ? null : { fill: style.backgroundColor, rim: style.borderTopColor, width: box.width, height: box.height, right: box.right - square.right, top: square.top - box.top },
@@ -55,13 +40,8 @@ const READ_ITEM = `JSON.stringify((() => {
   }
 })())`
 
-/** The body part for wmMain: `readItem()` reads the item of the widget in the dock page. */
 const READ_HELPER = `const readItem = async () => JSON.parse(await dockOf().webContents.executeJavaScript(${JSON.stringify(READ_ITEM)}))`
 
-/**
- * The body part for wmMain: `waitDot()` waits for the dot, and then until the jiggle ended or for `rest` ms. It gives
- * the read at the dot and the read after the wait.
- */
 const WAIT_DOT = `const waitDot = async (rest) => {
   let item = await readItem()
   for (const end = Date.now() + 5000; Date.now() < end && item.dot === null; await sleep(50)) item = await readItem()
@@ -70,10 +50,6 @@ const WAIT_DOT = `const waitDot = async (rest) => {
   return { item, after: await readItem() }
 }`
 
-/**
- * Minimise the widget, and wait for its item in the dock with the host data. The hook point leaves the dock, so the
- * dock is at rest.
- */
 function minimise({ deadline, wmMain }) {
   return wmMain(deadline, `
     ${READ_HELPER}
@@ -87,10 +63,8 @@ function minimise({ deadline, wmMain }) {
     return { ready, item: ready ? await readItem() : null }`)
 }
 
-/** Call the action `ask` of the widget in the host. It calls `w.attention()`. */
 const ask = ({ deadline, hostWidgets }) => hostWidgets(deadline, `async (widgets) => (await widgets.call(${S}, 'ask', {}, { caller: 'smoke-wm' })).result`, [])
 
-/** The checks of one read after an attention with motion: one jiggle that ended, and the dot. */
 function jiggleProblems(seen) {
   const problems = []
   const log = seen?.after?.log ?? []
@@ -100,15 +74,14 @@ function jiggleProblems(seen) {
   }
   const dot = seen?.after?.dot
   const near = (value, want) => typeof value === 'number' && Math.abs(value - want) < 0.5
-  if (dot?.fill !== HIVE || dot.rim !== BARK || !near(dot.width, 8) || !near(dot.height, 8) || !near(dot.right, 2) || !near(dot.top, 2)) {
-    problems.push(`the item does not show the dot of 8 points, Hive with a Bark rim, 2 points past its top-right corner: ${JSON.stringify(dot)}`)
+  if (dot?.fill !== HIVE || dot.rim !== (seen.after.dark ? ROOT : BARK) || !near(dot.width, 8) || !near(dot.height, 8) || !near(dot.right, 2) || !near(dot.top, 2)) {
+    problems.push(`the item does not show the dot of 8 points, Hive with the active skin’s accent rim, 2 points past its top-right corner: ${JSON.stringify(dot)}`)
   }
   if (seen?.after?.jiggle !== null || seen.after.running.length !== 0) problems.push(`the jiggle mark or an animation stays after the jiggle: ${JSON.stringify(seen?.after)}`)
   if (!Number.isSafeInteger(seen?.host?.attentionAt)) problems.push(`Electron main has no attentionAt for the item: ${JSON.stringify(seen?.host)}`)
   return problems
 }
 
-/** Ask with motion: one jiggle and the dot. The check saves attention.png. */
 async function jigglePart(helpers, problems) {
   const { deadline, wmMain, saveWmShot, note } = helpers
   const start = await wmMain(deadline, `return await dockOf().webContents.executeJavaScript(${JSON.stringify(LOG_ANIMATIONS)})`)
@@ -126,7 +99,6 @@ async function jigglePart(helpers, problems) {
   else problems.push('the check could not capture the dock with the dot')
 }
 
-/** A click on the item opens the window, and the host clears the dot: minimised again, the item has no dot. */
 async function openPart(helpers, problems) {
   const { deadline, wmMain, note } = helpers
   const opened = await wmMain(deadline, `
@@ -145,7 +117,6 @@ async function openPart(helpers, problems) {
   if (again?.ready !== true || again.item?.item !== true || again.item.dot !== null) problems.push(`minimised again, the item still shows a dot: ${JSON.stringify(again)}`)
 }
 
-/** With reduced motion, the next ask shows the dot with no animation. The emulation ends after the step. */
 async function stillPart(helpers, problems) {
   const { deadline, wmMain, note } = helpers
   const start = await wmMain(deadline, `
@@ -170,11 +141,6 @@ async function stillPart(helpers, problems) {
   }
 }
 
-/**
- * dock.attention: the steps of {@link jigglePart}, {@link openPart}, and {@link stillPart} on the widget of
- * `tools/fixtures/attention-widget.mjs`. At the end, a click on the item opens the window, and the widget goes.
- * @param {import('./smoke-dock-window.mjs').DockHelpers} helpers
- */
 export async function checkWmAttention(helpers) {
   const { deadline, wmMain } = helpers
   const widget = await installWidget(helpers, SLUG, 'Attention Check', attentionSource(SLUG))

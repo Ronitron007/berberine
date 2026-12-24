@@ -1,11 +1,5 @@
-/**
- * The groups of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows): the pure group
- * rule, the order of the groups, the closed group Off, and the filter. The default glyph of a look
- * (dock.look.default), and the icons that the look popover suggests with an empty search (dock.look.panel).
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { describe, expect, it } from 'vitest'
-import { groupBatch, groupOf, groupWidgets, listItems, rowJob } from '../src/main-widget/groups.ts'
+import { groupBatch, groupOf, groupWidgets, listItems } from '../src/main-widget/groups.ts'
 import { defaultGlyph } from '../src/main-widget/look-icon.tsx'
 import { STARTER_ICONS, suggestIcons } from '../src/main-widget/look-pickers.tsx'
 
@@ -38,12 +32,11 @@ describe('main_widget.widgets.list: the group of a widget', () => {
     ])
   })
 
-  it('gives Minimise all to On screen, Open all to Minimised, and the row job of each group', () => {
+  it('gives Minimise all to On screen, Open all to Minimised, and nothing to the other groups', () => {
     expect(groupBatch('on-screen')).toBe('minimise')
     expect(groupBatch('minimised')).toBe('open')
     expect(groupBatch('attention')).toBeUndefined()
     expect(groupBatch('off')).toBeUndefined()
-    expect([row('a', 'failed', false), live('b'), docked('c'), off('d')].map(rowJob)).toEqual(['details', 'front', 'open', undefined])
   })
 })
 

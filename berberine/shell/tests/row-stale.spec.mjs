@@ -1,10 +1,3 @@
-/**
- * The row of a widget with a stale page (spec skins, part skins.old_pages, unit skins.stale_pages). The row keeps its
- * group. Its tools show Reload before Turn off, the eye, and Details, and Reload calls the action reload of main. A row with no
- * stale page has no such Reload. The detail view shows one line that says that the page comes from an older build of
- * the app, and Reload. The check renders the board with a tool provider that records each call.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -52,12 +45,12 @@ function render() {
 const row = (node, slug) => node.querySelector(`[data-brne=widget-row][data-slug="${slug}"]`)
 
 describe('skins.old_pages: the row of a widget with a stale page', () => {
-  it('keeps its group and shows Reload before Turn off, the eye, and Details', () => {
+  it('keeps its group and shows Reload before Turn off and the eye', () => {
     const { node } = render()
     const stale = row(node, 'stale')
     expect(stale.dataset.group).toBe('on-screen')
     const tools = [...stale.querySelectorAll('.brnem-row-tools > *')].map((tool) => tool.dataset.brne)
-    expect(tools).toEqual(['stale-reload', 'row-turn-off', 'eye', 'details'])
+    expect(tools).toEqual(['stale-reload', 'row-turn-off', 'eye'])
     expect(row(node, 'fresh').querySelector('[data-brne=stale-reload]')).toBe(null)
   })
 
@@ -73,7 +66,7 @@ describe('skins.old_pages: the row of a widget with a stale page', () => {
   it('gives the detail view the line of a stale page and Reload', async () => {
     const { node, calls } = render()
     await act(async () => {
-      row(node, 'stale').querySelector('[data-brne=details]').click()
+      row(node, 'stale').querySelector('[data-brne=row-toggle]').click()
       await new Promise((done) => { setTimeout(done, 0) })
     })
     const view = node.querySelector('[data-brne=widget-details]')
@@ -88,7 +81,7 @@ describe('skins.old_pages: the row of a widget with a stale page', () => {
   it('gives the detail view of a widget with no stale page no such line and no Reload', async () => {
     const { node } = render()
     await act(async () => {
-      row(node, 'fresh').querySelector('[data-brne=details]').click()
+      row(node, 'fresh').querySelector('[data-brne=row-toggle]').click()
       await new Promise((done) => { setTimeout(done, 0) })
     })
     const view = node.querySelector('[data-brne=widget-details]')

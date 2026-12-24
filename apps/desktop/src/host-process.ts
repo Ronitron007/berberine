@@ -15,6 +15,8 @@ import { desktopNodeEnvironment } from './node-environment.ts'
 import { isHostMcp, type HostMcp } from './berberine-mcp-port.ts'
 // berberine-trim: added import; agent_library.build_gate.render. The Host asks Electron main for the render check of a page.
 import { parseRenderCheckJob, type RenderCheckJob, type RenderCheckResult } from './berberine-render-check.ts'
+// berberine-trim: header_presence.
+import { watchersSchema, type WatchersBySlug } from './berberine-watchers.ts'
 // berberine-trim: added import; agent_library.serving. The Host sends the page state of the widgets.
 import { parseWidgetPages, type WidgetPages } from './berberine-origin.ts'
 // berberine-trim: added import; main_widget.settings. The Host asks Electron main for the login item.
@@ -23,7 +25,7 @@ import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from 
 import { parseQuitRequest, QUIT_MESSAGE, runQuit } from './berberine-quit.ts'
 import { parseSkinRequest, SKIN_MESSAGE, type SkinMode } from './berberine-skin-setting.ts'
 // berberine-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
-import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot.ts'
+import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot-protocol.ts'
 // berberine-trim: added import; main_widget.widgets.list. The Host asks Electron main to bring a window to the front.
 import { FRONT_MESSAGE, parseFrontRequest } from './berberine-window-front-protocol.ts'
 // berberine-trim: added import; window_manager.shortcuts. The Host passes the requests of the section Shortcuts.
@@ -102,6 +104,7 @@ interface PlatformSessionEvent {
 //   | { readonly type: 'berberine-quit'; readonly callId: number }
 type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+  | { readonly type: 'berberine-watchers'; readonly watchers: WatchersBySlug }
   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
   | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
   | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
@@ -177,6 +180,9 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     // berberine-trim: added case; agent_library.build_gate.render.
     case 'berberine-render-check':
       return Number.isSafeInteger(candidate.checkId) && parseRenderCheckJob(candidate.check) !== undefined
+    // berberine-trim: header_presence.
+    case 'berberine-watchers':
+      return watchersSchema.safeParse(candidate.watchers).success
     // berberine-trim: added case; agent_library.serving.
     case 'berberine-pages':
       return parseWidgetPages(candidate) !== undefined
@@ -305,6 +311,8 @@ export interface DesktopHostProcessOptions {
   readonly onPluginOperation?: (record: PluginOperationRecord) => void
   /** Feature exchanges attached before the spawned Host sends its first message. */
   readonly channels?: readonly DesktopHostChannel[]
+  // berberine-trim: header_presence.
+  readonly onWatchers?: (watchers: WatchersBySlug) => void
   // berberine-trim: added option; safe_host.port. Receives the MCP row state of this Host, and null at its exit.
   readonly onMcp?: (mcp: HostMcp | null) => void
   // berberine-trim: added option; agent_library.build_gate.render. Runs the render check that the Host asks for.
@@ -451,6 +459,8 @@ export class DesktopHostProcess {
         const check = parseRenderCheckJob(message.check)
         if (check !== undefined) this.renderCheck(child, message.checkId, check)
       }
+      // berberine-trim: header_presence.
+      else if (message.type === 'berberine-watchers') this.options.onWatchers?.(message.watchers)
       // berberine-trim: added branch; agent_library.serving.
       else if (message.type === 'berberine-pages') {
         const pages = parseWidgetPages(message)

@@ -57,7 +57,7 @@ The work has three stages, in this order:
 | The header shows a lock mark while the window is locked. | The operator, 2026-12-12, after a locked window did not move: "can we not have an icon on the header to show that it is locked" (`window_manager.header`) |
 | An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. The switch is not built (`window_manager.agent_choices.protection`). | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
 | `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
-| An agent can show a hidden widget window. A widget that is turned off stays off. On 2026-12-17, `minimised` replaced `shown` for this. | The operator, 2026-12-16 (`window_manager.one_state`) |
+| An agent can show a hidden widget window. On 2026-12-17, `minimised` replaced `shown` for this. On 2026-12-23, the operator let an agent turn on a widget too (`widget_reach.turn_on`). | The operator, 2026-12-16 (`window_manager.one_state`) |
 | A window off the screen has one state, Minimised. Close, Hide, and Hidden go. Turn off stays, because it stops the widget. | The operator, 2026-12-17 (`window_manager.one_state`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
@@ -242,6 +242,8 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 
 ## The header `window_manager.header`
 
+The [listening indicator](header-presence.md) beside the title shows held MCP waits.
+
 The operator decided the header on 2026-12-09, after research on the Human Interface Guidelines of Apple (`window_manager.checked`). The header replaces the pill of `window_manager.pill` and its window buttons. The chip stays until the dock of `docs/specs/dock.md` replaces it.
 
 - **Header:** a strip of 28 points at the top of each widget window. The page of the widget starts under the header. The header never covers the page.
@@ -262,7 +264,9 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
 
-- **State mark:** while the layer is `top`, the header shows an all-desktops mark, also at rest. A click on the mark turns Show on All Desktops off.
+- **State mark:** the header always shows a pin, also at rest. While the layer is `top`, it is the Lucide shape `pin`. While the layer is `normal`, it is the crossed-out shape `pin-off`. A click on it changes Show on All Desktops. Its tooltip tells the state and what a click does.
+
+- **Minimised window:** a minimised window has no header view. Electron main closes the header at a minimise and makes it again at an open. The window shows at once, with the card colour in the header strip, and the header draws when it is loaded. The page of the widget stays loaded.
 
 - **Lock mark:** while the window is locked, the header shows a lock mark, also at rest. The lock mark is at the right, before the all-desktops mark. A click on the lock mark unlocks the window. Electron main sends the same command `lock` as the panel, as an operator choice.
 
@@ -552,7 +556,7 @@ The operator asked for this on 2026-12-10, on the message board. [Ronitron007/be
 
 - The guide tells the agent to open a minimised widget only when the operator asks for it.
 
-- A widget that is turned off stays off. `window_set` gives `no-window`, and only the operator can turn the widget on.
+- `window_set` does not turn a widget on. For a widget that is turned off, it gives `widget-off`, and `widget_turn_on` turns the widget on (`widget_reach`).
 
 - A lock does not stop a change of `minimised`. A lock stops only a move.
 

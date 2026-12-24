@@ -1,31 +1,10 @@
-/**
- * The tooltip view of the header for DSH_SMOKE_WM=1 (window_manager.header, the items Tooltips and Tooltip view, plan
- * row wm.mark_tips). The check of tools/smoke-desktop.mjs gives the helpers. Another app must be in front, so the window
- * of sample has no focus and berberine is not the front app. When berberine is in front, the check starts the second
- * app of tools/fixtures/shortcut-holder.mjs, which takes the front. The hover hook of Electron main then puts the mouse
- * point on the all-desktops mark, as the operator does with the real mouse. The header must draw the label itself: the
- * mark has no `title` attribute. The start and the end of the second app make macOS send `display-metrics-changed` for
- * about a second (the Dock), and each one clears the mark of a native move in Electron main. Thus the check waits for a
- * quiet second after the end of the second app, and tools/smoke-desktop.mjs runs it after checkWmAgentRaces.
- */
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { berberinePids, macWindows, startHolder, stopHolder } from './smoke-desktop-keys-front.mjs'
 
-/** The tooltip of the all-desktops mark (window_manager.header). */
 const LAYER_MARK_TOOLTIP = 'Shows on all desktops. Click to show it only on this desktop.'
-/** The folder of tips.png. */
 const TIPS_SHOTS = join(tmpdir(), 'berberine-wm-tips')
 
-/**
- * With a second app in front and no focus on the window of sample, the hook point rests on the all-desktops mark. The
- * label must not show 250 ms after the point stops, and it must show within 3 s, with the text of the spec, under the
- * header and inside the window. The header view grows down to hold it. The check saves tips.png while the label shows.
- * After that the hook point leaves the window: the label hides, and the header view is the header again. Neither the
- * hover nor the label makes berberine the front app.
- * @param h - the helpers: root, deadline, wmMain, saveWmShot, and note.
- * @returns a finding, or undefined when each step passed.
- */
 export async function checkWmTips(h) {
   const start = await h.wmMain('hover({ x: -100000, y: -100000 }); await until((wm) => !wm.hover, 3000); return { pid: process.pid, bounds: read().bounds }')
   if (!Number.isInteger(start?.pid)) return `wm tips: no window of sample: ${JSON.stringify(start)}`
@@ -33,7 +12,6 @@ export async function checkWmTips(h) {
   h.note(`wm tips front at the start: ${JSON.stringify(front)}`)
   if (front.ok) return tipSteps(h, start.pid)
   const { bounds } = start
-  // The second app sits beside sample, so it does not cover the header.
   const place = { x: bounds.x >= 220 ? bounds.x - 200 : bounds.x + bounds.width + 20, y: bounds.y + 40, width: 160, height: 100 }
   const holder = await startHolder(h.root, h.deadline, place)
   try {
@@ -47,11 +25,6 @@ export async function checkWmTips(h) {
   }
 }
 
-/**
- * Wait until Electron main gets no change of the displays for 1 s, at most 10 s. The body counts the calls of the
- * change handler of the windows (`displaysChanged` of berberine-windows.ts) with a wrapper on the instance, and takes
- * the wrapper away at the end.
- */
 const SETTLE_DISPLAYS = `
     const owner = this
     const handler = Object.getPrototypeOf(owner).displaysChanged
@@ -65,11 +38,6 @@ const SETTLE_DISPLAYS = `
     }
     return { count, quiet: Date.now() - last >= 1000 }`
 
-/**
- * The front app is not berberine: it is not Electron main and not a process under it.
- * @param pid - the process id of Electron main.
- * @param wait - how long to wait for another front app, in ms.
- */
 async function frontIsOther(pid, wait = 5000) {
   for (const end = Date.now() + wait; ; await new Promise((resolve) => { setTimeout(resolve, 200) })) {
     const front = (await macWindows([])).front
@@ -79,7 +47,6 @@ async function frontIsOther(pid, wait = 5000) {
   }
 }
 
-/** The steps of {@link checkWmTips} with the second app in front. */
 async function tipSteps(h, pid) {
   const before = await frontIsOther(pid)
   if (!before.ok) return `wm tips: berberine is the front app with the second app started: ${JSON.stringify(before)}`
@@ -89,7 +56,7 @@ async function tipSteps(h, pid) {
     const mark = await screenRect('layer-mark')
     if (mark === null) return { failed: 'the header has no all-desktops mark inside its view' }
     // The trace of the label in Electron main, for the note: each hide, show, and script call, and its answer.
-    const label0 = barEntry()?.tip
+    const label0 = barEntry()?.header?.tip
     const trace = []
     const rested = Date.now()
     for (const name of ['hide', 'show', 'run']) {

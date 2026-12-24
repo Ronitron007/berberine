@@ -1,35 +1,4 @@
 #!/usr/bin/env node
-/**
- * End-to-end verification of the packaged macOS `berberine.app` bundle (spec `packaged_app`).
- *
- * Verifies against a real built `berberine.app`:
- * 1. Bundle structure, `Info.plist` (`com.rohanmalik.berberine`, `berberine`, `LSUIElement`, `berberine://`),
- *    `codesign --verify --deep --strict`, the `.icns` app icon, menu-bar template icons, `.d.ts` in `app.asar.unpacked`, and
- *    absence of unpacked `typescript`.
- * 2. Default data home `~/.berberine` when `DSH_HOME` is unset.
- * 3. Live packaged boot under an isolated `DSH_HOME`: `LSUIElement` accessory app (no Dock icon), menu-bar icon and
- *    panel (`dsh-app://w-main.widget/widget/main.html?slug=main`), floating `sample` widget window, and
- *    `loginItem.settable === true` (`app.isPackaged === true`, read-only check).
- * 4. Widget kit (`kit`) reaches `ready` with 10 locked core packages whose `core/<name>` symlinks resolve inside
- *    `berberine.app/Contents/Resources/app.asar.unpacked/dsh/node_modules/...`, plus online `kitAdd('date-fns@^4')`
- *    and `kitRemove('date-fns')`.
- * 5. MCP token handshake over `$DSH_HOME/berberine/mcp.json` (`0600`), `widget_install` of a host-only widget (3/3
- *    gates) and of a custom-page widget importing `date-fns` + `@berberine/shell` + `zod` (all 7/7 gates: `compile`,
- *    `lint`, `test`, `page-files`, `page-types`, `page-build`, `page-render`, with 0 fence warnings and no skipped
- *    render warning), live custom-page DOM verification, and `widget_remove`. Then a page from `library_template` with
- *    the Select of UI SDK (`ui_sdk.select`, tools/fixtures/ui-sdk-widgets.mjs) passes the same 7 gates with 0 warnings:
- *    its window shows the Select of the catalog and the agent component on the part, and a `widget_call` write shows.
- *    A widget for the shared shell with three Selects (`writeSelectShell`) installs with 0 warnings. After a reload of
- *    its window, the shell of the app loads the Select from its lazy chunk `select-*.js`, which is not in the start load,
- *    and the three Selects show their values (`ui_sdk.lazy`). The widgets of `writeControlsShell` and
- *    `writeControlsPage` (`ui_sdk.controls`) install with 0 warnings, the page through the 7 gates. After a reload, each
- *    window loads the Combobox, the Slider, the Dialog, and the Popover from their lazy chunks, which the start load does
- *    not name, and shows their values. A `widget_call` write shows in the Combobox and in the Slider.
- * 6. `.app` relocation check: copies `berberine.app` to a new folder, boots against the same `DSH_HOME`, verifies
- *    `KitService` re-anchors all 10 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
- *
- * Uses `/tmp/berberine-smoke.lock` unless `BERBERINE_SMOKE_LOCK_HELD=1`.
- */
 
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -251,10 +220,6 @@ async function cdpScreenshot(wsUrl, outPath) {
   })
 }
 
-/**
- * Reload the page of `wsUrl` with the Network domain on. Then evaluate `expression` until it gives `want`, or 30 s end.
- * Gives the URL of each request of the reload and the last value.
- */
 async function cdpReloadUntil(wsUrl, expression, want) {
   const socket = new WebSocket(wsUrl)
   const urls = []
@@ -296,10 +261,6 @@ async function cdpReloadUntil(wsUrl, expression, want) {
   }
 }
 
-/**
- * Run `declaration` with `this` set to the one DesktopMenuBar of Electron main, over the main inspector, as
- * withMenuBar of tools/smoke-desktop.mjs does. Gives the value that the declaration returns.
- */
 async function withMenuBar(mainInspectPort, declaration) {
   const targets = await listTargets(mainInspectPort)
   if (typeof targets[0]?.webSocketDebuggerUrl !== 'string') throw new Error('main inspector: no target')
@@ -344,7 +305,6 @@ async function withMenuBar(mainInspectPort, declaration) {
   }
 }
 
-/** A click on the menu bar icon: the click event of the Tray, with the bounds of the icon. Gives the panel state. */
 const CLICK_ICON = "function () { this.tray.emit('click', { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, triggeredByAccessibility: false }, this.tray.getBounds()); return true }"
 const PANEL_SHOWN = 'function () { return this.menubar.window?.isVisible() === true }'
 
@@ -399,14 +359,14 @@ export const inject = ['widgets']
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
-    title: 'Packaged Counter',
+    title: 'Packaged Counter', about: 'A widget for a check of berberine.',
     program: 'root = Stack([CardHeader("Packaged Counter", s.label), TextContent(s.label)])\\ns = Query("get", {}, {count: 0, label: "count: 0"})\\n',
     initialState: { count: 0, label: 'count: 0' },
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the state.', handler: (_args, w) => w.state },
       {
         name: 'bump',
-        kind: 'mutation',
+        kind: 'mutation', description: 'Add to the count.',
         args: z.object({ step: z.number().int().default(1) }),
         handler: ({ step }, w) => w.update((prev) => {
           const next = prev.count + step
@@ -435,15 +395,15 @@ export const inject = ['widgets', 'timer']
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
-    title: 'Packaged Page',
+    title: 'Packaged Page', about: 'A widget for a check of berberine.',
     catalog: '${PAGE_CATALOG}',
     program: PROGRAM,
     initialState: { count: 0, note: '${PAGE_NOTE}' },
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the state.', handler: (_args, w) => w.state },
       {
         name: 'add',
-        kind: 'mutation',
+        kind: 'mutation', description: 'Add to the count.',
         args: z.object({ by: z.number().int().default(1) }),
         handler: ({ by }, w) => w.update((s) => ({ ...s, count: s.count + by })),
       },
@@ -531,12 +491,6 @@ async function quitPackagedApp(child) {
   return { exited, survivors }
 }
 
-/**
- * connect.path and connect.adapter in the packaged app: Electron main writes `$DSH_HOME/bin/berberine-mcp`, mode
- * 0755, with the current app binary in it. The script starts the adapter under ELECTRON_RUN_AS_NODE, and the
- * adapter answers `tools/list` through the token handshake and the proof check. The child gets a bare PATH, as a
- * chat app that the Finder starts.
- */
 async function checkAdapterPath(home, appPath, label) {
   const script = join(home, 'bin', 'berberine-mcp')
   const writtenBy = join(realpathSync(appPath), 'Contents', 'MacOS', 'berberine')
@@ -550,7 +504,6 @@ async function checkAdapterPath(home, appPath, label) {
   let err = ''
   child.stdout.on('data', (chunk) => { out += chunk.toString() })
   child.stderr.on('data', (chunk) => { err += chunk.toString() })
-  // A spawn error (such as ENOENT) ends the wait as a failed check, so the finally block still runs.
   const exited = new Promise((done) => { child.once('exit', (code) => { done(code) }); child.once('error', (error) => { done(`spawn error: ${error.message}`) }) })
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
   const lineDeadline = Date.now() + 30_000
@@ -584,13 +537,8 @@ async function callMainAction(mainPageWs, action, args = {}) {
 const work = await mkdtemp(join(tmpdir(), 'smoke-packaged-app-'))
 const releaseLock = await acquireLock()
 let activeApp = null
-/** The relocated bundle while it is away from APP_PATH; the finally block moves it back. */
 let movedApp = null
 
-/**
- * Move the relocated bundle back to APP_PATH. Synchronous, so a signal handler can use it.
- * @returns {boolean} True when the bundle is at APP_PATH again, or never moved.
- */
 function moveBack() {
   if (movedApp === null) return true
   try {
@@ -604,7 +552,6 @@ function moveBack() {
 }
 
 try {
-  // 1. Static bundle & signature checks
   check('berberine.app exists', existsSync(APP_PATH), APP_PATH)
   const executable = join(APP_PATH, 'Contents', 'MacOS', 'berberine')
   check('Contents/MacOS/berberine executable exists', existsSync(executable), executable)
@@ -638,7 +585,6 @@ try {
   check('retained @types/react .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, '@types', 'react', 'index.d.ts')))
   check('typescript is NOT unpacked into app.asar.unpacked', !existsSync(join(unpackedModules, 'typescript')))
 
-  // 2. Default home (~/.berberine) check when BERBERINE_HOME and DSH_HOME are unset
   const fakeOsHome = join(work, 'fake-os-home')
   mkdirSync(fakeOsHome, { recursive: true })
   const homeEnv = { ...process.env, HOME: fakeOsHome, USERPROFILE: fakeOsHome, ELECTRON_RUN_AS_NODE: '1' }
@@ -654,7 +600,6 @@ try {
   const parsedHome = JSON.parse(defaultHomeRes.stdout.trim())
   check('default home is ~/.berberine', parsedHome.home === join(fakeOsHome, '.berberine') && parsedHome.display === '~/.berberine', JSON.stringify(parsedHome))
 
-  // 3. Live packaged app boot
   const home = join(work, 'dsh-home')
   const userData = join(work, 'user-data')
   const logsDir = join(work, 'logs')
@@ -662,8 +607,6 @@ try {
   mkdirSync(home, { recursive: true })
   mkdirSync(userData, { recursive: true })
   mkdirSync(logsDir, { recursive: true })
-  // connect.wizard.first_start: with no marker, the panel opens by itself on the Connect tab. These checks expect the
-  // Widgets tab.
   mkdirSync(join(home, 'berberine'), { recursive: true })
   writeFileSync(join(home, 'berberine', 'connect-seen'), '')
 
@@ -681,32 +624,25 @@ try {
   const mcp = await createMcpClient(portFile)
   check('mcp.json pid is Electron main pid', mcp.pid === activeApp.child.pid, `mcp.pid=${String(mcp.pid)} app.pid=${String(activeApp.child.pid)}`)
   const tools = await mcp.listTools()
-  check('MCP exposes widget_install and library_template', tools.includes('widget_install') && tools.includes('library_template'), tools.join(','))
+  check('MCP exposes widget_install and widget_template, and no library_template', tools.includes('widget_install') && tools.includes('widget_template') && !tools.includes('library_template'), tools.join(','))
   await checkAdapterPath(home, APP_PATH, 'packaged app')
 
-  // Verify UIElement (no Dock icon) via lsappinfo
   const lsapp = await capture('/usr/bin/lsappinfo', ['info', '-only', 'ApplicationType', `-pid`, String(activeApp.child.pid)])
   check('lsappinfo reports UIElement (no Dock icon)', lsapp.stdout.includes('UIElement'), lsapp.stdout.trim())
 
-  // Wait for main panel target and sample floating window target
   const mainTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-main.widget/widget/main.html'))
   const sampleTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-sample.widget/widget/'))
   check('main panel loaded at w-main.widget', Boolean(mainTarget.url), mainTarget.url)
   check('sample floating window loaded at w-sample.widget', Boolean(sampleTarget.url), sampleTarget.url)
-  // canvas.ship: the app installs the canvas at its first start, through the gates, with no install call.
   const canvasTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-canvas.widget/widget/canvas/'), 180_000).catch((error) => ({ url: '', error: String(error) }))
   check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
 
-  // main_widget.refresh.open: the closed panel reads and paints nothing. Open it with a click on the menu bar icon, as
-  // DSH_SMOKE_MAIN does, wait until the page renders the row of sample (main.rows), and close it again. hideOnBlur is off while the
-  // panel is open, so another app in front does not close it.
   const hideOnBlur = await withMenuBar(activeApp.mainInspectPort, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
   const mainReadyDeadline = Date.now() + 30_000
   let mainText = ''
   let sampleRow = false
   while (Date.now() < mainReadyDeadline) {
-    // The row of sample: its article in the list, with a group, and a row that shows the title Sample.
     const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, `(() => {
       const row = document.querySelector('[data-brne=widget-list] > [data-brne=widget-row][data-slug="sample"]')
       return { text: document.body?.innerText ?? '', group: row?.dataset.group ?? null, title: row?.querySelector('[data-brne=row]')?.innerText ?? '' }
@@ -732,10 +668,8 @@ try {
   check('main panel closes from a second click on the menu bar icon', !panelShown)
   await cdpScreenshot(sampleTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-sample-window.png'))
 
-  // 4. Verify loginItem.settable === true & kit reaches ready with 10 physical core symlinks
   let settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
   check('loginItem.settable is true in packaged app', settings.loginItem?.settable === true && settings.loginItem?.reason === undefined, JSON.stringify(settings.loginItem))
-  // connect.writers in the packaged app: the writers load their dependencies (jsonc-parser, smol-toml, yaml) from the app.
   const connect = await callMainAction(mainTarget.webSocketDebuggerUrl, 'connectApps')
   const connectIds = (connect?.apps ?? []).map((app) => app.id)
   check('packaged app: connectApps gives the 10 named agents with the fixed path in each preview',
@@ -760,7 +694,6 @@ try {
     check(`kit core/${pkg.name} symlink resolves into app.asar.unpacked`, stat.isSymbolicLink() && target.startsWith(realAppUnpacked), target)
   }
 
-  // Add date-fns@^4 to kit via main widget action
   await callMainAction(mainTarget.webSocketDebuggerUrl, 'kitAdd', { spec: 'date-fns@^4' })
   const addDeadline = Date.now() + 120_000
   while (Date.now() < addDeadline) {
@@ -771,7 +704,6 @@ try {
   const hasDateFns = (settings.kit?.extras ?? []).some((p) => p.name === 'date-fns')
   check('kitAdd(date-fns@^4) succeeded in packaged app', hasDateFns, JSON.stringify(settings.kit))
 
-  // 5. MCP widget_install: host-only widget (3/3 gates) + custom-page widget with date-fns (7/7 gates, 0 warnings)
   const hostWidgetDir = join(work, 'pkg-counter')
   writeHostOnlyWidget(hostWidgetDir, 'pkg-counter')
   const hostInstall = await mcp.callTool('widget_install', { dir: hostWidgetDir })
@@ -794,7 +726,7 @@ try {
   check('custom-page widget_install succeeded', !pageInstall.isError && pageInstall.parsed?.slug === 'pkg-page', pageInstall.text)
   const gateNames = (pageInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
   check(
-    'all 7 gates (compile, lint, test, page-files, page-types, page-build, page-render) passed',
+    'all 8 gates (compile, lint, output, test, page-files, page-types, page-build, page-render) passed',
     JSON.stringify(gateNames) === JSON.stringify([
       'compile:true',
       'lint:true',
@@ -828,10 +760,8 @@ try {
   const removePageWidget = await mcp.callTool('widget_remove', { slug: 'pkg-page' })
   check('widget_remove cleaned up custom-page widget', !removePageWidget.isError, removePageWidget.text)
 
-  // ui_sdk.select: a page with the Select of UI SDK. The part and UI SDK come from app.asar.unpacked through
-  // @berberine/shell (ui_sdk.placement). A failed test gate with a stall (widget.gate_stall) runs one more time.
-  const selectTemplate = await mcp.callTool('library_template', { slug: 'pkg-select' })
-  check('library_template gives the page files for the Select page', !selectTemplate.isError && Array.isArray(selectTemplate.parsed?.files), selectTemplate.text)
+  const selectTemplate = await mcp.callTool('widget_template', { slug: 'pkg-select', title: 'Pkg select', brief: { summary: 'A widget with a page', needs: ['a select control'] } })
+  check('widget_template gives the page files for the Select page', !selectTemplate.isError && Array.isArray(selectTemplate.parsed?.files), selectTemplate.text)
   const selectDir = writeSelectPage(join(work, 'pkg-select'), 'pkg-select', selectTemplate.parsed.files)
   let selectInstall = await mcp.callTool('widget_install', { dir: selectDir })
   if (selectInstall.isError && selectInstall.parsed?.error?.gate === 'test' && (selectInstall.parsed?.error?.diagnostics ?? []).some((line) => String(line).startsWith('stall:'))) {
@@ -876,8 +806,6 @@ try {
   const removeSelectWidget = await mcp.callTool('widget_remove', { slug: 'pkg-select' })
   check('widget_remove cleaned up the Select page widget', !removeSelectWidget.isError, removeSelectWidget.text)
 
-  // ui_sdk.lazy: the shared shell of the app loads the Select from its lazy chunk. The Picker of the page imports the
-  // part at its top, so only the shell can show the lazy chunk. The reload records each request of the window.
   const selectShellDir = writeSelectShell(join(work, 'pkg-select-shell'), 'pkg-select-shell')
   let selectShellInstall = await mcp.callTool('widget_install', { dir: selectShellDir })
   if (selectShellInstall.isError && selectShellInstall.parsed?.error?.gate === 'test' && (selectShellInstall.parsed?.error?.diagnostics ?? []).some((line) => String(line).startsWith('stall:'))) {
@@ -897,8 +825,6 @@ try {
   const lazySelect = /^dsh-app:\/\/w-pkg-select-shell\.widget\/widget\/assets\/select-[^/]+\.js$/
   const selectChunks = shellLoad.urls.filter((url) => lazySelect.test(url))
   check('the Select shell window loads the lazy chunk select-*.js from the packaged app', selectChunks.length > 0, JSON.stringify(shellLoad.urls))
-  // The served html gives the start load. The live DOM does not: at the lazy import, the preload helper of Vite adds a
-  // modulepreload link for the chunk.
   const startLoad = String(await cdpEvaluate(
     selectShellTarget.webSocketDebuggerUrl,
     'fetch(location.href).then((res) => res.text()).then((html) => JSON.stringify([...new DOMParser().parseFromString(html, "text/html").querySelectorAll("script[src], link[rel=modulepreload]")].map((node) => new URL(node.getAttribute("src") ?? node.getAttribute("href"), location.href).href)))',
@@ -909,9 +835,6 @@ try {
   const removeSelectShell = await mcp.callTool('widget_remove', { slug: 'pkg-select-shell' })
   check('widget_remove cleaned up the Select shell widget', !removeSelectShell.isError, removeSelectShell.text)
 
-  // ui_sdk.controls: the Combobox, the Slider, the Dialog, and the Popover of the catalog, in the shared shell and on a
-  // page from library_template as it is. Each window loads each control part from its own lazy chunk, which is not in
-  // the start load of the served html, and shows the values of the host state. A widget_call write shows.
   const controlsWant = (tone, level) => JSON.stringify({ combos: [tone, 'M'], level, dialog: 'Details', popover: 'More' })
   const controlsRead = 'JSON.stringify({ combos: [...document.querySelectorAll("[data-brne=combobox-input]")].map((el) => el.value), level: document.querySelector("[data-brne=slider] [role=slider]")?.getAttribute("aria-valuetext") ?? null, dialog: document.querySelector("[data-brne=dialog-trigger]")?.textContent ?? null, popover: document.querySelector("[data-brne=popover-trigger]")?.textContent ?? null })'
   for (const { slug, kind } of [{ slug: 'pkg-controls-shell', kind: 'shell' }, { slug: 'pkg-controls-page', kind: 'page' }]) {
@@ -919,8 +842,8 @@ try {
     if (kind === 'shell') {
       controlsDir = writeControlsShell(join(work, slug), slug)
     } else {
-      const controlsTemplate = await mcp.callTool('library_template', { slug })
-      check('library_template gives the page files for the controls page', !controlsTemplate.isError && Array.isArray(controlsTemplate.parsed?.files), controlsTemplate.text)
+      const controlsTemplate = await mcp.callTool('widget_template', { slug, title: 'Pkg controls', brief: { summary: 'A widget with a page', needs: ['a select control'] } })
+      check('widget_template gives the page files for the controls page', !controlsTemplate.isError && Array.isArray(controlsTemplate.parsed?.files), controlsTemplate.text)
       controlsDir = writeControlsPage(join(work, slug), slug, controlsTemplate.parsed.files)
     }
     let controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })
@@ -976,20 +899,16 @@ try {
   }
   check('kitRemove(date-fns) succeeded in packaged app', !(settings.kit?.extras ?? []).some((p) => p.name === 'date-fns'), JSON.stringify(settings.kit))
 
-  // Clean shutdown of original app
   const firstShutdown = await quitPackagedApp(activeApp.child, activeApp.mainInspectPort)
   activeApp = null
   check('first packaged app exited cleanly with 0 survivor processes', firstShutdown.survivors.length === 0, JSON.stringify(firstShutdown))
 
-  // 6. Relocation check: move berberine.app to a new location and boot against the same DSH_HOME. A move, not a
-  // copy, so a link or a path that still names the old bundle fails the check. The finally block moves it back.
   const movedParent = join(work, 'Moved Location')
   mkdirSync(movedParent, { recursive: true })
   const movedAppPath = join(movedParent, 'berberine.app')
   const moveRes = await capture('/bin/mv', [APP_PATH, movedAppPath])
   check('moved berberine.app to relocated directory', moveRes.status === 0, moveRes.stderr)
   movedApp = movedAppPath
-  // An interrupt skips the finally block, so each signal stops the app, moves the bundle back, and frees the lock.
   for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
     process.once(signal, () => {
       if (activeApp !== null && activeApp.child.exitCode === null) activeApp.child.kill('SIGKILL')
@@ -1005,7 +924,6 @@ try {
   const movedDeadline = Date.now() + 90_000
   while (Date.now() < movedDeadline && !existsSync(portFile)) await delay(250)
   const movedMcp = await createMcpClient(portFile)
-  // The moved app writes the fixed path again with its new binary; the same entry of a chat app keeps working.
   await checkAdapterPath(home, movedAppPath, 'relocated app')
   const movedMainTarget = await waitForTarget(
     activeApp.rendererPort,
@@ -1045,7 +963,6 @@ try {
   }
   const back = moveBack()
   releaseLock()
-  // A bundle that could not move back is the only copy, so its work folder stays.
   if (back) rmSync(work, { recursive: true, force: true })
   else {
     console.error(`smoke-packaged-app: kept ${work}, which holds the bundle`)

@@ -1,12 +1,6 @@
-/**
- * Settings… of a dock item (dock.window.menu): the loop of Electron main that sends the detail event to the page of the
- * panel until the page shows the detail. The page mounts its list only after the first show of the panel, so the first
- * events can find no listener (finding event_before_mount of the review of #377).
- */
 import { describe, expect, it, vi } from 'vitest'
 import { DETAIL_DEADLINE_MS, DETAIL_RETRY_MS, detailScript, PANEL_DETAIL_EVENT, showPanelDetail } from '../src/berberine-panel-detail.ts'
 
-/** Run the script against a page window and a page document whose open row has the slug `open`. */
 function runScript(script: string, open: string | undefined) {
   const events: CustomEvent[] = []
   const page = { dispatchEvent: (event: CustomEvent) => { events.push(event); return true } }

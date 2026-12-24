@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of kit matching on the MCP server (spec `kit_matching`, Unit 4).
- * A CLI host, a temp `DSH_HOME`, and the MCP client. It does not start the desktop app.
- * Needs `corepack pnpm run build:artifacts` and `corepack pnpm --filter @berberine/shell run build`
- * so `dist/parts.json` exists. Prints `widgets-kit-matching: pass` only when every check passes.
- */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -15,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { writePageWidget } from './fixtures/page-widget.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const repo = fileURLToPath(new URL('..', import.meta.url))
 const cliBin = join(repo, 'apps/cli/lib/bin.js')
@@ -24,7 +19,7 @@ const { Client, StreamableHTTPClientTransport } = sdk
 const LEAK = /\b(parts|brief|needs)\b/i
 const NEEDS = ['file tabs with rename', 'audio scrubber', 'code editor', 'date picker', 'confirmation button']
 const PARTS = ['closable-tabs', 'player-bar', 'code-editor', 'date-picker', 'confirm-button']
-const GATES = ['compile', 'lint', 'test', 'page-files', 'page-types', 'page-build', 'page-render']
+const GATES = ['compile', 'lint', 'output', 'test', 'page-files', 'page-types', 'page-build', 'page-render']
 const RAW = 'export function Raw() {\n  return <select><option>One</option></select>\n}\n'
 const work = await mkdtemp(join(tmpdir(), 'widgets-kit-matching-'))
 const home = join(work, 'home')
@@ -117,30 +112,29 @@ async function main() {
   const toolJson = (tools, name) => JSON.stringify(tools.find((tool) => tool.name === name) ?? null)
 
   const absentTools = await listed()
-  const absentGuide = await call('widget_guide', { mode: 'library' })
-  check('absent key: the library guide still lists the parts', typeof absentGuide?.guide === 'string' && absentGuide.guide.includes('## The parts of the widget kit') && absentGuide.guide.includes('\nPARTS\n') === false && absentGuide.guide.includes('- stat.tsx'), absentGuide?.guide?.slice(0, 200) ?? JSON.stringify(absentGuide))
+  const absentGuide = await call('widget_guide', { mode: 'create' })
+  check('absent key: the create guide lists the parts', typeof absentGuide?.guide === 'string' && absentGuide.guide.includes('## Build from the widget kit') && absentGuide.guide.includes('@@NAMES@@') === false && /\bstat, /.test(absentGuide.guide), absentGuide?.guide?.slice(0, 200) ?? JSON.stringify(absentGuide))
   check('absent key: widget_guide still takes parts', toolJson(absentTools, 'widget_guide').includes('"parts"'), toolJson(absentTools, 'widget_guide'))
-  const plainFiles = await call('library_template', { slug: 'kit-plain' })
-  check('absent key: library_template gives the page files with no brief', Array.isArray(plainFiles?.files) && plainFiles.files.length === 5 && plainFiles.error === undefined, JSON.stringify(plainFiles?.error ?? plainFiles?.files?.length))
+  const plainFiles = await call('widget_template', { slug: 'kit-plain', title: 'Kit plain' })
+  check('absent key: widget_template needs a brief and gives no files without it', plainFiles?.error?.code === 'brief-required' && plainFiles.files === undefined, JSON.stringify(plainFiles?.error ?? plainFiles?.files?.length))
   let lookups = ''
-  for (const part of PARTS) lookups += JSON.stringify(await call('widget_guide', { mode: 'library', parts: [part] }))
+  for (const part of PARTS) lookups += JSON.stringify(await call('widget_guide', { mode: 'create', parts: [part] }))
   const legacyGuideAndLookups = JSON.stringify(absentGuide).length + lookups.length
-  const legacyLen = legacyGuideAndLookups + JSON.stringify(plainFiles).length
   const plainDir = join(work, 'kit-plain')
-  writeFiles(plainDir, (await call('widget_template', { slug: 'kit-plain', title: 'Kit plain' })).files)
+  writeFiles(plainDir, legacyTemplate('kit-plain', 'Kit plain').body.files)
   const absentInstall = await call('widget_install', { dir: plainDir })
   check('absent key: widget_install has no kitHints and writes no metrics file', absentInstall?.error === undefined && absentInstall?.kitHints === undefined && !existsSync(metricsFile), JSON.stringify(absentInstall?.error ?? absentInstall?.kitHints))
 
   writeSettings({ askFirst: true, scanAtInstall: true })
-  const namesGuide = await call('widget_guide', { mode: 'library' })
-  const briefAnswer = await call('library_template', { slug: 'kit-brief', brief: { summary: 'A board of today', needs: NEEDS } })
+  const namesGuide = await call('widget_guide', { mode: 'create' })
+  const briefAnswer = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief', brief: { summary: 'A board of today', needs: NEEDS } })
   const aMatchLen = JSON.stringify(namesGuide).length + JSON.stringify({ matches: briefAnswer?.matches, sharedProps: briefAnswer?.sharedProps }).length
-  check('version A: a 5-need brief is shorter than the legacy guide plus 5 parts lookups', JSON.stringify(namesGuide).length + JSON.stringify(briefAnswer).length < legacyLen && aMatchLen < legacyGuideAndLookups, `${String(aMatchLen)} < ${String(legacyGuideAndLookups)}`)
+  check('version A: the matches of a 5-need brief are shorter than the guide plus 5 parts lookups', aMatchLen < legacyGuideAndLookups, `${String(aMatchLen)} < ${String(legacyGuideAndLookups)}`)
   const alternatives = (briefAnswer?.matches ?? []).flatMap((row) => row.alternatives ?? [])
   check('version A: the brief answer has matches and props only for the best part', Array.isArray(briefAnswer?.files) && briefAnswer.matches?.length === 5 && Object.keys(briefAnswer.sharedProps ?? {}).length >= 1 && alternatives.every((item) => item.props === undefined), JSON.stringify(briefAnswer?.error ?? briefAnswer?.matches?.length))
-  const missing = await call('library_template', { slug: 'kit-brief' })
-  const emptyObj = await call('library_template', { slug: 'kit-brief', brief: {} })
-  const empty = await call('library_template', { slug: 'kit-brief', brief: { summary: '  ', needs: ['  '] } })
+  const missing = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief' })
+  const emptyObj = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief', brief: {} })
+  const empty = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief', brief: { summary: '  ', needs: ['  '] } })
   check('version A: a missing or empty brief is brief-required and gives no files', missing?.error?.code === 'brief-required' && missing.files === undefined && emptyObj?.error?.code === 'brief-required' && emptyObj.files === undefined && empty?.error?.code === 'brief-required' && empty.files === undefined, JSON.stringify([missing?.error, emptyObj?.error, empty?.error]))
   const created = await call('widget_guide', { mode: 'create', needs: ['a key number'] })
   const program = created?.programMatches?.[0]?.matches ?? []
@@ -156,12 +150,12 @@ async function main() {
   writeSettings({ askFirst: false, scanAtInstall: true })
   await call('widget_guide', { mode: 'create' })
   const versionB = await listed()
-  const libraryText = await call('widget_guide', { mode: 'library' })
   const createText = await call('widget_guide', { mode: 'create' })
-  const listedText = toolJson(versionB, 'widget_guide') + toolJson(versionB, 'library_template')
-  check('version B: the two tools and the library guide name no parts, brief, or needs', !LEAK.test(listedText) && !LEAK.test(libraryText?.guide ?? ''), listedText.slice(0, 400))
-  check('version B: the create guide drops the ready-parts clause and keeps shadcn-widgets@1', !String(createText?.guide).includes('ready parts such as') && String(createText?.guide).includes('shadcn-widgets@1'), String(createText?.guide).slice(0, 300))
-  const rejected = await call('widget_guide', { mode: 'library', parts: ['stat'] })
+  const templateB = await call('widget_template', { slug: 'kit-b', title: 'Kit B' })
+  const listedText = toolJson(versionB, 'widget_guide') + toolJson(versionB, 'widget_template')
+  check('version B: the two tools and the create guide name no parts, brief, or needs', !LEAK.test(listedText) && !LEAK.test(createText?.guide ?? ''), listedText.slice(0, 400))
+  check('version B: the create guide has no OpenUI text, and widget_template gives six files with no brief', !['@Run', '## Syntax Rules', 'OpenUI'].some((word) => String(createText?.guide).includes(word)) && templateB?.files?.length === 6 && templateB.files[0].path === 'src/index.ts', String(createText?.guide).slice(0, 300))
+  const rejected = await call('widget_guide', { mode: 'create', parts: ['stat'] })
   check('version B: parts on widget_guide is invalid-args and the next step does not say parts', rejected?.error?.code === 'invalid-args' && !String(rejected.error.nextStep).includes('parts'), JSON.stringify(rejected?.error))
   const again = await call('widget_install', { dir: plainDir })
   appendFileSync(join(plainDir, 'src/index.ts'), '\n// edited for kit matching\n')

@@ -10,10 +10,6 @@ import { itemsOf, reveal, shift, useTabDrag } from "./closable-tabs-drag.ts";
 import { Item } from "./closable-tabs-item.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.frame`: one closed ClosableTabs on the Tabs of @ui-sdk/react 0.1.0-beta.20
-// (`ui_sdk.version`), the open files of an editor. UI SDK has no tab that closes. The drag is in closable-tabs-drag.ts,
-// and one tab is in closable-tabs-item.tsx. The props are ours (`ui_sdk.surface`).
-
 export interface ClosableTab {
   /** What names the tab for the page, such as the path of its file. No other tab has it, and it stays the same while the tab is open. */
   value: string;
@@ -119,7 +115,6 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
     const step = STEPS[event.key];
     const closes = event.key === "Delete" || event.key === "Backspace";
     if (event.metaKey || event.ctrlKey || event.shiftKey || (event.altKey ? step === undefined : !closes && event.key !== "F2")) return;
-    // In a browser, Alt with an arrow key also goes back and forward.
     event.preventDefault();
     if (step !== undefined) { if (drag === null) moveTo(key, index + step); }
     else if (!closes) rename(key);
@@ -137,10 +132,8 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
       onWheel={(event) => { if (event.deltaX === 0) event.currentTarget.scrollLeft += event.deltaY; }}
       onFocus={(event) => {
         const item = event.target.closest<HTMLElement>("[data-brne=closable-tab]");
-        // A press must not move the tab away from the pointer.
         if (item !== null && event.target.matches(":focus-visible")) reveal(event.currentTarget, item);
       }}
-      // The list is higher than its well, so that it does not cut off the focus mark.
       className="relative -my-1 flex h-[38px] gap-0.5 overflow-x-auto overflow-y-hidden px-1.5 py-1.5 select-none [scrollbar-width:none]"
       data-brne="closable-tabs-list"
     >

@@ -1,20 +1,36 @@
-/* The page of the main widget (component set berberine-main@1). Plain CSS on the DSH tokens of styles.css. The
-   components lay out with Tailwind utilities; this sheet holds the row, the status tones, and the state viewer. */
-
-/* The quiet line of the panel (main.rows): a hairline, the text colour at 10%, in place of the dark line of the parts.
-   The parts draw their lines with `--input` and `--border`, so the tab list, the search field, the buttons, the
-   dividers, and the popover take it. The soft depth of design.depth stays. This sheet loads only in main.html, after
-   styles.css, so this rule wins over the token map there. */
 body {
   --input: color-mix(in srgb, var(--foreground) 10%, transparent);
   --border: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
-/* The head stays over the rows that scroll under it, so its layer is above the layers of `.brnem-face`. */
+[data-brne='main-panel'] { height: calc(100dvh - 24px); }
+.brnem-tab-panel {
+  min-height: 0;
+  overflow: auto;
+  margin: 0 -12px -12px;
+  padding: 0 12px 12px;
+}
+.brnem-tab-panel[data-state='active']:has(.brnem-board),
+.brnem-tab-panel[data-state='active']:has([data-brne='connect-apps']),
+.brnem-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.brnem-board,
+.brnem-tab-panel [data-brne='connect-apps'] { flex: 1; min-height: 0; }
+.brnem-chrome { flex: none; }
+.brnem-tab-panel .brnem-list,
+.brnem-tab-panel [data-brne='connect-apps'] > .brnem-settings-list {
+  overflow: auto;
+  min-height: 72px;
+  margin-inline: -10px;
+  padding-inline: 10px;
+}
+.brnem-list > *, .brnem-settings-list > * { flex-shrink: 0; }
 .brnem-panel-head {
-  position: sticky;
-  top: 0;
   z-index: 2;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -22,77 +38,61 @@ body {
   padding: 12px 12px 4px;
   background: var(--card);
 }
-/* This sheet is not in a layer, so its rules win over the Tailwind classes of the shadcn pieces. */
 .brnem-tabs-list { width: 100%; }
-/* The panels have forceMount: the panel of the tab that is not active stays mounted and hidden. */
 .brnem-tab-panel[data-state='inactive'] { display: none; }
 
-/* ---- the tab bar: the tabs, and Quit at its end (main_widget.panel) ---- */
 .brnem-tabbar { display: flex; align-items: center; gap: 8px; }
 .brnem-tabbar .brnem-tabs-list { flex: 1; min-width: 0; }
 .brnem-quit { flex: none; color: var(--muted-foreground); }
 .brnem-quit:hover { color: var(--foreground); }
 .brnem-quit-error { margin: 0; font-size: 12px; line-height: 16px; color: var(--destructive-text); }
 
-/* ---- the Widgets tab: the list in groups, and the detail (main_widget.widgets.list) ---- */
 .brnem-batch-error { margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--destructive-text); overflow-wrap: anywhere; }
 .brnem-filter { position: relative; display: block; margin: 2px 0 4px; }
 .brnem-filter > svg { position: absolute; top: 50%; left: 10px; width: 14px; height: 14px; translate: 0 -50%; color: var(--muted-foreground); pointer-events: none; }
 .brnem-filter input { height: 30px; padding-left: 30px; font-size: 13px; }
 .brnem-list { display: flex; flex-direction: column; }
 .brnem-face[hidden] { display: none; }
-/* The detail takes the place of the list: the head of the tab, the lines, and each other face hide. */
 .brnem-board[data-open='true'] .brnem-chrome,
 .brnem-board[data-open='true'] .brnem-group-head,
 .brnem-board[data-open='true'] .brnem-face[data-open='false'] { display: none; }
 
-/* The line above a group: the name and the count, and Open all or Minimise all. */
 .brnem-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin: 12px 4px 4px 6px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--muted-foreground); }
 .brnem-list > .brnem-group-head:first-child { margin-top: 4px; }
 .brnem-group-batch { font-weight: 500; color: var(--muted-foreground); }
 .brnem-group-batch:hover { color: var(--foreground); }
-/* The line of Off opens and closes the group. Closed, it gives the titles. */
 .brnem-off-head { all: unset; box-sizing: border-box; display: flex; justify-content: flex-start; gap: 6px; width: calc(100% - 10px); min-height: 24px; margin: 12px 4px 4px 6px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--muted-foreground); cursor: pointer; }
 .brnem-off-head:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; border-radius: 4px; }
 .brnem-off-chevron { flex: none; width: 12px; height: 12px; transition: rotate 120ms ease; }
 .brnem-off-head[aria-expanded='true'] .brnem-off-chevron { rotate: 90deg; }
 .brnem-off-titles { min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The plate of a group (design.depth): the rows of a group are siblings, so each row draws its part of the plate. The
-   first row rounds the top, the last row rounds the bottom and drops the shadow under the plate. */
 .brnem-face[data-open='false'] { position: relative; z-index: 1; padding: 0 4px; background: var(--background); }
 .brnem-face[data-open='false'][data-place='first'] { padding-top: 4px; border-radius: 12px 12px 0 0; box-shadow: inset 0 1px 0 var(--bb-depth-hilite); }
 .brnem-face[data-open='false'][data-place='last'] { z-index: 0; padding-bottom: 4px; border-radius: 0 0 12px 12px; box-shadow: 0 3px 3px -3px var(--bb-depth-shadow); }
 .brnem-face[data-open='false'][data-place='only'] { padding: 4px; border-radius: 12px; box-shadow: inset 0 1px 0 var(--bb-depth-hilite), 0 3px 3px -3px var(--bb-depth-shadow); }
 
-/* One row: the icon, the title, and the chip value. The tools show on hover, on keyboard focus, and while the menu is open. */
-.brnem-row { display: flex; flex-wrap: wrap; align-items: center; min-height: 40px; border-radius: 8px; }
+.brnem-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; min-height: 40px; border-radius: 8px; }
 .brnem-row:hover, .brnem-row:focus-within, .brnem-row[data-menu='true'] { background: var(--accent); }
-.brnem-row-body { all: unset; box-sizing: border-box; display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 8px; border-radius: 8px; }
-button.brnem-row-body { cursor: pointer; }
-.brnem-row-body:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
+.brnem-row-body { all: unset; box-sizing: border-box; display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+.brnem-row-body::after { content: ''; position: absolute; inset: 0 0 auto; height: 40px; border-radius: 8px; }
+.brnem-row-body:focus-visible::after { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
 .brnem-row-icon { flex: none; width: 26px; height: 26px; }
-/* The title keeps its width up to 70% of the body; the value takes the rest and cuts first. */
 .brnem-row-title { flex: none; max-width: 70%; overflow: hidden; font-size: 14px; line-height: 18px; color: var(--foreground); text-overflow: ellipsis; white-space: nowrap; }
 .brnem-row-value { flex: 1 1 0; min-width: 0; margin-left: -4px; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
-.brnem-row-tools { display: flex; flex: none; align-items: center; gap: 2px; padding-right: 6px; opacity: 0; pointer-events: none; }
+.brnem-row-tools { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 2px; opacity: 0; pointer-events: none; }
 .brnem-row:hover .brnem-row-tools, .brnem-row:focus-within .brnem-row-tools, .brnem-row[data-menu='true'] .brnem-row-tools { opacity: 1; pointer-events: auto; }
-.brnem-row-reload { flex: none; margin-right: 8px; }
+.brnem-row-reload { position: relative; z-index: 1; flex: none; margin-left: 4px; }
+.brnem-row-chevron { flex: none; width: 14px; height: 14px; margin: 0 8px 0 6px; color: var(--muted-foreground); opacity: 0.55; }
+.brnem-row:hover .brnem-row-chevron, .brnem-row:focus-within .brnem-row-chevron, .brnem-row[data-menu='true'] .brnem-row-chevron { opacity: 1; }
 .brnem-row-error { flex: 1 0 100%; padding: 0 8px 8px 44px; overflow-wrap: anywhere; }
 .brnem-row-error:empty { display: none; }
-/* A flat tool of a row: Details, and Turn on in the group Off. */
 .brnem-row-tool { appearance: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; }
 .brnem-row-tool svg { width: 16px; height: 16px; }
 .brnem-row-tool:hover { background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); }
 .brnem-row-tool:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 1px; }
 .brnem-row-tool[aria-disabled='true'] { opacity: 0.45; cursor: default; }
-/* The look of a widget (dock.look.panel): its icon on its colour. look-icon.tsx sets the size, the fill, and the colour. */
-/* A glyph uses the UI font of the panel, not the brand face: the tail of the brand Q reads as an underline. */
 .brnem-look { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 22%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-weight: 600; line-height: 1; text-align: center; text-box: trim-both cap alphabetic; }
-/* The eye is a toggle button (dock.eye.rules). The utilities `brne-raised` and `brne-pressed` of glass.css, on the
-   element in list-row.tsx, give its soft depth: raised at rest, pressed while the window is open on screen
-   (aria-pressed) and during a press. This sheet is not in a layer, so it sets no box-shadow and no translate: those
-   come from the utilities. It gives the fills: the plate at rest, Accent on hover, and the Well while pressed. */
 .brnem-eye {
   appearance: none;
   box-sizing: border-box;
@@ -114,12 +114,10 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-eye[aria-pressed='true'] { background: var(--well); }
 .brnem-eye:not([aria-disabled='true']):hover { background: var(--accent); }
 .brnem-eye[aria-pressed='true']:not([aria-disabled='true']):hover { background: color-mix(in srgb, var(--accent) 50%, var(--well)); }
-/* A press shows the Well over each hover fill: the :hover:active rule has the specificity of the hover rule above it. */
 .brnem-eye:not([aria-disabled='true']):active,
 .brnem-eye:not([aria-disabled='true']):hover:active { background: var(--well); }
 .brnem-eye[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 
-/* The menu of a row (row-menu.tsx): items flat until hover (design.depth). */
 .brnem-menu { position: fixed; z-index: 50; display: flex; flex-direction: column; min-width: 176px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--popover); color: var(--popover-foreground); }
 .brnem-menu-item { all: unset; box-sizing: border-box; display: flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 5px; font-size: 13px; cursor: default; }
 .brnem-menu-item:hover, .brnem-menu-item:focus-visible, .brnem-menu-item:focus { background: var(--accent); }
@@ -132,12 +130,10 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-detail-head { display: flex; align-items: center; gap: 12px; }
 .brnem-detail-title { margin: 0; font-family: var(--bb-font-brand); font-size: 18px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
 .brnem-detail-sub { overflow: hidden; font-size: 12px; line-height: 16px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
-/* The icon of the detail is the button of the look popover (dock.look.panel). */
 .brnem-look-button { all: unset; display: inline-flex; flex: none; border-radius: 10px; cursor: pointer; }
 .brnem-look-button:hover .brnem-look { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 0 0 3px color-mix(in srgb, var(--foreground) 10%, transparent); }
 .brnem-look-button:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 3px; }
 .brnem-look-pop { gap: 10px; }
-/* The grid of the popover scrolls, so the popover fits under the icon in the panel. */
 .brnem-look-pop .brnem-icon-grid { max-height: 176px; overflow-y: auto; }
 .brnem-detail-section { padding-top: 4px; border-top: 1px solid var(--border); font-size: 12px; line-height: 17px; }
 .brnem-window .brnem-setting-row + .brnem-setting-row { border-top: 1px solid var(--border); }
@@ -166,7 +162,6 @@ button.brnem-row-body { cursor: pointer; }
   line-height: 17px;
 }
 
-/* ---- status badge and kind tags ---- */
 .brnem-status {
   display: inline-flex;
   flex: none;
@@ -182,8 +177,6 @@ button.brnem-row-body { cursor: pointer; }
   font-weight: 600;
   line-height: 16px;
 }
-/* The brand badge (docs/brand/mocks/storybook.html `.badge`): the text is the foreground colour, and only the dot has
-   the tone, so the text passes 4.5:1 for each tone. The label carries the meaning; the dot repeats it. */
 .brnem-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brnem-tone, currentColor); }
 .brnem-status[data-kind='live'] { --brnem-tone: var(--dsw-alias-state-success-primary); }
 .brnem-status[data-kind='failed'] { --brnem-tone: var(--dsw-alias-state-error-primary); }
@@ -203,7 +196,6 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-kind[data-kind='query'] { color: var(--dsw-alias-state-business-primary); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); }
 .brnem-kind[data-kind='mutation'] { color: var(--dsw-alias-state-warn-label); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 15%, transparent); }
 
-/* ---- controls in the details ---- */
 .brnem-link {
   all: unset;
   cursor: pointer;
@@ -213,10 +205,10 @@ button.brnem-row-body { cursor: pointer; }
 }
 .brnem-link:hover { text-decoration: underline; }
 .brnem-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
+[data-brne=controls]:has([data-brne=minimise]):has([data-brne=reload]):has(.brnem-remove) svg { display: none; }
 .brnem-remove { margin-left: auto; color: var(--destructive-text); }
 .brnem-remove:hover { color: var(--destructive-text); background: color-mix(in srgb, var(--destructive-text) 10%, transparent); }
 
-/* ---- notices in the details ---- */
 .brnem-callout { padding: 8px 10px; border-radius: var(--dsw-radius-sm); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
 .brnem-callout strong { font-weight: 600; }
 .brnem-callout[data-tone='error'] { color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 9%, transparent); }
@@ -231,11 +223,9 @@ button.brnem-row-body { cursor: pointer; }
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 6%, transparent);
   font-size: 12px;
   line-height: 17px;
-  /* A slug of 63 characters is the name of a widget that is off: it wraps, so the panel does not scroll sideways. */
   overflow-wrap: anywhere;
 }
 
-/* ---- program text and state viewer ---- */
 .brnem-code,
 .brnem-json-box {
   max-height: 180px;
@@ -264,7 +254,6 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-json .brnem-json-punctuation,
 .brnem-json .brnem-json-icon { color: var(--muted-foreground); }
 
-/* ---- the Settings tab (main_widget.settings) ---- */
 .brnem-section {
   display: flex;
   flex-direction: column;
@@ -285,7 +274,6 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-path { color: var(--muted-foreground); overflow-wrap: anywhere; }
 .brnem-path code { font-family: var(--ds-font-family-code), monospace; font-size: 11px; color: var(--foreground); }
 
-/* ---- the Connect tab (connect.wizard) ---- */
 .brnem-connect-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
 .brnem-settings-list .brnem-connect-row + .brnem-connect-row { border-top: 1px solid var(--border); }
 .brnem-preview {
@@ -300,7 +288,6 @@ button.brnem-row-body { cursor: pointer; }
   overflow-wrap: anywhere;
 }
 
-/* ---- the Settings tab: Advanced, and Quit as the last row (main_widget.settings) ---- */
 .brnem-advanced { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--dsw-radius-md); background: var(--card); }
 .brnem-advanced-summary { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 13px; }
 .brnem-advanced-summary::-webkit-details-marker { display: none; }
@@ -311,7 +298,6 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-advanced-body .brnem-section { border: 0; background: transparent; }
 .brnem-quit-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
 
-/* ---- the pickers of the look popover of the detail (dock.look.panel, look-pickers.tsx) ---- */
 .brnem-picker { display: flex; flex-direction: column; gap: 8px; }
 .brnem-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; }
 .brnem-icon-choice { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 32px; border-radius: var(--dsw-radius-sm); color: var(--foreground); cursor: pointer; }

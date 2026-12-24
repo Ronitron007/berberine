@@ -1,29 +1,10 @@
-/**
- * The dock (spec `dock`, part `dock.window`) for the check DSH_SMOKE_WM=1 of `tools/smoke-desktop.mjs`, and the dock
- * helpers that the window checks of DSH_SMOKE_WM=1 and DSH_SMOKE_MAIN=1 use in Electron main. The dock replaces the
- * chip: Minimise puts the window in the dock, and a click on its item opens the window with the focus. This module is not
- * a check by itself: the smoke check calls it with its helpers.
- * @module tools/smoke-dock-window
- */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
-/** The folder of the screenshots of the dock of DSH_SMOKE_WM (dock.window). */
 export const WM_DOCK_SHOTS = join(tmpdir(), 'berberine-wm-dock')
 
-/**
- * The dock helpers of `wmMain` of the smoke check. They run in Electron main in the body of wmMain, with `this` the
- * widget windows, and use its names pageContents, hover, until, sleep, and raw.
- * - `readChip()` gives the minimised form of sample: the dock window while sample is one of its items, else null. The
- *   window checks read it as `read().chip`.
- * - `dockDom()` gives what the dock page shows: each item with its slug, its colour, its title, its value, and its
- *   rectangle in the page, the hover state, and the work area of the display (`screen.avail*` of the page).
- * - `clickItem(slug)` puts the hook point on the item, waits for the wide dock, and sends a press and a release at the
- *   middle of the item to the dock page. It gives a text when it can not.
- * - `captureDock()` gives the raw bitmap of the dock window.
- * - `chipWindows()` gives the titles of the windows of Electron main whose title ends with "chip".
- */
 export const WM_DOCK_HELPERS = `
     const dockOf = () => {
       const window = this.dock.window
@@ -44,7 +25,7 @@ export const WM_DOCK_HELPERS = `
       if (window === undefined || window.webContents.isLoading()) return null
       return JSON.parse(await window.webContents.executeJavaScript('JSON.stringify({ hover: document.querySelector("[data-brnd=dock]")?.dataset.hover ?? null, area: { x: screen.availLeft, y: screen.availTop, width: screen.availWidth, height: screen.availHeight }, items: [...document.querySelectorAll("[data-brnd=item]")].map((item) => { const box = item.getBoundingClientRect(); const text = item.querySelector(".brnd-text"); return { slug: item.dataset.slug, color: item.querySelector("[data-brnd=icon]")?.dataset.color ?? null, background: getComputedStyle(item.querySelector("[data-brnd=icon]")).backgroundColor, title: item.querySelector("[data-brnd=title]")?.textContent ?? null, value: item.querySelector("[data-brnd=value]")?.textContent ?? "", textShown: text !== null && getComputedStyle(text).display !== "none", rect: { x: box.x, y: box.y, width: box.width, height: box.height } } }) })'))
     }
-    const clickItem = async (slug) => {
+    const clickItem = async (slug, button = 'left') => {
       const window = dockOf()
       if (window === undefined || !window.isVisible()) return 'the dock does not show'
       const bounds = window.getBounds()
@@ -59,8 +40,8 @@ export const WM_DOCK_HELPERS = `
       const point = { x: Math.round(item.rect.x + item.rect.width / 2), y: Math.round(item.rect.y + item.rect.height / 2) }
       const page = window.webContents
       page.sendInputEvent({ type: 'mouseMove', ...point })
-      page.sendInputEvent({ type: 'mouseDown', ...point, button: 'left', clickCount: 1 })
-      page.sendInputEvent({ type: 'mouseUp', ...point, button: 'left', clickCount: 1 })
+      page.sendInputEvent({ type: 'mouseDown', ...point, button, clickCount: 1 })
+      page.sendInputEvent({ type: 'mouseUp', ...point, button, clickCount: 1 })
       return { point, dom }
     }
     const captureDock = async () => {
@@ -71,45 +52,21 @@ export const WM_DOCK_HELPERS = `
     }
     const chipWindows = () => dockOf()?.constructor.getAllWindows().map((item) => item.getTitle()).filter((title) => title.endsWith('chip')) ?? []`
 
-/**
- * The helpers of `tools/smoke-desktop.mjs` that {@link checkWmDock} uses.
- * @typedef {object} DockHelpers
- * @property {number} deadline - the end of the smoke run, in ms since the epoch.
- * @property {(deadline: number, body: string) => Promise<any>} wmMain - runs `body` in Electron main for sample.
- * @property {(deadline: number, declaration: string) => Promise<any>} withWidgetWindows - runs a function in Electron
- *   main with `this` the widget windows.
- * @property {(deadline: number, body: string, args: unknown[]) => Promise<any>} hostWidgets - runs a function in the host
- *   with the service `widgets`.
- * @property {(deadline: number) => Promise<(method: string, params: object) => Promise<any>>} mcpClient - an MCP client.
- * @property {(slug: string, until: number) => Promise<{ webSocketDebuggerUrl: string } | undefined>} findWidgetPage
- * @property {(url: string, expression: string, deadline: number) => Promise<unknown>} evaluate - Runtime.evaluate.
- * @property {(name: string, shot: object, folder: string) => Promise<void>} saveWmShot - saves one PNG.
- * @property {string} temp - the temporary folder of the run.
- * @property {(line: string) => void} note - writes one line to the log of the run.
- */
-
-/** The second minimised widget of the check. */
 const SECOND = 'dock-second'
 
-/** The expected bounds of the dock for `count` items: 8 points from the right edge of the work area, in the middle. */
 function dockWant(area, count, hover) {
   const width = hover ? 220 : 40
   const height = Math.min(12 + count * 28 + Math.max(0, count - 1) * 6, Math.floor(area.height * 0.8))
   return { x: area.x + area.width - 8 - width, y: area.y + Math.round((area.height - height) / 2), width, height }
 }
 
-/**
- * Install a widget from the files of the template, and wait for its window. `tools/smoke-dock-attention.mjs` uses it too.
- * @param {DockHelpers} helpers
- * @param {string} [source] - the text of src/index.ts in place of the text of the template.
- */
 export async function installWidget({ deadline, mcpClient, withWidgetWindows, temp }, slug, title, source) {
   const call = await mcpClient(deadline)
   const tool = async (name, args) => {
     const result = await call('tools/call', { name, arguments: args })
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
-  const template = await tool('widget_template', { slug, title })
+  const template = legacyTemplate(slug, title)
   const dir = join(temp, slug)
   for (const file of template.body?.files ?? []) {
     await mkdir(join(dir, file.path, '..'), { recursive: true })
@@ -128,7 +85,6 @@ export async function installWidget({ deadline, mcpClient, withWidgetWindows, te
   return { remove: () => tool('widget_remove', { slug }), loaded }
 }
 
-/** Minimise of sample: the dock shows at its place with one item in the colour of sample, and no text at rest. */
 async function dockFirst({ deadline, wmMain, note }) {
   const minimised = await wmMain(deadline, `
     const before = read()
@@ -155,11 +111,6 @@ async function dockFirst({ deadline, wmMain, note }) {
   return problems.length > 0 ? { failed: problems.join('; ') } : { before: minimised.before, area }
 }
 
-/**
- * A second minimised widget: two items, the older one at the top. On hover, the dock is 220 points wide with its right
- * edge in place, and each item shows its title and its chip value. The check saves dock.png. A state write of sample
- * changes its value.
- */
 async function dockTwo({ deadline, wmMain, hostWidgets, saveWmShot, note }, area, problems) {
   const count = (await hostWidgets(deadline, "async (widgets) => widgets.get('sample')", []))?.data?.count
   const two = await wmMain(deadline, `
@@ -199,11 +150,6 @@ async function dockTwo({ deadline, wmMain, hostWidgets, saveWmShot, note }, area
   if (live?.ok !== true) problems.push(`after an add of sample, its item does not show ${String(count + 1)}: ${JSON.stringify(live?.dom?.items)}`)
 }
 
-/**
- * A click on the item of sample opens its window at its last size and place with the focus, and the record has minimised
- * false with its choice. A click on the last item empties the dock, and the dock does not show. Electron main has no chip
- * window.
- */
 async function dockOpen({ deadline, wmMain, hostWidgets, note }, before, problems) {
   const opened = await wmMain(deadline, `
     const clicked = await clickItem('sample')
@@ -232,11 +178,44 @@ async function dockOpen({ deadline, wmMain, hostWidgets, note }, before, problem
   if (empty?.chips?.length !== 0) problems.push(`Electron main has a chip window: ${JSON.stringify(empty?.chips)}`)
 }
 
-/**
- * dock.window: the steps of {@link dockFirst}, {@link dockTwo}, and {@link dockOpen}. At the end, a script in the page of
- * sample finds no dock element and no dock bridge.
- * @param {DockHelpers} helpers
- */
+async function dockClose({ deadline, wmMain, hostWidgets, note }, problems) {
+  const closed = await wmMain(deadline, `
+    this.minimiseChosen(${JSON.stringify(SECOND)}, true)
+    const docked = await until((wm) => this.dock.items.length === 1 && dockOf()?.isVisible() === true && !this.pending.has(${JSON.stringify(SECOND)}), 5000)
+    if (!docked.ok) return { failed: 'Minimise did not put the second widget in the dock' }
+    const clicked = await clickItem(${JSON.stringify(SECOND)}, 'right')
+    if (typeof clicked === 'string') return { failed: clicked }
+    if (!(await until(() => this.dock.popup !== undefined, 3000)).ok) return { failed: 'a right click on the item did not open the menu' }
+    const menu = this.dock.popup
+    const labels = menu.items.map((item) => item.label || item.type)
+    // macOS shows the menu in a later task: a close before it shows does nothing. Close it until it is gone.
+    for (const end = Date.now() + 5000; this.dock.popup !== undefined && Date.now() < end; await sleep(250)) menu.closePopup(dockOf())
+    if (this.dock.popup !== undefined) return { failed: 'the menu of the item did not close' }
+    menu.items.at(-1).click()
+    const gone = await until(() => this.dock.items.length === 0 && !this.windows.has(${JSON.stringify(SECOND)}) && dockOf()?.isVisible() !== true, 10000)
+    return { labels, ok: gone.ok, slugs: this.dock.items.map((item) => item.slug) }`)
+  note(`wm dock close: ${JSON.stringify(closed)}`)
+  if (closed?.failed !== undefined) {
+    problems.push(String(closed.failed))
+    return
+  }
+  if (JSON.stringify(closed?.labels) !== JSON.stringify(['Open', 'Settings…', 'separator', 'Close'])) problems.push(`the menu of the item is not Open, Settings…, a separator, and Close: ${JSON.stringify(closed?.labels)}`)
+  if (closed?.ok !== true) problems.push(`Close did not remove the item and the window of the second widget: ${JSON.stringify(closed)}`)
+  const row = await hostWidgets(deadline, "async (widgets, slug) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === slug) ?? null", [SECOND])
+  if (row?.status?.kind !== 'turned-off') problems.push(`after Close, the panel does not have the second widget as turned off: ${JSON.stringify(row)}`)
+  const back = await wmMain(deadline, `
+    const answer = await fetch(new URL('/api/widgets/main/call', this.target.url), { method: 'POST', headers: { 'content-type': 'application/json', cookie: this.target.cookie }, body: ${JSON.stringify(JSON.stringify({ action: 'turnOn', args: { slug: SECOND } }))} })
+    const on = await answer.json()
+    const docked = await until(() => this.dock.items.length === 1 && dockOf()?.isVisible() === true, 10000)
+    const shown = this.windows.get(${JSON.stringify(SECOND)})?.window.isVisible() ?? null
+    const clicked = await clickItem(${JSON.stringify(SECOND)})
+    hover({ x: -100000, y: -100000 })
+    const empty = await until(() => this.dock.items.length === 0 && dockOf()?.isVisible() !== true, 5000)
+    return { on, docked: docked.ok, shown, clicked, empty: empty.ok }`)
+  note(`wm dock close, turn on: ${JSON.stringify(back)}`)
+  if (back?.on?.result?.ok !== true || back.docked !== true || back.shown !== false || back.empty !== true) problems.push(`Turn on after Close did not bring the second widget back in the dock: ${JSON.stringify(back)}`)
+}
+
 export async function checkWmDock(helpers) {
   const { deadline, findWidgetPage, evaluate } = helpers
   const first = await dockFirst(helpers)
@@ -248,6 +227,7 @@ export async function checkWmDock(helpers) {
     if (second.loaded !== true) return `wm dock: the window of ${SECOND} did not show`
     await dockTwo(helpers, first.area, problems)
     await dockOpen(helpers, first.before, problems)
+    await dockClose(helpers, problems)
   } finally {
     await second.remove().catch(() => undefined) // ignore-error: the next run starts from a new profile
   }

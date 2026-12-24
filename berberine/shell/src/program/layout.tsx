@@ -1,12 +1,9 @@
-/**
- * The entries that hold other entries. Each `children` argument takes each Node (`kit_in_programs.rules.children`). It is a
- * getter, as zod asks for a schema that holds itself: the list of Nodes also has the entries of this file.
- * @module @berberine/shell/program/layout
- */
-import { defineComponent } from '@openuidev/react-lang'
-import { Suspense, lazy } from 'react'
+import { action, defineComponent, useTriggerAction, type ElementNode } from '@openuidev/react-lang'
+import { Fragment, Suspense, createContext, lazy, useContext } from 'react'
 import { z } from 'zod'
-import { nodes } from './entries.ts'
+import { List as UiList, ListRow as UiListRow } from '../ui/list.tsx'
+import { node, nodes } from './entries.ts'
+import type { TriggerPlan } from './value.ts'
 
 export const Card = defineComponent({
   name: 'Card',
@@ -22,19 +19,51 @@ export const Row = defineComponent({
   component: ({ props, renderNode }) => <div className="flex flex-wrap items-center gap-2 [&>*]:min-w-0">{renderNode(props.children)}</div>,
 })
 
+const InList = createContext(false)
+const isListRow = (child: unknown) => typeof child === 'object' && child !== null && (child as Partial<ElementNode>).typeName === 'ListRow'
+
 export const List = defineComponent({
   name: 'List',
-  description: 'Vertical list of rows, for example @Each output. Separates rows with a hairline.',
+  description: 'Vertical list of rows, for example ListRows from @Each. Separates rows with a hairline.',
   props: z.object({ get children() { return nodes() } }),
-  component: ({ props, renderNode }) => <div className="flex flex-col divide-y divide-border [&>*]:min-w-0">{renderNode(props.children)}</div>,
+  component: ({ props, renderNode }) => {
+    if (!props.children.some(isListRow)) return <div className="flex flex-col divide-y divide-border [&>*]:min-w-0">{renderNode(props.children)}</div>
+    return (
+      <InList value={true}>
+        <UiList>{props.children.map((child, index) => <Fragment key={index}>{isListRow(child) ? renderNode(child) : <li>{renderNode(child)}</li>}</Fragment>)}</UiList>
+      </InList>
+    )
+  },
 })
 
-/** A button of the height of a trigger, off, while the chunk of the Dialog or the Popover loads. */
+export const ListRow = defineComponent({
+  name: 'ListRow',
+  description: 'One row of a List. action runs on a press of the row. note: a quiet text below the title. trailing: a short text or a Node at the end. leading: a Node at the start, such as an Icon, an Avatar, or a StatusDot. selected: the open row.',
+  props: z.object({
+    title: z.string(),
+    get note() { return z.union([z.string(), node()]).optional() },
+    action: action().optional(),
+    get trailing() { return z.union([z.string(), node()]).optional() },
+    get leading() { return node().optional() },
+    selected: z.boolean().optional(),
+    wrap: z.boolean().optional(),
+  }),
+  component: ({ props, renderNode }) => {
+    const trigger = useTriggerAction()
+    const inList = useContext(InList)
+    const plan = props.action as TriggerPlan | undefined
+    const row = (
+      <UiListRow title={props.title} note={renderNode(props.note)} trailing={renderNode(props.trailing)} leading={renderNode(props.leading)}
+        selected={props.selected === true} wrap={props.wrap === true} {...(plan == null ? {} : { onPress: () => { void trigger(props.title, undefined, plan) } })} />
+    )
+    return inList ? row : <UiList>{row}</UiList>
+  },
+})
+
 const triggerFallback = (label: string) => (
   <div aria-busy="true"><button type="button" disabled className="h-8 rounded-md border border-input px-3 text-sm opacity-50">{label}</button></div>
 )
 
-// ui_sdk.controls: the open state of the Dialog and of the Popover is page state, in the part.
 const LazyDialog = lazy(() => import('../ui/dialog.tsx').then((module) => ({ default: module.Dialog })))
 export const Dialog = defineComponent({
   name: 'Dialog',

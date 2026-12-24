@@ -8,7 +8,6 @@ export default { title: 'State/StatusLine', component: StatusLine, args: { text:
 type Story = StoryObj<typeof StatusLine>
 
 export const Default: Story = {}
-/** The line stays in the page with no text, so a screen reader hears the first change too, and nothing moves. */
 export const Changes: Story = {
   render: function Render() {
     const [text, setText] = useState('')
@@ -30,7 +29,6 @@ export const Changes: Story = {
     await expect(button.getBoundingClientRect().top).toBe(top)
   },
 }
-/** A text that is too long for one line wraps, so nothing of it is lost. */
 export const LongText: Story = { args: { text: 'GitHub is not there, so this is the data from 14:02 on Tuesday 4 November.' }, play: async ({ canvas }) => {
   const line = canvas.getByRole('status')
   await expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth)

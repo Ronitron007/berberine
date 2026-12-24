@@ -8,7 +8,6 @@ import { cleanup } from './release-run-cleanup.mjs'
 const LOGIN = '/Users/example/Library/Keychains/login.keychain-db'
 const SYSTEM = '/Library/Keychains/System.keychain'
 
-/** A temporary Mac: a tmp folder, a work folder, and a runner temp folder. */
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'release-run-cleanup-'))
   const machine = { root, tmpDir: join(root, 'tmp'), workspace: join(root, 'work'), runnerTemp: join(root, 'runner-temp'), lockDir: join(root, 'berberine-smoke.lock') }
@@ -23,7 +22,6 @@ function signingKeychain(machine, suffix) {
   return join(dir, 'signing.keychain-db')
 }
 
-/** A fake command runner. `answer(command, args)` gives `{ status, stdout }`, else status 0 with no output. */
 function fakeRun(answer = () => undefined) {
   const calls = []
   const run = (command, args) => {
@@ -36,10 +34,8 @@ function fakeRun(answer = () => undefined) {
 const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister'
 const SEPARATOR = '-'.repeat(80)
 
-/** One `lsregister -dump Bundle` record, in the layout of macOS. */
 const record = (id, path) => `${SEPARATOR}\nbundle id:                  berberine (0x6c5c)\npath:                       ${path} (0x89d8)\nidentifier:                 ${id}\nversion:                    0.3.0\n`
 
-/** Answer the keychain list with the login keychain and the dump with `dump`. */
 const macWith = dump => (command, args) => {
   if (command === LSREGISTER && args[0] === '-dump') return { status: 0, stdout: `${dump}${SEPARATOR}\n` }
   if (command === '/usr/bin/security') return keychainList([LOGIN])
@@ -144,19 +140,16 @@ test('each app bundle of the build folder is unregistered and removed, and a fai
   for (const app of apps) assert.ok(!existsSync(app), `removes ${app}`)
 })
 
-/** Take the lock as the build step does. `owner` gives run_id, run_attempt, and pid, or is undefined for an agent lock. */
 function takeLock(machine, owner) {
   mkdirSync(machine.lockDir)
   if (owner !== undefined) writeOwner(machine, owner)
 }
 
-/** Write the owner file with the identity of the lock folder on the disk, as `stat -f '%i %B'` gives it. */
 function writeOwner(machine, { run = '41', attempt = '1', pid = '4242' }) {
   const stat = statSync(machine.lockDir, { bigint: true })
   writeFileSync(`${machine.lockDir}.owner`, `run_id=${run}\nrun_attempt=${attempt}\npid=${pid}\nlock_inode=${stat.ino}\nlock_birth=${stat.birthtimeNs / 1_000_000_000n}\n`)
 }
 
-/** A Mac where `ps -p` finds only the processes in `alive`. */
 const macWithProcesses = (alive, dump = '') => {
   const answer = macWith(dump)
   return (command, args) => command === '/bin/ps' ? { status: alive.includes(args[1]) ? 0 : 1, stdout: '' } : answer(command, args)
@@ -257,7 +250,6 @@ for (const mode of ['after', 'preflight']) {
   })
 }
 
-/** Put a signing file, a key file, and an app bundle in each place that the tool cleans. */
 function seedRunFiles(machine, workspace = machine.workspace, temp = machine.runnerTemp) {
   const files = [join(workspace, 'apps/desktop/.env.macos'), join(temp, 'developer-id.p12'), join(temp, 'AuthKey_KEYID12345.p8')]
   mkdirSync(join(workspace, 'apps/desktop'), { recursive: true })

@@ -4,9 +4,6 @@ import { clsx } from "clsx";
 
 import { clockText } from "./clock-text.ts";
 
-// berberine `kit_components.facts_records`: a time that keeps itself right. It is plain markup on `Intl`: UI SDK has no
-// control for it. A widget page has no `lang`, so the language is the one of the machine.
-
 export type TimeTextProps = {
   /**
    * The moment: a Date, the milliseconds since 1970 as `Date.now()` gives them, or a text such as "2026-12-17T09:30:00Z".
@@ -141,7 +138,7 @@ const sleep = createClock();
  * A moment, an age, or a countdown that keeps itself right, such as "5 min ago".
  * @match-words time text, relative time, time ago, countdown
  * @match-none no tag, role, or type marks a time text; it needs value and timer analysis.
- * @program later: programs.facts
+ * @program TimeText
  */
 function TimeText({ value, className, ...props }: TimeTextProps) {
   const kind = props.kind ?? "relative";

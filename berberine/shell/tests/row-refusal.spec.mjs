@@ -1,10 +1,3 @@
-/**
- * The refusal of a row control of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit
- * main.rows). A refused control of a row shows the text of the refusal and its next step as an alert. The alert is
- * outside the body of the row, so the aria-label of the body does not hide it. Open all calls each widget of its group
- * after a refusal, and shows each refusal. A row that moves to the group Needs attention keeps its node and its refusal.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'

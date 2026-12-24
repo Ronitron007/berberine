@@ -1,7 +1,5 @@
 /**
  * The widget type file (`widget_phase2.creation.gates`): the API that a widget bundle sees.
- * A widget imports it with `import type { WidgetContext } from 'berberine:widget'`.
- * The types follow `@berberine/widgets` (the runtime) and the Cordis timer service.
  */
 declare module 'berberine:widget' {
   import type { z } from 'zod'
@@ -18,35 +16,35 @@ declare module 'berberine:widget' {
     /** Aborted at the timeout of the call. */
     readonly signal: AbortSignal
     /**
-     * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The runtime stores the
-     * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
-     * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the
-     * window opens. While the dot shows, a request within 10 s of the last one does nothing. A window on screen
-     * shows nothing. Ask for an event that needs the user, not for each state change.
+     * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The request is stored
+     * with the changes of the call. It acts only while the window is minimised: its item in the dock jiggles one time
+     * and keeps a dot until the window opens. Ask for an event that the user must see, not for each state change.
      */
     attention(): void
   }
 
-  /** One action. A user click and an agent call run the same action. */
-  export interface WidgetAction<S, A = unknown> {
+  /** One action. R is what the handler gives back. */
+  export interface WidgetAction<S, A = unknown, R = unknown> {
     /** Letters, digits, and `_`. It starts with a letter. */
     name: string
     kind: 'query' | 'mutation'
+    /** One line, 1 to 300 characters: what the action does, and what makes it different from one that looks alike. */
+    description: string
+    /** Only for a query accepting {}. Other widgets can subscribe to its result. */
+    shared?: boolean
     /** The zod schema of the args. The runtime checks the args before the call. */
     args?: z.ZodType<A>
     /** The call limit in ms. The default is 5000. */
     timeoutMs?: number
-    handler(args: A, w: WidgetScope<S>): unknown
+    handler(args: A, w: WidgetScope<S>): R
   }
 
   /**
    * The first window data of a new widget. The operator can change the layer, the lock, the place, and a size of a
-   * resizable window. A reinstall, a reload, or a Turn on keeps the window as it is: a change here applies only to a
-   * slug that has no window yet. In the app, a header of 28 points with the title and the controls of the operator is
-   * on top of the window. The page starts under the header, and the header never covers the page. `width` and `height`
-   * are the size of the page. The header shows the title, so the page does not show the title again. The menu of the
-   * header opens over the top-right corner of the page, 184 by 106 points. Its Minimise puts the window in the dock at
-   * the right edge of the screen: on hover, its item shows the title and the value of the state key that `chip` names.
+   * resizable window. A change here applies only to a slug that has no window yet. In the app, a header of 28 points
+   * with the title and the controls of the operator is on top of the window, and it never covers the page. `width` and
+   * `height` are the size of the page. The page does not show the title again. The menu of the header opens over the
+   * top-right corner of the page, 184 by 106 points.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */
@@ -59,21 +57,19 @@ declare module 'berberine:widget' {
     resizable?: boolean
     /**
      * The name of one key of the state, for example 'count'. While the window is minimised, its item in the dock
-     * shows the live value of this key next to the title on hover. Without it, the item shows only the title. A
-     * reinstall can change it.
+     * shows the live value of this key next to the title on hover.
      */
     chip?: string
     /**
      * The icon of the widget on its tile and in the dock: `{ lucide: 'bell' }` with the name of a Lucide icon (see
      * lucide.dev/icons), or `{ glyph: 'Q' }` with one or two characters of letters, digits, or marks, at most 8 code
-     * points in all. An emoji is not a glyph. Default: a glyph of the first letter or digit of the title. A reinstall can
-     * change it. The choice of the operator in the Settings tab wins over it.
+     * points in all. An emoji is not a glyph. Default: a glyph of the first letter or digit of the title. The choice
+     * of the operator wins over it.
      */
     icon?: { lucide: string } | { glyph: string }
     /**
      * The colour of the square under the icon, a hex colour '#RRGGBB'. The icon is Ink or Flashbang, the one with the
-     * higher contrast. Default: a colour from a hash of the slug. A reinstall can change it. The choice of the operator
-     * wins over it.
+     * higher contrast. Default: a colour from a hash of the slug. The choice of the operator wins over it.
      */
     color?: string
   }
@@ -83,17 +79,20 @@ declare module 'berberine:widget' {
     /** Lowercase letters, digits, and `-`. At most 63 characters. */
     slug: string
     title: string
-    /** The seed OpenUI Lang text. See widget_guide. */
+    /** One line, 1 to 300 characters: what the widget is for, and when to use it. */
+    about: string
+    /** The short text that puts the component of the page in the window. See "The program of the widget". */
     program: string
     /**
-     * The id of the component set of the program. The default is `shadcn-widgets@1`, the set of the shared page.
-     * A widget with a page sets it to the `CATALOG_ID` of `page/child.tsx`. See widget_guide with mode "library".
+     * The id of the component set of the page. Set it to the `CATALOG_ID` of `page/child.tsx`.
      */
     catalog?: string
     /** The first window data of a new widget. A bad value fails the registration. */
     window?: WidgetWindow
     initialState: S
     timeoutMs?: number
+    /** Links to shared queries of other widgets: see Link to another widget. Cycles are refused. */
+    subscriptions?: readonly { source: string, query: string, mutation: string }[]
     actions: { readonly [K in keyof T]: WidgetAction<S, T[K]> }
   }
 
@@ -107,8 +106,7 @@ declare module 'berberine:widget' {
     update<S>(slug: string, fn: (state: S) => S, options?: { by?: string }): Promise<S>
     /**
      * Ask for the eye of the user outside a call, for example from a timer. It stores at once. In a handler, a request
-     * for the slug of the call is a part of the call, as w.attention() is. The limit of 10 s and the effect in the dock
-     * are those of w.attention().
+     * for the slug of the call is a part of the call. The effect is that of w.attention().
      */
     attention(slug: string): Promise<void>
   }
@@ -120,10 +118,87 @@ declare module 'berberine:widget' {
     error(...args: unknown[]): void
   }
 
+  /** The value of one port of a slot widget. */
+  export type Value = number | boolean | string | number[]
+  /** The value of each port, by port id. */
+  export type Values = Record<string, Value>
+  /** One port. A slot control names it by its id. */
+  interface PortBase {
+    id: string
+    label: string
+    /** One line for the agent, for example what 0 means. */
+    hint?: string
+  }
+  /** A number from min to max. curve 'log' spreads a wide range, such as a frequency. */
+  export interface NumberPort extends PortBase { kind: 'number', min: number, max: number, step?: number, unit?: string, curve?: 'log', start: number }
+  /** On or off. */
+  export interface SwitchPort extends PortBase { kind: 'switch', start: boolean }
+  /** One of the options. */
+  export interface ChoicePort extends PortBase { kind: 'choice', options: string[], start: string }
+  /** length whole numbers from min to max, such as the steps of a bar. */
+  export interface StepsPort extends PortBase { kind: 'steps', length: number, min: number, max: number, start: number[] }
+  /** A port of a slot widget: a named thing that the user and the agent both set. */
+  export type Port = NumberPort | SwitchPort | ChoicePort | StepsPort
+
+  /** One drawing of a slot. */
+  export interface Drawing {
+    name: string
+    /** The program text of the controls. */
+    text: string
+    /** The values when the drawing came. Compare goes back to them. */
+    before: Values
+    /** False for an old drawing that fails the check of the host. The page does not show it. */
+    validated: boolean
+    validationErrors: string[]
+  }
+  /** One slot: its drawings (at most 6, the oldest goes first) and the open drawing. */
+  export interface SlotView {
+    drawings: Drawing[]
+    open: string
+    /** Grows by one with each draw, edit, open, and drop. */
+    rev: number
+    /** What the page found when it showed the slot at a rev. */
+    seen: { rev: number, errors: string[] }
+  }
+  /** The state of a slot widget. The slot of v1 is slots.main. */
+  export interface SlotState {
+    values: Values
+    /** Grows by one with each set and reset. */
+    valuesRev: number
+    /** What the page measures, for Goal. */
+    readings?: Record<string, string>
+    slots: Record<string, SlotView>
+  }
+
+  type SlotAction<N extends string, R> = WidgetAction<SlotState, unknown, R> & { name: N }
+  export type SlotActions = [
+    SlotAction<'get', SlotState & { ports: Port[] }>, SlotAction<'guide', { guide: string }>,
+    SlotAction<'set' | 'reset', Promise<{ values: Values, valuesRev: number }>>, SlotAction<'measured' | 'seen', Promise<null>>,
+    SlotAction<'draw' | 'edit', Promise<{ rev: number, validated: boolean }>>, SlotAction<'open' | 'drop', Promise<{ rev: number }>>,
+  ]
+
+  /**
+   * The slot helpers: a widget with ports and a slot, where an agent draws controls for the ports. Set
+   * `initialState: ctx.slot.start(PORTS)` and `actions: ctx.slot.actions(PORTS, ABOUT)`, and add your own actions.
+   */
+  export interface Slot {
+    /** The start state. A first drawing is checked as a draw is: a bad one throws. */
+    start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
+    /**
+     * get and guide are queries, and the other actions are mutations. A refused
+     * call throws and changes nothing. edit takes the rev of the last draw or edit, and refuses when the slot changed since.
+     */
+    actions(ports: readonly Port[], about: string): SlotActions
+    /** Check a program as draw does, with no write, against the ports and the actions of the widget of the running call. */
+    check(text: string): { ok: boolean, errors: string[] }
+  }
+
   /** The `ctx` of a widget bundle: inject `['widgets', 'timer']`. */
   export interface WidgetContext {
     readonly widgets: Widgets
     readonly logger: Logger
+    /** The slot helpers. */
+    readonly slot: Slot
     /** Run `callback` once after `ms`. The timer stops with the widget. */
     timeout(callback: () => void, ms: number): () => void
     /** Run `callback` every `ms`. The timer stops with the widget. */

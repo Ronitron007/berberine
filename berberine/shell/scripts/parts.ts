@@ -1,36 +1,7 @@
-/**
- * Write the parts of the widget kit for agents to `dist/parts.json` (`kit_components.guide`). The MCP tool `widget_guide`
- * serves this file: `index` is one line for each part, and `parts` holds the types of one part, as TypeScript writes them
- * from its source. Thus the guide always has each part, with the props that the page gates check.
- *
- * A part is a `.tsx` file of `src/ui/` with an export. `/** @internal *\/` on an export keeps it out of the guide. The
- * line of a part comes from the comment on the component with the name of the file, such as `ClosableTabs` in
- * closable-tabs.tsx, else on the first component, else from the first comment of the file. The build fails when a part
- * has none, and when a file that is not `@internal` gives no part.
- *
- * That comment also has the tag `@program` (`kit_in_programs.check`), so no part stays out of the programs by accident:
- * - `@program Avatar` names the entry of the catalog that shows the part. More than one name has a comma between.
- * - `@program none: <reason>` says why the part has no entry.
- * - `@program later: <unit>` names the unit of docs/plans/kit-in-programs.md that adds the entry.
- * The build fails when a part has no such tag, when the catalog has no entry of that name, and when the reason or the unit is
- * missing.
- *
- * The comment also says how Kit Matching finds the part (spec `kit_matching`), each tag on a line of its own:
- * - `@match-words audio scrubber, media player` gives the other words of an agent for the part, with a comma between.
- * - `@match-rule tag=input + type=range` gives one rule that finds a control made by hand that the part can replace. A part
- *   can have more than one. The conditions are `tag=<name>`, `type=<v,...>` or `type=!<v,...>`, `role=<v,...>`,
- *   `attr=<name>` or `attr=!<name>`, `hasChild=<tag or role:x>`, and `notInside=<tag or role:x,...>`.
- * - `@match-none <reason>` says why no rule can find the part.
- * The build fails when a part has no words, has neither a rule nor `@match-none`, has both, or has a rule that does not parse.
- * `meta` of the list holds this data, and `parts` holds the types without these lines.
- *
- * Run: tsx scripts/parts.ts [--ui <folder>] [--out <file>]
- */
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import ts from 'typescript'
-// The types of the match data have one home, the reader of parts.json. Only the types come from there.
 import type { CompiledRule, ElementRef, PartMeta } from '../../mcp/src/kit-types.ts'
 import { widgetLibrary } from '../src/library.tsx'
 
@@ -49,10 +20,8 @@ const program = ts.createProgram(files, {
   ...options, composite: false, incremental: false, declaration: true, declarationMap: false, emitDeclarationOnly: true, noEmit: false, stripInternal: true, rootDir: dirname(folder), outDir: '/parts',
 })
 
-/** The first sentence of a comment, on one line. A sentence goes on after "e.g. this". */
 const sentence = (comment: string) => /^.*?[.!?](?= [A-Z`"]|$)/u.exec(comment.replaceAll(/\s+/gu, ' ').trim())?.[0]
 
-/** The comment on the component with the name of the file, else on the first component, else the first comment of the file. */
 function commentOf(source: ts.SourceFile, name: string): ts.JSDoc | undefined {
   const pascal = name.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
   const components = source.statements.filter((one) => ts.isFunctionDeclaration(one) && /^[A-Z]/u.test(one.name?.text ?? ''))
@@ -60,10 +29,8 @@ function commentOf(source: ts.SourceFile, name: string): ts.JSDoc | undefined {
   return ts.getJSDocCommentsAndTags(component ?? source.statements[0] ?? source).filter(ts.isJSDoc).at(-1)
 }
 
-/** The units that add the entries of the parts with no entry yet (`kit_in_programs.plan.units`). */
-const UNITS = ['programs.facts', 'programs.controls', 'programs.frame']
+const UNITS = ['programs.controls', 'programs.frame']
 
-/** What is wrong with the tag `@program` of a comment (`kit_in_programs.check`), or undefined. */
 function programProblem(comment: ts.JSDoc | undefined): string | undefined {
   const tags = (comment?.tags ?? []).filter((tag) => tag.tagName.text === 'program')
   if (tags.length !== 1) return tags.length === 0 ? 'has no tag @program' : 'has more than one tag @program'
@@ -79,14 +46,13 @@ function programProblem(comment: ts.JSDoc | undefined): string | undefined {
 const textOf = (tag: ts.JSDocTag) => (ts.getTextOfJSDocComment(tag.comment) ?? '').replaceAll(/\s+/gu, ' ').trim()
 const listOf = (text: string) => text.split(',').map((one) => one.trim())
 const NAME = /^[a-z][a-z0-9-]*$/u
-/** A JSX attribute name, such as `aria-pressed` or `contentEditable`. */
 const ATTR = /^[a-zA-Z][\w-]*$/u
+const HOLDS = /^([a-zA-Z][\w-]*)~([\w./-]+)$/u
 const refOf = (text: string): ElementRef | undefined => {
   const ref: ElementRef = text.startsWith('role:') ? { kind: 'role', value: text.slice(5) } : { kind: 'tag', value: text }
   return NAME.test(ref.value) ? ref : undefined
 }
 
-/** One condition of a `@match-rule`, added to `rule`, or what is wrong with it. tag=, type=, and role= come at most once. */
 function addCondition(rule: CompiledRule, condition: string): string | undefined {
   const [, key = '', not = '', value = ''] = /^(\w+)=(!?)(\S*)$/u.exec(condition) ?? []
   const list = listOf(value)
@@ -99,13 +65,15 @@ function addCondition(rule: CompiledRule, condition: string): string | undefined
   else if (key === 'attr' && list.length === 1 && ATTR.test(value)) {
     const side = not === '' ? 'present' : 'absent'
     rule.attr = { ...rule.attr, [side]: [...rule.attr?.[side] ?? [], value] }
+  } else if (key === 'attr' && not === '' && HOLDS.test(value)) {
+    const [, name = '', text = ''] = HOLDS.exec(value) ?? []
+    rule.attr = { ...rule.attr, holds: [...rule.attr?.holds ?? [], { name, text }] }
   } else if (key === 'hasChild' && not === '' && list.length === 1 && refs.length === 1) rule.hasChild = [...rule.hasChild ?? [], ...refs]
   else if (key === 'notInside' && not === '' && refs.length === list.length) rule.notInside = [...rule.notInside ?? [], ...refs]
-  else return 'is not one of tag=, type=, role=, attr=, hasChild=, notInside= with valid names, such as `tag=input`, `attr=!aria-pressed`, or `notInside=role:group,form`'
+  else return 'is not one of tag=, type=, role=, attr=, hasChild=, notInside= with valid names, such as `tag=input`, `attr=!aria-pressed`, `attr=accept~image`, or `notInside=role:group,form`'
   return undefined
 }
 
-/** One `@match-rule`, compiled, or what is wrong with it. */
 function ruleOf(text: string): CompiledRule | string {
   const rule: CompiledRule = {}
   for (const condition of text.split('+').map((one) => one.trim())) {
@@ -115,7 +83,6 @@ function ruleOf(text: string): CompiledRule | string {
   return rule
 }
 
-/** The match data of a comment (`kit_matching`), or what is wrong with it. */
 function matchOf(comment: ts.JSDoc | undefined): Pick<PartMeta, 'matchWords' | 'rules' | 'matchNone'> | string {
   const tags = comment?.tags ?? []
   const words = tags.filter((tag) => tag.tagName.text === 'match-words').map(textOf)
@@ -131,7 +98,6 @@ function matchOf(comment: ts.JSDoc | undefined): Pick<PartMeta, 'matchWords' | '
   return none[0] === undefined ? { matchWords, rules: rules.filter((rule) => typeof rule !== 'string') } : { matchWords, rules: [], matchNone: none[0] }
 }
 
-/** The entries of `@program <Name>, ...` with their signatures. `none:` and `later:` give no entry. */
 function programOf(comment: ts.JSDoc | undefined, signatures: ReadonlyMap<string, string>): PartMeta['program'] {
   const tag = comment?.tags?.find((one) => one.tagName.text === 'program')
   const text = tag === undefined ? '' : textOf(tag)
@@ -143,10 +109,8 @@ function programOf(comment: ts.JSDoc | undefined, signatures: ReadonlyMap<string
   })
 }
 
-/** The types without the tags `@match-*` and their wrapped lines, which only Kit Matching reads. */
 const withoutMatchTags = (types: string) => types.replaceAll(/^[ \t]*\*[ \t]*@match-(?:words|rule|none)\b.*\n(?:[ \t]*\*(?![ \t]*@|\/).*\n)*/gmu, '')
 
-/** The signature of each entry of the catalog, as the guide of the program language writes it, such as `Stat(label: string)`. */
 const signatures = new Map(widgetLibrary.prompt().split('\n').flatMap((line) => {
   const found = /^([A-Z]\w*)\(.*?\)(?= — |$)/u.exec(line)
   return found?.[1] === undefined ? [] : [[found[1], found[0]] as const]
@@ -164,7 +128,6 @@ for (const file of files) {
   if (source === undefined) throw new Error(`parts: ${file} is not in the program`)
   let types = ''
   program.emit(source, (_name, text) => { types = text }, undefined, true)
-  // TypeScript takes the types of an `@internal` export away, and leaves its name in the list of exports.
   types = types.replace(/^export \{([^}]*)\};$/mu, (_list, names: string) => {
     const left = names.split(',').map((one) => one.trim()).filter((one) => new RegExp(`^(?:export )?declare \\w+ ${one}\\b`, 'mu').test(types))
     return left.length === 0 ? '' : `export { ${left.join(', ')} };`

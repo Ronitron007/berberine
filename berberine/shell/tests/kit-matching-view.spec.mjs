@@ -1,11 +1,3 @@
-/**
- * The section Kit matching of the Settings tab (spec kit_matching, S10, unit 5; plan review focus 2). The two switches
- * Ask first and Scan at install write the settings file through the action setKitMatching of main. A file with no key
- * shows "Not set", with both switches off. While a call runs, both rows stay in place and both switches are disabled
- * (moving_target). An answer that comes after a newer one never replaces it (late_result). A settings file that does
- * not parse shows its error and disables both switches.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -30,11 +22,9 @@ afterEach(() => {
 const FILE = '/home/.berberine/berberine/settings.json'
 const NOT_SET = { ok: true, file: FILE, set: false }
 const setting = (askFirst, scanAtInstall) => ({ ok: true, file: FILE, set: true, askFirst, scanAtInstall })
-/** The answer of the host to setKitMatching: the setting, with no ok. */
 const plain = (askFirst, scanAtInstall) => ({ file: FILE, set: true, askFirst, scanAtInstall })
 const REFUSED = (message) => ({ ok: false, code: 'write-failed', message })
 
-/** Each call of setKitMatching waits here, so the check decides when and in which order the answers come. */
 function mount(kitMatching, refresh = () => {}) {
   const calls = []
   const tools = { setKitMatching: (args) => new Promise((answer) => { calls.push({ args, answer }) }) }
@@ -53,12 +43,12 @@ const click = (element) => { act(() => { element.click() }) }
 const answer = async (call, value) => { await act(async () => { call.answer(value) }) }
 
 describe('a settings file with no kit matching key', () => {
-  it('shows Not set, both rows in place, and both switches off', () => {
+  it('shows Default, both rows in place, and both switches on', () => {
     const { node } = mount(NOT_SET)
-    expect(node.querySelector('[data-brne=kit-matching-not-set]')?.textContent).toBe('Not set')
+    expect(node.querySelector('[data-brne=kit-matching-not-set]')?.textContent).toBe('Default')
     expect(['askFirst', 'scanAtInstall'].map((name) => row(node, name) !== null)).toEqual([true, true])
-    expect(toggle(node, 'askFirst').getAttribute('aria-checked')).toBe('false')
-    expect(toggle(node, 'scanAtInstall').getAttribute('aria-checked')).toBe('false')
+    expect(toggle(node, 'askFirst').getAttribute('aria-checked')).toBe('true')
+    expect(toggle(node, 'scanAtInstall').getAttribute('aria-checked')).toBe('true')
     expect(node.querySelector('[data-brne=kit-matching-error]')).toBeNull()
   })
 
@@ -75,15 +65,15 @@ describe('a switch', () => {
     const refresh = vi.fn()
     const { node, calls } = mount(NOT_SET, refresh)
     click(toggle(node, 'scanAtInstall'))
-    expect(calls.map((call) => call.args)).toEqual([{ scanAtInstall: true }])
+    expect(calls.map((call) => call.args)).toEqual([{ scanAtInstall: false }])
     expect(toggle(node, 'scanAtInstall').disabled).toBe(true)
     expect(toggle(node, 'askFirst').disabled).toBe(true)
     expect(row(node, 'askFirst')).not.toBeNull()
     expect(refresh).not.toHaveBeenCalled()
-    await answer(calls[0], { file: FILE, set: true, askFirst: false, scanAtInstall: true })
+    await answer(calls[0], { file: FILE, set: true, askFirst: true, scanAtInstall: false })
     expect(toggle(node, 'scanAtInstall').disabled).toBe(false)
-    expect(toggle(node, 'scanAtInstall').getAttribute('aria-checked')).toBe('true')
-    expect(toggle(node, 'askFirst').getAttribute('aria-checked')).toBe('false')
+    expect(toggle(node, 'scanAtInstall').getAttribute('aria-checked')).toBe('false')
+    expect(toggle(node, 'askFirst').getAttribute('aria-checked')).toBe('true')
     expect(node.querySelector('[data-brne=kit-matching-not-set]')).toBeNull()
     expect(refresh).toHaveBeenCalledTimes(1)
   })
@@ -100,13 +90,12 @@ describe('a switch', () => {
   it('never lets an answer that comes late replace a newer one (late_result)', async () => {
     const refresh = vi.fn()
     const { node, calls } = mount(NOT_SET, refresh)
-    // Two presses before the first call ends: the page can not stop them with the disabled switch.
     act(() => { toggle(node, 'askFirst').click(); toggle(node, 'scanAtInstall').click() })
-    expect(calls.map((call) => call.args)).toEqual([{ askFirst: true }, { scanAtInstall: true }])
-    await answer(calls[1], { file: FILE, set: true, askFirst: true, scanAtInstall: true })
-    await answer(calls[0], { file: FILE, set: true, askFirst: true, scanAtInstall: false })
-    expect(toggle(node, 'askFirst').getAttribute('aria-checked')).toBe('true')
-    expect(toggle(node, 'scanAtInstall').getAttribute('aria-checked')).toBe('true')
+    expect(calls.map((call) => call.args)).toEqual([{ askFirst: false }, { scanAtInstall: false }])
+    await answer(calls[1], { file: FILE, set: true, askFirst: false, scanAtInstall: false })
+    await answer(calls[0], { file: FILE, set: true, askFirst: false, scanAtInstall: true })
+    expect(toggle(node, 'askFirst').getAttribute('aria-checked')).toBe('false')
+    expect(toggle(node, 'scanAtInstall').getAttribute('aria-checked')).toBe('false')
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 })
@@ -147,10 +136,10 @@ describe('two presses before the first call ends: only the newest call changes t
     const { node, calls } = mount(NOT_SET, refresh)
     pressBoth(node)
     await answer(calls[1], REFUSED('the newest write failed'))
-    await answer(calls[0], plain(true, false))
+    await answer(calls[0], plain(false, true))
     expect(error(node)).toBe('the newest write failed')
     expect(disabled(node)).toEqual([false, false])
-    expect(checked(node)).toEqual(['false', 'false'])
+    expect(checked(node)).toEqual(['true', 'true'])
     expect(refresh).toHaveBeenCalledTimes(1)
   })
 })
@@ -163,13 +152,10 @@ describe('a read of the settings that is older than the newest answer', () => {
     click(toggle(node, 'scanAtInstall'))
     await answer(calls[1], plain(true, true))
     const both = () => [toggle(node, 'askFirst'), toggle(node, 'scanAtInstall')].map((one) => one.getAttribute('aria-checked'))
-    // The read of the first refresh comes after the second save: it shows Scan at install off.
     show(setting(true, false))
     expect(both()).toEqual(['true', 'true'])
-    // The read of the second refresh agrees: the data owns the view again.
     show(setting(true, true))
     expect(both()).toEqual(['true', 'true'])
-    // The operator edits the file by hand: no refresh of this view is owed, so the view follows the file.
     show(setting(false, false))
     expect(both()).toEqual(['false', 'false'])
   })

@@ -1,11 +1,3 @@
-/**
- * The custom agents of the Connect tab of main (spec first_run, part first_run.agents.custom, unit first_run.custom).
- * The ID of a custom agent is the name in lower case, with each run of other characters as one `-`, and 1 to 48
- * characters. It can not be the ID of a named agent or berberine-check. The row shows the entry in two forms, the JSON of
- * mcpServers and the command line, each with a Copy button. A copy in the row Other MCP agent calls addCustomAgent. The
- * search never hides that row. Forget calls forgetCustomAgent.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -33,7 +25,7 @@ afterEach(() => {
 
 const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
 const NAMED = ['claude-desktop', 'cursor', 'hermes']
-const apps = NAMED.map((id) => ({ id, name: id, found: true, entry: false, adapterPath: FIXED, preview: `entry of ${id}`, afterAdd: 'Restart it.' }))
+const apps = NAMED.map((id) => ({ id, name: id, found: true, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id}`, afterAdd: 'Restart it.' }))
 
 function render(custom, calls = []) {
   const tools = {

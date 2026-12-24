@@ -1,16 +1,9 @@
-/**
- * The header of a widget window, its more menu, its window button, its marks, and its drag (window_manager.bar,
- * window_manager.header, window_manager.move), with fakes of Electron. The dock has its own spec, berberine-dock.spec.ts.
- * The header page, the pure sizes, and the pure rules have their own specs: berberine-window-bar-page.spec.ts,
- * berberine-window-header.spec.ts, and berberine-window-place.spec.ts.
- */
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const fake = vi.hoisted(() => {
   const listeners = new Map<string, (event: unknown, value: unknown) => void>()
   let nextId = 1
-  /** Each native menu that the bars build: its template and the options of its popup. */
   type Item = { label?: string; type?: string; checked?: boolean; click?: () => void }
   const menus: { template: Item[]; popup: { mock: { calls: unknown[][] } } }[] = []
   return { listeners, nextId: () => nextId++, views: [] as unknown[], menus }
@@ -59,14 +52,13 @@ const { WIDGET_BAR_IPC } = await import('../src/berberine-window-bar-protocol.ts
 
 type View = InstanceType<typeof import('electron').WebContentsView> & { visible: boolean; bounds: { width: number; height: number } }
 
-/** A widget window of 320 by 300 points of page: the window is the header higher. */
 function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   return Object.assign(new EventEmitter(), {
     bounds,
     visible: true,
     focused: false,
     destroyed: false,
-    contentView: { addChildView: vi.fn() },
+    contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
     webContents: new EventEmitter(),
     isDestroyed() { return this.destroyed },
     isVisible() { return this.visible },
@@ -77,7 +69,6 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
   })
 }
 
-/** The header of a window with `size` of content, with the mouse far away and the state of a new widget. */
 function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const owner = {
     toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(),
@@ -88,12 +79,12 @@ function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const window = fakeWindow({ x: 100, y: 100, ...size })
   const page = new EventEmitter()
   const bar = bars.attach('sample', window as never, page as never, { layer: 'top', title: 'Sample' })
+  bar.load()
   const view = bar.view as unknown as View
   const sender = view.webContents as unknown as { id: number; mainFrame: unknown }
   const send = (value: unknown, from: { id: number; mainFrame: unknown } = sender, frame: unknown = from.mainFrame) => {
     fake.listeners.get(WIDGET_BAR_IPC.command)?.({ sender: from, senderFrame: frame }, value)
   }
-  /** The last state message of Electron main to the header page. */
   const state = () => (view.webContents as unknown as { send: ReturnType<typeof vi.fn> }).send.mock.lastCall?.[1] as
     { layer: string; title: string; locked: boolean; menu: boolean; hover: boolean; focused: boolean } | undefined
   return { owner, bars, window, page, bar, view, send, state, setCursor: (point: { x: number; y: number }) => { cursor = point } }
@@ -101,9 +92,7 @@ function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
 
 afterEach(() => { vi.useRealTimers() })
 
-/** The header at the top of a window 320 points wide. */
 const HEADER = { x: 0, y: 0, width: 320, height: WIDGET_HEADER_HEIGHT }
-/** The header and the menu under it. */
 const MENU = { x: 0, y: 0, width: 320, height: WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT }
 
 describe('the header view', () => {
@@ -154,7 +143,6 @@ describe('the bar channel', () => {
     expect(f.owner.toggleLayer).not.toHaveBeenCalled()
     expect(f.owner.minimise).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(4)
-    // The header has no command that locks a window (window_manager.header), and no Close (window_manager.one_state).
     f.send('lock')
     f.send('close')
     expect(warn).toHaveBeenCalledTimes(6)
@@ -170,14 +158,14 @@ describe('the bar channel', () => {
     const contents = f.view.webContents as unknown as { send: ReturnType<typeof vi.fn> }
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', locked: false, menu: false, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false,
     })
     const sends = contents.send.mock.calls.length
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenCalledTimes(sends)
     f.send('more')
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', locked: false, menu: true, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: true, hover: false, focused: false,
     })
   })
 })
@@ -246,7 +234,6 @@ describe('the more menu', () => {
         ['Show on All Desktops', false], ['separator', undefined], ['Reset Position', undefined], ['separator', undefined],
         ['Minimise', undefined],
       ])
-      // The view stays the header, and the native menu opens under the more button.
       expect(f.view.bounds).toEqual(barBounds(size, false))
       expect(menu.popup.mock.calls[0]?.[0]).toMatchObject({ window: f.window, y: WIDGET_HEADER_HEIGHT })
       for (const item of menu.template) item.click?.()
@@ -276,11 +263,9 @@ describe('the lock mark (window_manager.header)', () => {
   it('sends the lock of the owner to the header, at rest and for each layer, also when only the lock changed', () => {
     const f = make()
     expect(f.owner.movable).toHaveBeenCalledWith('sample')
-    // A frame of the Host that locks the window, with the same layer and title: the header gets the lock.
     f.owner.movable.mockReturnValue(false)
     f.bar.setState({ layer: 'top', title: 'Sample' })
     expect(f.state()).toMatchObject({ layer: 'top', locked: true, hover: false, menu: false })
-    // The lock does not follow the layer: a locked window with the layer normal keeps its lock mark.
     f.bar.setState({ layer: 'normal', title: 'Sample' })
     expect(f.state()).toMatchObject({ layer: 'normal', locked: true })
     f.owner.movable.mockReturnValue(true)
@@ -350,7 +335,6 @@ describe('a drag on the header', () => {
     f.setCursor({ x: 134, y: 110 })
     vi.advanceTimersByTime(DRAG_POLL_MS)
     expect(f.owner.drag).toHaveBeenLastCalledWith('sample', { x: 104, y: 100 }, false, { x: 100, y: 100 })
-    // Back inside the slop: the window still follows.
     f.setCursor({ x: 131, y: 110 })
     f.send('drag-end')
     expect(f.owner.drag).toHaveBeenLastCalledWith('sample', { x: 101, y: 100 }, true, { x: 100, y: 100 })
@@ -366,23 +350,19 @@ describe('a drag on the header', () => {
       vi.advanceTimersByTime(DRAG_POLL_MS)
       f.send('drag-end')
     }
-    // Two presses with a jitter of one point: no move, so the double click minimises.
     press({ x: 131, y: 110 })
     press({ x: 131, y: 111 })
     f.send('header-double-click')
     expect(f.owner.drag).not.toHaveBeenCalled()
     expect(f.owner.minimise).toHaveBeenCalledTimes(1)
-    // A second press that moves the window: the double click does not minimise.
     press({ x: 131, y: 111 })
     press({ x: 170, y: 140 })
     f.send('header-double-click')
     expect(f.owner.minimise).toHaveBeenCalledTimes(1)
-    // A first press that moved the window: the double click does not minimise either.
     press({ x: 200, y: 160 })
     press({ x: 200, y: 160 })
     f.send('header-double-click')
     expect(f.owner.minimise).toHaveBeenCalledTimes(1)
-    // Two later presses with no move: the double click minimises again.
     press({ x: 200, y: 160 })
     press({ x: 200, y: 160 })
     f.send('header-double-click')
@@ -401,4 +381,20 @@ describe('a drag on the header', () => {
     f.send('drag-end')
     expect(f.owner.drag).not.toHaveBeenCalled()
   })
+})
+
+it('keeps current listening agents through a bar reload and ignores other slugs', () => {
+  const f = make()
+  const sample = [{ harness: 'Hermes', count: 1 }]
+  f.bars.setWatchers({ sample })
+  const contents = f.view.webContents
+  vi.mocked(contents.send).mockClear()
+  f.bars.setWatchers({ sample, other: sample })
+  expect(contents.send).not.toHaveBeenCalled()
+  contents.emit('did-finish-load')
+  expect(f.state()).toMatchObject({ watching: true, watcherLabel: 'Hermes', watcherTip: 'Listening: Hermes' })
+  f.bars.setWatchers({})
+  contents.emit('did-finish-load')
+  expect(f.state()).toMatchObject({ watching: false, watcherLabel: '', watcherTip: '' })
+  f.bars.stop()
 })

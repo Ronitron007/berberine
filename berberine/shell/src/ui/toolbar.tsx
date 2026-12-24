@@ -5,9 +5,6 @@ import { clsx } from "clsx";
 
 import { ToolbarItemContext } from "./button.tsx";
 
-// berberine `kit_components.press_type`: one closed Toolbar on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), a row of
-// buttons with one tab stop. The arrow keys, Home, and End move between them. The props are ours (`ui_sdk.surface`).
-
 export interface ToolbarProps {
   /** The accessible name, such as "Formatting". It does not show. */
   label: string;

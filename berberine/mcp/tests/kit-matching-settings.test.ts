@@ -1,6 +1,3 @@
-// The kitMatching switches of the settings file (spec `kit_matching`, S10, `one_turn`): the read, the first write of
-// both keys, the shared write queue of McpSettingsService, and a file that does not parse.
-// Run: corepack pnpm exec vitest run --root berberine/mcp (after build:artifacts, for @deepseek-ai/cordis).
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,18 +28,18 @@ describe('kitMatching settings', () => {
     expect(await svc.kitMatching()).toEqual({ file, set: false, askFirst: undefined, scanAtInstall: undefined })
   })
 
-  it('writes both keys at the first change and keeps the other keys', async () => {
+  it('writes both keys at the first change, keeping the untouched switch on, and keeps the other keys', async () => {
     await writeFile(file, JSON.stringify({ modes: { create: false }, kit: { refuseBuilds: ['esbuild'] } }))
-    const result = await svc.setKitMatching({ scanAtInstall: true })
-    expect(result).toEqual({ ok: true, setting: { file, set: true, askFirst: false, scanAtInstall: true } })
-    expect(await readJson()).toEqual({ modes: { create: false }, kit: { refuseBuilds: ['esbuild'] }, kitMatching: { askFirst: false, scanAtInstall: true } })
+    const result = await svc.setKitMatching({ scanAtInstall: false })
+    expect(result).toEqual({ ok: true, setting: { file, set: true, askFirst: true, scanAtInstall: false } })
+    expect(await readJson()).toEqual({ modes: { create: false }, kit: { refuseBuilds: ['esbuild'] }, kitMatching: { askFirst: true, scanAtInstall: false } })
   })
 
   it('changes only the given key after the first change', async () => {
-    await svc.setKitMatching({ scanAtInstall: true })
-    const result = await svc.setKitMatching({ askFirst: true })
-    expect(result).toEqual({ ok: true, setting: { file, set: true, askFirst: true, scanAtInstall: true } })
-    expect(await svc.kitMatching()).toEqual({ file, set: true, askFirst: true, scanAtInstall: true })
+    await svc.setKitMatching({ scanAtInstall: false })
+    const result = await svc.setKitMatching({ askFirst: false })
+    expect(result).toEqual({ ok: true, setting: { file, set: true, askFirst: false, scanAtInstall: false } })
+    expect(await svc.kitMatching()).toEqual({ file, set: true, askFirst: false, scanAtInstall: false })
   })
 
   it('keeps another key inside kitMatching at each change (Codex review 188)', async () => {
@@ -53,16 +50,16 @@ describe('kitMatching settings', () => {
   })
 
   it('serializes a mode switch and a kitMatching switch, so both keys stay', async () => {
-    const [mode, kit] = await Promise.all([svc.setMode('create', false), svc.setKitMatching({ scanAtInstall: true })])
+    const [mode, kit] = await Promise.all([svc.setMode('create', false), svc.setKitMatching({ scanAtInstall: false })])
     expect(mode.ok).toBe(true)
     expect(kit.ok).toBe(true)
-    expect(await readJson()).toEqual({ modes: { create: false }, kitMatching: { askFirst: false, scanAtInstall: true } })
+    expect(await readJson()).toEqual({ modes: { create: false }, kitMatching: { askFirst: true, scanAtInstall: false } })
   })
 
   it('serializes all three writers of the settings file, so each key stays (Codex review)', async () => {
-    const results = await Promise.all([svc.setMode('create', false), svc.setRefuseBuilds(['esbuild']), svc.setKitMatching({ askFirst: true })])
+    const results = await Promise.all([svc.setMode('create', false), svc.setRefuseBuilds(['esbuild']), svc.setKitMatching({ askFirst: false })])
     expect(results.map((one) => one.ok)).toEqual([true, true, true])
-    expect(await readJson()).toEqual({ modes: { create: false }, kit: { refuseBuilds: ['esbuild'] }, kitMatching: { askFirst: true, scanAtInstall: false } })
+    expect(await readJson()).toEqual({ modes: { create: false }, kit: { refuseBuilds: ['esbuild'] }, kitMatching: { askFirst: false, scanAtInstall: true } })
   })
 
   it.each([
@@ -81,7 +78,7 @@ describe('kitMatching settings', () => {
   it('never lists the switches as MCP modes', async () => {
     await svc.setKitMatching({ askFirst: true, scanAtInstall: true })
     const { modes } = await svc.modes()
-    expect(modes.map((mode) => mode.name)).toEqual(['interact', 'create', 'library', 'window'])
+    expect(modes.map((mode) => mode.name)).toEqual(['interact', 'create', 'window', 'memory'])
     expect(JSON.stringify(modes)).not.toMatch(/askFirst|scanAtInstall|kitMatching/)
   })
 })

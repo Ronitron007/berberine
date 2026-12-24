@@ -8,9 +8,6 @@ import { clsx } from "clsx";
 import { Button } from "./button.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.frame`: one closed SplitView on the Resizable of @ui-sdk/react 0.1.0-beta.20
-// (`ui_sdk.version`), a main area with a list beside it. The props are ours (`ui_sdk.surface`).
-
 export interface SplitViewProps {
   /** The name of the side, such as "History". It shows above the side, and on the button that opens it. */
   label: string;
@@ -55,7 +52,6 @@ interface Parts {
 
 /** Measures the part, and keeps the focus in it when the side opens, closes, or gets its own place. */
 function useSide({ root, list, opener, closer }: Parts, isOpen: boolean, change: (open: boolean) => void) {
-  // Null before the first measure. The side is closed until then, so it does not slide away when the page loads.
   const [width, setWidth] = useState<"narrow" | "wide" | null>(null);
   const narrow = width !== "wide";
   /** The side lies over the main area. */
@@ -91,7 +87,6 @@ function useSide({ root, list, opener, closer }: Parts, isOpen: boolean, change:
       return;
     }
     const at = document.activeElement;
-    // The focus was in a side that closed, or on a button that went away.
     const lost = (narrow && list.current?.contains(at) === true) || (held.current && at === document.body);
     held.current = false;
     if (lost) (narrow ? opener.current : list.current)?.focus();
@@ -151,7 +146,6 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
         className={clsx(
           "flex flex-col",
           narrow && "absolute inset-y-0 end-0 z-3 w-[85%] max-w-72 border-s border-input bg-card brne-raised transition-[translate] duration-150 motion-reduce:transition-none",
-          // The SplitView cuts off the closed side, with its shadow.
           narrow && !over && "translate-x-[calc(100%+4px)]",
         )}
         data-brne="split-view-side"

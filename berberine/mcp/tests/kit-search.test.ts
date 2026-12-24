@@ -1,11 +1,8 @@
-// The search of the kit (spec `kit_matching`, S6, S7, S9) on a fixture catalog of the 49 parts. Unit 2 runs the same
-// cases on the real dist/parts.json. Run: corepack pnpm exec vitest run --root berberine/mcp
 import { describe, expect, it } from 'vitest'
 import { matchBrief, matchProgramNeeds } from '../src/kit-search.ts'
 import type { PartsCatalog } from '../src/kit-types.ts'
 import { NO_KIT_NEED, S7_CASES } from './kit-cases.ts'
 
-/** name, exports, purpose, match words, program signature ('' for none: or later:). */
 const ROWS: Array<[string, string, string, string, string]> = [
   ['alert', 'Alert, AlertDescription, AlertTitle', 'A short message in a box, such as an error with its reason.', 'error box, warning message, alert banner', 'Alert(title, description?)'],
   ['avatar', 'Avatar', 'A small square mark for a person or a model: a picture, an icon, or the initials.', 'user picture, profile image, initials', ''],
@@ -59,7 +56,6 @@ const ROWS: Array<[string, string, string, string, string]> = [
   ['tooltip', 'Tooltip', 'A few words on a control on hover and on focus, such as the name of an icon button.', 'hover hint, tip, label on hover', ''],
 ]
 
-/** About the size of the types of a real part (1,159 characters on average). */
 const typesOf = (name: string) => `export declare function ${name}(props: Props): JSX.Element;\n`.padEnd(1159, '/')
 
 function catalog(rows = ROWS): PartsCatalog {

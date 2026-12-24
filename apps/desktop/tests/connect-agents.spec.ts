@@ -160,7 +160,8 @@ describe('first_run.agents.named: the Hermes writer', () => {
     expect(await hermes.detect()).toBe(true)
     expect(parseYaml(await readFile(join(hermesHome, 'config.yaml'), 'utf8'))).toMatchObject({ mcp_servers: { berberine: { command: ADAPTER } } })
     await expect(stat(file(home))).rejects.toThrow()
-    expect(hermes.preview(ADAPTER)).toBe(`~/hermes-home/config.yaml: "mcp_servers": { "berberine": {"command":"${ADAPTER}","args":["--app","hermes"]} }`)
+    expect(hermes.configFile).toBe('~/hermes-home/config.yaml')
+    expect(hermes.preview(ADAPTER)).toBe(`"mcp_servers": { "berberine": {"command":"${ADAPTER}","args":["--app","hermes"]} }`)
   })
 
   it('finds Hermes by the folder of its config, Hermes.app, or the CLI hermes', async () => {
@@ -316,7 +317,8 @@ describe.each(JSON_AGENTS)('first_run.agents.named: the JSON writer of $id', ({ 
     expect(await writer.state()).toBe(true)
     expect(await writer.command()).toBe(ADAPTER)
     expect(await readFile(backupPath(path), 'utf8')).toBe(config)
-    expect(writer.preview(ADAPTER)).toBe(`~/${file.join('/')}: "${key}": { "berberine": ${JSON.stringify(entry)} }`)
+    expect(writer.configFile).toBe(`~/${file.join('/')}`)
+    expect(writer.preview(ADAPTER)).toBe(`"${key}": { "berberine": ${JSON.stringify(entry)} }`)
     expect(await writer.remove()).toEqual({ ok: true })
     const after = await readFile(path, 'utf8')
     expect(after).toContain('// Mine. Keep this comment.')

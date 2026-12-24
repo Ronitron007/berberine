@@ -1,8 +1,5 @@
 import { useRef, useState } from "react";
 
-// berberine `kit_components.content`: the moving value of a Slider of UI SDK, for the Slider and the PlayerBar. A page
-// uses these parts, not this file.
-
 /**
  * `moving` is the value while a person moves the thumb, or null. UI SDK commits only a gesture that ends on another value
  * than its start (`slider_stuck_moving` of the review of #250). Thus the moving value also ends at the end of each gesture:

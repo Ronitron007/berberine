@@ -1,0 +1,235 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
+import type { WidgetStanding } from '@berberine/widgets'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { WidgetInstaller } from '../src/creation.ts'
+import { createReach, TURN_LIMIT_MS, type Reach } from '../src/reach.ts'
+
+let work: string
+let ctx: Context
+let standings: WidgetStanding[]
+let readable: boolean
+let setEnabled: (slug: string, enabled: boolean) => Promise<unknown[]>
+let reach: Reach
+let installer: WidgetInstaller
+
+const off = (slug: string): WidgetStanding => ({ slug, status: { kind: 'turned-off' }, rows: [], agent: true, turnedOff: true })
+const failed = (slug: string, diagnostic: string): WidgetStanding => ({ slug, status: { kind: 'failed', reason: diagnostic }, agent: true, turnedOff: false, rows: [{ entryId: slug as never, id: slug, moduleName: slug, enabled: true, fiberPhase: 'failed', diagnostic }] })
+const rowsError = (code: string, message: string): Error => Object.assign(new Error(message), { name: 'WidgetRowsError', code, diagnostics: ['the detail'] })
+
+const turnedOffFile = (): string => join(work, 'berberine-widgets', '.turned-off.json')
+const stored = (): unknown => JSON.parse(readFileSync(turnedOffFile(), 'utf8'))
+
+beforeEach(() => {
+  work = mkdtempSync(join(tmpdir(), 'reach-'))
+  mkdirSync(join(work, 'berberine-widgets'))
+  writeFileSync(turnedOffFile(), JSON.stringify(['clock']))
+  standings = [off('clock')]
+  readable = true
+  setEnabled = () => Promise.resolve([])
+  ctx = new Context()
+  ctx.provide('widgets', { cursor: () => 'c:1' } as never)
+  ctx.provide('widgetRecords', {} as never)
+  ctx.provide('widgetInstaller', {} as never)
+  ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => undefined, setEnabled: (slug: string, enabled: boolean) => setEnabled(slug, enabled) } as never)
+  installer = new WidgetInstaller({ profileDir: work } as never)
+  reach = createReach(ctx, () => installer, join(work, 'settings.json'))
+})
+afterEach(async () => {
+  vi.useRealTimers()
+  await ctx.fiber.dispose()
+  rmSync(work, { recursive: true, force: true })
+})
+
+describe('widget_reach.turn_on: a widget that does not start', () => {
+  it('gives widget-failed with the reason of the widget, and the stored Turn off ends', async () => {
+    setEnabled = () => {
+      standings = [failed('clock', 'no battery')]
+      return Promise.reject(rowsError('change-failed', 'the plugin manager did not turn clock on: failed'))
+    }
+    await expect(reach.turnOn('clock')).rejects.toMatchObject({ code: 'widget-failed', message: 'clock did not start: no battery', nextStep: expect.stringContaining('widget_reload') as string })
+    expect(stored()).toEqual([])
+  })
+
+  it('gives the detail of the plugin manager when the row stays off', async () => {
+    setEnabled = () => Promise.reject(rowsError('change-failed', 'overridden'))
+    await expect(reach.turnOn('clock')).rejects.toMatchObject({ code: 'widget-failed', message: 'clock did not start: overridden; the detail' })
+  })
+
+  it('keeps the stored Turn off after a refusal with no row to change', async () => {
+    await expect(installer.turn('clock', false, () => Promise.reject(rowsError('no-row', 'no row')))).rejects.toThrow('no row')
+    expect(stored()).toEqual(['clock'])
+  })
+
+  it('answers with timeout when the start never ends, and the stored Turn off ends', async () => {
+    let started = (): void => undefined
+    const running = new Promise<void>((resolve) => { started = resolve })
+    setEnabled = () => { started(); return new Promise(() => undefined) }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const answer = reach.turnOn('clock').catch((error: unknown) => error)
+    await running
+    await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS)
+    expect(await answer).toMatchObject({ code: 'timeout', nextStep: expect.stringContaining('widget_list') as string })
+    expect(stored()).toEqual([])
+  })
+})
+
+describe('widget_reach.turn_on: a start that still runs', () => {
+  const loading: WidgetStanding = { slug: 'clock', status: { kind: 'failed', reason: 'the row clock is loading' }, agent: true, turnedOff: false, rows: [{ entryId: 'clock' as never, id: 'clock', moduleName: 'clock', enabled: true, fiberPhase: 'loading' }] }
+
+  it.each(['unknown-widget', 'no-window'])('gives timeout in place of %s for a tool with the slug, and names no tool that waits behind the start', async (code) => {
+    standings = [loading]
+    const error = await reach.explain('clock', Object.assign(new Error('missing'), { code }))
+    expect(error).toMatchObject({ code: 'timeout', message: 'the start of clock did not end yet: the row clock is loading', nextStep: expect.stringContaining('widget_list') as string })
+    expect(error).not.toMatchObject({ nextStep: expect.stringMatching(/widget_reload|widget_install/) as string })
+  })
+
+  it('gives widget-failed, and not a start that did not end, for a widget whose start ended with no registration', async () => {
+    const [row] = loading.rows
+    const reason = 'the row clock is active and did not register clock'
+    standings = [{ ...loading, status: { kind: 'failed', reason }, rows: [{ ...row!, fiberPhase: 'active' }] }]
+    expect(await reach.explain('clock', Object.assign(new Error('missing'), { code: 'unknown-widget' }))).toMatchObject({ code: 'widget-failed', message: `clock failed: ${reason}` })
+  })
+
+  it.each(['pending', null] as const)('gives timeout for a row that did not come up yet, with the phase %s', async (fiberPhase) => {
+    standings = [{ ...loading, rows: [{ ...loading.rows[0]!, fiberPhase }] }]
+    expect(await reach.explain('clock', Object.assign(new Error('missing'), { code: 'unknown-widget' }))).toMatchObject({ code: 'timeout' })
+  })
+
+  it('gives a next step with no tool that waits behind the start', async () => {
+    standings = [loading]
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const answer = reach.turnOn('clock').catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS / 2)
+    const error = await answer
+    expect(error).toMatchObject({ code: 'timeout', message: 'the start of clock still runs', nextStep: expect.stringContaining('tell the user') as string })
+    expect(error).not.toMatchObject({ nextStep: expect.stringMatching(/widget_reload|widget_install/) as string })
+  })
+})
+
+describe('widget_reach.turn_off', () => {
+  const row = (enabled: boolean): WidgetStanding['rows'][number] => ({ entryId: 'clock' as never, id: 'clock', moduleName: 'clock', enabled, fiberPhase: enabled ? 'active' : null })
+  const live = (): WidgetStanding => ({ slug: 'clock', status: { kind: 'live' }, summary: { slug: 'clock', title: 'Clock', rev: 1, programRev: 1 }, rows: [row(true)], agent: true, turnedOff: false })
+  const offRow = { slug: 'clock', title: 'clock', status: 'off' }
+
+  beforeEach(() => {
+    writeFileSync(turnedOffFile(), '[]')
+    standings = [live()]
+    setEnabled = (_slug, enabled) => {
+      standings = [enabled ? live() : off('clock')]
+      return Promise.resolve([])
+    }
+  })
+
+  it('gives the row with the status off, and stores the Turn off', async () => {
+    expect(await reach.turnOff('clock')).toEqual(offRow)
+    expect(stored()).toEqual(['clock'])
+  })
+
+  it('gives off for a widget that is off already, and changes no row', async () => {
+    standings = [off('clock')]
+    setEnabled = () => Promise.reject(new Error('no change is allowed'))
+    expect(await reach.turnOff('clock')).toEqual(offRow)
+  })
+
+  it.each([
+    { status: { kind: 'failed', reason: 'it threw' }, kept: { failed: 'it threw' } },
+    { status: { kind: 'safe-mode', message: 'safe mode' }, kept: {} },
+  ] as const)('turns off a widget with the status $status.kind, whose status stays in the list', async ({ status, kept }) => {
+    standings = [{ ...failed('clock', 'it threw'), status }]
+    setEnabled = () => {
+      standings = [{ ...failed('clock', 'it threw'), status, turnedOff: true }]
+      return Promise.resolve([])
+    }
+    expect(await reach.turnOff('clock')).toEqual({ ...offRow, ...kept })
+    expect(stored()).toEqual(['clock'])
+  })
+
+  it('gives unknown-widget for a slug that does not exist', async () => {
+    await expect(reach.turnOff('ghost')).rejects.toMatchObject({ code: 'unknown-widget' })
+  })
+
+  it('gives the reason when the row stays on, and stores no Turn off', async () => {
+    setEnabled = () => Promise.reject(rowsError('change-failed', 'overridden'))
+    await expect(reach.turnOff('clock')).rejects.toMatchObject({ code: 'internal-error', message: 'clock did not turn off: overridden; the detail' })
+    expect(stored()).toEqual([])
+  })
+
+  it('answers with timeout when the stop never ends', async () => {
+    let started = (): void => undefined
+    const running = new Promise<void>((resolve) => { started = resolve })
+    setEnabled = () => { started(); return new Promise(() => undefined) }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const answer = reach.turnOff('clock').catch((error: unknown) => error)
+    await running
+    await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS)
+    expect(await answer).toMatchObject({ code: 'timeout', message: expect.stringContaining('the Turn off of clock') as string, nextStep: expect.stringContaining('with the status off, the widget is off') as string })
+  })
+
+  it('does not hold a call for another slug while a Turn off runs', async () => {
+    standings = [live(), { ...live(), slug: 'lamp', summary: { slug: 'lamp', title: 'Lamp', rev: 1, programRev: 1 } }]
+    let end = (): void => undefined
+    setEnabled = () => new Promise((resolve) => { end = () => { standings = [off('clock')]; resolve([]) } })
+    let ended = false
+    const clock = reach.turnOff('clock').finally(() => { ended = true })
+    expect(await reach.turnOn('lamp')).toMatchObject({ slug: 'lamp', status: 'on' })
+    expect(ended).toBe(false)
+    await vi.waitFor(() => { end(); expect(ended).toBe(true) })
+    expect(await clock).toEqual(offRow)
+  })
+
+  it('gives server-stopped when the host ends during the Turn off', async () => {
+    setEnabled = () => {
+      standings = []
+      readable = false
+      return Promise.reject(new Error('the manager is disposed'))
+    }
+    await expect(reach.turnOff('clock')).rejects.toMatchObject({ code: 'server-stopped', nextStep: expect.stringContaining('widget_list') as string })
+  })
+
+  it('runs calls of one slug in their order, so the state fits the last call', async () => {
+    const statuses = async (...calls: Promise<{ status: string }>[]): Promise<string[]> => (await Promise.all(calls)).map((answer) => answer.status)
+    expect(await statuses(reach.turnOff('clock'), reach.turnOn('clock'))).toEqual(['off', 'on'])
+    expect(standings[0]?.turnedOff).toBe(false)
+    expect(stored()).toEqual([])
+    expect(await statuses(reach.turnOff('clock'), reach.turnOn('clock'), reach.turnOn('clock'), reach.turnOff('clock'))).toEqual(['off', 'on', 'on', 'off'])
+    expect(standings[0]?.turnedOff).toBe(true)
+    expect(stored()).toEqual(['clock'])
+  })
+})
+
+describe('widget_reach.errors: the host ends', () => {
+  const restarting = { code: 'server-stopped', nextStep: expect.stringContaining('widget_list') as string }
+  const missing = Object.assign(new Error('no widget "clock"'), { name: 'WidgetError', code: 'unknown-widget' })
+
+  it('never says that a widget does not exist, or gives a list that misses it', async () => {
+    standings = []
+    readable = false
+    await expect(reach.turnOn('clock')).rejects.toMatchObject(restarting)
+    await expect(reach.list()).rejects.toMatchObject(restarting)
+    expect(await reach.explain('clock', missing)).toMatchObject(restarting)
+  })
+
+  it('gives server-stopped when the start of the widget ends the host', async () => {
+    setEnabled = () => {
+      standings = []
+      readable = false
+      return Promise.reject(new Error('the manager is disposed'))
+    }
+    await expect(reach.turnOn('clock')).rejects.toMatchObject(restarting)
+  })
+
+  it('keeps unknown-widget while the host runs', async () => {
+    expect(await reach.explain('ghost', missing)).toMatchObject({ code: 'unknown-widget', message: 'no widget "ghost"; the widgets are clock' })
+    await expect(reach.turnOn('ghost')).rejects.toMatchObject({ code: 'unknown-widget' })
+  })
+})
+
+describe('widget_reach.list: the stored titles', () => {
+  it('gives the slug as the title when the profile manifest is not readable', async () => {
+    writeFileSync(join(work, 'package.json'), '{ broken')
+    expect(await reach.list()).toEqual({ cursor: 'c:1', widgets: [{ slug: 'clock', title: 'clock', status: 'off' }] })
+  })
+})

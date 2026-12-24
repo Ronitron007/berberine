@@ -48,3 +48,4 @@ docs/tasks/ui-sdk-controls.md
 docs/tasks/ui-sdk-select.md
 docs/tasks/widget-gate-stall.md
 docs/tasks/wm-chip-fixes.md
+docs/comment-archive/

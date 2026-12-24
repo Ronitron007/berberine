@@ -10,9 +10,6 @@ import { Button } from "./button.tsx";
 import { Textarea } from "./textarea.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.press_type`: one closed Composer, our Textarea with a send button on the Button of
-// @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). The props are ours (`ui_sdk.surface`).
-
 /** How a send ended. The `message` of a send that failed shows below the box. */
 export type ComposerAnswer = { ok: true } | { ok: false; message: string };
 
@@ -55,8 +52,6 @@ function useSend({ value, onValueChange, onSend }: Pick<ComposerProps, "value" |
   const running = useRef(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // A send can end after the parent drew the Composer again, or took it away. After that, the text can be a new draft in
-  // another Composer, so this one does not empty it.
   const latest = useRef<{ value: string; onValueChange: (value: string) => void } | null>(null);
   useEffect(() => {
     latest.current = { value, onValueChange };
@@ -92,7 +87,7 @@ function useSend({ value, onValueChange, onSend }: Pick<ComposerProps, "value" |
  * A box to write and send a message, such as at the bottom of a chat. It holds plain text only: no files, and no formatting.
  * @match-words message composer, chat input, compose box, prompt box
  * @match-rule tag=form + hasChild=textarea + hasChild=button
- * @program later: programs.controls
+ * @program Composer
  */
 function Composer({ label, hideLabel = false, value, onValueChange, onSend, sendLabel = "Send", placeholder, rows = 2, quote, onQuoteRemove, note, disabled = false, className }: ComposerProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -115,7 +110,6 @@ function Composer({ label, hideLabel = false, value, onValueChange, onSend, send
       ref={root}
       className={clsx("flex min-w-0 flex-col gap-1.5", className)}
       onKeyDownCapture={(event) => {
-        // A held shortcut sends one time.
         if (event.repeat && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
           event.stopPropagation();
@@ -123,7 +117,6 @@ function Composer({ label, hideLabel = false, value, onValueChange, onSend, send
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.nativeEvent.isComposing || !quoted || onQuoteRemove === undefined || sending) return;
-        // The Dialog or the Popover around the Composer stays open.
         event.preventDefault();
         event.stopPropagation();
         removeQuote();
@@ -155,7 +148,6 @@ function Composer({ label, hideLabel = false, value, onValueChange, onSend, send
       {problem === null ? null : <p role="alert" className="m-0 text-[11px] leading-4 wrap-anywhere text-destructive-text" data-brne="composer-problem">{problem}</p>}
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1 text-[11px] leading-4 wrap-anywhere text-muted-foreground">{note}</div>
-        {/* The keys are in the button, because a tooltip covers the text that a person sends. */}
         <ButtonRoot
           disabled={disabled || empty || sending}
           focusableWhenDisabled={!disabled}

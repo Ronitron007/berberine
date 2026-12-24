@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-/**
- * Check of the fixed MCP port, the port file, and the token handshake (unit widget.mcp_port).
- * - setting: BERBERINE_MCP_PORT of Electron main and of a Host gives the default, a set port, or a loud error.
- * - port_file: a CLI host (web profile) on port P writes $DSH_HOME/berberine/mcp.json with
- *   { port: P, nonce, pid }, mode 0600. An agent reads the file, sends a random challenge to
- *   POST /mcp/token, and checks proof = HMAC-SHA256(nonce, challenge). The answer has no nonce.
- * - owner: a second CLI host on the same home does not overwrite the file of a live host, and its
- *   stop does not remove it.
- * - second_instance: the desktop app (tools/smoke-desktop.mjs with BERBERINE_MCP_PORT=P) starts
- *   while the first host holds P. Electron main fails with `listen EADDRINUSE` for P, and it keeps
- *   a port file whose owner is alive.
- * - restart (`safe_host.port`): the desktop app on a free fixed port Q runs the smoke mode
- *   DSH_SMOKE_HOST_RESTART=mcp-port. Electron main owns Q and mcp.json, MCP goes through it, it refuses
- *   Origin with 403, and a host restart keeps the port and the pid, gives 503 with Retry-After in the gap,
- *   then 200, a new nonce, and a bridge that reconnects. No host may bind Q: the mutant (the host binds
- *   the setting) fails the first host with `listen EADDRINUSE` for Q.
- * - proxy: the port owner of Electron main (`McpPortOwner`) with a fake host. A request that never reaches a
- *   host (no host, or the connect is refused) gets 503 with Retry-After: 1. When the host connection resets after
- *   the request was sent, a POST gets 502 with no Retry-After, and a GET gets 503 with Retry-After: 1. A WebSocket upgrade gets 400 and does not reach the host.
- *   Held cases (`turn_delivery.acceptance`): a fake host holds a POST for 45 s and answers, and the answer arrives;
- *   it holds another POST for 45 s and resets, and the POST gets 502 with no Retry-After, not before 45 s.
- * - clean_stop: SIGTERM of the host removes its port file.
- * - pid_reuse: a file whose pid is alive but whose start time differs is not owned; a new host replaces it.
- * - epoch: a token of an earlier host start gets 401 after a restart.
- * - replay: an attacker that never reads the file records a token answer; the host is SIGKILLed;
- *   the file stays; a fake server on P replays or echoes. The agent refuses each fake token. The
- *   mutant agent (no proof check) accepts it, so the check can fail.
- * - crash_cleanup: the desktop app fails on P while its home holds a port file of a dead host (its pid
- *   reused by a live process with another start time); Electron main removes the file at its start.
- * Prints `widgets-mcp-port: pass` and exits 0 only when every check passes.
- * WIDGETS_MCP_PORT_SKIP_DESKTOP=1 skips second_instance, restart, and crash_cleanup, so the run starts no desktop app
- * (for mutant runs; the held proxy cases still take about 45 s; the run then does not pass).
- * Needs `corepack pnpm run build:artifacts` and the desktop build first. It starts the desktop
- * app, so run it under the machine smoke lock.
- */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -50,9 +15,6 @@ const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
-// A smoke run sets TMPDIR to work/<label>, and tsx puts its IPC socket at $TMPDIR/tsx-<uid>/<pid>.pipe.
-// macOS limits a socket path to 103 bytes, so a long default temp folder falls back to /tmp.
-// WIDGETS_MCP_PORT_TMP sets the root as it is.
 const SOCKET_TAIL = '/widgets-mcp-port-XXXXXX/second-instance/tsx-4294967295/4194304.pipe'
 const tempRoot = process.env.WIDGETS_MCP_PORT_TMP ?? (tmpdir().length + SOCKET_TAIL.length <= 103 ? tmpdir() : '/tmp')
 const work = await mkdtemp(join(tempRoot, 'widgets-mcp-port-'))
@@ -84,7 +46,6 @@ const challenge = () => randomBytes(16).toString('base64url')
 const proofOf = (nonce, text) => createHmac('sha256', nonce).update(text).digest('hex')
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return undefined } }
 
-/** Start a CLI host (web profile) on `port` with DSH_HOME `home`. Resolves when the host prints its URL. */
 async function startHost(port) {
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
@@ -113,7 +74,6 @@ function stopped(child) {
   return new Promise((resolve) => { if (child.exitCode !== null || child.signalCode !== null) resolve(); else child.once('exit', () => resolve()) })
 }
 
-/** Wait until `test()` is true, or `ms` pass. Gives the last value of `test()`. */
 async function waitFor(test, ms) {
   const end = Date.now() + ms
   let value = test()
@@ -124,11 +84,6 @@ async function waitFor(test, ms) {
   return value
 }
 
-/**
- * POST /mcp/token on `port` with `body`; gives the status and the JSON answer. Each request uses a
- * new connection: the servers on the port change during the check, and a pooled keep-alive socket
- * of a closed server fails the next request.
- */
 function postToken(port, body) {
   return new Promise((resolve, reject) => {
     const req = httpRequest(`http://127.0.0.1:${String(port)}/mcp/token`, {
@@ -150,13 +105,6 @@ function postToken(port, body) {
   })
 }
 
-/**
- * The agent side of `standing.hard.port_squat`, as berberine/mcp/README.md tells it: read the port
- * file, send a random challenge, and check proof = HMAC-SHA256(nonce, challenge) before the token is used.
- * @param checkProof - false is the mutant: the agent trusts any server on the port.
- * @returns { token, port, answer } of the accepted answer.
- * @throws when the proof is wrong (with checkProof), or the request fails.
- */
 async function agentToken(file, checkProof) {
   const { port, nonce } = JSON.parse(readFileSync(file, 'utf8'))
   if (!Number.isInteger(port) || typeof nonce !== 'string' || nonce === '') throw new Error(`the port file ${file} is not { port, nonce, pid }`)
@@ -173,7 +121,6 @@ async function agentToken(file, checkProof) {
   return { token: body.token, port, answer: body }
 }
 
-/** Run tools/smoke-desktop.mjs with `env`. `seed(home)` runs once the smoke home folder exists. */
 async function runSmoke(env, smokeTmp, seed) {
   mkdirSync(smokeTmp, { recursive: true })
   const child = spawn(process.execPath, [join(ROOT, 'tools/smoke-desktop.mjs')], {
@@ -187,7 +134,6 @@ async function runSmoke(env, smokeTmp, seed) {
   child.stderr.on('data', (chunk) => { output += chunk })
   const exited = new Promise((resolve) => { child.once('exit', (exit) => { children.delete(child); resolve(exit) }) })
   const folderOf = () => readdirSync(smokeTmp).find((name) => name.startsWith('berberine-smoke-desktop-'))
-  // The smoke makes its home before it starts the app; the Host starts many seconds later.
   const folder = await waitFor(() => { const name = folderOf(); return name !== undefined && existsSync(join(smokeTmp, name, 'home')) ? join(smokeTmp, name) : undefined }, 30_000)
   if (folder !== undefined) seed?.(join(folder, 'home'))
   const code = await exited
@@ -195,9 +141,7 @@ async function runSmoke(env, smokeTmp, seed) {
   return { code, output: output.trim(), folder, desktopLog }
 }
 
-/** The desktop app with BERBERINE_MCP_PORT=port while that port is taken. Gives the EADDRINUSE line and the smoke home. */
 async function desktopOnTakenPort(port, label, seed) {
-  // The default smoke bound (240 s): a first launch of a fresh worktree prepares its runtime first.
   const smoke = await runSmoke({ BERBERINE_MCP_PORT: String(port) }, join(work, label), seed)
   const inUse = smoke.desktopLog.split('\n').find((line) => /\blisten EADDRINUSE\b/u.test(line) && line.includes(`:${String(port)}`))
   const started = /desktop development: DSH_HOME=|Electron|dsh desktop/u.test(smoke.desktopLog)
@@ -205,7 +149,6 @@ async function desktopOnTakenPort(port, label, seed) {
   return { smoke, inUse, started }
 }
 
-/** The port setting of Electron main and of a Host with no Electron main: default, `0`, a number, and bad values that must stop the app. */
 async function settingChecks() {
   const host = await import(pathToFileURL(join(ROOT, 'apps/desktop-host/src/mcp-port.ts')).href)
   const main = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/berberine-mcp-port.ts')).href)
@@ -217,7 +160,6 @@ async function settingChecks() {
       DEFAULT_MCP_PORT === 47615 && good.every(([value, port]) => resolveMcpPort(value === undefined ? {} : { BERBERINE_MCP_PORT: value }) === port) && bad.every(throws),
       JSON.stringify(bad.map((value) => [value, throws(value)])))
   }
-  // The .env layers of the Host: the environment, then the profile folder, then $DSH_HOME.
   const envDir = join(work, 'env-layers')
   mkdirSync(join(envDir, 'profile'), { recursive: true })
   writeFileSync(join(envDir, 'profile', '.env'), 'BERBERINE_MCP_PORT=48001\n')
@@ -232,7 +174,6 @@ async function settingChecks() {
   check('Electron main reads BERBERINE_MCP_PORT from the environment, then the profile .env, then $DSH_HOME/.env', layered.join() === '48000,48001,48002,47615', layered.join())
 }
 
-/** One raw request to `port`. Gives status, headers, and the body text, or the error text. `timeout` is the idle time limit of the socket. */
 function rawAsk(port, { method = 'POST', path = '/mcp', headers = {}, body = '{}', timeout = 10_000 } = {}) {
   return new Promise((resolve) => {
     const req = httpRequest({ host: '127.0.0.1', port, method, path, agent: false, timeout, headers: { 'content-type': 'application/json', connection: 'close', ...headers } }, (res) => {
@@ -247,13 +188,11 @@ function rawAsk(port, { method = 'POST', path = '/mcp', headers = {}, body = '{}
   })
 }
 
-/** The port owner of Electron main with a fake host: 503 only before a host connection, 502 after it, and no upgrade. */
 async function proxyChecks() {
   const { McpPortOwner } = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/berberine-mcp-port.ts')).href)
   const owner = new McpPortOwner({ port: 0, portFile: join(work, 'proxy', 'mcp.json'), log: () => {} })
   const port = await owner.listen()
   const seen = []
-  // The fake host reads the whole request, then resets the connection with no answer: a crash after the request ran.
   const fake = createServer((socket) => {
     let text = ''
     socket.on('data', (chunk) => {
@@ -292,13 +231,8 @@ async function proxyChecks() {
   }
 }
 
-/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. Each held case holds a POST this long. */
 const HELD_MS = 45_000
 
-/**
- * turn_delivery.acceptance, the rows of the forwarder: a fake host holds a POST for 45 s, then answers or resets the
- * connection. The two cases run at the same time on one held host; the header `x-held` names the end of each one.
- */
 async function heldProxyChecks(port, link, mcp) {
   const heldSeen = []
   const answerText = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { status: 'timeout', cursor: 'held:1' } })
@@ -342,7 +276,6 @@ async function heldProxyChecks(port, link, mcp) {
       reset.status === 502 && reset.headers?.['retry-after'] === undefined && reset.headers?.['x-berberine-answer'] === 'electron-main' && reset.ms >= HELD_MS - 50 && sawPost('reset'),
       `${JSON.stringify(reset.status ?? reset.error)} after ${String(reset.ms)} ms, retry-after ${String(reset.headers?.['retry-after'])}`)
   } finally {
-    // A failed case must not wait for the 45 s timers of the fake host.
     for (const socket of heldSockets) socket.destroy()
     await new Promise((resolve) => held.close(resolve))
   }
@@ -354,7 +287,6 @@ async function main() {
   const port = await freePort()
   console.log(`widgets-mcp-port: work folder ${work}, port ${String(port)}`)
 
-  // port_file
   const first = await startHost(port)
   const file = await waitFor(() => readJson(portFile), 60_000)
   let mode
@@ -384,7 +316,6 @@ async function main() {
     check('the agent uses /mcp with that token', tools.includes('widget_list'), JSON.stringify(tools))
   }
 
-  // owner: a second host on the same home and another port.
   const before = readFileSync(portFile, 'utf8')
   const second = await startHost(await freePort())
   await sleep(3_000)
@@ -393,7 +324,6 @@ async function main() {
   await stopped(second)
   check('the stop of the second host leaves the file of the live host', readFileSync(portFile, 'utf8') === before)
 
-  // second_instance: the desktop app on the same port while the first host holds it.
   if (!skipDesktop) {
     const live = readFileSync(portFile, 'utf8')
     let seeded
@@ -410,7 +340,6 @@ async function main() {
     check('the first host still serves with a valid proof', after !== undefined && first.exitCode === null)
   }
 
-  // restart: the port owner of `safe_host.port`, on its own free port.
   if (!skipDesktop) {
     const owned = await freePort()
     const run = await runSmoke({ BERBERINE_MCP_PORT: String(owned), DSH_SMOKE_HOST_RESTART: 'mcp-port' }, join(work, 'restart'))
@@ -422,17 +351,13 @@ async function main() {
       run.code === 0 && last === 'smoke-desktop: pass', last)
   }
 
-  // clean_stop
   first.kill('SIGTERM')
   await stopped(first)
   check('SIGTERM of the host removes its port file', await waitFor(() => !existsSync(portFile), 10_000))
 
-  // pid_reuse: a live pid (this check process) with another start time does not own the file.
   writeFileSync(portFile, `${JSON.stringify({ port: 1, nonce: 'reused-pid-file-nonce', pid: process.pid, started: 1 })}\n`, { mode: 0o600 })
-  // replay: the reviewer's case. The attacker never reads the file.
   const third = await startHost(port)
   check('a file whose pid is alive with another start time is replaced by the new host', await waitFor(() => readJson(portFile)?.pid === third.pid, 60_000), JSON.stringify(readJson(portFile)?.pid))
-  // epoch: the token of the first host start is void on this start.
   if (issued !== undefined) {
     const auth = (token) => new Promise((resolve, reject) => {
       const req = httpRequest(`http://127.0.0.1:${String(port)}/mcp`, {
@@ -481,7 +406,6 @@ async function main() {
   }
   check('the stale port file stayed in place for the replay checks', readFileSync(portFile, 'utf8') === stale)
 
-  // crash_cleanup: the desktop app fails on a taken port while its home holds a dead host's file.
   if (!skipDesktop) {
     const squatter = createServer()
     await new Promise((resolve, reject) => { squatter.once('error', reject); squatter.listen(port, '127.0.0.1', resolve) })
@@ -490,7 +414,6 @@ async function main() {
       const run = await desktopOnTakenPort(port, 'crash-cleanup', (smokeHome) => {
         mkdirSync(join(smokeHome, 'berberine'), { recursive: true, mode: 0o700 })
         seeded = join(smokeHome, 'berberine', 'mcp.json')
-        // The dead host's pid, as if reused by a live process (this check) with another start time.
         writeFileSync(seeded, `${JSON.stringify({ ...JSON.parse(stale), pid: process.pid, started: 1 })}\n`, { mode: 0o600 })
       })
       check('crash_cleanup: the app fails with listen EADDRINUSE', run.smoke.code !== 0 && run.inUse !== undefined, run.inUse?.trim().slice(0, 200) ?? `app started ${String(run.started)}`)

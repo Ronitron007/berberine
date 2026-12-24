@@ -7,7 +7,6 @@ import { Dialog } from '@berberine/shell/ui/dialog.tsx'
 import { bar, cross, few, field, file, Files, frames, grab, item, items, left, many, mark, names, opened, page, shows, tab } from './closable-tabs.page.tsx'
 
 const calls = { open: fn(), close: fn(), rename: fn(), move: fn() }
-/** A page that refuses each change. */
 const refuses = { onValueChange: calls.open, onClose: calls.close, onRename: calls.rename, onMove: calls.move }
 
 export default { title: 'Move/ClosableTabs', component: ClosableTabs, beforeEach: () => { for (const call of Object.values(calls)) call.mockClear() }, render: () => <Files /> } satisfies Meta<typeof ClosableTabs>
@@ -20,7 +19,6 @@ export const OpensATab: Story = { play: async ({ canvas }) => {
   await userEvent.click(tab('ideas.md'))
   await expect(opened()).toBe('notes/ideas.md')
   await expect(tab('ideas.md')).toHaveAttribute('aria-selected', 'true')
-  // The arrow keys move only the focus, because an open can take time.
   await userEvent.keyboard('{ArrowRight}')
   await expect(tab('todo.txt')).toHaveFocus()
   await expect(opened()).toBe('notes/ideas.md')
@@ -28,7 +26,6 @@ export const OpensATab: Story = { play: async ({ canvas }) => {
   await expect(opened()).toBe('todo.txt')
 } }
 
-/** The bar has one tab stop, also when no tab is active. */
 export const NoActiveTab: Story = { render: () => <Files open="closed.md" />, play: async () => {
   await userEvent.tab()
   await expect(tab('plan.md')).toHaveFocus()
@@ -39,12 +36,10 @@ export const NoActiveTab: Story = { render: () => <Files open="closed.md" />, pl
 export const Closes: Story = { play: async ({ canvas }) => {
   const text = canvas.getByRole('textbox', { name: 'Text' })
   text.focus()
-  // The button takes no focus, so a person writes on.
   await userEvent.click(cross('ideas.md'))
   await expect(names()).toEqual(['plan.md', 'todo.txt'])
   await expect(opened()).toBe('notes/plan.md')
   await expect(text).toHaveFocus()
-  // The active tab: the next one takes its place, and the focus.
   tab('plan.md').focus()
   await userEvent.keyboard('{Delete}')
   await waitFor(() => expect(tab('todo.txt')).toHaveFocus())
@@ -56,7 +51,6 @@ export const Closes: Story = { play: async ({ canvas }) => {
   await expect(opened()).toBe('untitled-1.md')
 } }
 
-/** An agent closes the tab that has the focus. */
 export const ClosedByThePage: Story = { play: async () => {
   await userEvent.click(tab('todo.txt'))
   page.set({ tabs: few.slice(0, 2), open: 'notes/plan.md' })
@@ -69,7 +63,6 @@ export const Adds: Story = { render: () => <Files start={many} open="src/main.ts
   await waitFor(() => expect(shows('untitled-11.md')).toBe(true))
 } }
 
-/** The bar scrolls to the active tab, also when an agent opens it. */
 export const ManyTabs: Story = { render: () => <Files start={many} open="docs/plan.md" />, play: async () => {
   await waitFor(() => expect(shows('plan.md')).toBe(true))
   page.set({ open: 'src/main.ts' })
@@ -82,7 +75,6 @@ export const ManyTabs: Story = { render: () => <Files start={many} open="docs/pl
   }
 } }
 
-/** A long name is cut off, and the tooltip shows all of it. A short name with no hint has no tooltip. */
 export const LongName: Story = { render: () => <Files start={[{ value: '1', label: 'a-very-long-name-for-one-small-file.spec.ts' }, { value: '2', label: 'b.ts' }]} />, play: async ({ canvas }) => {
   await expect(items()[0]?.offsetWidth).toBeLessThan(180)
   await userEvent.tab()
@@ -94,14 +86,12 @@ export const LongName: Story = { render: () => <Files start={[{ value: '1', labe
 export const Renames: Story = { play: async () => {
   await userEvent.dblClick(tab('ideas.md'))
   await expect(field()).toHaveFocus()
-  // The ending of the file name stays.
   await userEvent.keyboard('thoughts{Enter}')
   await expect(names()).toEqual(['plan.md', 'thoughts.md', 'todo.txt'])
   await expect(tab('thoughts.md')).toHaveFocus()
   await userEvent.keyboard('{F2}lost{Escape}')
   await expect(names()).toEqual(['plan.md', 'thoughts.md', 'todo.txt'])
   await expect(tab('thoughts.md')).toHaveFocus()
-  // A press outside keeps the name, and the focus goes there.
   await userEvent.keyboard('{F2}kept')
   await userEvent.click(document.querySelector('textarea')!)
   await expect(names()).toEqual(['plan.md', 'kept.md', 'todo.txt'])
@@ -114,12 +104,10 @@ export const RenameField: Story = { play: async () => {
   await expect(field()).toHaveFocus()
 } }
 
-/** The end of the rename moves the next tabs. It waits for the click, so the pressed tab stays under the pointer. */
 export const PressAfterARename: Story = { render: () => <Files onRename={(value, label) => { page.set({ tabs: page.tabs.map((one) => (one.value === value ? file(`notes/${label}`) : one)) }) }} />, play: async () => {
   await userEvent.dblClick(tab('plan.md'))
   await userEvent.keyboard('a')
   const before = left(item('ideas.md'))
-  // One user for both, so that the second call knows the pressed button.
   const user = userEvent.setup()
   await user.pointer({ keys: '[MouseLeft>]', target: tab('ideas.md') })
   await frames()
@@ -129,7 +117,6 @@ export const PressAfterARename: Story = { render: () => <Files onRename={(value,
   await expect(opened()).toBe('notes/ideas.md')
 } }
 
-/** A press outside the bar finds the new name, and the tabs that it closes stay closed. */
 export const PressOutsideAfterARename: Story = { render: () => {
   const [files, setFiles] = useState(few)
   return (
@@ -151,14 +138,12 @@ export const PressOutsideAfterARename: Story = { render: () => {
   await expect(names()).toEqual([])
 } }
 
-/** The bar follows the end of a long new name. */
 export const LongNewName: Story = { play: async () => {
   await userEvent.dblClick(tab('todo.txt'))
   await userEvent.keyboard('a-much-longer-name-for-it')
   await expect(field()!.getBoundingClientRect().right).toBeLessThanOrEqual(bar().getBoundingClientRect().right - 5)
 } }
 
-/** The page refuses a name, so the old name shows again. The same name and an empty name do not reach the page. */
 export const RefusesANewName: Story = { render: () => <Files {...refuses} />, play: async () => {
   await userEvent.dblClick(tab('plan.md'))
   await userEvent.keyboard('todo{Enter}')
@@ -171,7 +156,6 @@ export const RefusesANewName: Story = { render: () => <Files {...refuses} />, pl
   await expect(calls.rename).toHaveBeenCalledTimes(1)
 } }
 
-/** The page gives a new `value` with the new name, as the path of a file that moved. */
 export const NewNameIsANewValue: Story = {
   render: () => <Files onRename={(value, label) => { page.set({ tabs: page.tabs.map((one) => (one.value === value ? file(`notes/${label}`) : one)), open: `notes/${label}` }) }} />,
   play: async () => {
@@ -182,7 +166,6 @@ export const NewNameIsANewValue: Story = {
   },
 }
 
-/** The page changes its tabs while a person types a name. */
 export const PageChangesDuringARename: Story = { play: async () => {
   await userEvent.dblClick(tab('ideas.md'))
   await userEvent.keyboard('mine')
@@ -190,12 +173,10 @@ export const PageChangesDuringARename: Story = { play: async () => {
   await frames()
   await expect(field()).toHaveFocus()
   await expect(field()).toHaveValue('mine.md')
-  // The tab goes away, and the name with it. A tab with the same value opens with its name.
   page.set({ tabs: few.slice(2), open: 'todo.txt' })
   await waitFor(() => expect(tab('todo.txt')).toHaveFocus())
   page.set({ tabs: few })
   await waitFor(() => expect(names()).toEqual(['plan.md', 'ideas.md', 'todo.txt']))
-  // The bar turns off, or goes away, during a rename.
   await userEvent.keyboard('{F2}lost')
   page.set({ off: true })
   await waitFor(() => expect(tab('todo.txt')).toHaveFocus())
@@ -213,7 +194,6 @@ export const Drags: Story = { play: async () => {
   await first.to(3)
   await expect(mark()).toBeNull()
   await first.to(97)
-  // The tab follows the pointer, the next tab makes room, and the mark shows the place between them and the last one.
   await expect(item('plan.md')).toHaveAttribute('data-dragging')
   await expect(mark()).toBeVisible()
   await waitFor(() => expect(left(item('ideas.md'))).toBeLessThan(left(bar()) + 10))
@@ -227,11 +207,9 @@ export const Drags: Story = { play: async () => {
   await last.to(-230)
   await last.drop()
   await expect(names()).toEqual(['todo.txt', 'ideas.md', 'plan.md'])
-  // A drag opens no tab.
   await expect(opened()).toBe('notes/plan.md')
 } }
 
-/** The bar during a drag, for a look at it. */
 export const DuringADrag: Story = { play: async () => {
   const drag = await grab('plan.md')
   await drag.to(70)
@@ -250,13 +228,11 @@ export const EscapeCancelsADrag: Story = { play: async () => {
   await expect(names()).toEqual(['plan.md', 'ideas.md', 'todo.txt'])
 } }
 
-/** A drag near the end of the bar scrolls it, also when the pointer is below the bar. */
 export const DragScrolls: Story = { render: () => <Files start={many} open="src/main.ts" />, play: async () => {
   const drag = await grab('main.ts')
   await drag.to(225, 60)
   await waitFor(() => expect(bar().scrollLeft).toBe(bar().scrollWidth - bar().clientWidth), { timeout: 4000 })
   await expect(left(item('main.ts'))).toBeGreaterThan(left(bar()))
-  // Back near the other end, which is where the press was.
   await drag.to(-220)
   await waitFor(() => expect(bar().scrollLeft).toBe(0), { timeout: 4000 })
   await drag.to(220)
@@ -272,7 +248,6 @@ export const RefusesAMove: Story = { render: () => <Files {...refuses} />, play:
   await expect(calls.move.mock.calls).toEqual([['notes/plan.md', 1]])
   await expect(names()).toEqual(['plan.md', 'ideas.md', 'todo.txt'])
   await waitFor(() => expect(left(item('plan.md'))).toBeLessThan(left(bar()) + 10))
-  // A drop at its own place is no move. It is a press that slipped, so it opens the tab.
   const back = await grab('ideas.md')
   await back.to(10)
   await back.drop()
@@ -280,7 +255,6 @@ export const RefusesAMove: Story = { render: () => <Files {...refuses} />, play:
   await expect(calls.open.mock.calls).toEqual([['notes/ideas.md']])
 } }
 
-/** The page opens, closes, and moves tabs during a drag. */
 export const PageChangesDuringADrag: Story = { play: async () => {
   const drag = await grab('plan.md')
   await drag.to(100)
@@ -290,7 +264,6 @@ export const PageChangesDuringADrag: Story = { play: async () => {
   await drag.drop()
   await expect(names()).toHaveLength(4)
   await expect(names()[0]).toBe('a.md')
-  // The tab of the drag goes away.
   const gone = await grab('ideas.md')
   await gone.to(30)
   page.set({ tabs: few.filter((one) => one.label !== 'ideas.md') })
@@ -298,7 +271,6 @@ export const PageChangesDuringADrag: Story = { play: async () => {
   await expect(mark()).toBeNull()
   await gone.drop()
   await expect(names()).toEqual(['plan.md', 'todo.txt'])
-  // The bar turns off, and then it goes away.
   const off = await grab('plan.md')
   await off.to(30)
   page.set({ off: true })
@@ -326,7 +298,6 @@ export const MovesWithKeys: Story = { render: () => <Files start={many} open="sr
   await expect(names()[0]).toBe('main.ts')
 } }
 
-/** Escape ends the rename or the drag, and the Dialog around the bar stays open. */
 export const InADialog: Story = { render: () => <Dialog label="Open" title="Files"><Files /></Dialog>, play: async ({ canvas }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Open' }))
   await waitFor(() => expect(tab('plan.md')).toBeVisible())
@@ -344,7 +315,6 @@ export const InADialog: Story = { render: () => <Dialog label="Open" title="File
   await expect(names()).toEqual(['plan.md', 'ideas.md', 'todo.txt'])
 } }
 
-/** With no `onAdd`, `onRename`, and `onMove`, the tabs only open and close. */
 export const OnlyCloses: Story = { render: () => <ClosableTabs label="Open files" tabs={few} value="todo.txt" onValueChange={calls.open} onClose={calls.close} />, play: async ({ canvas }) => {
   await expect(canvas.queryByRole('button')).toBeNull()
   await userEvent.dblClick(tab('todo.txt'))

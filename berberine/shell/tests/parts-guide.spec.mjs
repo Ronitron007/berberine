@@ -1,9 +1,4 @@
 // @vitest-environment node
-/**
- * The check of the list of the parts for agents (`kit_components.guide`). `scripts/parts.ts` makes it from `src/ui/`, and
- * the MCP tool `widget_guide` serves it. This spec runs the script on the parts, and on a folder with a part that says
- * nothing about itself, or that does not say how a program uses it (`kit_in_programs.check`).
- */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -13,11 +8,14 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 
 const SHELL = fileURLToPath(new URL('../', import.meta.url))
+const STAT_PROGRAM = [{
+  entry: 'Stat',
+  signature: 'Stat(label: string, value: string | number, note?: string, unit?: string, change?: string, tone?: "default" | "success" | "warning" | "destructive", size?: "default" | "lg" | "hero")',
+}]
 const TSX = createRequire(import.meta.url).resolve('tsx/cli')
 const folder = mkdtempSync(join(tmpdir(), 'berberine-parts-'))
 afterAll(() => { rmSync(folder, { recursive: true, force: true }) })
 
-/** Runs the script. Gives its exit status, its output, and the list. */
 function run(...args) {
   const file = join(folder, 'parts.json')
   rmSync(file, { force: true })
@@ -42,14 +40,13 @@ describe('the list of the parts', () => {
     for (const [name, types] of Object.entries(list.parts)) expect(types.match(/@program /gu), name).toHaveLength(1)
     expect(list.parts['stat']).toMatch(/how it changed\.\s+(?:\* )?@program Stat/u)
     expect(list.index).not.toContain('@program')
-    // Kit Matching (`kit_matching`): each part has match data, and the types that agents read have no tag of it.
     expect(JSON.stringify(list.parts)).not.toContain('@match-')
     expect(Object.keys(list.meta)).toEqual(files)
     for (const one of Object.values(list.meta)) {
       expect(one.matchWords.length, one.name).toBeGreaterThan(0)
       expect(one.rules.length > 0 !== (one.matchNone !== undefined), one.name).toBe(true)
     }
-    expect(list.meta['stat'].program).toEqual([{ entry: 'Stat', signature: 'Stat(label: string, value: string | number, note?: string)' }])
+    expect(list.meta['stat'].program).toEqual(STAT_PROGRAM)
   }, 60_000)
 
   it('is not made while a part says nothing about itself', () => {
@@ -78,13 +75,14 @@ describe('the list of the parts', () => {
     const part = (name, tag) => { writeFileSync(join(ui, `${name}.tsx`), `/** A part.\n * @match-words part\n * @match-none a fixture\n * ${tag} */\nfunction Part() { return null }\nexport { Part }\n`) }
     part('right-name', '@program Stat')
     part('right-none', '@program none: It holds a drawing.')
-    part('right-later', '@program later: programs.facts')
+    part('right-later', '@program later: programs.controls')
     const good = run('--ui', ui)
     expect(good.status, good.out).toBe(0)
     part('no-tag', '')
     part('wrong-name', '@program Stat, Statt')
     part('no-reason', '@program none:')
     part('no-unit', '@program later: some day')
+    part('landed-unit', '@program later: programs.facts')
     part('no-name', '@program')
     part('two-tags', '@program Stat @program Badge')
     const bad = run('--ui', ui)
@@ -94,6 +92,7 @@ describe('the list of the parts', () => {
       'wrong-name.tsx has `@program Stat, Statt`, and the catalog has no entry "Statt".',
       'no-reason.tsx has `@program none` with no reason.',
       'no-unit.tsx has `@program later` with no unit of the plan',
+      'landed-unit.tsx has `@program later` with no unit of the plan',
       'no-name.tsx has an empty tag @program.',
       'two-tags.tsx has more than one tag @program.',
       '@program none: <reason>',
@@ -105,7 +104,7 @@ describe('the list of the parts', () => {
     mkdirSync(ui)
     const part = (name, tags) => { writeFileSync(join(ui, `${name}.tsx`), `/**\n * A part.\n${tags.map((tag) => ` * ${tag}\n`).join('')} */\nfunction Part() { return null }\nexport { Part }\n`) }
     part('rule-part', ['@match-words fuel gauge, tank level', '@match-rule tag=input + type=!hidden,file + attr=!role + notInside=role:group + notInside=dialog', '@match-rule role=group + hasChild=button + hasChild=role:radio', '@program Stat'])
-    part('none-part', ['@match-words a picture', '@match-none it draws on a canvas.', '@program later: programs.facts'])
+    part('none-part', ['@match-words a picture', '@match-none it draws on a canvas.', '@program none: It holds a drawing.'])
     writeFileSync(join(ui, 'wrap-part.tsx'), [
       '/** The props of the part. */', 'interface WrapProps {', '  /** The label of the part. */', '  label: string', '}', '/**', ' * A part.',
       ' * @match-words first word,', ' *   second synonym', ' * @match-rule tag=input', ' *   + type=text', ' * @program Stat', ' */',
@@ -119,7 +118,7 @@ describe('the list of the parts', () => {
         { tag: 'input', type: { exclude: ['hidden', 'file'] }, attr: { absent: ['role'] }, notInside: [{ kind: 'role', value: 'group' }, { kind: 'tag', value: 'dialog' }] },
         { role: ['group'], hasChild: [{ kind: 'tag', value: 'button' }, { kind: 'role', value: 'radio' }] },
       ],
-      program: [{ entry: 'Stat', signature: 'Stat(label: string, value: string | number, note?: string)' }],
+      program: STAT_PROGRAM,
     })
     expect(good.list.meta['none-part']).toEqual({ name: 'none-part', exports: ['Part'], purpose: 'A part.', matchWords: ['a picture'], rules: [], matchNone: 'it draws on a canvas.', program: [] })
     expect(JSON.stringify(good.list.parts)).not.toContain('@match-')

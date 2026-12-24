@@ -1,4 +1,3 @@
-/** Colours of the berberine site mark. */
 export const BERBERINE_MARK: Readonly<{ tile: string, capsule: string, divider: string }>
 export function iconDifference(a: string | Buffer, b: string | Buffer): Promise<number>
 export function iconColour(input: string | Buffer, x: number, y: number): Promise<string>

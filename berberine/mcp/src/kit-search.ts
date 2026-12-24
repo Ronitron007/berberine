@@ -1,34 +1,19 @@
-/**
- * The search of "Ask first" (spec `kit_matching`, S6, S7): for each need of a component brief, the parts of the widget kit
- * that fit, or "no part fits, make your own". It ranks with BM25 over the match data of `dist/parts.json`: the name and
- * the exports of a part count 3 times, its `@match-words` 2 times, and its purpose 1 time. No word of a part lives here.
- *
- * A part fits a need when its score is at least `MIN_SCORE` and it has at least a third of the words of the need. Thus
- * one shared word, such as "graph" in "3d webgl shader graph", does not make a match.
- * @module @berberine/mcp/kit-search
- */
 import type { PartMeta, PartsCatalog } from './kit-types.ts'
 
-/** What an agent sends before it writes a page: what the widget is, and one line for each component it needs. */
 export interface ComponentBrief { summary: string; needs: string[] }
 
-/** The best part for a need. Its types are in `sharedProps`, one time for the whole answer. */
 export interface PrimaryPartMatch { part: string; purpose: string; importPath: string; score: number }
 
 export interface BriefMatchResponse {
   results: Array<{
     need: string
     best?: PrimaryPartMatch
-    /** Other parts that fit, with no types: the argument `parts` of `widget_guide` gives their props. */
     alternatives: Array<{ part: string; purpose: string; importPath: string }>
-    /** `NO_PART` when no part fits. */
     note?: string
   }>
-  /** The types of each best part, by its import path. */
   sharedProps: Record<string, string>
 }
 
-/** The parts with an OpenUI entry that fit one need of a program. */
 export interface ProgramNeedResult {
   need: string
   matches: Array<{ part: string; purpose: string; entry: string; signature: string; score: number }>
@@ -45,14 +30,12 @@ const STOP_WORDS: readonly string[] = [
   'need', 'needs', 'of', 'on', 'one', 'or', 'some', 'such', 'that', 'the', 'their', 'this', 'to', 'we', 'with', 'you', 'your',
 ]
 
-/** A word without a simple plural ending, so "tabs" finds "tab". */
 function stem(word: string): string {
   if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`
   if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1)
   return word
 }
 
-/** The search words of a text: lowercase, split at camel case and at each other sign, with no stop word. */
 function terms(text: string): string[] {
   return text.replaceAll(/([a-z0-9])([A-Z])/gu, '$1 $2').toLowerCase().split(/[^a-z0-9]+/u)
     .filter((word) => word !== '' && !STOP_WORDS.includes(word)).map(stem)
@@ -86,7 +69,6 @@ function indexOf(catalog: PartsCatalog): Index {
 
 interface Ranked { meta: PartMeta; score: number }
 
-/** The parts that fit one need, the best first. `keep` limits the parts, and IDF still counts each part. */
 function rank(need: string, index: Index, keep: (meta: PartMeta) => boolean = () => true): Ranked[] {
   const query = [...new Set(terms(need))]
   const total = index.docs.length
@@ -110,7 +92,6 @@ function rank(need: string, index: Index, keep: (meta: PartMeta) => boolean = ()
 
 const importPathOf = (name: string) => `@berberine/shell/ui/${name}.tsx`
 
-/** For each need of the brief: the best part with its types, up to `maxAlternatives` other parts, or `NO_PART`. */
 export function matchBrief(brief: ComponentBrief, catalog: PartsCatalog, maxAlternatives = 2): BriefMatchResponse {
   const index = indexOf(catalog)
   const sharedProps: Record<string, string> = {}
@@ -126,7 +107,6 @@ export function matchBrief(brief: ComponentBrief, catalog: PartsCatalog, maxAlte
   return { results, sharedProps }
 }
 
-/** For each need of a program: the entries of the best `topK` parts that a program can use, or `NO_PART`. */
 export function matchProgramNeeds(needs: readonly string[], catalog: PartsCatalog, topK = 3): ProgramNeedResult[] {
   const index = indexOf(catalog)
   return needs.map((need) => {

@@ -1,5 +1,45 @@
 [
   {
+    "version": "0.3.15",
+    "date": "2026-12-24",
+    "notes": "Your agents can now see every widget you have, also the ones that are turned off or failed to start, and turn one on when you need it. When an agent opens a widget that another app covers, the widget now comes to the front. When something goes wrong, an agent now gets a clear reason and the next step, so it gets stuck less often. An agent is also told when a widget ignored something that it sent."
+  },
+  {
+    "version": "0.3.14",
+    "date": "2026-12-23",
+    "notes": "Your agents now learn a widget before they use it. Each widget says what it is for, what each action does, and what it gives back. An agent can leave a note on a widget about how to use it, and the next agent reads it. You can turn these notes off in Settings, with the switch for memory. A new widget needs these descriptions before it installs. The widgets that you have keep working, and Reload in the panel still works for them. The setup guide is simpler: pick your chat app by name, see what is missing, and get your first request at once."
+  },
+  {
+    "version": "0.3.12",
+    "date": "2026-12-22",
+    "notes": "Click a widget in the panel to open its details. The eye on each row still opens and minimises its window. Right-click a widget in the dock and choose Close to turn it off: its data stays, and you can turn it on again in the panel. The widget switcher now keeps the focus on the widget you pick, also when it is on another desktop. Agents get a new design guide that starts with an idea for your widget, not with a list of cards."
+  },
+  {
+    "version": "0.3.11",
+    "date": "2026-12-21",
+    "notes": "Agents can now see which widgets accept live controls, what they share and how they are linked. Updated guidance helps agents reuse your widgets and listen when you need to reply. Widget authors now get the code and page together from widget_template. This replaces library_template and the separate library mode. With kit matching on, send a component brief with your template request."
+  },
+  {
+    "version": "0.3.10",
+    "date": "2026-12-21",
+    "notes": "Widgets can now share live values. Change a color in one widget and a connected widget can update automatically. The launcher keeps search and tabs in place while you scroll, and slim scroll indicators fade away when you stop. Agents can also add drawings, heatmaps, chip groups and message composers to widgets."
+  },
+  {
+    "version": "0.3.9",
+    "date": "2026-12-20",
+    "notes": "Widget headers now show which agents are listening for your input. Agents can add and update controls in a widget’s Slot without reinstalling it, and get confirmation when the widget shows the change. Updated widget guides explain how agents can keep listening for input and build controls on demand."
+  },
+  {
+    "version": "0.3.8",
+    "date": "2026-12-19",
+    "notes": "Kit matching (Ask first and Scan at install) is now on by default so new installs get matched widget kit parts and install-time hints out of the box. You can still turn either switch off in Settings."
+  },
+  {
+    "version": "0.3.7",
+    "date": "2026-12-18",
+    "notes": "Dark mode is here: pick System, Light, or Dark in Settings, and window headers, menus, tooltips, hover fills, and widget pages follow your choice. The widget kit adds 33 new ready-made components so your agents can build richer, more consistent widgets. Settings also gains Kit matching switches for Ask-First lookup and install-time kit hints. Off-screen widget windows now use one clear Minimised state, each row in the panel has a Turn off button on hover, and widget pages no longer fade on every data refresh."
+  },
+  {
     "version": "0.3.6",
     "date": "2026-12-17",
     "notes": "Updates now install while your widgets are open. Before, Restart to Update stopped with the message \"Could not install the update\". Your widgets also keep their content while the app updates. Versions 0.3.5 and older still have this problem, so get this version from berberine.app/download one time."

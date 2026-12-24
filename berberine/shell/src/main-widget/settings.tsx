@@ -1,11 +1,3 @@
-/**
- * The Settings tab of the main widget (`main_widget.settings`). Each section is one view: the MCP modes, launch at login,
- * the MCP port, the widget kit and the approved agents under the closed line Advanced, and Quit as the last row. The data comes from the query `settings` of main. A switch
- * calls one action of main (`setMode`, `setLoginItem`), shows the answer at once, and then runs `refresh`, so the query
- * reads the files and Electron main again. The controls of the widget kit (`kit.pane.view`) call `kitAdd`, `kitRemove`,
- * and `setRefuseBuilds` the same way. The page talks only to the host (`widget.page_channel`).
- * @module @berberine/shell/main-widget/settings
- */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Check, ChevronRight, Copy, Lock, Plus, Power, Trash2, X } from 'lucide-react'
 import { useCall, usePageVisible } from '@berberine/widget-kit'
@@ -28,7 +20,6 @@ import {
   type LoginStatus,
 } from './schema.ts'
 
-/** One section of the tab: a title, and its content. */
 export function Section({ title, dw, children, extra }: { title: string, dw: string, children: ReactNode, extra?: Record<string, string> }) {
   return (
     <section className="brnem-section" data-brne={dw} {...extra}>
@@ -42,21 +33,15 @@ export function Loading() {
   return <div className="flex flex-col gap-2" aria-busy="true"><div className="brne-skeleton" /></div>
 }
 
-/** A section that the host did not fill, or a shape that the page can not read. */
 export function SectionProblem({ text }: { text: string }) {
   return <div className="brnem-callout" data-tone="error" role="alert" data-brne="main-problem">{text}</div>
 }
 
-/** The refusal of a switch, under the section. */
 export function CallError({ message }: { message: string | undefined }) {
   if (message === undefined) return null
   return <span className="text-xs text-destructive-text" role="alert" data-brne="control-error">{message}</span>
 }
 
-/**
- * The call of one switch: the wait, the refusal, and the count of the calls that ended (`data-done`, for the smoke).
- * `run` gives the result of a call that worked, or undefined.
- */
 export function useSwitchCall() {
   const call = useCall()
   const [busy, setBusy] = useState(false)
@@ -74,16 +59,11 @@ export function useSwitchCall() {
   return { busy, error, done, run }
 }
 
-/**
- * Keep the answer of a switch until the query gives new data, so the switch does not go back to the old value
- * between the answer and the refresh.
- */
 export function useAnswerUntilRefresh<T>(data: unknown): [T | undefined, (value: T) => void] {
   const [kept, setKept] = useState<{ base: unknown, value: T } | undefined>(undefined)
   return [kept !== undefined && kept.base === data ? kept.value : undefined, (value) => { setKept({ base: data, value }) }]
 }
 
-/** The MCP modes: one switch for each gated mode, and `interact` as always on (`modes.settings`). */
 export function ModeSwitchesView({ modes, refresh }: { modes: unknown, refresh: () => void }) {
   const control = useSwitchCall()
   const [answered, keep] = useAnswerUntilRefresh<z.infer<typeof ModesSchema>>(modes)
@@ -137,26 +117,21 @@ export function ModeSwitchesView({ modes, refresh }: { modes: unknown, refresh: 
 
 const KIT_STATUS_TEXT: Record<KitStatus, string> = { starting: 'Starting', ready: 'Ready', changing: 'Changing', unavailable: 'Unavailable' }
 
-/** The tone of each status: the colors of the status badge of a widget in main.css, keyed by its `data-kind`. */
 const KIT_STATUS_TONE: Record<KitStatus, string> = { starting: 'turned-off', ready: 'live', changing: 'safe-mode', unavailable: 'failed' }
 
-/** A change of the kit for people: `add date-fns@^4` or `remove date-fns`. */
 function kitChangeText(change: KitChange | KitLast): string {
   return change.kind === 'add' ? `add ${change.spec}` : `remove ${change.name}`
 }
 
-/** A time span for people: `4 s`, `2 min 5 s`. */
 function spanText(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000))
   return seconds < 60 ? `${String(seconds)} s` : `${String(Math.floor(seconds / 60))} min ${String(seconds % 60)} s`
 }
 
-/** A heading inside a section. */
 function SubTitle({ children }: { children: ReactNode }) {
   return <span className="font-medium text-foreground">{children}</span>
 }
 
-/** The status line of the kit: the badge, and the change that runs, the start, or the cause of `unavailable`. */
 function KitStatusLine({ kit, now }: { kit: Kit, now: number }) {
   const { status, change } = kit
   let detail: ReactNode = null
@@ -188,7 +163,6 @@ function KitStatusLine({ kit, now }: { kit: Kit, now: number }) {
   )
 }
 
-/** The result of the last change: the change, the time, and the error code and message when it failed. */
 function KitLastLine({ last }: { last: KitLast }) {
   const time = new Date(last.endedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   return (
@@ -203,7 +177,6 @@ function KitLastLine({ last }: { last: KitLast }) {
   )
 }
 
-/** A text field and one button, sent with Enter or with the button. */
 function KitField({ value, setValue, placeholder, label, button, dw, disabled, onSubmit }: {
   value: string
   setValue: (value: string) => void
@@ -219,8 +192,6 @@ function KitField({ value, setValue, placeholder, label, button, dw, disabled, o
     const text = value.trim()
     if (!disabled && text !== '') onSubmit(text)
   }
-  // The Input of shadcn has h-9 and text-base, and clsx keeps both classes of a pair, so the sizes of the section need the
-  // important modifier of Tailwind.
   return (
     <form className="flex items-center gap-2" onSubmit={submit}>
       <Input value={value} onChange={(event) => { setValue(event.target.value) }} placeholder={placeholder} aria-label={label}
@@ -230,13 +201,6 @@ function KitField({ value, setValue, placeholder, label, button, dw, disabled, o
   )
 }
 
-/**
- * The widget kit (`kit.pane.view`): the status, the kit version, the core with a lock mark, the extras with Remove, the
- * Add field, the last change, and the refused install scripts. Add, Remove, and the refuse list do nothing unless the
- * status is `ready`. While the status is `starting` or `changing`, the section reads the query `settings` again each
- * second, and it stops at `ready` or `unavailable` (`kit.pane.actions`). No event tells the page that the kit start
- * ended, so a page that opens during the start sees `ready` only through this read.
- */
 export function WidgetKitView({ kit, refresh }: { kit: unknown, refresh: () => void }) {
   const change = useSwitchCall()
   const refuse = useSwitchCall()
@@ -246,7 +210,6 @@ export function WidgetKitView({ kit, refresh }: { kit: unknown, refresh: () => v
   const [now, setNow] = useState(() => Date.now())
   const parsed = kit === null || kit === undefined ? undefined : KitAnswerSchema.safeParse(kit)
   const status = parsed?.success === true && parsed.data.ok ? parsed.data.status : undefined
-  // main_widget.refresh.open: the timer runs only while the panel shows. The core reads the query one time at the show.
   const visible = usePageVisible()
   const polling = (status === 'starting' || status === 'changing') && visible
   const latestRefresh = useRef(refresh)
@@ -362,7 +325,6 @@ export function WidgetKitView({ kit, refresh }: { kit: unknown, refresh: () => v
   )
 }
 
-/** The approved agents. The list needs the consent server (`mcp.consent_server`), which is not built yet. */
 export function ApprovedAgentsView() {
   return (
     <Section title="Approved agents" dw="settings-agents">
@@ -371,8 +333,7 @@ export function ApprovedAgentsView() {
   )
 }
 
-/** A button that copies `text`. It says for a moment that it copied, or that the copy failed. */
-export function CopyButton({ text, label, dw, onCopy }: { text: string, label: string, dw: string, onCopy?: () => void }) {
+export function CopyButton({ text, label, dw, onCopy, onFail }: { text: string, label: string, dw: string, onCopy?: () => void, onFail?: () => void }) {
   const [copied, setCopied] = useState<'copied' | 'failed' | undefined>(undefined)
   useEffect(() => {
     if (copied === undefined) return
@@ -380,7 +341,7 @@ export function CopyButton({ text, label, dw, onCopy }: { text: string, label: s
     return () => { clearTimeout(timer) }
   }, [copied])
   function copy(): void {
-    void navigator.clipboard.writeText(text).then(() => { setCopied('copied'); onCopy?.() }, () => { setCopied('failed') })
+    void navigator.clipboard.writeText(text).then(() => { setCopied('copied'); onCopy?.() }, () => { setCopied('failed'); onFail?.() })
   }
   return (
     <Button variant="ghost" size="xs" onClick={copy} aria-label={`Copy ${label}`} data-brne={dw} data-copied={copied ?? ''}>
@@ -389,7 +350,6 @@ export function CopyButton({ text, label, dw, onCopy }: { text: string, label: s
   )
 }
 
-/** The MCP port and the path of mcp.json, read only, each with a copy button (`safe_host.port`). */
 export function McpPortView({ port }: { port: unknown }) {
   if (port === null || port === undefined) return <Section title="MCP port" dw="settings-port"><Loading /></Section>
   const parsed = PortAnswerSchema.safeParse(port)
@@ -416,7 +376,6 @@ export function McpPortView({ port }: { port: unknown }) {
   )
 }
 
-/** What a status of macOS means for the operator. */
 const STATUS_HINT: Record<LoginStatus, string> = {
   'enabled': 'The app opens at login.',
   'requires-approval': 'macOS has the login item, but it waits for your approval. Approve berberine in System Settings, under General, Login Items. Until then, the app does not open at login. Turn the switch off to remove the login item.',
@@ -424,7 +383,6 @@ const STATUS_HINT: Record<LoginStatus, string> = {
   'not-found': 'macOS can not find the app. A build with an ad-hoc signature can give this after each rebuild.',
 }
 
-/** Launch at login: one switch and the status from macOS. In a dev run, the switch is off and disabled. */
 export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, refresh: () => void }) {
   const control = useSwitchCall()
   const [answered, keep] = useAnswerUntilRefresh<z.infer<typeof LoginItemAnswerSchema>>(loginItem)
@@ -449,7 +407,6 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
     if (item.success && item.data.ok) keep(item.data)
     refresh()
   }
-  // requires_approval_switch_off: a login item that waits for approval shows on, so that a click removes it.
   const registered = shown.status === undefined ? shown.openAtLogin : shown.status === 'enabled' || shown.status === 'requires-approval'
   const on = shown.settable && (pending ?? registered)
   return (
@@ -474,10 +431,6 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
   )
 }
 
-/**
- * The widget kit and the approved agents under one closed line, Advanced (`main_widget.settings`). The sections stay
- * mounted while the line is closed, so a change of the kit that runs keeps its state.
- */
 export function AdvancedView({ children }: { children: ReactNode }) {
   return (
     <details className="brnem-advanced" data-brne="settings-advanced">
@@ -491,7 +444,6 @@ export function AdvancedView({ children }: { children: ReactNode }) {
   )
 }
 
-/** The last row of the tab: Quit, with the quit path of the menu item of the menu bar icon (`main_widget.panel`). */
 export function QuitAppView() {
   const appQuit = useAppQuit()
   return (

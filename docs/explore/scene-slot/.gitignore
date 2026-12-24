@@ -1,0 +1,4 @@
+# build-vendor.mjs writes these.
+widget/page/vendor/scene.js
+widget/src/vendor/lang.js
+widget/src/vendor/catalog.js

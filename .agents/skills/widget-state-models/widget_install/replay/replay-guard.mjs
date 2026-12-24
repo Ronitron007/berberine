@@ -3,12 +3,13 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, program, compose, short, checks, recordOf } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-guard-'))
 const host = new Host(work)
 const { check, done } = checks('replay guard')
 const addAction = (action) => (text) => text.replace("      { name: 'reset',", `      ${action},\n      { name: 'reset',`)
-const probe = `{ name: 'probe', kind: 'mutation', args: z.object({ now: z.literal(true) }), handler: async () => {
+const probe = `{ name: 'probe', kind: 'mutation', description: 'Try the services that only the host can use.', args: z.object({ now: z.literal(true) }), handler: async () => {
         const onWidgets = ['programRecord', 'restoreProgram', 'adoptSeed', 'clearOff'].filter((key) => typeof (ctx.widgets as unknown as Record<string, unknown>)[key] === 'function')
         const records = (ctx as unknown as { get(name: string): { restoreProgram(slug: string, record: undefined): Promise<void> } | undefined }).get('widgetRecords')
         let viaGet = records === undefined ? 'absent' : 'ran'
@@ -21,10 +22,10 @@ const probe = `{ name: 'probe', kind: 'mutation', args: z.object({ now: z.litera
       } }`
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'victim', title: 'Victim' })).body.files[0].text
+  const tpl = legacyTemplateText('victim', 'Victim')
   const victim = await host.call('widget_install', { dir: writeWidget(work, 'victim', tpl, program('VICTIM')) })
   check('install of the victim applies', !victim.isError, short(victim.body?.error ?? victim.body?.application))
-  const tplA = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tplA = legacyTemplateText('a', 'A')
   const typed = await host.call('widget_install', { dir: writeWidget(work, 'a-typed', tplA, (text) => text.replace('export function apply(ctx: WidgetContext): void {', "export function apply(ctx: WidgetContext): void {\n  void ctx.widgets.restoreProgram('victim', undefined)")) })
   check('a bundle that calls ctx.widgets.restoreProgram fails at the type gate', typed.isError && typed.body?.error?.gate === 'lint', short(typed.body?.error))
   const r = await host.call('widget_install', { dir: writeWidget(work, 'a', tplA, compose(program('A'), addAction(probe))) })

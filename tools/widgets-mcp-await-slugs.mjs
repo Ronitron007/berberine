@@ -1,14 +1,4 @@
-/**
- * The slug cases of widget_await (`turn_delivery.tool.slugs`) for tools/widgets-mcp.mjs. That check imports this file
- * and passes its helpers in, so this file runs nothing by itself.
- */
-
-/**
- * turn_delivery.acceptance: the slug main, and a slug with no live widget, alone and in a list with a live slug.
- * @param {object} t the helpers of awaitPart: tool, timed, cursor, listening, inspector, pause, check, and live, a live slug
- */
 export async function awaitSlugCases({ tool, timed, cursor, listening, inspector, pause, check, live }) {
-  // The slug main.
   const mainSlug = await tool('widget_await', { since: await cursor(), slugs: ['main'], timeoutMs: 200 })
   const mainCursor = await cursor()
   const heldMain = tool('widget_await', { since: mainCursor, timeoutMs: 800 })
@@ -21,7 +11,6 @@ export async function awaitSlugCases({ tool, timed, cursor, listening, inspector
     mainSlug.isError && mainSlug.body?.error?.code === 'unknown-widget' && Array.isArray(raw) && raw.includes('main:state') && mainHeld.body?.status === 'timeout' && mainLater.body?.status === 'timeout',
     JSON.stringify({ mainSlug: mainSlug.body, raw, mainHeld: mainHeld.body, mainLater: mainLater.body }))
 
-  // turn_delivery.tool.slugs: a slug with no live widget, alone and in a list with a live slug.
   const typo = 'await-typo'
   const typoIdle = await listening()
   const alone = await timed('widget_await', { since: await cursor(), slugs: [typo], timeoutMs: 5000 })
@@ -36,24 +25,16 @@ export async function awaitSlugCases({ tool, timed, cursor, listening, inspector
     JSON.stringify({ alone, listed, oldTypo, describe: describeTypo.body, typoIdle, typoAfter }))
 }
 
-/**
- * turn_delivery.acceptance: after the installed widget went away during a held wait with no kinds list, and the operator
- * turned it off, the slug gives unknown-widget. Then the widget turns on and is removed, and its slug gives
- * unknown-widget. Then a wait with no slugs list and kinds ["added"] gives the added record of a new install.
- * @param {object} t tool, holdWait, cursor, kinds, check, slug, dir (the source folder), offCursor (the cursor of the
- *   held wait), and turnOn (the Turn on of main)
- */
 export async function installedSlugCases({ tool, holdWait, cursor, kinds, check, slug, dir, offCursor, turnOn }) {
   const offNext = await tool('widget_await', { since: offCursor, slugs: [slug], timeoutMs: 2000 })
-  check('after a widget goes away during a held wait with no kinds list, the next call with that slug, of a widget that the operator turned off, gives unknown-widget',
-    offNext.isError && offNext.body?.error?.code === 'unknown-widget', JSON.stringify(offNext.body))
+  check('after a widget goes away during a held wait with no kinds list, the next call with that slug, of a widget that the operator turned off, gives widget-off',
+    offNext.isError && offNext.body?.error?.code === 'widget-off', JSON.stringify(offNext.body))
   const on = await turnOn()
   const removed = await tool('widget_remove', { slug })
   check('the installed await test widget turns on and is removed', on.body?.result?.ok === true && !removed.isError, JSON.stringify({ on: on.body, removed: removed.body?.error ?? 'removed' }))
   const removedNext = await tool('widget_await', { since: await cursor(), slugs: [slug], timeoutMs: 2000 })
   check('the slug of a widget that was removed gives unknown-widget', removedNext.isError && removedNext.body?.error?.code === 'unknown-widget', JSON.stringify(removedNext.body))
 
-  // turn_delivery.tool.slugs: to wait for a widget that registers later, no slugs list and kinds ["added"].
   const addedWait = await holdWait({ since: await cursor(), kinds: ['added'], timeoutMs: 30_000 })
   const again = await tool('widget_install', { dir })
   const addedHeld = await addedWait.wait

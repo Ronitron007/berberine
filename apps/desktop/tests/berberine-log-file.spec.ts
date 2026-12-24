@@ -140,7 +140,6 @@ describe('startup_telemetry.log_file', () => {
     const { log, warnings } = make({ fileBytes: 120 })
     log.open(dir, START, 8)
     log.line('main', 'first line that fits in the file')
-    // The size cap moves the file, and a folder that does not take writes fails that move.
     chmodSync(dir, 0o500)
     expect(() => { log.line('main', 'x'.repeat(100)) }).not.toThrow()
     expect(() => { log.line('main', 'later') }).not.toThrow()

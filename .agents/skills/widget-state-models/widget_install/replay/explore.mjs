@@ -1,12 +1,13 @@
 import { mkdtempSync, readFileSync, readdirSync, lstatSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, short } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-explore-'))
 const host = new Host(work)
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tpl = legacyTemplateText('a', 'A')
   const r = await host.call('widget_install', { dir: writeWidget(work, 'a-v1', tpl) })
   console.log('install', r.isError, short(r.body))
   const prof = readdirSync(join(host.home, 'profiles'))

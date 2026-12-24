@@ -1,35 +1,17 @@
-/**
- * The menu of a row of the Widgets tab (`main_widget.widgets.list`): a right click on a row, Shift+F10, or the context
- * menu key opens it at the pointer or under the row. It has Open or Minimise, Details, Change look, Turn off or Turn on,
- * and Remove. The items are flat until hover (`design.depth`). The arrow keys move the focus, Escape and a press outside
- * close it, and the focus goes back to the row.
- * The menu is not a part of UI SDK: the context trigger of UI SDK must wrap each row, so UI SDK would join the start
- * load of the panel (`tools/ui-sdk-load.mjs`).
- * @module @berberine/shell/main-widget/row-menu
- */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
-/** One item of the menu. */
 export interface MenuItem {
   id: string
   label: string
   run: () => void
-  /** A destructive item, such as Remove. */
   danger?: boolean
 }
 
-/** The place of an open menu, in the coordinates of the page. */
 export interface MenuPlace { x: number, y: number }
 
-/** The gap between the menu and the edge of the page. */
 const EDGE = 8
 
-/**
- * The open menu at `place`. It moves inside the page when it does not fit. `onClose` runs after a choice, Escape, a
- * press outside, or a loss of focus. It renders in the body: each row has its own layer, so the rows below would cover a
- * menu inside a row.
- */
 export function RowMenu({ label, items, place, onClose }: { label: string, items: MenuItem[], place: MenuPlace, onClose: () => void }) {
   const node = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(place)

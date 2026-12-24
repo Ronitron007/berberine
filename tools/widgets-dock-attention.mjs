@@ -1,56 +1,19 @@
-/**
- * The host part of `tools/widgets-windows.mjs` for the attention of a widget (spec `dock`, part `dock.attention`). It
- * installs the widget of `tools/fixtures/attention-widget.mjs` with the files of the template, and checks:
- * - An attention on a window on screen changes nothing: no `window` frame, and no attention in the window data.
- * - An attention on a minimised window gives a `window` frame with `attention` true and a new `attentionAt`.
- * - A second attention within 10 s gives no new `attentionAt`. After 10 s, `ctx.widgets.attention` from a timer gives a
- *   new one.
- * - `window_set` of the layer keeps the dot, `chosen` names no attention field, and `window_set` of `attention` changes
- *   nothing. The dot stays through a host start.
- * - `minimised` false clears the dot. On a minimised window with no dot, a mutation that calls `w.attention()` and then
- *   throws stores no attention, and a query that calls it gets the refusal of a write.
- * - The Open of `main` clears the dot.
- * At the end, the Remove of `main` removes the widget and its window record.
- * This module is not a check by itself: `tools/widgets-windows.mjs` calls it with the helpers of its host.
- * @module tools/widgets-dock-attention
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ASK_LATER_MS, ATTENTION_THROW_TEXT, attentionSource } from './fixtures/attention-widget.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const SLUG = 'attention-check'
-/** The limit of attention for each slug (`dock.provisional`), `ATTENTION_LIMIT_MS` of `@berberine/widgets`. */
 const LIMIT_MS = 10_000
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** True when the window data has no dot: no `attention` and no `attentionAt`. */
 const noDot = (window) => typeof window === 'object' && window !== null && !('attention' in window) && !('attentionAt' in window)
 
-/** The window frames of the slug in `frames` from `index` on. */
 const windowFrames = (frames, index) => frames.slice(index).filter((frame) => frame.type === 'window' && frame.slug === SLUG)
 
-/**
- * The helpers of the host of `tools/widgets-windows.mjs` that this part uses.
- * @typedef {object} HostHelpers
- * @property {(name: string, args?: object) => Promise<{ isError: boolean, body: any }>} call - one MCP tool call.
- * @property {(slug: string, action: string, args?: object) => Promise<{ status: number, body: any }>} route - one action
- *   through the call route, as a page calls it.
- * @property {(slug: string, change: object) => Promise<{ status: number, body: any }>} windowRoute - POST
- *   /api/widget-windows/<slug> with the host cookie, as Electron main does.
- * @property {() => Promise<{ frames: any[], next: (test: (frame: any, index: number) => boolean, ms?: number) => Promise<any>, close: () => Promise<void> }>} openEvents
- *   - opens GET /api/widgets/events.
- * @property {(slug: string) => Promise<any>} helloWindow - the window data of `slug` in a new hello frame.
- * @property {(between?: () => Promise<void> | void) => Promise<void>} restart - stops the host and starts it again.
- * @property {(test: (rows: Map<string, any>) => boolean) => Promise<Map<string, any>>} waitRows - polls the query
- *   `widgets` of main.
- * @property {(name: string, ok: boolean, detail?: string) => void} check - records one check.
- * @property {string} work - the work folder of the check.
- */
-
-/** Install the attention widget from the files of the template. Gives false when the install fails. */
 async function install({ call, waitRows, check, work }) {
-  const template = await call('widget_template', { slug: SLUG, title: 'Attention Check' })
+  const template = legacyTemplate(SLUG, 'Attention Check')
   const dir = join(work, 'agent', SLUG)
   for (const file of template.body?.files ?? []) {
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })
@@ -64,12 +27,6 @@ async function install({ call, waitRows, check, work }) {
   return ok
 }
 
-/**
- * The window frames of one attention: a window on screen changes nothing, a minimised one gets the dot, the limit of 10 s
- * holds, and an attention after it gives a new `attentionAt`.
- * @param {HostHelpers} host
- * @returns {Promise<number | undefined>} the last `attentionAt`.
- */
 async function framesPart({ route, windowRoute, openEvents, helloWindow, check }) {
   await sleep(500)
   const stream = await openEvents()
@@ -112,12 +69,6 @@ async function framesPart({ route, windowRoute, openEvents, helloWindow, check }
   return next
 }
 
-/**
- * The attention fields are not operator choices, and the dot stays through `window_set` and a host start. The open of the
- * window, also by the Open of `main`, clears it, and a throw or a query stores none.
- * @param {HostHelpers} host
- * @param {number | undefined} at - the `attentionAt` of the dot.
- */
 async function clearPart({ call, route, windowRoute, helloWindow, restart, waitRows, check }, at) {
   const layered = await call('window_set', { slug: SLUG, layer: 'normal' })
   const set = await call('window_set', { slug: SLUG, attention: false })
@@ -155,10 +106,6 @@ async function clearPart({ call, route, windowRoute, helloWindow, restart, waitR
     JSON.stringify({ asked, opened: mainOpened.body, mainHello }))
 }
 
-/**
- * dock.attention: the steps of {@link framesPart} and {@link clearPart} on the attention widget.
- * @param {HostHelpers} host
- */
 export async function attentionPart(host) {
   if (!await install(host)) return
   try {

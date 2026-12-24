@@ -4,6 +4,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, program, short, checks, recordOf } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-reserved-'))
 const host = new Host(work)
@@ -22,8 +23,8 @@ try {
   const before = await recordOf(ins, 'sample')
   check('the user edit of sample is stored', before?.text?.includes('BUILTIN EDIT') === true, short(before))
   const off = await ins.run(toggle(false))
-  check('the user turns the built-in sample off', off?.application === 'applied' && !(await host.list()).some((w) => w.slug === 'sample'), short(off))
-  const tpl = (await host.call('widget_template', { slug: 'sample', title: 'Agent Sample' })).body.files[0].text
+  check('the user turns the built-in sample off', off?.application === 'applied' && (await host.list()).find((w) => w.slug === 'sample')?.status === 'off', short(off))
+  const tpl = legacyTemplateText('sample', 'Agent Sample')
   const r = await host.call('widget_install', { dir: writeWidget(work, 'agent-sample', tpl, program('AGENT-SAMPLE')) })
   check('an agent install of the slug sample gives slug-taken while sample is off', r.isError && r.body?.error?.code === 'slug-taken', short(r.body?.error ?? r.body))
   const on = await ins.run(toggle(true))

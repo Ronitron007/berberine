@@ -3,7 +3,6 @@ type ElementLike = {
   props: Record<string, unknown>;
 };
 
-/** Text of one cell or label. A non-text value prints as JSON, not as [object Object]. */
 export function cellText(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);

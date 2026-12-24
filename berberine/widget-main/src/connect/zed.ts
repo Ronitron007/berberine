@@ -1,7 +1,3 @@
-/**
- * Zed (`first_run.agents.named`): the file `~/.config/zed/settings.json`, key `context_servers`. The file can have
- * comments, and the safe edit keeps them. The spike `first_run.spikes.zed` has not checked the entry on a live app yet.
- */
 import { join } from 'node:path'
 import { adapterArgs, jsonWriter } from './common.ts'
 import type { ChatAppWriter, ConnectEnv } from './model.ts'

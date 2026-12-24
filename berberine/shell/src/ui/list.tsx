@@ -4,10 +4,6 @@ import { clsx } from "clsx";
 
 import { nothing } from "./slot.ts";
 
-// berberine `kit_components.facts_records`: a list of rows with thin lines. It is plain markup: the Listbox of UI SDK is
-// for a choice, and this list is for reading. The List of the catalog `shadcn-widgets@1` keeps its own markup: it holds any
-// node of a program, and a wrapper around each node would take the state of the node away when the list grows.
-
 export interface ListProps {
   /** The accessible name, such as "Open tickets". It does not show. */
   label?: string;
@@ -47,7 +43,7 @@ export interface ListRowProps {
  * A list of items of one kind.
  * @match-words list, item list, rows of items, simple list
  * @match-none no tag, role, or type marks a list of items reliably; ul and div lists vary too much.
- * @program later: programs.facts
+ * @program List, ListRow
  */
 function List({ label, children, className }: ListProps) {
   return <ul aria-label={label} className={clsx("flex min-w-0 flex-col divide-y divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
@@ -67,7 +63,6 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
   );
   const press = onPress === undefined ? undefined : (event: MouseEvent<HTMLElement>) => {
     const slot = event.currentTarget;
-    // The event of a popup comes up through React, also when the popup is not in the slot.
     if (slot.contains(event.target as Node) && slot.querySelector(CONTROL) === null) onPress();
   };
   const slot = (part: ReactNode, name: string, classes: string) => nothing(part) ? null : (
@@ -79,14 +74,12 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
       aria-current={onPress === undefined ? current : undefined}
       className={clsx(
         "group/row relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center has-focus-visible:z-1",
-        // The bar marks the row for a person who does not see the fill.
         selected && "brne-well after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
         className,
       )}
       data-brne="list-row"
     >
       {slot(leading, "list-row-leading", "col-start-1 px-2.5")}
-      {/* The button fills the row, and the slots lie on it: a button can not hold a button. */}
       {onPress === undefined ? <div className={box}>{text}</div> : (
         <button
           type="button"

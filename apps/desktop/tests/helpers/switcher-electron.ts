@@ -8,24 +8,45 @@
 import { EventEmitter } from 'node:events'
 
 const windows: FakeWindow[] = []
+const views: FakeView[] = []
+const stack: FakeWindow[] = []
 const listeners = new Map<string, (event: unknown, value: unknown) => void>()
-const focusApp = (_options: unknown) => {}
+/** The app of the fakes. It is active, unless a spec says otherwise. */
+const app = Object.assign(new EventEmitter(), { active: true, isActive: () => app.active, focus: (_options: unknown): void => {} })
 class FakeView {
   owner: FakeWindow | undefined
+  closed = false
+  loads = 0
   private active = false
+  readonly sent: unknown[] = []
   readonly webContents = Object.assign(new EventEmitter(), {
+    id: views.length + 1,
+    mainFrame: { name: 'main' },
     setWindowOpenHandler: () => {},
     isLoading: () => false,
     isCrashed: () => false,
-    isDestroyed: () => false,
+    isDestroyed: () => this.closed,
     isFocused: () => this.active && this.owner?.focused === true,
     focus: () => {
-      this.active = true
+      this.activate()
       this.owner?.makeKey()
     },
-    close() {},
-    loadURL: async (_url: string) => {},
+    close: () => { this.closed = true },
+    loadURL: async (_url: string) => {
+      this.loads += 1
+      await Promise.resolve()
+      if (this.options.webPreferences?.focusOnNavigation !== false) this.activate()
+    },
+    send: (_channel: string, message: unknown) => { this.sent.push(message) },
+    executeJavaScript: async () => null,
   })
+
+  constructor(readonly options: { webPreferences?: { preload?: string; focusOnNavigation?: boolean } } = {}) { views.push(this) }
+
+  private activate() {
+    for (const view of this.owner?.children ?? []) view.active = false
+    this.active = true
+  }
 
   setBounds() {}
   setBackgroundColor() {}
@@ -44,11 +65,15 @@ class FakeWindow extends EventEmitter {
   readonly loads: string[] = []
   /** The first view of the window: the page of a widget window. */
   page: FakeView | undefined
+  children: FakeView[] = []
+  fill: string | undefined
   readonly contentView = {
     addChildView: (view: FakeView) => {
       view.owner = this
       this.page ??= view
+      this.children.push(view)
     },
+    removeChildView: (view: FakeView) => { this.children = this.children.filter(item => item !== view) },
   }
 
   readonly webContents = Object.assign(new EventEmitter(), {
@@ -72,6 +97,7 @@ class FakeWindow extends EventEmitter {
   getPosition() { return [this.bounds.x, this.bounds.y] }
   setSize() {}
   setPosition() {}
+  setBackgroundColor(color: string) { this.fill = color }
   setResizable() {}
   setMovable() {}
   setVisibleOnAllWorkspaces() {}
@@ -86,11 +112,13 @@ class FakeWindow extends EventEmitter {
   isFocused() { return this.focused }
   showInactive() {
     this.visible = true
+    this.raise()
     this.calls.push('showInactive')
   }
 
   show() {
     this.visible = true
+    this.raise()
     this.calls.push('show')
   }
 
@@ -99,8 +127,15 @@ class FakeWindow extends EventEmitter {
     this.makeKey()
   }
 
+  private raise() {
+    const place = stack.indexOf(this)
+    if (place !== -1) stack.splice(place, 1)
+    stack.push(this)
+  }
+
   makeKey() {
     if (!this.visible || this.focused) return
+    this.raise()
     for (const window of windows) if (window !== this && window.focused) window.blur()
     this.focused = true
     this.keyCount += 1
@@ -117,9 +152,10 @@ class FakeWindow extends EventEmitter {
   hide() {
     this.visible = false
     this.blur()
+    this.emit('hide')
   }
 }
-export const fake = { FakeWindow, FakeView, windows, listeners, app: { focus: focusApp }, lateFocus: false }
+export const fake = { FakeWindow, FakeView, windows, views, stack, listeners, app, lateFocus: false }
 
 /** The module `electron` of the fakes. */
 export const electron = {

@@ -1,8 +1,5 @@
 import { clsx } from "clsx";
 
-// berberine `kit_components.facts_records`: a small dot that tells the state of one thing. It is plain markup: UI SDK has
-// no control for it.
-
 export interface StatusDotProps {
   /** The state in a word or two, such as "Running". A screen reader hears it, also when it does not show. */
   label: string;
@@ -31,12 +28,11 @@ const TONES = {
  * A small dot that tells a state with its colour, beside a label. A change of the state is silent. Use a StatusLine for a change that a screen reader must hear.
  * @match-words status dot, health dot, online dot, state light
  * @match-none no tag, role, or type marks a status dot; it is a styled span.
- * @program later: programs.facts
+ * @program StatusDot
  */
 function StatusDot({ label, showLabel = false, tone = "default", pulse = false, className }: StatusDotProps) {
   return (
     <span className={clsx("relative inline-flex min-w-0 max-w-full gap-1.5 align-middle text-xs", className)} data-brne="status-dot">
-      {/* As high as one line, so the dot stands beside the first line of a long word. */}
       <span aria-hidden="true" title={showLabel ? undefined : label} className="flex h-4 shrink-0 items-center">
         <span className="relative flex size-2">
           {pulse ? <span className={clsx("absolute inset-0 animate-ping rounded-full border motion-reduce:hidden", TONES[tone])} data-brne="status-dot-pulse" /> : null}

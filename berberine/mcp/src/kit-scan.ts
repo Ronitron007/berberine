@@ -1,44 +1,22 @@
-/**
- * The scan of "Scan at install" (spec `kit_matching`, S1-S5): after the install gates pass, it reads the `.tsx` files
- * under `page/` of a widget with the TypeScript parser and finds each element that a part of the widget kit could
- * replace. Only the `@match-rule` data of `dist/parts.json` decides a match, so no rule of a part lives here.
- *
- * The check is per element:
- * - A rule holds only for an element with a lowercase tag. An attribute that an expression or a later spread can set
- *   is unknown, and a condition on an unknown attribute does not hold. A missing `type` of an `<input>` is "text".
- * - An element of a match with `hasChild` owns the elements inside it that match those refs, and they give no hint,
- *   such as the textarea and the button of a composer.
- * - An element with the mark of the part that a hint would name gives no hint for it: `data-slot="<part>"`,
- *   `data-brne="<part>"`, or the name `<part>Variants` in an attribute. Such an element is a copy of the part.
- *
- * The scan never throws: when it can not run, `skipped` says why, and the install goes on.
- * @module @berberine/mcp/kit-scan
- */
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import type { CompiledRule, ElementRef, PartsCatalog } from './kit-types.ts'
 
-/** One kind of element and the part to use in its place, with each place as `file:line:column`. */
 export interface KitHint { found: string; use: string; places: string[] }
 
 export interface PageScanResult {
   hints: KitHint[]
-  /** Why the scan did not run. */
   skipped?: string
-  /** The parts that the page imports from `@berberine/shell/ui/`. */
   kitPartsImported: string[]
-  /** The places of all hints, and each kind of element found, such as `<button>`. */
   rawControls: { count: number; kinds: string[] }
 }
 
-/** The scan skips a page with a `.tsx` file over this size. Other files, such as a large vendor `.js`, do not count. */
 export const MAX_TSX_BYTES = 1_048_576
 
 const KIT_IMPORT = /^@berberine\/shell\/ui\/([a-z0-9-]+?)(?:\.tsx)?$/u
 const empty = (skipped?: string): PageScanResult => ({ hints: [], ...skipped === undefined ? {} : { skipped }, kitPartsImported: [], rawControls: { count: 0, kinds: [] } })
 
-/** An attribute: its name as written, and its text when it is a literal. A bare name has the text "". */
 interface Attr { name: string; text: string | undefined }
 
 interface Element {
@@ -46,13 +24,11 @@ interface Element {
   tag: string
   attrs: Map<string, Attr>
   spread: boolean
-  /** The names in the attribute expressions, for the mark `<part>Variants`. */
   names: Set<string>
   parent: Element | undefined
   children: Element[]
 }
 
-/** The literal text of an attribute value, or undefined when an expression sets it. */
 function literalOf(initializer: ts.JsxAttributeValue | undefined): string | undefined {
   if (initializer === undefined) return ''
   if (ts.isStringLiteral(initializer)) return initializer.text
@@ -63,7 +39,6 @@ function literalOf(initializer: ts.JsxAttributeValue | undefined): string | unde
   return undefined
 }
 
-/** The identifiers of an attribute value. JSX inside it is an element of its own, with its own names. */
 function collectNames(node: ts.Node, names: Set<string>): void {
   if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) return
   if (ts.isIdentifier(node)) names.add(node.text)
@@ -75,7 +50,6 @@ function elementOf(node: ts.JsxElement | ts.JsxSelfClosingElement, source: ts.So
   const element: Element = { node, tag: opening.tagName.getText(source), attrs: new Map(), spread: false, names: new Set(), parent, children: [] }
   for (const property of opening.attributes.properties) {
     if (ts.isJsxSpreadAttribute(property)) {
-      // A spread can set again each attribute before it.
       for (const attr of element.attrs.values()) attr.text = undefined
       element.spread = true
       continue
@@ -88,10 +62,6 @@ function elementOf(node: ts.JsxElement | ts.JsxSelfClosingElement, source: ts.So
   return element
 }
 
-/**
- * Each JSX element of a file in source order, with its parent and children. JSX in an attribute, such as
- * `render={<button />}`, is a tree of its own, with no parent: it is a child of no element around it.
- */
 function elementsOf(source: ts.SourceFile): Element[] {
   const all: Element[] = []
   const visit = (node: ts.Node, parent: Element | undefined): void => {
@@ -111,7 +81,6 @@ function elementsOf(source: ts.SourceFile): Element[] {
 
 const UNKNOWN = Symbol('unknown')
 
-/** The literal value of an attribute, undefined when it is missing, or UNKNOWN when an expression or a spread can set it. */
 function valueOf(element: Element, name: string): string | undefined | typeof UNKNOWN {
   const attr = element.attrs.get(name.toLowerCase())
   if (attr !== undefined) return attr.text ?? UNKNOWN
@@ -137,6 +106,7 @@ function insideAny(element: Element, refs: ElementRef[]): boolean {
 
 function attrsHold(element: Element, attr: NonNullable<CompiledRule['attr']>): boolean {
   if ((attr.present ?? []).some((name) => !element.attrs.has(name.toLowerCase()))) return false
+  if ((attr.holds ?? []).some(({ name, text }) => element.attrs.get(name.toLowerCase())?.text?.includes(text) !== true)) return false
   return (attr.absent ?? []).every((name) => !element.attrs.has(name.toLowerCase()) && !element.spread)
 }
 
@@ -160,16 +130,15 @@ function ruleHolds(element: Element, rule: CompiledRule): boolean {
   return rule.notInside === undefined || !insideAny(element, rule.notInside)
 }
 
-/** The element as a hint names it: its tag, and the attributes that the rule asks for, such as `<button aria-pressed>`. */
 function foundOf(element: Element, rule: CompiledRule): string {
   const parts = [element.tag]
   if (rule.type?.allow !== undefined) parts.push(`type="${String(valueOf(element, 'type'))}"`)
   if (rule.role !== undefined) parts.push(`role="${String(valueOf(element, 'role'))}"`)
   for (const name of rule.attr?.present ?? []) parts.push(element.attrs.get(name.toLowerCase())?.name ?? name)
+  for (const { name } of rule.attr?.holds ?? []) parts.push(`${name}="${String(valueOf(element, name))}"`)
   return `<${parts.join(' ')}>`
 }
 
-/** True when the element carries the mark of a copy of the part. */
 function isCopyOf(element: Element, part: string): boolean {
   const camel = part.replaceAll(/-([a-z0-9])/gu, (_all, letter: string) => letter.toUpperCase())
   return element.attrs.get('data-slot')?.text === part || element.attrs.get('data-brne')?.text === part || element.names.has(`${camel}Variants`)
@@ -177,7 +146,6 @@ function isCopyOf(element: Element, part: string): boolean {
 
 interface Match { element: Element; part: string; rule: CompiledRule }
 
-/** The matches of the elements of one file, with the elements that a container owns left out. */
 function matchesOf(elements: Element[], catalog: PartsCatalog): Match[] {
   const metas = Object.values(catalog.meta)
   const matches: Match[] = []
@@ -194,7 +162,6 @@ function matchesOf(elements: Element[], catalog: PartsCatalog): Match[] {
   return matches.filter(({ element, part }) => !owned.has(element) && !isCopyOf(element, part))
 }
 
-/** The `.tsx` files under `page/`, sorted, with no `node_modules` and no folder whose name starts with a dot. */
 async function pageFiles(folder: string): Promise<string[]> {
   const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return []
@@ -245,7 +212,6 @@ async function scan(widgetDir: string, loadCatalog: () => Promise<PartsCatalog>)
   return { hints: all, kitPartsImported: [...imported].sort(), rawControls: { count, kinds: [...new Set(all.map((hint) => hint.found))].sort() } }
 }
 
-/** Scan the page of a widget folder. Any failure, also of `loadCatalog`, gives no hints and the reason in `skipped`. */
 export async function scanWidgetPage(widgetDir: string, loadCatalog: () => Promise<PartsCatalog>): Promise<PageScanResult> {
   try {
     return await scan(widgetDir, loadCatalog)

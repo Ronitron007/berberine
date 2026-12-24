@@ -3,10 +3,6 @@ import { useId } from "react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.base`: one closed ChipGroup on the ToggleGroup of @ui-sdk/react 0.1.0-beta.20
-// (`ui_sdk.version`). The chips wrap to more lines, and none, one, or many are on. When exactly one is always on, use
-// the SegmentedControl. The props are ours (`ui_sdk.surface`).
-
 export interface ChipOption<Value extends string = string> {
   value: Value;
   label: string;
@@ -37,7 +33,7 @@ export interface ChipGroupProps<Value extends string = string> {
  * A few short choices as chips, with none, one, or many on, such as filters.
  * @match-words chips, filter chips, tag choices, multi select chips
  * @match-none no tag, role, or type marks a chip; chips are plain buttons or spans with no fixed role.
- * @program later: programs.controls
+ * @program ChipGroup
  */
 function ChipGroup<Value extends string>({ label, hideLabel = false, options, value, onValueChange, multiple = true, disabled = false, className }: ChipGroupProps<Value>) {
   const labelId = useId();

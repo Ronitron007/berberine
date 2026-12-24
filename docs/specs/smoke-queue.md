@@ -1,5 +1,7 @@
 # Smoke queue `smoke_queue`
 
+**Retired.** The operator retired the queue on 2026-12-23. File no ticket, and no session is the smoke master. The rule for each app run is `head.app_runs` in the root `CLAUDE.md`. The text below is a record.
+
 One agent session runs the app checks and smoke runs. This session is the smoke master. Each other agent is a requester. A requester files a ticket in the widget `smoke-queue`.
 
 The operator gave this direction on 2026-12-14. The widget files are in `~/berberine-widgets/smoke-queue`.

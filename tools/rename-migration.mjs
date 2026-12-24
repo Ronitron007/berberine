@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the migration of `rename.migration` (docs/specs/rename.md, task rename.all). It needs no app.
- *
- * 1. The old home. With `RENAME_MIGRATION_OLD_USER=<folder>`, the check uses `<folder>/.deepwidgets`, a home that the old
- *    app made with `HOME=<folder>`, and changes it in place. Else it makes one: a git worktree of the commit
- *    `RENAME_MIGRATION_OLD_COMMIT` (default 59c6c5d36d, the last commit with the old name), an offline install, and
- *    `build:artifacts`. A CLI host of that commit, with `HOME=<work>/user` and the pnpm of the app, installs the page
- *    widget `old-page` and the widget `old-plain` two times (its second bundle name), and adds 3 to `old-plain`. The
- *    check writes `modes.window` false into the old settings, and an old entry into `~/.cursor/mcp.json`.
- * 2. The migration of `apps/desktop/src/berberine-migration.ts`, as Electron main runs it, with no home variable:
- *    `~/.deepwidgets` must become `~/.berberine`, with the data folder, the settings, and a record for the chat apps, and
- *    a file with a note must take the old place. A CLI host of the old commit with no home variable must then stop. No
- *    profile file may keep an old name or the old home path, and each link dependency must resolve. The kit must name
- *    the new core. The page sources of `old-page` must import `@berberine/*`.
- * 3. A CLI host of this commit on `~/.berberine`: widget_list must give both widgets, `old-plain` must have its count
- *    3, `widget_reload` of `old-page` must pass each page gate on the kit of the migrated home, and a new install of
- *    `old-plain` must keep its count. The Cursor entry must become `berberine`, with the new fixed path, and the record
- *    must go.
- *
- * The check refuses `RENAME_MIGRATION_OLD_USER` when it is the home folder of this computer, with exit code 2, unless
- * `RENAME_MIGRATION_ALLOW_REAL_HOME=1`.
- *
- * A run starts hosts, so take the machine lock first. The made worktree goes at the end; `RENAME_MIGRATION_KEEP=1`
- * keeps the work folder.
- */
 import { execFileSync, spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,8 +17,6 @@ const { migrateDataHome } = await import(pathToFileURL(join(ROOT, 'apps/desktop/
 
 const named = process.env.RENAME_MIGRATION_OLD_USER
 const oldUser = named === '~' || named?.startsWith('~/') ? join(homedir(), named.slice(1)) : named
-// The check changes the old home in place. The home folder of this computer (from HOME, and from the user database when
-// HOME names another folder) moves only with an explicit flag.
 const real = (path) => { try { return realpathSync(path) } catch { return resolve(path) } }
 if (oldUser !== undefined && [homedir(), userInfo().homedir].some((home) => real(home) === real(oldUser)) && process.env.RENAME_MIGRATION_ALLOW_REAL_HOME !== '1') {
   console.error(`rename-migration: RENAME_MIGRATION_OLD_USER is the home folder of this computer (${oldUser}). The check would move its data home. Set RENAME_MIGRATION_ALLOW_REAL_HOME=1 to do that.`)
@@ -72,10 +45,6 @@ function freePort() {
   })
 }
 
-/**
- * Start the CLI host of `tree` with the pnpm of the app, `HOME=user`, and `DSH_HOME=home`. With no `home`, the host
- * gets no home variable and uses the default home of its commit.
- */
 async function startHost(tree, home, log) {
   if (home !== undefined) mkdirSync(home, { recursive: true })
   const out = createWriteStream(join(work, log), { flags: 'a' })
@@ -102,7 +71,6 @@ async function startHost(tree, home, log) {
   return { port, stop }
 }
 
-/** The token handshake with the proof check of mcp.json in `dataFolder`, then an MCP client. */
 async function connect(port, dataFolder) {
   const base = `http://127.0.0.1:${String(port)}`
   for (let i = 0; i < 120; i += 1) {
@@ -133,7 +101,6 @@ function writeFiles(dir, files) {
   return dir
 }
 
-/** Make the old home with a CLI host of the old commit. */
 async function makeOldHome() {
   oldTree = join(work, 'old-tree')
   const sh = (file, args, cwd = ROOT) => execFileSync(file, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', OPENUI_TELEMETRY_DISABLED: '1' } })
@@ -163,7 +130,6 @@ async function makeOldHome() {
   writeFileSync(join(user, '.cursor', 'mcp.json'), JSON.stringify({ mcpServers: { [OLD]: { command: join(oldHome, 'bin', `${OLD}-mcp`), args: ['--app', 'cursor'] } } }))
 }
 
-/** Each file under `folder`, with no node_modules and no built page. */
 function textFiles(folder) {
   const out = []
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -185,9 +151,7 @@ async function main() {
   check('the settings stay', readFileSync(join(newHome, 'berberine', 'settings.json'), 'utf8').includes('"window":false'))
   check('the record for the chat apps exists', existsSync(join(newHome, 'berberine', 'rename-agents.json')))
   const profile = join(newHome, 'profiles', 'web')
-  // The folder of the user can itself have the old word in its path: it is not a name of the app.
   const outside = (text) => [realpathSync(user), user].reduce((rest, path) => rest.replaceAll(path, '<user>'), text)
-  // berberine-widget.json names the source folder of the agent, which is not a name of the app and stays.
   const stale = textFiles(profile).filter((file) => !file.endsWith('berberine-widget.json')).filter((file) => { const text = readFileSync(file, 'utf8'); return text.includes(oldHome) || /deepwidgets/i.test(outside(text)) })
   check('no profile file keeps an old name or the old home path', stale.length === 0, stale.join(', '))
   const manifest = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'))
@@ -197,13 +161,15 @@ async function main() {
   check('the bundle list names the new packages', manifest.dsh.profile.bundles.includes('@berberine/widget-main') && manifest.dsh.profile.bundles.includes('berberine-agent-old-page'), JSON.stringify(manifest.dsh.profile.bundles))
   const kitVersion = join(newHome, 'berberine', 'kit', 'current')
   check('the kit names the new core', !readFileSync(join(kitVersion, 'package.json'), 'utf8').includes(OLD) && readFileSync(join(kitVersion, 'pnpm-lock.yaml'), 'utf8').includes('@berberine/shell'))
-  // The folder that each install named, from the record of its widget folder.
+  const addAuthorLines = (file) => {
+    const text = readFileSync(file, 'utf8')
+    writeFileSync(file, text.replace(/^( *)title: '.*',$/m, "$&\n$1about: 'A widget of the old app.',").replace(/kind: '(?:query|mutation)',/g, "$& description: 'An old action.',"))
+  }
   const sourceOf = (slug) => JSON.parse(readFileSync(join(profile, 'berberine-widgets', slug, 'berberine-widget.json'), 'utf8')).source
   const pageSource = sourceOf('old-page')
   check('the page sources of old-page import @berberine/*', readFileSync(join(pageSource, 'page', 'main.tsx'), 'utf8').includes('@berberine/widget-kit') && !/deepwidgets|dw-core/.test(readFileSync(join(pageSource, 'page', 'styles.css'), 'utf8')) && readFileSync(join(pageSource, 'src', 'index.ts'), 'utf8').includes("'berberine:widget'"))
 
   if (oldTree !== undefined) {
-    // The app before the rename, as a login item starts it: no home variable, so it uses the old default home.
     let failure
     try {
       const old = await startHost(oldTree, undefined, 'old-host-after.log')
@@ -222,6 +188,9 @@ async function main() {
     check('widget_list gives both old widgets', ['old-page', 'old-plain'].every((slug) => list?.widgets?.some((widget) => widget.slug === slug)), JSON.stringify(list))
     const got = await call('widget_call', { slug: 'old-plain', action: 'get' })
     check('old-plain keeps its count 3', got?.result?.count === 3, JSON.stringify(got))
+    const old = await call('widget_describe', { slug: 'old-page' })
+    check('widget_describe of old-page names each missing author line', old?.about === null && old.gaps?.includes('about') && old.gaps.length === old.actions.length + 1, JSON.stringify(old?.gaps ?? old))
+    for (const slug of ['old-page', 'old-plain.b']) addAuthorLines(join(sourceOf(slug), 'src', 'index.ts'))
     let reload
     for (let i = 0; i < 60; i += 1) {
       reload = await call('widget_reload', { slug: 'old-page' })

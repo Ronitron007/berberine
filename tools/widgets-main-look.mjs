@@ -1,24 +1,3 @@
-/**
- * The host part of `tools/widgets-main.mjs` for the look of a widget (spec `dock`, parts `dock.look.record`,
- * `dock.look.panel`, and `dock.errors`). The query `widgets` gives the look of each row, also of a row with no window,
- * and the query `widget` gives the same look. `setLook` stores a colour and an icon of sample as operator choices, and
- * the answer, the row, and the records give them. `resetLook` deletes both choices. `setLook` and `resetLook` refuse
- * main and a slug that the host does not know with `unknown-widget`, and a bad colour, a bad icon, and no field with
- * `bad-look`; a refused change writes nothing. At the end, sample has no choice of the look.
- * This module is not a check by itself: `tools/widgets-main.mjs` calls it with the helpers of its host.
- * @module tools/widgets-main-look
- */
-
-/**
- * The helpers of the host of `tools/widgets-main.mjs` that this part uses.
- * @typedef {object} HostHelpers
- * @property {(body: string, arg?: unknown) => Promise<any>} inHost - runs `body` in the host, over the inspector.
- * @property {(slug: string, action: string, args?: object) => Promise<{ status: number, body: any }>} route - calls an
- *   action of a widget, as the page of main does.
- * @property {(name: string, ok: boolean, detail?: string) => void} check - records one check.
- */
-
-/** @param {HostHelpers} host */
 export async function lookPart({ inHost, route, check }) {
   const records = () => inHost("return loader.ctx.get('widgetRecords').windowData('sample')")
   const rows = async () => new Map((await route('main', 'widgets')).body?.result?.widgets?.map((row) => [row.slug, row]) ?? [])

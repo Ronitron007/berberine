@@ -1,7 +1,3 @@
-/**
- * The startup timeline (`startup_telemetry.timeline`, `startup_telemetry.record`), and the marks of the widget windows
- * with fakes of Electron and of the Host stream. The fakes come from `berberine-windows-abort.spec.ts`.
- */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,14 +6,12 @@ import type { StartupMark, StartupTimelineOptions } from '../src/berberine-start
 
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events')
-  /** One `loadURL` call. The test settles it as Electron does. */
   interface Load {
     readonly url: string
     readonly resolve: () => void
     readonly reject: (error: unknown) => void
   }
   const windows: FakeWindow[] = []
-  /** The view of the page under the header (window_manager.header). Its webContents loads the page. */
   class FakeView {
     bounds = { x: 0, y: 0, width: 0, height: 0 }
     readonly loads: Load[] = []
@@ -47,7 +41,6 @@ const fake = await vi.hoisted(async () => {
     destroyed = false
     readonly views: FakeView[] = []
     readonly contentView = { addChildView: (view: FakeView) => { this.views.push(view) } }
-    /** The webContents of the window itself: it loads nothing, the page loads in its view. */
     readonly webContents = Object.assign(new EventEmitter(), { loadURL: () => { throw new Error('the window itself loads no page') } })
 
     constructor(readonly options: { width: number; height: number } & Record<string, unknown>) {
@@ -55,7 +48,6 @@ const fake = await vi.hoisted(async () => {
       windows.push(this)
     }
 
-    /** The view of the page. */
     get page(): FakeView {
       const view = this.views[0]
       if (view === undefined) throw new Error('the window has no page view')
@@ -70,18 +62,17 @@ const fake = await vi.hoisted(async () => {
     hide() { this.visible = false }
     setVisibleOnAllWorkspaces() {}
     setAlwaysOnTop() {}
+    setBackgroundColor() {}
     setMovable() {}
     setPosition() {}
     getPosition() { return [0, 0] }
     getSize() { return [this.options.width, this.options.height] }
   }
-  /** Each list of items that the dock gets. */
   const docks: Array<readonly object[]> = []
   return { FakeWindow, FakeView, windows, docks }
 })
 
 vi.mock('electron', () => ({
-  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
   nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   BrowserWindow: fake.FakeWindow,
   WebContentsView: fake.FakeView,
@@ -91,16 +82,14 @@ vi.mock('electron', () => ({
     on: () => {},
   },
 }))
-// The bar has its own spec (berberine-window-bar.spec.ts). The sizes of the header are real (berberine-window-header.ts).
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
-    attach() { return { setState: () => {} } }
+    attach() { return { setState: () => {}, load: () => {}, unload: () => {} } }
     watch() {}
     stop() {}
   },
 }))
-// The dock has its own spec (berberine-dock.spec.ts).
 vi.mock('../src/berberine-dock.ts', () => ({
   WidgetDock: class {
     setItems(items: readonly object[]) { fake.docks.push(items) }
@@ -134,7 +123,6 @@ afterEach(() => {
 
 const SAMPLE = { load1: 1, load5: 2, load15: 3, freeMiB: 100, totalMiB: 1000 }
 
-/** A timeline with a fixed sample and a record file in a new folder. */
 function timeline(overrides: Partial<StartupTimelineOptions> = {}): { line: InstanceType<typeof StartupTimeline>, logged: StartupMark[], file: string, warnings: string[] } {
   const root = mkdtempSync(join(tmpdir(), 'berberine-startup-'))
   roots.push(root)
@@ -153,7 +141,6 @@ function timeline(overrides: Partial<StartupTimelineOptions> = {}): { line: Inst
   return { line, logged, file, warnings }
 }
 
-/** The records of the record file. */
 function records(file: string): Record<string, unknown>[] {
   try {
     return readFileSync(file, 'utf8').split('\n').filter(text => text !== '').map(text => JSON.parse(text) as Record<string, unknown>)
@@ -164,7 +151,6 @@ function records(file: string): Record<string, unknown>[] {
 
 const SLUG = 'sample'
 
-/** The Host stream: one `hello` frame that lists the slug. The stream stays open until its abort. */
 function serveHello(minimised: boolean): void {
   vi.stubGlobal('fetch', async (_url: URL, init: { signal: AbortSignal }) => {
     const frame = JSON.stringify({ type: 'hello', slugs: [SLUG], windows: { [SLUG]: { minimised } } })

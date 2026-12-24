@@ -1,42 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the window data (unit wm.store, spec window_manager). It boots the CLI host (web profile) on a free
- * loopback port, with the host cookie, and an MCP SDK client with the token handshake of mcp.json. Then it checks:
- * - window_manager.route: POST /api/widget-windows/sample sets the layer, the lock, and a position. Each answer gives
- *   all window data, and the hello frame of GET /api/widgets/events gives the values with `chosen`. A Minimise and an Open of
- *   main keep the other values. A size for sample gives not-resizable and changes nothing. A
- *   body with a lone x or an unknown field gives bad-request. The route refuses main with unknown-widget. A turned-off
- *   or removed slug gets the JSON error no-window. A slug unknown to this host gets the 404 of the shared channel.
- * - window_manager.one_state: the route refuses shown with bad-request, and the window data has no shown. A host start
- *   makes a stored record with shown false minimised, one time (`tools/widgets-dock-window.mjs`).
- * - window_manager.pill: the route takes minimised true, the Minimise of the pill, as an operator choice: chosen names it.
- *   The frames give the dock item of sample with its title and the count, the key of its window.chip. While sample is
- *   minimised, a state write gives a window frame with the new count. A minimised value that is not true or false gives
- *   bad-request.
- * - window_manager.data: after a host restart, the hello frame gives the same values.
- * - dock.window: each Minimise writes minimisedAt, the route refuses chipX and chipY, and a host start deletes the chip
- *   place of a stored record from before the dock, one time (`tools/widgets-dock-window.mjs`).
- * - dock.attention: an attention sets the dot of a minimised window only, the limit of 10 s holds, the dot stays through a
- *   host start, and an open clears it (`tools/widgets-dock-attention.mjs`).
- * - window_manager.defaults: a test widget with window { layer: 'normal', width: 400, height: 200, resizable: true }
- *   gets these values in its first added frame. A reinstall with width 500 keeps 400: no frame and no hello gives 500.
- *   Turn off and Turn on keep 400. An agent widget_remove and a widget_install keep 400. The Remove of main deletes the
- *   record, and the next widget_install with width 500 gives 500. A size for the test widget is stored. The test widget
- *   has no window.chip, so its dock item has only its title. Its minimised choice stays through a reinstall, Turn off and Turn
- *   on, and an agent widget_remove and widget_install. The Remove of main clears it.
- * - window_manager.route: reset deletes the position of sample and its choice.
- * - window_manager.defaults: a record with only the minimised state (from a Minimise of a failed entry)
- *   takes the agent defaults of the next reinstall one time, and keeps its minimised state. A second reinstall with other
- *   defaults keeps them.
- * - window_manager.defaults: a definition with a bad window value fails its registration with a TypeError, and the
- *   message of a size names 80 to 4096 points. widget_install of such a bundle fails the test gate, and its next step
- *   names the field window and the allowed values. This holds for a bad window.chip too: its next step names chip.
- * - window_manager.route: a page of sample can not reach the route: the widget origin gives 404 for
- *   /api/widget-windows/sample (widgetRoute of apps/desktop/src/berberine-origin.ts). DSH_SMOKE_WM=1 calls it from the
- *   real page too. Then tools/widgets-windows-look.mjs checks the look of a widget (dock.look).
- * Prints `widgets-windows: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first. A run starts a host: take the machine lock of the smoke checks.
- */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -49,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
 import { attentionPart } from './widgets-dock-attention.mjs'
 import { dockPart } from './widgets-dock-window.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -93,7 +56,6 @@ async function stopHost() {
   clearTimeout(timer)
 }
 
-/** Start the CLI host on `port`, and log in with the token URL that it prints. */
 async function startHost(port) {
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
@@ -118,7 +80,6 @@ async function startHost(port) {
   cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
 }
 
-/** Run `body` in the host with `loader` (the one Loader) and `arg` in scope, over the inspector, as tools/widgets-main.mjs does. */
 async function inHost(body, arg = null) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -158,7 +119,6 @@ async function inHost(body, arg = null) {
   }
 }
 
-/** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
   const portFile = join(home, 'berberine', 'mcp.json')
   let answer
@@ -183,7 +143,6 @@ function body(result) {
   try { return JSON.parse(result.content?.[0]?.text ?? 'null') } catch { return null }
 }
 
-/** One action of the widget `slug` through its call route, as a page calls it. */
 async function route(slug, action, args = {}) {
   const answer = await fetch(`${base}/api/widgets/${slug}/call`, {
     method: 'POST',
@@ -193,7 +152,6 @@ async function route(slug, action, args = {}) {
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
-/** One change of the window data through POST /api/widget-windows/<slug>, as Electron main sends it. */
 async function windowRoute(slug, change) {
   const answer = await fetch(`${base}/api/widget-windows/${slug}`, {
     method: 'POST',
@@ -206,7 +164,6 @@ async function windowRoute(slug, change) {
   return { status: answer.status, body: parsed, text: text.slice(0, 200) }
 }
 
-/** Open GET /api/widgets/events and keep its frames. `next` waits for a frame that `test` takes. */
 async function openEvents() {
   const controller = new AbortController()
   const answer = await fetch(`${base}/api/widgets/events`, { headers: { cookie, accept: 'text/event-stream' }, signal: controller.signal })
@@ -242,7 +199,6 @@ async function openEvents() {
   }
 }
 
-/** The first frame of GET /api/widgets/events. */
 async function eventsHello() {
   const stream = await openEvents()
   try {
@@ -252,19 +208,16 @@ async function eventsHello() {
   }
 }
 
-/** The window data of `slug` in a new hello frame. */
 async function helloWindow(slug) {
   return (await eventsHello())?.windows?.[slug]
 }
 
-/** The rows of the query `widgets` of main, by slug. */
 async function mainRows() {
   const answer = await route('main', 'widgets')
   if (answer.body?.ok !== true) throw new Error(`the query widgets of main failed: ${JSON.stringify(answer)}`)
   return new Map(answer.body.result.widgets.map((row) => [row.slug, row]))
 }
 
-/** Wait until `test` holds for the rows of main, for at most 20 s. */
 async function waitRows(test) {
   let rows = await mainRows()
   for (let i = 0; i < 200 && !test(rows); i += 1) {
@@ -274,13 +227,11 @@ async function waitRows(test) {
   return rows
 }
 
-/** True when `window` has each field of `want` with the same value; `x: undefined` means no position. */
 function hasWindow(window, want) {
   if (typeof window !== 'object' || window === null) return false
   return Object.entries(want).every(([key, value]) => (value === undefined ? !(key in window) : JSON.stringify(window[key]) === JSON.stringify(value)))
 }
 
-/** The source of the test widget: the template with the field window of the definition. */
 function testSource(templateText, width, { layer = 'normal', resizable = true } = {}) {
   const window = `window: { layer: '${layer}', width: ${String(width)}, height: 200, resizable: ${String(resizable)} },`
   const marked = templateText.replace("    program: PROGRAM,\n", `    program: PROGRAM,\n    ${window}\n`)
@@ -305,8 +256,6 @@ async function samplePart() {
     hasWindow(hello?.windows?.sample, want) && hello?.shown === undefined && hello.windows.main === undefined && !hello.slugs.includes('main'),
     JSON.stringify(hello?.windows))
 
-  // dock.window.items: the dock item of sample shows its title and the count, the key that its window.chip names. While
-  // sample is minimised, each state write gives a window frame with the new count.
   const count = (await route('sample', 'get')).body?.result?.count
   check('the hello frame gives the chip of sample: the title Sample and the count',
     typeof count === 'number' && JSON.stringify(hello?.chips?.sample) === JSON.stringify({ title: 'Sample', value: String(count) }),
@@ -355,7 +304,6 @@ async function samplePart() {
   check('a lone x, an unknown field, a size out of the limits, and an empty body give bad-request',
     [lone, unknown, small, large, empty].every((answer) => answer.status === 400 && answer.body?.error?.code === 'bad-request'),
     JSON.stringify({ lone: lone.body, unknown: unknown.body, small: small.body, large: large.body, empty: empty.body }))
-  // size_limits_not_in_spec: the refusal of a size out of the limits of window_manager.provisional names the limits.
   check('the refusal of a size out of the limits names 80 to 4096 points',
     [small, large].every((answer) => String(answer.body?.error?.message).includes('whole numbers of points from 80 to 4096')),
     JSON.stringify({ small: small.body, large: large.body }))
@@ -383,7 +331,6 @@ async function hostPart() {
 
   const sampleWant = await samplePart()
 
-  // ---- window_manager.data: the record stays across a host start ----
   await restart()
   await waitRows((rows) => rows.get('sample')?.status?.kind === 'live')
   const restarted = await helloWindow('sample')
@@ -391,8 +338,7 @@ async function hostPart() {
   await dockPart({ windowRoute, helloWindow, openEvents, restart, home, check })
   await attentionPart({ call, route, windowRoute, openEvents, helloWindow, restart, waitRows, check, work })
 
-  // ---- window_manager.defaults: the agent defaults apply only to a new widget ----
-  const template = await call('widget_template', { slug: SLUG, title: 'Windows Check' })
+  const template = legacyTemplate(SLUG, 'Windows Check')
   const files = template.body?.files ?? []
   const dir = join(work, 'agent', SLUG)
   for (const file of files) {
@@ -416,13 +362,11 @@ async function hostPart() {
   const stored = await helloWindow(SLUG)
   check('the hello frame of the test widget gives the same agent defaults', hasWindow(stored, defaults), JSON.stringify(stored))
 
-  // dock.window: the Minimise of the operator is an operator choice, so it stays as the other choices do.
   const minimisedTest = await windowRoute(SLUG, { minimised: true })
   const chosenDefaults = { ...defaults, minimised: true, chosen: ['minimised'] }
   check('the route sets minimised of the test widget as an operator choice',
     minimisedTest.status === 200 && hasWindow(minimisedTest.body?.window, chosenDefaults), JSON.stringify(minimisedTest.body))
 
-  // A reinstall with width 500: no frame and no hello may give 500.
   writeFileSync(source, testSource(templateText, 500))
   const watch = await openEvents()
   await watch.next((frame) => frame.type === 'hello')
@@ -436,10 +380,8 @@ async function hostPart() {
     !reinstalled.isError && reinstalled.body?.application === 'applied' && leaked.length === 0 && hasWindow(reinstalledHello, chosenDefaults),
     JSON.stringify({ reinstalled: reinstalled.body?.error ?? reinstalled.body?.application, leaked, hello: reinstalledHello }))
 
-  // Turn off and Turn on keep it.
   const off = await route('main', 'turnOff', { slug: SLUG })
   await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'turned-off')
-  // route_404_not_no_window: a slug with no live or failed entry gets the JSON error no-window.
   const offRoute = await windowRoute(SLUG, { layer: 'top' })
   check('the route gives no-window for a turned-off slug, and writes nothing',
     offRoute.status === 404 && offRoute.body?.ok === false && offRoute.body.error?.code === 'no-window',
@@ -451,7 +393,6 @@ async function hostPart() {
   check('Turn off and Turn on keep 400 and minimised',
     off.body?.result?.ok === true && on.body?.result?.ok === true && hasWindow(turned, chosenDefaults), JSON.stringify({ off: off.body, on: on.body, turned }))
 
-  // An agent widget_remove and a widget_install keep it.
   const removed = await call('widget_remove', { slug: SLUG })
   const removedRoute = await windowRoute(SLUG, { layer: 'top' })
   check('the route gives no-window for a removed slug', removedRoute.status === 404 && removedRoute.body?.error?.code === 'no-window', JSON.stringify(removedRoute))
@@ -463,14 +404,12 @@ async function hostPart() {
     !removed.isError && !back.isError && back.body?.application === 'applied' && hasWindow(kept, chosenDefaults),
     JSON.stringify({ removed: removed.body?.error ?? removed.body?.application, back: back.body?.error ?? back.body?.application, kept }))
 
-  // A size for the resizable test widget is an operator choice.
   const sized = await windowRoute(SLUG, { width: 450, height: 250 })
   const sizedHello = await helloWindow(SLUG)
   check('a size for the resizable test widget is stored as an operator choice',
     sized.status === 200 && hasWindow(sizedHello, { ...chosenDefaults, width: 450, height: 250, chosen: ['width', 'height', 'minimised'] }),
     JSON.stringify({ sized: sized.body, hello: sizedHello }))
 
-  // The Remove of main deletes the record: the next install with width 500 is a new widget.
   const operatorRemoved = await route('main', 'remove', { slug: SLUG })
   const freshStream = await openEvents()
   await freshStream.next((frame) => frame.type === 'hello')
@@ -484,9 +423,6 @@ async function hostPart() {
     operatorRemoved.body?.result?.ok === true && !fresh.isError && fresh.body?.application === 'applied' && hasWindow(freshAdded?.window, newDefaults) && hasWindow(freshHello, newDefaults),
     JSON.stringify({ removed: operatorRemoved.body?.result, fresh: fresh.body?.error ?? fresh.body?.application, added: freshAdded?.window, hello: freshHello }))
 
-  // ---- partial_record_takes_later_defaults: the decision of 2026-11-28 in window_manager.defaults ----
-  // A record with no agent defaults (from a Minimise of a failed entry) takes them one time, at the next registration,
-  // and keeps its minimised state. The check makes such a record with a forget and a Minimise.
   const partial = await inHost(`
     const records = loader.ctx.get('widgetRecords')
     await records.forgetWindow(arg)
@@ -510,7 +446,6 @@ async function hostPart() {
     !secondInstall.isError && secondInstall.body?.application === 'applied' && hasWindow(secondHello, taken),
     JSON.stringify({ installed: secondInstall.body?.error ?? secondInstall.body?.application, hello: secondHello }))
 
-  // ---- window_manager.route: reset ----
   const reset = await windowRoute('sample', { reset: true })
   const resetHello = await helloWindow('sample')
   const resetWant = { ...sampleWant, x: undefined, y: undefined, chosen: ['layer', 'locked', 'minimised'] }
@@ -522,7 +457,6 @@ async function hostPart() {
     resetWithPlace.status === 400 && resetWithPlace.body?.error?.code === 'bad-request',
     JSON.stringify({ resetWithPlace: resetWithPlace.body }))
 
-  // ---- window_manager.defaults: a bad window value fails the registration ----
   const bad = await inHost(`
     const widgets = loader.ctx.get('widgets')
     const tries = [{ layer: 'desktop' }, { width: 50 }, { height: 300.5 }, { resizable: 'yes' }, { opacity: 1 }, 'top', { chip: '' }, { chip: 5 }]
@@ -542,7 +476,6 @@ async function hostPart() {
   const badListed = (await eventsHello())?.slugs?.includes('bad-window')
   check('the refused definition has no window', badListed === false, String(badListed))
 
-  // ---- gate_gap_misleads_agent: the test gate refuses a bad window value, with a next step that names the field ----
   const badDir = join(work, 'agent', 'windows-bad')
   const gateCases = [
     { window: 'window: { width: 50 },', diagnostic: 'window.width must be a whole number of points from 80 to 4096' },
@@ -562,7 +495,6 @@ async function hostPart() {
       JSON.stringify(error))
   }
 
-  // ---- window_manager.route: the page of sample can not reach the route ----
   const pageRoutes = [true, false].map((hasPage) => widgetRoute('sample', '/api/widget-windows/sample', hasPage))
   check('the widget origin of sample gives 404 for /api/widget-windows/sample', pageRoutes.every((answer) => answer.kind === 'status' && answer.status === 404), JSON.stringify(pageRoutes))
 

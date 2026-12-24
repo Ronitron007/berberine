@@ -2,9 +2,6 @@ import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.facts_records`: the first lines of a text. It is plain markup on `line-clamp`: UI SDK has no
-// control for it. The whole text stays in the page, so a screen reader reads it, and a search finds it.
-
 export interface ClampedTextProps {
   /** The whole text. Its line breaks show. A new text stays open when the old one was open, so give each item its own `key`. */
   text: string;
@@ -22,7 +19,7 @@ export interface ClampedTextProps {
  * The first lines of a long text, with a button that shows the rest.
  * @match-words clamped text, read more, show more, truncated text
  * @match-none no tag, role, or type marks clamped text; it needs CSS and handler analysis.
- * @program later: programs.facts
+ * @program none: Rohan left it out of programs on 2026-12-20. Text shows a long text whole.
  */
 function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Show less", className }: ClampedTextProps) {
   const body = useRef<HTMLParagraphElement>(null);
@@ -34,16 +31,13 @@ function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Sh
     const element = body.current;
     if (element === null) return;
     const measure = () => {
-      // An open text is measured as a closed one, so the button goes away when the text fits in a wider window.
       element.style.setProperty("--lines", String(lines));
-      // With a tight `leading-none`, the letters are a point higher than their line. A cut text has a whole line more.
       setCut(element.scrollHeight - element.clientHeight > Number.parseFloat(getComputedStyle(element).lineHeight) / 2);
       element.style.setProperty("--lines", shown);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    // A font that loads late changes the lines, and a cut text keeps its height, so the observer does not see it.
     document.fonts.addEventListener("loadingdone", measure);
     return () => {
       observer.disconnect();

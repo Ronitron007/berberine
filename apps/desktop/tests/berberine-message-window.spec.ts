@@ -1,4 +1,3 @@
-/** The own window of an update dialog on macOS (`berberine-message-window.ts`): the window, its page, and the dialog in it. */
 import { readFileSync } from 'node:fs'
 import { runInContext } from 'node:vm'
 import { JSDOM } from 'jsdom'
@@ -63,7 +62,6 @@ afterEach(() => {
 })
 
 const show = (options: Partial<UpdateDialogOptions> = {}) => dialog.show(undefined, { message: en.updateCurrent, ...options })
-/** Call a handler as the page of the last window. */
 const fromPage = (channel: string, ...args: unknown[]): unknown => {
   const { webContents } = fixture.windows.at(-1)!
   return fixture.handlers.get(channel)!({ sender: webContents, senderFrame: webContents.mainFrame }, ...args)

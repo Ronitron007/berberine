@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-/**
- * Check of the unit widget.crash_records (specs `widget_fv.crash`, `safe_host.crash`, and `safe_host.cleanup` in
- * docs/specs/widget-fv.md and docs/specs/safe-host.md).
- * - replays: the `crash_lifecycle` replays of the `widget-state-models` skill (vitest). They cover the innocent
- *   widget, the provisional record only on an abort (on the paths before the first ready and with no exit code), the
- *   hash that lifts the quarantine, and the slug of a row that throws before it registers.
- * - specs: the vitest specs `host-process.spec.ts`, `berberine-supervisor.spec.ts`, and
- *   `berberine-crash-policy.spec.ts` of apps/desktop/tests (`safe_host.crash`).
- * Then it boots the CLI host (web profile) on free loopback ports with the fixtures `throw-widget`, `crash-host`,
- * `watchdog-host`, and `watchdog-widget` of berberine/widgets/fixtures:
- * - innocent (widget_fv.crash): a widget call stalls 800 ms, so the provisional record comes. The call returns, and
- *   host code aborts before the next heartbeat. The compiled `inSlot` must remove the record, so the real supervisor
- *   blames no widget and the next host runs the widget.
- * - throw-first: a widget whose plugin body throws before it registers shows as failed with the reason.
- * - throw-timer: a timer of that widget throws before it registers. The crash record has the root and the hash of
- *   its package, the next host holds it, and a changed file lifts the quarantine when the new code loads with success.
- * - cleanup-marker: at an uncaught error, the host disposes its plugins (a disposer writes a marker) and exits 1.
- * - cleanup-async and cleanup-sync: a disposer that never settles, or that loops, ends the host with SIGKILL about
- *   3 s after the crash. The crash record stays the record of the claimer, and the real supervisor counts one crash.
- * - cleanup-widget-loop: a disposer of a widget loops. The native stack of the stuck thread is in widget files, so
- *   only the crash slot keeps the watchdog from a stall record over the record of the claimer.
- * - cleanup-no-worker: the check stops the watchdog thread over the inspector. A disposer that never settles still
- *   ends the host after about 3 s, by the timer of the fail-loud release.
- * Environment: WIDGETS_CRASH_CASES (comma list) runs only those cases.
- * Prints `widgets-crash-replay: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm install` and `corepack pnpm run build:artifacts` first.
- */
 import { spawn, spawnSync } from 'node:child_process'
 import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -46,10 +19,8 @@ const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
 const WIDGET = 'berberine-widget-throwfirst'
-/** safe_host.cleanup: a dispose that does not end kills the host about 3 s after the crash, in this window. */
 const CLEANUP_MIN_MS = 2_800
 const CLEANUP_MAX_MS = 5_500
-/** True when the Loader row id `row` (with the ids of its parent rows) ends in the row id `id`. */
 const isRow = (row, id) => typeof row === 'string' && (row === id || row.endsWith(`:${id}`))
 const HOST_CASES = ['innocent', 'throw-first', 'throw-timer', 'cleanup-marker', 'cleanup-async', 'cleanup-sync', 'cleanup-widget-loop', 'cleanup-no-worker']
 const CASE_NAMES = ['replays', 'specs', ...HOST_CASES]
@@ -66,7 +37,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${detail}`}`)
 }
 
-/** A free loopback port, from the allocator of the kernel. */
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer()
@@ -77,8 +47,6 @@ function freePort() {
     })
   })
 }
-
-// ---- host process ----
 
 async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   mkdirSync(home, { recursive: true })
@@ -109,7 +77,6 @@ async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   if (cookie === '') throw new Error(`the login gave no cookie (${String(login.status)})`)
   const base = `http://127.0.0.1:${String(port)}`
   const api = (path, init = {}) => fetch(base + path, { ...init, headers: { cookie, ...(init.body === undefined ? {} : { 'content-type': 'application/json' }), ...init.headers } })
-  // A dead host gives status 0, so each case reports its failure and the next case still runs.
   const getJson = async (path) => {
     try {
       const r = await api(path)
@@ -135,7 +102,6 @@ async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   return { child, exited, getJson, post, stop, inspectPort }
 }
 
-/** Install one local bundle over the host inspector with pluginManager.installBundle on the Loader. */
 async function installBundle(inspectPort, folder) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -144,7 +110,6 @@ async function installBundle(inspectPort, folder) {
   await new Promise((resolve, reject) => { socket.addEventListener('open', resolve); socket.addEventListener('error', () => reject(new Error('inspector connection failed'))) })
   let next = 0
   const waiting = new Map()
-  // A host that dies during the install closes the socket: each waiting call fails.
   socket.addEventListener('close', () => {
     for (const item of waiting.values()) item.reject(new Error('the inspector connection closed'))
     waiting.clear()
@@ -201,7 +166,6 @@ const readState = (file) => {
 }
 const clearState = () => { for (const file of ['crash.json', 'provisional.json', 'quarantine.json']) rmSync(join(state, file), { force: true }) }
 
-/** Stop each worker thread of the host over the inspector. Gives the number of workers. */
 async function stopWorkers(inspectPort) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const socket = new WebSocket(targets[0].webSocketDebuggerUrl)
@@ -224,7 +188,6 @@ async function stopWorkers(inspectPort) {
     const reply = await send('Runtime.callFunctionOn', {
       objectId: workers.objects.objectId,
       returnByValue: true,
-      // The list also holds objects that only inherit from Worker.prototype, such as the prototype of a subclass.
       functionDeclaration: 'function () { let stopped = 0; for (const worker of this) { try { void worker.terminate(); stopped += 1 } catch { /* not a worker */ } } return stopped }',
     })
     return reply.result.value
@@ -233,11 +196,9 @@ async function stopWorkers(inspectPort) {
   }
 }
 
-/** The real supervisor of Electron main decides on the exit of `exit`. Gives its log lines. */
 async function supervise(exit, pid) {
   process.env.BERBERINE_HOME = home
   process.env.DSH_HOME = home
-  // tsx loads the TypeScript source, which has parameter properties that the type strip of Node does not take.
   const { tsImport } = await import('tsx/esm/api')
   const { DesktopHostSupervisor } = await tsImport('../apps/desktop/src/berberine-supervisor.ts', import.meta.url)
   const lines = []
@@ -254,7 +215,6 @@ async function supervise(exit, pid) {
   return lines.filter((line) => line.startsWith('berberine-supervisor ')).map((line) => JSON.parse(line.slice('berberine-supervisor '.length)))
 }
 
-/** Start a host that can die at boot. Gives the host, or the exit when it died before it printed its URL. */
 async function startOrExit(port, inspectPort, env) {
   try {
     return { host: await startHost(port, inspectPort, [], env) }
@@ -288,10 +248,8 @@ async function main() {
   try {
     for (const name of ['crash-host', 'throw-widget', 'watchdog-host', 'watchdog-widget']) {
       const result = await installBundle(inspectPort, join(fixtures, name)).catch((error) => ({ error: String(error.message) }))
-      // The plugin of throw-widget throws, so its install can report the failed start. Its row stays in the config.
       check(`install ${name}: the bundle is in the config`, result?.error === undefined || name === 'throw-widget', JSON.stringify(result?.error ?? result?.application))
     }
-    // throw-first: safe_host.crash.
     if (runs('throw-first')) {
       const failed = await waitFor(async () => typeof (await listed(host, 'throwfirst'))?.failed === 'string', 20_000)
       const widget = await listed(host, 'throwfirst')
@@ -305,7 +263,6 @@ async function main() {
     await host.stop()
   }
 
-  // innocent: widget_fv.crash, the main-thread half. The compiled inSlot removes the record when the call returns.
   if (runs('innocent')) {
     clearState()
     host = await startHost(port, inspectPort)
@@ -339,7 +296,6 @@ async function main() {
     }
   }
 
-  // throw-timer: widget_fv.crash, the root and the hash from the row.
   if (runs('throw-timer')) {
     clearState()
     const boot = await startOrExit(port, inspectPort, { BERBERINE_THROWFIRST: 'async' })
@@ -375,7 +331,6 @@ async function main() {
     }
   }
 
-  // cleanup: safe_host.cleanup.
   const crashModes = { marker: 'marker', async: 'async-hang', sync: 'sync-loop', 'widget-loop': 'none', 'no-worker': 'async-hang' }
   for (const mode of ['marker', 'async', 'sync', 'widget-loop', 'no-worker']) {
     if (!runs(`cleanup-${mode}`)) continue

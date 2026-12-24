@@ -1,11 +1,3 @@
-/**
- * The colour picker of the section "Icons and colours" (spec `dock`, part `dock.look.panel`). The picker sends a colour
- * to `onPick` 250 ms after the last change. The hex field of `react-colorful` also gives the short form `#RGB` while
- * the operator types, and the runtime refuses it, so the picker must send only a complete `#RRGGBB` colour
- * (`hex_field.three_digits` of the review of #344). When the picker closes inside the 250 ms, it must send the waiting
- * colour (`color_picker.drops_pending_pick`). The check types in the real hex field in jsdom, with fake timers.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -25,7 +17,6 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-/** Mount the picker on `#3a7bd5`. Each colour that it sends goes into `picks`. */
 async function mount() {
   const container = document.createElement('div')
   document.body.append(container)
@@ -37,7 +28,6 @@ async function mount() {
   return { picks, field }
 }
 
-/** Type `text` into the hex field as one input event, as React sees a change of a controlled field. */
 async function type(field, text) {
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
   await act(async () => {

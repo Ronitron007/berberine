@@ -16,7 +16,6 @@ const BUCKET = 'fixture-bucket'
 
 const sha256 = body => createHash('sha256').update(body).digest('hex')
 
-/** Sign the request again with the fixture credentials, over the headers that the client signed. */
 function signatureMatches(req) {
   const signedNames = /SignedHeaders=([^,]+)/u.exec(req.headers.authorization ?? '')?.[1].split(';') ?? []
   const headers = Object.fromEntries(signedNames.map(name => [name, req.headers[name]]))
@@ -24,9 +23,9 @@ function signatureMatches(req) {
   return again.headers.Authorization === req.headers.authorization
 }
 
-/** A fake S3 endpoint. `objects` maps a bucket path to { body, sha256 }. `tamper` changes what HEAD reports. */
-async function fakeR2({ objects = new Map(), tamper = {} } = {}) {
+async function fakeR2({ objects = new Map(), tamper = {}, drops = 0, dropAfterStore = false } = {}) {
   const requests = []
+  let left = drops
   const server = createServer((req, res) => {
     const chunks = []
     req.on('data', chunk => chunks.push(chunk))
@@ -38,7 +37,9 @@ async function fakeR2({ objects = new Map(), tamper = {} } = {}) {
       if (req.method === 'PUT') {
         if (stored && req.headers['if-none-match'] === '*') return res.writeHead(412).end('<Error><Code>PreconditionFailed</Code></Error>')
         if (createHash('md5').update(body).digest('base64') !== req.headers['content-md5']) return res.writeHead(400).end('<Error><Code>BadDigest</Code></Error>')
+        if (left > 0 && !dropAfterStore) { left -= 1; return req.socket.destroy() }
         objects.set(req.url, { body, sha256: req.headers['x-amz-meta-sha256'] })
+        if (left > 0) { left -= 1; return req.socket.destroy() }
         return res.writeHead(200).end()
       }
       if (req.method === 'HEAD') {
@@ -65,7 +66,7 @@ function fixtureFiles() {
 }
 
 async function run(endpoint, args, extraEnv = {}) {
-  const env = { ...process.env, ...extraEnv, R2_ENDPOINT: endpoint, R2_ACCESS_KEY_ID: ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: SECRET_ACCESS_KEY, R2_BUCKET: BUCKET }
+  const env = { ...process.env, R2_RETRY_DELAY_MS: '1', ...extraEnv, R2_ENDPOINT: endpoint, R2_ACCESS_KEY_ID: ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: SECRET_ACCESS_KEY, R2_BUCKET: BUCKET }
   delete env.R2_ACCOUNT_ID
   try {
     const { stdout, stderr } = await promisify(execFile)(process.execPath, [script, ...args], { env })
@@ -173,4 +174,30 @@ test('a stalled connection stops the script with an error that names the key', a
   assert.equal(result.stderr.trim(), `r2 PUT ${PREFIX}berberine-0.3.0-mac-arm64.dmg: no data for 300 ms`)
   assert.ok(Date.now() - started < 10_000, 'the script waited past the idle time limit')
   assertNoSecret(result)
+})
+
+for (const [name, dropAfterStore, result] of [['before R2 stored the file', false, 'created'], ['after R2 stored the file', true, 'present']]) {
+  test(`a connection that drops ${name} starts the file again, and the next file follows`, async t => {
+    const r2 = await fakeR2({ drops: 2, dropAfterStore })
+    t.after(() => r2.close())
+    const files = fixtureFiles()
+    const run1 = await run(r2.endpoint, ['--prefix', PREFIX, files.dmg, files.receipt])
+    assert.equal(run1.code, 0, run1.stderr)
+    const lines = run1.stdout.trim().split('\n').map(line => JSON.parse(line))
+    assert.ok(lines.some(line => line.retry === 1), 'no retry line')
+    assert.equal(lines.find(line => line.result !== undefined).result, result)
+    assert.equal(r2.objects.size, 2)
+    assertNoSecret(run1)
+  })
+}
+
+test('a connection that always drops stops after five tries, before the receipt', async t => {
+  const r2 = await fakeR2({ drops: 100 })
+  t.after(() => r2.close())
+  const files = fixtureFiles()
+  const result = await run(r2.endpoint, ['--prefix', PREFIX, files.dmg, files.receipt])
+  assert.equal(result.code, 1)
+  assert.match(result.stderr, /network error/u)
+  assert.equal(r2.requests.filter(request => request.method === 'PUT').length, 5)
+  assert.equal(r2.objects.size, 0)
 })

@@ -18,22 +18,29 @@
       "types": "./lib/types/storage-sqlite.d.ts",
       "default": "./lib/storage-sqlite.js"
     },
+    "./composable": {
+      "types": "./lib/types/composable/index.d.ts",
+      "default": "./lib/types/composable/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "cordis.patch.yml",
     "lib/*.js",
+    "lib/types/composable/*.js",
     "lib/types/**/*.d.ts"
   ],
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~"
   },
   "dependencies": {
+    "@berberine/shell": "workspace:*",
     "@deepseek-ai/dsh-home-paths": "workspace:*",
     "@deepseek-ai/dsh-storage": "workspace:*",
     "@deepseek-ai/dsh-storage-domain": "workspace:*",
     "@deepseek-ai/dsh-storage-sqlite": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
+    "@openuidev/lang-core": "1.0.1",
     "zod": "4.6.6"
   },
   "optionalDependencies": {
@@ -41,7 +48,8 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-client-connection": "workspace:*"
+    "@deepseek-ai/dsh-client-connection": "workspace:*",
+    "@deepseek-ai/dsh-plugin-manager": "workspace:*"
   },
   "dsh": {
     "bundle": {

@@ -7,7 +7,6 @@ import { Textarea } from '@berberine/shell/ui/textarea.tsx'
 export default { title: 'Layout/Collapsible', component: Collapsible, args: { title: 'Sources', note: '3 files', children: 'notes.md, plan.md, and today.md', onOpenChange: fn() } } satisfies Meta<typeof Collapsible>
 type Story = StoryObj<typeof Collapsible>
 
-/** A field that keeps its text in its own state, so an unmount of the panel would lose it. */
 function Draft() {
   const [text, setText] = useState('')
   return <Textarea label="Draft" value={text} onValueChange={setText} />

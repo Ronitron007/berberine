@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the event-loop stall of the MCP tool widget_describe.
- * Each widget, each page stream, and the MCP server run on the one event loop of the host. Thus a describe must not
- * hold that loop. Before Ronitron007/deepWidgets#257, each describe read each bundle of the profile with sync file
- * calls (`listBundles()` of the plugin manager) and held the loop at each call: with that read back in `source()`,
- * this check measured a median of 283 to 1368 ms. Now the installer reads the
- * manifests of the profile with async file calls (`profileDependencies` in `berberine/mcp/src/creation.ts`).
- * The check boots the CLI host (web profile) on free loopback ports. An MCP SDK client installs the template widget.
- * `monitorEventLoopDelay` runs in the host, over the host inspector. The check reads the longest delay of each call,
- * for three batches of 20 calls:
- * - widget_list, the control: an MCP call that reads no file;
- * - widget_describe of the built-in widget sample, with the first call;
- * - widget_describe of the installed agent widget, with the first call.
- * For each batch, the median of the 20 delays must be at most `LIMIT_MS`. A describe that holds the loop at each call
- * fails here. The load of the machine, which hits some calls only, does not: one long delay does not decide the result
- * (on 2026-11-02 the loop of a healthy host stalled for 2061 ms, `widget_fv.open`). Thus the check does not see a
- * describe that holds the loop at some calls only, such as a first call that fills a cache. The report gives the
- * longest delay of each batch for the reader.
- * First the check holds the loop of the host for 100 ms, and the monitor must see it.
- * It also checks the `source` of describe: none for sample, the install folder for the agent widget, the same folder
- * after widget_reload, the new folder after a widget_install from another folder, and unknown-widget after
- * widget_remove.
- * Prints `widgets-describe-stall: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first. It needs the machine lock of the smoke checks.
- */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { cpSync, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -33,29 +8,14 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
-/**
- * The limit of the median of the event-loop delays of a batch of 20 calls, in milliseconds.
- * Measured on 2026-12-06 on the Mac of the operator, with `source()` of the built `berberine/mcp/lib/index.js`
- * changed for each bad case. The values are the medians of the two describe batches.
- * - Good host, 3 runs: 1.9 to 2.3 ms, and the control 2.2 to 2.7 ms.
- * - Good host with a busy loop on each of the 8 CPU cores, 3 runs: 3.2 to 5.2 ms, and the control 4.2 to 5.8 ms.
- *   One control call had a delay of 63.5 ms, and the run passed.
- * - Good host on 2026-12-05, while other checks used the machine, 5 runs: 5.3 to 7.2 ms, and the control up to 7.5 ms.
- * - A busy wait of 20 ms in `source()`, 1 run: 25.0 and 26.3 ms.
- * - A busy wait of 50 ms in `source()`, 3 runs: 52.0 to 52.2 ms.
- * - The `listBundles()` read in `source()`, 3 runs: 283 to 1368 ms.
- * - One busy wait of 170 ms at the first describe only, 1 run: 1.8 and 1.7 ms. The run passed, as the limit does not judge
- *   one long delay.
- * The limit is more than 2 times the highest good median and less than the median of the 20 ms case.
- */
 const LIMIT_MS = 20
-/** The check stops the host and fails after this time, so a call that never answers does not keep the machine lock. */
 const RUN_LIMIT_MS = 240_000
 const CALLS = 20
 const SLUG = 'describe-stall'
@@ -105,7 +65,6 @@ async function startHost(port) {
   })
 }
 
-/** Open one inspector connection to the host. `evaluate` gives the value of an expression in the host. */
 async function openInspector() {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -137,22 +96,16 @@ async function openInspector() {
   }
 }
 
-/** Start the delay histogram of the host, with a sample each millisecond. */
 const START_MONITOR = `(() => {
   const monitor = (globalThis.__dwDescribeStall ??= process.getBuiltinModule('node:perf_hooks').monitorEventLoopDelay({ resolution: 1 }))
   monitor.enable()
   return true
 })()`
-/** Drop the samples of the histogram. */
 const RESET_MONITOR = '(globalThis.__dwDescribeStall.reset(), true)'
-/** The count of samples since the last reset. */
 const COUNT_MONITOR = 'globalThis.__dwDescribeStall.count'
-/** The longest delay since the last reset, in milliseconds. A histogram with no sample gives 0. */
 const READ_MONITOR = '(globalThis.__dwDescribeStall.count === 0 ? 0 : globalThis.__dwDescribeStall.max / 1e6)'
-/** Hold the event loop of the host for 100 ms. */
 const HOLD_LOOP = '(() => { for (const end = Date.now() + 100; Date.now() < end;) {} return true })()'
 
-/** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
   const portFile = join(home, 'berberine', 'mcp.json')
   let answer
@@ -189,7 +142,7 @@ async function hostPart() {
     return { isError: answer.isError === true, body: body(answer) }
   }
 
-  const template = await call('widget_template', { slug: SLUG, title: 'Describe Stall Check' })
+  const template = legacyTemplate(SLUG, 'Describe Stall Check')
   const dir = join(work, 'agent', SLUG)
   for (const file of template.body?.files ?? []) {
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })
@@ -199,16 +152,10 @@ async function hostPart() {
   check('widget_install of the template applies', !installed.isError && installed.body?.application === 'applied', JSON.stringify(installed.body))
 
   const inspector = await openInspector()
-  /**
-   * Drop the samples of the histogram, then wait for one new sample. The histogram measures from its last timer tick,
-   * and a reset drops that tick too (`prev_ = 0` in `Histogram::Reset` of Node). Thus it does not record a hold of the
-   * loop that starts before the first tick after a reset: in a test, it gave 3 to 30 ms for a hold of 100 ms.
-   */
   const arm = async () => {
     await inspector.evaluate(RESET_MONITOR)
     while (await inspector.evaluate(COUNT_MONITOR) === 0) await new Promise((resolve) => setTimeout(resolve, 1))
   }
-  /** Run `CALLS` calls of `name` in a row. Gives the median and the longest of the host delays of the calls, the longest call time, and the last answer. */
   const batch = async (name, args) => {
     const delays = []
     let last

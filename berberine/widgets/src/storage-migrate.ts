@@ -1,13 +1,3 @@
-/**
- * Pre-startup migration of `storages/widgets.json` into `storages/widgets.db` (`perf_storage.migrate`).
- *
- * Validates the JSON file and every row against `widgetsDomain` before creating `widgets.db`, writes the
- * four record tables and one marker row in one transaction, and publishes `widgets.json.migrated` with an
- * atomic no-overwrite operation only after commit. The tables match `@deepseek-ai/dsh-storage-sqlite` so
- * `SqliteStorageBackend` can read them later. This module does not mount that backend and does not change
- * the live route. The lock is {@link acquireWidgetsWriter}.
- * @module @berberine/widgets/storage-migrate
- */
 import { existsSync } from 'node:fs'
 import { mkdir, open, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -37,7 +27,6 @@ import {
 export { WidgetsStorageError, acquireWidgetsWriter }
 export type { WidgetsStorageCode, WidgetsWriter }
 
-/** Physical names `recordTableName` builds for unit `widgets`: `u_widgets_<table>`. */
 const PHYSICAL: Record<WidgetTable, string> = {
   state: 'u_widgets_state',
   program: 'u_widgets_program',
@@ -45,53 +34,33 @@ const PHYSICAL: Record<WidgetTable, string> = {
   windows: 'u_widgets_windows',
 }
 
-/** Schema version stamped in `PRAGMA user_version` by `@deepseek-ai/dsh-storage-sqlite`. */
 const SQLITE_SCHEMA_VERSION = 1
 
-/** One row, written in the import transaction, so a later start can tell a committed import from an empty database. */
 const MIGRATION_TABLE = 'widgets_migration'
 
-/** Where a test stops the import. `before-commit` rolls back. `after-commit` leaves the backup publish undone. */
 export type MigrateInterrupt = 'before-commit' | 'after-commit'
 
-/** Thrown only when {@link MigrateOptions.interrupt} is set. The database is left as that point requires. */
 export class MigrateInterrupted extends Error {
   override readonly name = 'MigrateInterrupted'
 
-  /** @param at - `before-commit` rolls back. `after-commit` leaves the backup publish undone. */
   constructor(readonly at: MigrateInterrupt) {
     super(`widgets storage migration interrupted ${at}`)
   }
 }
 
-/** Which path {@link migrateWidgetsStorage} took. */
 export type MigrateStatus = 'migrated' | 'skipped-no-json' | 'skipped-marked' | 'skipped-populated'
 
-/** Paths and status from one migration call. */
 export interface MigrateResult {
-  /** What the call did. A skipped status does not replace rows already in `widgets.db`. */
   status: MigrateStatus
-  /** `home/storages/widgets.json`, whether or not that file is still there. */
   jsonPath: string
-  /** `home/storages/widgets.db`. */
   dbPath: string
 }
 
-/** Options for {@link migrateWidgetsStorage}. */
 export interface MigrateOptions {
-  /**
-   * Already-held writer lock for `home`, passed explicitly by the startup plugin so migration does
-   * not rely on ambient in-process lock state. Must still be held for `home`.
-   */
   writer?: WidgetsWriter
-  /**
-   * Test seam. Stop at one point. `before-commit` throws after `ROLLBACK`. `after-commit` throws
-   * after the commit and the `user_version` stamp, before publishing the backup.
-   */
   interrupt?: MigrateInterrupt
 }
 
-/** Source identity stored in the marker row. */
 interface MigrationMarker {
   sha256: string
   mtimeMs: number
@@ -101,16 +70,6 @@ type ExistingDbState =
   | { status: 'skipped-marked', marker: { source_sha256: string, source_mtime_ms: number } }
   | { status: 'skipped-populated' }
 
-/**
- * Validate `home/storages/widgets.json` and, when it is a legacy unit, copy it into `widgets.db`.
- * Uses `options.writer` when provided (verifying it is held for `home`), otherwise acquires
- * {@link acquireWidgetsWriter} for the call and releases it before returning unless this process
- * already holds the lock. A second live holder throws {@link WidgetsStorageError} `writer-held`
- * and does not open the database.
- * @param home - Data home that contains `storages`.
- * @param options - Optional explicit held writer lock and test seam.
- * @returns which path the call took. A `skipped-*` status does not replace rows already in `widgets.db`.
- */
 export async function migrateWidgetsStorage(home: string, options?: MigrateOptions): Promise<MigrateResult> {
   if (options?.writer !== undefined) {
     if (!(await isHeldWidgetsWriter(options.writer, home))) {
@@ -176,13 +135,6 @@ async function migrateBody(home: string, options: MigrateOptions | undefined): P
   return { status: 'migrated', jsonPath, dbPath }
 }
 
-/**
- * Settle each stage file of a cutover that did not end. The marker row decides, and no path writes
- * `widgets.db`:
- * - marker: finish the backup when the bytes match the marker, else keep them as a conflict file;
- * - rows with no marker: keep the bytes as a conflict file;
- * - no import in the database: put the bytes back at `widgets.json`, and the normal import follows.
- */
 async function recoverAbandonedStages(storageDir: string, jsonPath: string, dbPath: string, backupPath: string): Promise<void> {
   const stages = await findAbandonedStages(storageDir)
   if (stages.length === 0) return
@@ -210,11 +162,6 @@ function warnLeftoverJson(jsonPath: string, dbPath: string, existing: ExistingDb
   console.warn(`${jsonPath} was left in place because ${dbPath} already has ${reason}. The database was not replaced.`)
 }
 
-/**
- * Read a database that already exists. This opens it read-only and writes nothing, including the schema stamp.
- * @param dbPath - Existing `widgets.db`.
- * @returns why the import must stop, or `undefined` when the file has neither a marker nor widget rows.
- */
 function inspectExisting(dbPath: string): ExistingDbState | undefined {
   let db: DatabaseSync
   try {
@@ -308,7 +255,6 @@ function insertTable(db: DatabaseSync, table: WidgetTable, records: Record<strin
   }
 }
 
-/** Undo the open transaction. A failed rollback replaces the original error. */
 function rollback(db: DatabaseSync, error: unknown): void {
   if (!db.isTransaction) return
   try {
@@ -322,12 +268,6 @@ function rollback(db: DatabaseSync, error: unknown): void {
   }
 }
 
-/**
- * Apply the sqlite backend's open pragmas and metadata tables without stamping `user_version`.
- * The stamp follows a successful commit so a rolled-back import does not look like a finished database.
- * @param db - Read-write connection.
- * @returns the `user_version` that was already on the file.
- */
 function configure(db: DatabaseSync): number {
   db.exec('PRAGMA foreign_keys = ON')
   db.exec('PRAGMA journal_mode = WAL')

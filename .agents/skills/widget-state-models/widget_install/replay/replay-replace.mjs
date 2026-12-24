@@ -4,6 +4,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, program, afterRegister, compose, short, checks, recordOf, outside, agentDeps } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-replace-'))
 const host = new Host(work)
@@ -13,7 +14,7 @@ const B = 'berberine-agent-a.b'
 let ins
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tpl = legacyTemplateText('a', 'A')
   const bad = writeWidget(work, 'a-bad', tpl, compose(program('SEED-BAD'), afterRegister("if ('setProgram' in ctx.widgets) throw new Error('host only failure after register')")))
   const count = async () => (await host.call('widget_call', { slug: 'a', action: 'get' })).body?.result?.count
   const live = async () => { const w = (await host.list()).find((item) => item.slug === 'a'); return w !== undefined && w.failed === undefined && w.off === undefined }

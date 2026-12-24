@@ -1,25 +1,3 @@
-/**
- * The page gates of a widget bundle (`agent_library.build_gate`). A bundle can hold a folder `page/` next to `src/`.
- * After the host gates pass, these gates run in order, and the first one that fails stops the install:
- *
- * 1. `page-files`: `page/index.html`, `page/main.tsx`, and the `brne-core` block of `page/styles.css` have the hash
- *    of the template files.
- * 2. `page-types`: the type check of oxlint (the type gate of the host gates) on a staging copy of `page/`. The copy
- *    has a `node_modules` folder with links to the allowed packages only, so an import of another package does not
- *    resolve. The allowed packages are the core and the extras of the widget kit (`kit.gates`): the installer gets
- *    their real folders from `folders()` of the service `kit`, so a page build uses no network.
- * 3. `page-build`: Vite builds the copy in a child process (`page-build-child.ts`). Its import fence and its output
- *    fence do not refuse the build (`agent_library.fence_warn`): each import that is not on the allowed list, and each
- *    file outside `page/` and the allowed packages, is a warning of this gate. A config file, `@plugin`, `@config`,
- *    and a build error refuse it.
- * 4. `page-render`: Electron main loads the built page in a hidden window, with the program, the catalog, and the
- *    query answers of the test run. A CLI host has no Electron main, so the check does not run there, and the gate
- *    gives a warning.
- *
- * Vite builds into `<profile>/berberine-widgets/<slug>/page-<hash>.tmp`, and the gates rename it to `page-<hash>`
- * when they pass. The installer points the link `<slug>/page` at it after the install applies.
- * @module @berberine/mcp/page-gate
- */
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -32,15 +10,12 @@ import { appKitFolder, appShellFolder, recordPageBuild, shellHash } from './shel
 
 const require = createRequire(import.meta.url)
 
-/** The page gates, in order. */
 export type PageGateName = 'page-files' | 'page-types' | 'page-build' | 'page-render'
 
-/** The fixed files of the template, by their path under `page/`. `styles.css` is fixed only in its `brne-core` block. */
 const FIXED_FILES = ['index.html', 'main.tsx'] as const
 const CORE_BEGIN = '/* brne-core:begin'
 const CORE_END = '/* brne-core:end */'
 
-/** The packages that a page file may import, exactly (`agent_library.build_gate.gates`). */
 const ALLOWED = [
   'react',
   'react/jsx-runtime',
@@ -49,22 +24,13 @@ const ALLOWED = [
   'react-dom/client',
   '@openuidev/react-lang',
   '@berberine/widget-kit',
-  // The component set of the shell, which an agent library extends (`agent_library.guide.template`).
-  '@berberine/shell/library',
-  // The props schemas of `defineComponent`. The page gets the copy of `@openuidev/react-lang`.
+  '@berberine/shell/library', '@berberine/shell/slot',
   'zod',
-  // Vite adds this import to the entry of the page itself.
   'vite/modulepreload-polyfill',
-  // The board of the kit core (`canvas.kit`).
   '@quickdrawjs/core',
   '@quickdrawjs/react',
 ]
-/**
- * The shadcn pieces of the shell: `@berberine/shell/ui/<file>` and `@berberine/shell/components/<file>`. Also the
- * subpaths of the board of the kit core, such as `@quickdrawjs/core/styles.css`.
- */
 const ALLOWED_PREFIXES = ['@berberine/shell/ui/', '@berberine/shell/components/', '@quickdrawjs/core/', '@quickdrawjs/react/']
-/** A built page in the folder of its slug: `page-<hash>`, and `page-<hash>.tmp` while the gates run. */
 export const PAGE_BUILD = /^page-[0-9a-f]{16}$/
 export const PAGE_BUILD_TMP = /^page-[0-9a-f]{16}\.tmp$/
 
@@ -72,56 +38,34 @@ const LINT_LIMIT_MS = 60_000
 const BUILD_LIMIT_MS = 90_000
 const MAX_DIAGNOSTICS = 20
 
-/** The list of allowed imports, for the next step of a refused page. */
 export const ALLOWED_TEXT = `${ALLOWED.filter((name) => !name.startsWith('vite/')).join(', ')}, ${ALLOWED_PREFIXES.map((prefix) => `${prefix}*`).join(', ')}, each extra of the widget kit with its subpaths`
 
-/**
- * The packages of the widget kit for one run of the page gates (`kit.gates`): the real folder of each core package and
- * of each extra of the current kit version, by package name, and the folder of `react-is`, which the kit links
- * (`kit.folder`). `folders()` of the service `kit` gives them.
- */
 export interface PageKit {
-  /** The kit version. The name of a page build hashes it, so a kit change builds each page again. */
   version: number
-  /** The core. The name of a page build hashes the version of each one, so an app update builds each page again. */
   core: Record<string, string>
   extras: Record<string, string>
-  /** The `react-is` of the app. It is no allowed page import, and the name of a page build hashes its version. */
   reactIs: string
 }
 
-/** What Electron main gets for the render check (`agent_library.build_gate.render`). */
 export interface RenderCheckRequest {
   slug: string
-  /** The folder of the built page. */
   pageDir: string
-  /** The program of the test run. */
   program: string
-  /** The catalog of the widget definition (`agent_library.guide.catalog`). The page must have the same id. */
   catalog: string
-  /** The answer of each query action of the test run, by action name. */
   answers: Record<string, RenderAnswer>
-  /** The `brne-core` block of the template, for the style check of the page-state boxes. */
   coreCss: string
 }
 
-/** One query answer of the test run. */
 export type RenderAnswer = { ok: true, result: unknown } | { ok: false, message: string }
 
-/**
- * What Electron main answers. `diagnostics` lines start with a code: `render-error`, `not-ready`, `lost-core-styles`,
- * `wrong-catalog`, or `load-failed`.
- */
 export interface RenderCheckResult {
   ok: boolean
   diagnostics: string[]
   warnings: string[]
 }
 
-/** Runs the render check in Electron main. Undefined in a CLI host. */
 export type RenderCheck = (request: RenderCheckRequest) => Promise<RenderCheckResult>
 
-/** The test run facts that the page gates use. */
 export interface PageInput {
   slug: string
   program: string
@@ -129,30 +73,21 @@ export interface PageInput {
   answers: Record<string, RenderAnswer>
 }
 
-/** The tools of the type and build gates: the same oxlint and tsgolint as the host gates. */
 export interface PageTools {
   oxlint: string
   tsgolint: string
 }
 
-/** Where the page gates work, in the profile. */
 export interface PageFolders {
-  /** The folder of the slug, `<profile>/berberine-widgets/<slug>`. The build goes into it. */
   slugDir: string
-  /** The folder of the staging copies, `<profile>/berberine-widgets/.page-staging`. The host start empties it. */
   stagingRoot: string
 }
 
-/**
- * The outcome of the page gates. When every gate passed, `build` is the name of the built page in the folder of the
- * slug, `page-<hash>`, and `reused` is true when a build of the same sources was there before.
- */
 export interface PageOutcome {
   gates: GateReport[]
   build?: { name: string, reused: boolean }
 }
 
-/** The next step of each page gate. */
 const PAGE_NEXT_STEP: Record<PageGateName, string> = {
   'page-files': 'Restore page/index.html, page/main.tsx, and the brne-core block of page/styles.css from the template, and replace each symbolic link in page/ with a file. Write your styles below the block. Then call widget_install again. Nothing was installed.',
   'page-types': `Fix the type error at each diagnostic, then call widget_install again. A page may import only: ${ALLOWED_TEXT}, and files in page/. Nothing was installed.`,
@@ -160,10 +95,8 @@ const PAGE_NEXT_STEP: Record<PageGateName, string> = {
   'page-render': 'The page failed in the render check with the program and the query answers of the test run. Fix the component or the styles at each diagnostic, then call widget_install again. Nothing was installed.',
 }
 
-/** The next step of the diagnostic `wrong-catalog` of the gate `page-render` (`agent_library.guide.catalog`). */
 const WRONG_CATALOG_NEXT_STEP = 'The page refused the program: the catalog of the widget is not the CATALOG_ID of page/child.tsx. Set catalog in the widget definition in src/index.ts to the CATALOG_ID of page/child.tsx, then call widget_install again. Nothing was installed.'
 
-/** The next step of a failed page gate. The gate `page-render` has its own step for `wrong-catalog`. */
 export function pageNextStep(gate: PageGateName, diagnostics: readonly string[]): string {
   if (gate === 'page-render' && diagnostics.some((line) => line.startsWith('wrong-catalog:'))) return WRONG_CATALOG_NEXT_STEP
   return PAGE_NEXT_STEP[gate]
@@ -173,17 +106,14 @@ const elapsed = (started: number): number => Math.round(performance.now() - star
 const hashText = (text: string): string => createHash('sha256').update(text).digest('hex')
 const errorText = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** The physical folder of the template page, and of `page-build-child.js`, in `app.asar.unpacked` when packaged. */
 function packageRoot(): string {
   return physicalPath(dirname(require.resolve('@berberine/mcp/package.json')))
 }
 
-/** True when `dir` has a folder `page/`. A bundle without it installs with the host gates only. */
 export async function hasPage(dir: string): Promise<boolean> {
   return (await stat(join(dir, 'page')).catch(() => undefined))?.isDirectory() === true
 }
 
-/** The `brne-core` block of a stylesheet, from its begin marker to the end of its end marker. */
 export function coreBlock(text: string): string | undefined {
   const begin = text.indexOf(CORE_BEGIN)
   const end = text.indexOf(CORE_END)
@@ -191,14 +121,12 @@ export function coreBlock(text: string): string | undefined {
   return text.slice(begin, end + CORE_END.length)
 }
 
-/** The CSS inside the `brne-core` block of the template, for the render check. */
 async function templateCore(): Promise<string> {
   const block = coreBlock(await readFile(join(packageRoot(), 'widget', 'template', 'page', 'styles.css'), 'utf8'))
   if (block === undefined) throw new Error('the template page/styles.css has no brne-core block')
   return block
 }
 
-/** The symbolic links in `dir`, at any depth. A `node_modules` folder is not copied, so it is not read. */
 async function pageLinks(dir: string): Promise<string[]> {
   const links: string[] = []
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -209,18 +137,12 @@ async function pageLinks(dir: string): Promise<string[]> {
   return links
 }
 
-/** The version in the `package.json` of the package folder `folder`. */
 async function packageVersion(folder: string): Promise<string> {
   const version = (JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')) as { version?: unknown }).version
   if (typeof version !== 'string') throw new Error(`the package in ${folder} has no version`)
   return version
 }
 
-/**
- * The hash that names a page build (`kit.gates`): the kit version, the shell hash (`skins.foresight`), the name and the
- * version of each core package and of `react-is`, sorted, then the path and the text of each page file, sorted. Thus an
- * install after a kit change, or after an app update that changes the core or a shell file, builds the page again.
- */
 async function buildHash(page: string, kit: PageKit, shell: string): Promise<string> {
   const files: string[] = []
   const walk = async (dir: string): Promise<void> => {
@@ -238,7 +160,6 @@ async function buildHash(page: string, kit: PageKit, shell: string): Promise<str
   return hash.digest('hex').slice(0, 16)
 }
 
-/** Gate `page-files`. */
 async function filesGate(page: string): Promise<GateReport> {
   const started = performance.now()
   const template = join(packageRoot(), 'widget', 'template', 'page')
@@ -251,7 +172,6 @@ async function filesGate(page: string): Promise<GateReport> {
     if (have === undefined) diagnostics.push(`page/${name}: the file is missing. Copy it from the template.`)
     else if (hashText(have) !== hashText(want)) diagnostics.push(`page/${name}: the file differs from the template. It is fixed: restore it from the template.`)
   }
-  // A link in page/ could name a file outside it, so the page may have no links.
   for (const link of await pageLinks(page)) diagnostics.push(`page/${relative(page, link)}: a page may not have a symbolic link. Copy the file into page/.`)
   const styles = await read(join(page, 'styles.css'))
   if (styles === undefined) diagnostics.push('page/styles.css: the file is missing. Copy it from the template.')
@@ -263,11 +183,6 @@ async function filesGate(page: string): Promise<GateReport> {
   return { gate: 'page-files', ok: diagnostics.length === 0, ms: elapsed(started), diagnostics, warnings: [] }
 }
 
-/**
- * Copy `dir/page` into a new staging folder: `<staging>/page`, next to `<staging>/node_modules` with links to the allowed packages only,
- * and the configs of the type gate. The links name the core and the extras of `kit`, so the page and the core share one
- * copy of each package.
- */
 async function stagePage(dir: string, stagingRoot: string, kit: PageKit): Promise<{ staging: string, page: string }> {
   await mkdir(stagingRoot, { recursive: true })
   const staging = await realpath(await mkdtemp(join(stagingRoot, 'stage-')))
@@ -306,13 +221,11 @@ async function stagePage(dir: string, stagingRoot: string, kit: PageKit): Promis
     plugins: ['typescript'],
     categories: { correctness: 'off' },
     options: { typeAware: true },
-    // The type gate reports the type errors. A rule keeps tsgolint running.
     rules: { 'typescript/no-floating-promises': 'error' },
   }, null, 2))
   return { staging, page }
 }
 
-/** Gate `page-types`: the type check of oxlint, as the lint gate of the host gates runs it. */
 async function typesGate(staging: string, tools: PageTools): Promise<GateReport> {
   const started = performance.now()
   const args = [tools.oxlint, '-c', join(staging, 'oxlintrc.json'), '--type-aware', '--type-check', '--tsconfig', join(staging, 'tsconfig.json'), '--format', 'unix', 'page']
@@ -336,19 +249,15 @@ async function typesGate(staging: string, tools: PageTools): Promise<GateReport>
   return { gate: 'page-types', ok: false, ms: elapsed(started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings: [] }
 }
 
-/** The count of a summary line of a fence cap, such as `3 more fence warning(s)`. Undefined for a finding. */
 function summaryCount(line: string): number | undefined {
   const count = /^(?:the page uses )?(\d+) more /.exec(line)?.[1]
   return count === undefined ? undefined : Number(count)
 }
 
-/** The fence warning lines that are findings, not summary lines of a cap. */
 export const fenceFindings = (warnings: string[]): string[] => warnings.filter((line) => summaryCount(line) === undefined)
 
-/** The count of the findings of fence warning lines: one for each finding, and the count of each summary line. */
 export const fenceCount = (warnings: string[]): number => warnings.reduce((sum, line) => sum + (summaryCount(line) ?? 1), 0)
 
-/** Gate `page-build`: Vite in a child process. Each extra of the kit is an allowed import, with its subpaths. */
 async function buildGate(staging: string, slug: string, outDir: string, extras: readonly string[]): Promise<{ report: GateReport, built?: string }> {
   const started = performance.now()
   const emptyDir = join(staging, 'env')
@@ -387,7 +296,6 @@ async function buildGate(staging: string, slug: string, outDir: string, extras: 
   } catch {
     result = undefined
   }
-  // agent_library.fence_warn: the findings of the import fence and the output fence are warnings of this gate.
   const found = result?.warnings ?? []
   const warnings = found.length > MAX_DIAGNOSTICS ? [...found.slice(0, MAX_DIAGNOSTICS), `${String(fenceCount(found.slice(MAX_DIAGNOSTICS)))} more fence warning(s)`] : found
   const report = (ok: boolean, diagnostics: string[]): GateReport => ({ gate: 'page-build', ok, ms: elapsed(started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings })
@@ -398,7 +306,6 @@ async function buildGate(staging: string, slug: string, outDir: string, extras: 
   return { report: report(true, []), built: outDir }
 }
 
-/** Gate `page-render`. With no Electron main, the gate passes with the warning that the check was skipped. */
 async function renderGate(built: string, input: PageInput, renderCheck: RenderCheck | undefined): Promise<GateReport> {
   const started = performance.now()
   if (renderCheck === undefined) {
@@ -412,11 +319,6 @@ async function renderGate(built: string, input: PageInput, renderCheck: RenderCh
   }
 }
 
-/**
- * Run the page gates on `dir/page`, with the packages of the widget kit `kit`. The first failed gate stops the run. Vite builds into
- * `<slugDir>/page-<hash>.tmp`, and the render check loads that folder. When each gate passes, the folder becomes
- * `page-<hash>`. When a gate fails, it goes. The staging copy goes in each case.
- */
 export async function runPageGates(dir: string, input: PageInput, tools: PageTools, renderCheck: RenderCheck | undefined, folders: PageFolders, kit: PageKit): Promise<PageOutcome> {
   const gates: GateReport[] = []
   const files = await filesGate(join(dir, 'page'))
@@ -442,18 +344,15 @@ export async function runPageGates(dir: string, input: PageInput, tools: PageToo
     const render = await renderGate(built, input, renderCheck)
     gates.push(render)
     if (!render.ok) return { gates }
-    // A build of the same sources is there: it stays, and it counts as the newest build.
     const reused = existsSync(final)
     if (reused) await utimes(final, new Date(), new Date())
     else await rename(tmp, final)
-    // skins.old_pages: the shell hash of the build, outside the served build.
     await recordPageBuild(slugDir, name, shell)
     build = { name, reused }
     return { gates, build }
   } finally {
     await rm(tmp, { recursive: true, force: true })
     await rm(staging, { recursive: true, force: true })
-    // The first page of a slug that failed a gate leaves no empty folder.
     if (build === undefined && made) await rmdir(slugDir).catch(() => undefined)
   }
 }

@@ -8,9 +8,6 @@ import { clsx } from "clsx";
 import { Button } from "./button.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.press_type`: one closed CopyButton on the Button of @ui-sdk/react 0.1.0-beta.20
-// (`ui_sdk.version`). The props are ours (`ui_sdk.surface`).
-
 export interface CopyButtonProps {
   /** What goes to the clipboard, as plain text. A function runs at each press, so a long text is made only then. */
   text: string | (() => string);
@@ -32,7 +29,7 @@ const SHOWN = { copied: 2000, failed: 5000 };
  * A button that copies a text, and shows that it did.
  * @match-words copy button, copy to clipboard, copy text, copied feedback
  * @match-none it is a plain button; the copy action needs handler analysis.
- * @program later: programs.controls
+ * @program Button
  */
 function CopyButton({ text, label = "Copy", hideLabel = false, variant = "outline", disabled = false, className }: CopyButtonProps) {
   const [result, setResult] = useState<{ is: keyof typeof SHOWN } | null>(null);
@@ -63,7 +60,6 @@ function CopyButton({ text, label = "Copy", hideLabel = false, variant = "outlin
     >
       {copied ? <CheckIcon aria-hidden="true" /> : failed ? <TriangleAlertIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
       {failed ? "Copy failed" : hideLabel ? null : (
-        // Both texts hold the width, so the button does not jump.
         <span className="grid text-center *:col-start-1 *:row-start-1">
           <span className={clsx(copied && "invisible")}>{label}</span>
           <span className={clsx(!copied && "invisible")}>Copied</span>

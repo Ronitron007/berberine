@@ -1,12 +1,3 @@
-/**
- * Check fixture of `widget.crash_records` (tools/widgets-crash-replay.mjs, specs `safe_host.crash` and
- * `widget_fv.crash`): a widget whose code throws before it registers its slug `throwfirst`.
- * - By default, the plugin body throws. The widget must show as failed with the reason.
- * - With `BERBERINE_THROWFIRST=async` in the host environment, a timer of the widget throws an uncaught error. The
- *   crash record must have the root and the hash of this package.
- * - With `BERBERINE_THROWFIRST=ok`, the widget registers and runs. Its action `armDisposeLoop` makes its
- *   disposer hold the event loop in the files of this widget (safe_host.cleanup).
- */
 export const name = 'berberine-widget-throwfirst'
 export const inject = ['widgets']
 
@@ -15,7 +6,7 @@ export function apply(ctx) {
     let loop = false
     ctx.effect(() => () => {
       if (!loop) return
-      for (;;) { /* the disposer of this widget never ends */ }
+      for (;;) {}
     }, 'throwfirst: the disposer')
     ctx.widgets.register({
       slug: 'throwfirst',

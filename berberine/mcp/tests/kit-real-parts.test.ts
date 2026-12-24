@@ -1,13 +1,10 @@
-// Kit Matching on the real dist/parts.json of @berberine/shell (spec `kit_matching`, S1, S2, S5, S7): the match tags of the
-// parts in src/ui/ must give the search and the scan the results that the spec asks for. Build the file first:
-// corepack pnpm --filter @berberine/shell run build. Run: corepack pnpm exec vitest run --root berberine/mcp
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { matchBrief } from '../src/kit-search.ts'
 import type { PartsCatalog } from '../src/kit-types.ts'
-import { corpusScore, NO_KIT_NEED, RULE_ROWS, S7_CASES, scanWith, view } from './kit-cases.ts'
+import { corpusScore, IMAGE_NEEDS, NO_KIT_NEED, RULE_ROWS, S7_CASES, scanWith, view } from './kit-cases.ts'
 
 const FILE = join(dirname(createRequire(import.meta.url).resolve('@berberine/shell/package.json')), 'dist', 'parts.json')
 const load = async (): Promise<PartsCatalog> => JSON.parse(await readFile(FILE, 'utf8')) as PartsCatalog
@@ -21,6 +18,10 @@ describe('the real dist/parts.json', () => {
 
   it.each(S7_CASES)('ranks %s first as %s (S7)', (need, part) => {
     expect(matchBrief({ summary: 'A widget.', needs: [need] }, catalog).results[0]?.best?.part).toBe(part)
+  })
+
+  it.each(IMAGE_NEEDS)('ranks image-upload first for "%s"', (need) => {
+    expect(matchBrief({ summary: 'A widget.', needs: [need] }, catalog).results[0]?.best?.part).toBe('image-upload')
   })
 
   it('gives no part for a need outside the kit (S7)', () => {

@@ -1,7 +1,5 @@
-/* The same source sheet as the widget pages, so a component looks here as it looks in a widget. */
 @import "../../shell/src/styles.css";
 @source "../stories";
 @source "./preview.tsx";
 
-/* The space around the window of 320 points. */
 body { background: color-mix(in srgb, var(--background) 92%, var(--foreground)); }

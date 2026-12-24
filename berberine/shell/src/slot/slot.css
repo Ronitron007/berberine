@@ -1,0 +1,74 @@
+.sl-frame { --sl-up: inset 0 1px 0 color-mix(in srgb, white 12%, transparent), 0 1px 2px rgb(0 0 0 / .18), 0 4px 10px rgb(0 0 0 / .14); --sl-in: inset 0 1px 3px rgb(0 0 0 / .28); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sl-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
+.sl-tab { display: inline-flex; align-items: center; flex: none; border-radius: 999px; color: var(--muted-foreground); font-size: 12px; }
+.sl-tab > button:first-child { padding: 4px 4px 4px 12px; }
+.sl-tab .sl-x { width: 20px; height: 20px; margin-right: 3px; border-radius: 999px; opacity: 0; line-height: 1; }
+.sl-tab:hover .sl-x, .sl-tab .sl-x:focus-visible { opacity: .75; }
+.sl-tab:hover { color: var(--foreground); }
+.sl-tab[data-on] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 9%, transparent); font-weight: 500; }
+.sl-body { min-width: 0; animation: sl-come .22s ease-out; }
+@keyframes sl-come { from { opacity: 0; transform: translateY(5px); } }
+.sl-body [data-brne="card"] { gap: 14px; }
+.sl-empty { padding: 22px 8px; text-align: center; color: var(--muted-foreground); font-size: 13px; }
+.sl-missing { color: var(--destructive, #c0392b); font-size: 12px; }
+.sl-repair { display: flex; flex-direction: column; gap: 6px; padding: 14px 12px; border-radius: 14px; font-size: 12px; color: var(--muted-foreground); background: color-mix(in srgb, var(--destructive, #c0392b) 8%, transparent); }
+.sl-repair ul { margin: 0; padding-left: 16px; list-style: disc; color: var(--destructive, #c0392b); }
+.sl-repair p { margin: 0; color: var(--foreground); }
+.sl-name { font-size: 12px; font-weight: 500; color: var(--foreground); white-space: nowrap; }
+.sl-value { font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.sl-knob, .sl-macro, .sl-track, .sl-pad, .sl-grid { touch-action: none; user-select: none; }
+.sl-knob { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; width: 82px; cursor: ns-resize; border-radius: 14px; padding: 4px 0; }
+.sl-dial { position: relative; width: 58px; height: 58px; flex: none; }
+.sl-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sl-arc { fill: none; stroke: color-mix(in srgb, var(--foreground) 14%, transparent); stroke-width: 6; stroke-linecap: round; }
+.sl-arc-on { stroke: var(--primary); }
+.sl-cap { position: absolute; inset: 17%; border-radius: 50%; background: linear-gradient(160deg, color-mix(in srgb, var(--card) 86%, white), color-mix(in srgb, var(--card) 90%, black)); box-shadow: var(--sl-up); }
+.sl-cap i { position: absolute; left: 50%; top: 10%; width: 3px; height: 26%; margin-left: -1.5px; border-radius: 2px; background: var(--foreground); }
+.sl-macro { display: inline-flex; align-items: center; gap: 14px; padding: 6px 18px 6px 6px; border-radius: 22px; cursor: ns-resize; background: color-mix(in srgb, var(--primary) 11%, transparent); }
+.sl-dial-big { width: 104px; height: 104px; }
+.sl-dial-big .sl-arc { stroke-width: 7; }
+.sl-macro-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sl-macro-name { font-size: 20px; font-weight: 600; letter-spacing: -.01em; color: var(--foreground); }
+.sl-moves { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; max-width: 220px; font-size: 11px; color: var(--muted-foreground); }
+.sl-fader { display: flex; flex-direction: column; gap: 6px; flex: none; width: 100%; min-width: 150px; }
+.sl-body .flex-wrap > .sl-fader { flex: 1 1 180px; width: auto; }
+.sl-body .flex-wrap > .sl-roll { flex: 1 1 320px; width: auto; }
+.sl-fader-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.sl-track { position: relative; height: 22px; border-radius: 999px; cursor: ew-resize; }
+.sl-track::before { content: ""; position: absolute; inset: 8px 0; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 12%, transparent); box-shadow: var(--sl-in); }
+.sl-fill { position: absolute; left: 0; top: 8px; bottom: 8px; border-radius: 999px; background: var(--primary); }
+.sl-thumb { position: absolute; top: 1px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: linear-gradient(160deg, #fff, #dcdce0); box-shadow: 0 1px 3px rgb(0 0 0 / .45); }
+.sl-pad { position: relative; flex: 0 0 auto; width: 250px; height: 132px; border-radius: 18px; cursor: crosshair; overflow: hidden; background: radial-gradient(circle at 50% 110%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 70%), color-mix(in srgb, var(--foreground) 7%, transparent); box-shadow: var(--sl-in); }
+.sl-edge { position: absolute; font-size: 11px; color: var(--muted-foreground); pointer-events: none; }
+.sl-left { left: 10px; top: 50%; translate: 0 -50%; } .sl-right { right: 10px; top: 50%; translate: 0 -50%; }
+.sl-top { top: 7px; left: 50%; translate: -50% 0; } .sl-bottom { bottom: 7px; left: 50%; translate: -50% 0; }
+.sl-line-x, .sl-line-y { position: absolute; background: color-mix(in srgb, var(--primary) 45%, transparent); pointer-events: none; }
+.sl-line-x { top: 0; bottom: 0; width: 1px; } .sl-line-y { left: 0; right: 0; height: 1px; }
+.sl-dot { position: absolute; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 28%, transparent), 0 2px 6px rgb(0 0 0 / .4); pointer-events: none; }
+.sl-onoff { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px; border-radius: 999px; font-size: 13px; color: var(--muted-foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+.sl-onoff i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--foreground) 25%, transparent); }
+.sl-onoff[aria-pressed="true"] { color: var(--foreground); }
+.sl-onoff[aria-pressed="true"] i { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+.sl-choice { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sl-options { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--foreground) 7%, transparent); box-shadow: var(--sl-in); }
+.sl-options button { height: 28px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: var(--muted-foreground); text-transform: capitalize; }
+.sl-options button[aria-checked="true"] { background: var(--card); color: var(--foreground); font-weight: 500; box-shadow: var(--sl-up); }
+.sl-look { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1 1 120px; min-width: 112px; max-width: 220px; padding: 10px 14px; text-align: left; border-radius: 14px; background: color-mix(in srgb, var(--card) 90%, white); box-shadow: var(--sl-up); transition: transform .12s; }
+.sl-look:active { transform: scale(.98); }
+.sl-look[aria-pressed="true"] { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sl-look-name { font-size: 13px; font-weight: 600; color: var(--foreground); }
+.sl-contour { width: 100%; height: 26px; margin-bottom: 4px; fill: var(--primary); }
+.sl-compare { height: 34px; padding: 0 14px; border-radius: 999px; font-size: 12px; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.sl-compare:active { background: var(--primary); color: var(--primary-foreground); }
+
+.sl-goal { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 14px; font-size: 14px; font-weight: 500; color: var(--foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+.sl-goal i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--foreground) 30%, transparent); font-style: normal; font-size: 13px; }
+.sl-goal[data-met] { background: color-mix(in srgb, #7fae5c 24%, transparent); }
+.sl-goal[data-met] i { background: #7fae5c; color: #fff; box-shadow: none; }
+.sl-roll { display: flex; flex-direction: column; gap: 6px; flex: none; width: 100%; min-width: 0; }
+.sl-grid { display: grid; gap: 2px; }
+.sl-grid button { height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.sl-grid button[data-beat] { background: color-mix(in srgb, var(--foreground) 13%, transparent); }
+.sl-grid button[aria-pressed="true"] { background: var(--primary); }
+.sl-frame :is(button, [role="slider"], [role="application"]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .sl-body { animation: none; } .sl-look { transition: none; } }

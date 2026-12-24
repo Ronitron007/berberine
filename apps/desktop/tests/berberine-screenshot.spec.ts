@@ -1,4 +1,3 @@
-/** The screenshot of a widget page for `widget_screenshot` (window_manager.tools), with a stub of the page webContents. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NativeImage } from 'electron'
 import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHOT_MAX_SIDE, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/berberine-screenshot.ts'
@@ -6,7 +5,6 @@ import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHO
 const electron = vi.hoisted(() => ({ createFromBuffer: vi.fn() }))
 vi.mock('electron', () => ({ nativeImage: electron }))
 
-/** The start of a PNG of `width` by `height` pixels: the signature and the IHDR chunk. */
 function pngHead(width: number, height: number): Buffer {
   const png = Buffer.alloc(33)
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0)
@@ -17,10 +15,6 @@ function pngHead(width: number, height: number): Buffer {
   return png
 }
 
-/**
- * A stub of a capture of `width` by `height` points, with one representation at `scale`, as a `NativeImage` gives it.
- * `toPNG` of a scale factor gives the pixels of that factor. The mocks of `toPNG` and `resize` come with the image.
- */
 function stub(width: number, height: number, scale = 1, png?: Buffer) {
   const pixels = (factor: number | undefined) => pngHead(Math.round(width * (factor ?? 1)), Math.round(height * (factor ?? 1)))
   const toPNG = vi.fn((options?: { scaleFactor?: number }) => png ?? pixels(options?.scaleFactor))
@@ -31,15 +25,12 @@ function stub(width: number, height: number, scale = 1, png?: Buffer) {
   return { capture, toPNG, resize }
 }
 
-/** The image of {@link stub}. */
 function image(width: number, height: number, scale = 1, png?: Buffer): NativeImage {
   return stub(width, height, scale, png).capture
 }
 
-/** The state of a stub page: a load of the page, and a renderer that ended. A test changes it during a capture. */
 interface PageState { destroyed?: boolean; loading?: boolean; crashed?: boolean }
 
-/** A window target whose page gives `capture`. */
 function target(capture: () => Promise<NativeImage>, state: Partial<Omit<CaptureTarget, 'page'>> & PageState = {}) {
   const capturePage = vi.fn(capture)
   let attached = false
@@ -77,9 +68,10 @@ describe('the request of the Host (window_manager.tools)', () => {
 
 describe('the capture of a widget page (window_manager.tools)', () => {
   it('gives the PNG of the page in base64 with its size in pixels', async () => {
-    const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)))
+    const { target: window, capturePage, tools } = target(() => Promise.resolve(image(640, 600)))
     expect(await captureWidget('sample', window)).toEqual({ ok: true, png: pngHead(640, 600).toString('base64'), width: 640, height: 600 })
     expect(capturePage).toHaveBeenCalledOnce()
+    expect(tools.sendCommand, 'a good capture has no second capture').not.toHaveBeenCalled()
   })
 
   it('gives the device pixels of a capture tagged with the display scale 2, not its points (text_size_may_be_points_at_scale_2)', async () => {
@@ -101,7 +93,6 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     const wideAnswer = await captureWidget('sample', target(() => Promise.resolve(wide.capture)).target)
     expect(wideAnswer).toMatchObject({ ok: true, width: 1600, height: 1000, scaledFrom: { width: 2400, height: 1500 } })
     expect(wide.resize).toHaveBeenCalledWith({ width: 1600, height: 1000, quality: 'good' })
-    // At scale 2, a page of 2048 by 1000 points is 4096 by 2000 pixels. The image keeps the scale: 800 by 391 points.
     const retina = image(2048, 1000, 2)
     const retinaAnswer = await captureWidget('sample', target(() => Promise.resolve(retina)).target)
     expect(retinaAnswer).toMatchObject({ ok: true, width: 1600, height: 782, scaledFrom: { width: 4096, height: 2000 } })
@@ -147,12 +138,17 @@ describe('the capture of a widget page (window_manager.tools)', () => {
       return Promise.resolve(image(0, 0))
     })
     expect(await captureWidget('sample', crash.target)).toMatchObject({ ok: false, code: 'window-loading' })
-    expect(await captureWidget('sample', target(() => Promise.reject(new Error('UnknownVizError'))).target)).toMatchObject({ ok: false, code: 'capture-failed' })
+    expect(reload.tools.sendCommand).not.toHaveBeenCalled()
+    const stays = target(() => Promise.reject(new Error('UnknownVizError')))
+    stays.tools.sendCommand.mockRejectedValue(new Error('target closed'))
+    expect(await captureWidget('sample', stays.target)).toMatchObject({ ok: false, code: 'capture-failed' })
   })
 
   it('gives capture-failed for an empty image and for a capture that throws', async () => {
     expect(await captureWidget('sample', target(() => Promise.resolve(image(0, 0))).target)).toMatchObject({ ok: false, code: 'capture-failed' })
-    const thrown = await captureWidget('sample', target(() => Promise.reject(new Error('gone'))).target)
+    const gone = target(() => Promise.reject(new Error('gone')))
+    gone.tools.sendCommand.mockRejectedValue(new Error('target closed'))
+    const thrown = await captureWidget('sample', gone.target)
     expect(thrown).toMatchObject({ ok: false, code: 'capture-failed' })
     expect(thrown.ok ? '' : thrown.message).toContain('gone')
   })
@@ -175,6 +171,52 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     expect(answer).toMatchObject({ ok: false, code: 'capture-failed' })
     expect(answer.ok ? '' : answer.message).toContain('target closed')
     expect(tools.isAttached()).toBe(false)
+  })
+
+  it('tries the DevTools capture one time when the capture of a window on screen rejects (agent_fixes.app)', async () => {
+    electron.createFromBuffer.mockImplementation((png: Buffer) => image(png.readUInt32BE(16), png.readUInt32BE(20), 1, png))
+    const { target: window, capturePage, tools } = target(() => Promise.reject(new Error('Current display surface not available for capture')))
+    expect(await captureWidget('sample', window)).toEqual({ ok: true, png: pngHead(640, 600).toString('base64'), width: 640, height: 600 })
+    expect(capturePage).toHaveBeenCalledOnce()
+    expect(tools.sendCommand.mock.calls).toEqual([['Page.captureScreenshot', { format: 'png' }]])
+    expect(tools.isAttached()).toBe(false)
+  })
+
+  it('gives the first error when the DevTools capture fails too: it rejects, or its image is empty (agent_fixes.app)', async () => {
+    const first = 'Current display surface not available for capture'
+    const rejects = target(() => Promise.reject(new Error(first)))
+    rejects.tools.sendCommand.mockRejectedValue(new Error('target closed'))
+    const empty = target(() => Promise.reject(new Error(first)))
+    electron.createFromBuffer.mockImplementation(() => image(0, 0))
+    for (const { target: window, tools } of [rejects, empty]) {
+      expect(await captureWidget('sample', window)).toEqual({ ok: false, code: 'capture-failed', message: `the capture of the page of sample failed: ${first}` })
+      expect(tools.sendCommand).toHaveBeenCalledOnce()
+    }
+  })
+
+  it('ends the two captures inside one limit of 5 s, with the first error (agent_fixes.app)', async () => {
+    vi.useFakeTimers()
+    const { target: window, tools } = target(() => new Promise<NativeImage>((_done, fail) => { setTimeout(() => { fail(new Error('the first error')) }, 3_000) }))
+    tools.sendCommand.mockReturnValue(new Promise(() => {}))
+    let answer: Awaited<ReturnType<typeof captureWidget>> | undefined
+    void captureWidget('sample', window).then((value) => { answer = value })
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(tools.sendCommand).toHaveBeenCalledOnce()
+    expect(answer).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(answer).toEqual({ ok: false, code: 'capture-failed', message: 'the capture of the page of sample failed: the first error' })
+  })
+
+  it('starts no DevTools capture when capturePage rejects after the limit, so no debugger stays attached (agent_fixes.app)', async () => {
+    vi.useFakeTimers()
+    const { target: window, tools } = target(() => new Promise<NativeImage>((_done, fail) => { setTimeout(() => { fail(new Error('too late')) }, 6_000) }))
+    tools.sendCommand.mockReturnValue(new Promise(() => {}))
+    const answer = captureWidget('sample', window)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await answer).toEqual({ ok: false, code: 'capture-failed', message: 'the capture of the page of sample did not end in 5000 ms' })
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(tools.attach).not.toHaveBeenCalled()
+    expect(tools.sendCommand).not.toHaveBeenCalled()
   })
 
   it('gives capture-failed when the capture does not end in 5 s, as for a page that never yields', async () => {

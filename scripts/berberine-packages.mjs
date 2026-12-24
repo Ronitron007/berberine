@@ -10,7 +10,6 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 /** Direct dependencies of `@berberine/mcp` that run only inside the Host JS VM from `app.asar`. */
 const HOST_ONLY_MCP_DEPS = new Set([
-  'typescript',
   '@modelcontextprotocol/node',
   '@modelcontextprotocol/server',
   'validate-npm-package-name',

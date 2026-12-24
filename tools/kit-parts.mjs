@@ -1,16 +1,5 @@
 #!/usr/bin/env node
-/**
- * The page check of the widget kit components (docs/specs/kit-components.md). It runs the page gates of @berberine/mcp
- * with no host on one page that imports each component of `kit_components.base`, `kit_components.press_type`,
- * `kit_components.frame`, `kit_components.facts_records`, and `kit_components.content`, as the page of an agent does.
- * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
- * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
- * 3. The example of the page guide for agents (berberine/mcp/src/library-guide.ts) passes each gate with no warning.
- * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
- * Needs `corepack pnpm run build:artifacts` and `build:web` first. It starts no host and no app, and writes only in a
- * new folder in $TMPDIR, which it removes when each check passes.
- */
-import { readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { cpSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -44,6 +33,7 @@ import { CopyButton } from '@berberine/shell/ui/copy-button.tsx'
 import { DatePicker } from '@berberine/shell/ui/date-picker.tsx'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
 import { Bot, Trash2 } from '@berberine/shell/ui/icons.tsx'
+import { ImageUpload, type UploadedImage } from '@berberine/shell/ui/image-upload.tsx'
 import { KeyValue } from '@berberine/shell/ui/key-value.tsx'
 import { List, ListRow } from '@berberine/shell/ui/list.tsx'
 import { Message } from '@berberine/shell/ui/message.tsx'
@@ -144,6 +134,7 @@ export function Parts() {
   const [files, setFiles] = useState([{ value: 'notes/plan.md', label: 'plan.md', hint: 'notes/plan.md' }, { value: 'todo.txt', label: 'todo.txt' }])
   const [file, setFile] = useState<string | null>('todo.txt')
   const [move, setMove] = useState(3)
+  const [images, setImages] = useState<UploadedImage[]>([])
   const call = useCall()
   const bar = (
     <ClosableTabs
@@ -178,6 +169,7 @@ export function Parts() {
         <ConfirmButton label="Clear" onConfirm={() => { setText('') }} />
       </Toolbar>
       <Composer label="Reply" value={text} onValueChange={setText} onSend={(sent) => call('reply', { text: sent })} quote={pinned ? 'A message' : undefined} onQuoteRemove={() => { setPinned(false) }} />
+      <ImageUpload label="Photos" value={images} onValueChange={setImages} max={2} />
       <NumberInput label="Weight" value={weight} onValueChange={setWeight} min={0} max={300} step={0.5} unit="kg" />
       <DatePicker label="Due date" value={due} onValueChange={setDue} min="2026-01-01" />
       <DatePicker label="Days" range value={days} onValueChange={setDays} />
@@ -215,11 +207,27 @@ try {
     const code = readdirSync(built, { recursive: true }).filter((file) => String(file).endsWith('.js')).map((file) => readFileSync(join(built, String(file)), 'utf8')).join('\n')
     check('the build holds the icon trash-2, and not the icon music', /["'`]trash-2["'`]/u.test(code) && !/["'`]music["'`]/u.test(code), `${String(code.length)} characters`)
   }
-  const guide = readFileSync(join(ROOT, 'berberine/mcp/src/library-guide.ts'), 'utf8')
-  const example = /## Define a component\n\n((?: {4}.*\n|\n)+)/u.exec(guide)?.[1]?.replaceAll(/^ {4}/gmu, '') ?? ''
+  const { createGuideText } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/create-guide.js')).href)
+  const guide = createGuideText(readFileSync(join(ROOT, 'berberine/mcp/widget/widget.d.ts'), 'utf8'), [], true)
+  const example = /## Example: page\/library.tsx\n\n```tsx\n([\s\S]*?)\n```/u.exec(guide)?.[1] ?? ''
   const child = readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/child.tsx'), 'utf8').replaceAll('__SLUG__', 'kit-guide')
   const shown = await gates('kit-guide', { 'page/child.tsx': child, 'page/library.tsx': example })
-  check('the example of the page guide uses two parts of the kit, and passes the page gates with no warning', (example.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && shown.open.length === 0 && shown.outcome.build !== undefined, JSON.stringify(shown.open))
+  check('the example of the guide uses two parts of the kit, and passes the page gates with no warning', (example.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && shown.open.length === 0 && shown.outcome.build !== undefined, JSON.stringify(shown.open))
+  const template = await gates('kit-template', {
+    'page/child.tsx': child.replaceAll('kit-guide', 'kit-template'),
+    'page/library.tsx': readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/library.tsx'), 'utf8'),
+  })
+  const templateLibrary = readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/library.tsx'), 'utf8')
+  check('the example library of the template uses two parts of the kit, and passes the page gates with no warning', (templateLibrary.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && template.open.length === 0 && template.outcome.build !== undefined, JSON.stringify(template.open))
+  const { runGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/creation.js')).href)
+  const recipe = join(work, 'recipe')
+  cpSync(join(ROOT, 'berberine/mcp/widget/template/page'), join(recipe, 'page'), { recursive: true })
+  cpSync(join(ROOT, 'berberine/mcp/widget/recipes/image-upload'), recipe, { recursive: true })
+  const recipeChild = join(recipe, 'page/child.tsx')
+  writeFileSync(recipeChild, readFileSync(recipeChild, 'utf8').replaceAll('__SLUG__', 'my-images'))
+  const kept = await runGates(recipe, { slugDir: (slug) => join(work, 'profile', slug), stagingRoot: join(work, 'profile', '.page-staging') }, () => Promise.resolve({ ok: true, diagnostics: [], warnings: [] }), () => ({ folders: () => Promise.resolve(appKit()) }))
+  const keptOpen = kept.gates.filter((gate) => !gate.ok || gate.warnings.some((line) => !line.includes('args schema refuses {}')))
+  check('the recipe of ImageUpload passes the host gates and the page gates, and the only warnings name its two actions with args', keptOpen.length === 0 && kept.widget?.slug === 'my-images' && kept.page !== undefined, JSON.stringify(keptOpen))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
 }

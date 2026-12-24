@@ -1,6 +1,3 @@
-/* The page of the message window (apps/desktop/src/berberine-message-window.ts), after berberine-tokens.css. It reads
-   skin tokens only (skins.rule). The content fills the window, and the window takes its height. The buttons have the
-   sizes and the soft depth of the shell Button (design.depth). */
 :root { color-scheme: light dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -9,7 +6,6 @@ body { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primar
 main { padding: 14px 16px 16px; }
 main:focus { outline: none; }
 
-/* The head moves the window. */
 header { display: flex; align-items: center; gap: 7px; height: 24px; margin: -14px -16px 8px; padding: 14px 16px 0; box-sizing: content-box; -webkit-app-region: drag; }
 .mark { flex: none; width: 18px; height: 18px; }
 .mark .fill { fill: var(--dsw-alias-button-primary-fill); }
@@ -25,7 +21,6 @@ details { margin-top: 10px; font-size: 12px; line-height: 17px; }
 summary { width: fit-content; color: var(--dsw-alias-label-secondary); border-radius: var(--bb-radius-sm); }
 pre { margin: 8px 0 0; padding: 8px 10px; max-height: 180px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--bb-radius-lg); background: var(--dsw-alias-markdown-inline-code); font: 11.5px/16px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
 
-/* The primary button is the last one on the right, as in a macOS alert. */
 #actions { display: flex; flex-flow: row-reverse wrap; gap: 8px; margin-top: 16px; }
 #actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--bb-radius); font: inherit; font-weight: 600; color: inherit; background: var(--dsw-alias-bg-layer-1); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow); }
 #actions button:active { translate: 0 1px; box-shadow: inset 1px 1px 2px var(--bb-depth-shadow); }

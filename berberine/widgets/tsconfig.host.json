@@ -6,20 +6,39 @@
     "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
   },
   "files": [
+    "src/action-args.ts",
     "src/attention.ts",
+    "src/composable/actions.ts",
+    "src/composable/catalog.ts",
+    "src/composable/contract.ts",
+    "src/composable/index.ts",
+    "src/composable/normalize.ts",
+    "src/composable/patch.ts",
+    "src/composable/rename.ts",
+    "src/composable/subscriptions.ts",
+    "src/composable/types.ts",
+    "src/composable/validate.ts",
+    "src/composable/values.ts",
+    "src/description.ts",
     "src/gate.ts",
     "src/index.ts",
     "src/host-stop.ts",
     "src/isolation.ts",
     "src/look.ts",
+    "src/notes.ts",
     "src/records.ts",
+    "src/returns.ts",
     "src/storage-legacy.ts",
     "src/storage-migrate.ts",
     "src/storage-sqlite.ts",
     "src/storage-writer.ts",
+    "src/subscriptions.ts",
     "src/watchdog.ts",
     "src/watchdog-worker.ts",
+    "src/service-object.ts",
+    "src/widget-rows.ts",
     "src/window-data.ts",
+    "src/window-error.ts",
     "src/window-legacy.ts"
   ],
   "references": [
@@ -40,6 +59,9 @@
     },
     {
       "path": "../../packages/storage/storage-sqlite"
+    },
+    {
+      "path": "../../packages/boot/plugin-manager"
     },
     {
       "path": "../../packages/client/connection/tsconfig.host.json"

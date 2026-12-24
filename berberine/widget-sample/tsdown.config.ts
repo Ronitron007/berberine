@@ -1,3 +1,3 @@
-import { clientLibrary } from '../../packages/client/tsdown.client.ts'
+import { builtInWidget } from '../mcp/tsdown.builtin.ts'
 
-export default clientLibrary(import.meta.dirname, ['lib/types/index.js'])
+export default builtInWidget(import.meta.dirname)

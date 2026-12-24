@@ -1,31 +1,41 @@
-/**
- * The entries that a person presses, types in, or chooses with. `value`, `action`, and `choice` have one meaning in all of
- * them, which the group of the guide tells one time (`kit_in_programs.guide`, entries.ts).
- * @module @berberine/shell/program/controls
- */
-import { action, defineComponent, reactive, useStateField, useTriggerAction } from '@openuidev/react-lang'
+import { action, defineComponent, isReactiveAssign, reactive, useGetFieldValue, useStateField, useTriggerAction, type ActionPlan } from '@openuidev/react-lang'
 import { Suspense, lazy, useId } from 'react'
 import { z } from 'zod'
 import { Button as UiButton } from '../ui/button.tsx'
 import { Checkbox as UiCheckbox } from '../ui/checkbox.tsx'
 import { Input as UiInput } from '../ui/input.tsx'
+import { IconByName } from './icon.tsx'
 import { SelectOptionSchema, toOptions, useChoice, type TriggerPlan } from './value.ts'
+
+const LazyConfirmButton = lazy(() => import('../ui/confirm-button.tsx').then((module) => ({ default: module.ConfirmButton })))
+const LazyCopyButton = lazy(() => import('../ui/copy-button.tsx').then((module) => ({ default: module.CopyButton })))
 
 export const Button = defineComponent({
   name: 'Button',
-  description: 'Button that runs an action.',
+  description: 'Button that runs an action. icon: a Lucide name before the label. confirm: true makes the first press ask "<label>?", and only a second press runs the action. copy: a text that a press copies, with no action.',
   props: z.object({
     label: z.string(),
     action: action().optional(),
     variant: z.enum(['default', 'secondary', 'outline', 'ghost', 'destructive']).optional(),
     size: z.enum(['default', 'sm']).optional(),
+    icon: z.string().optional(),
+    confirm: z.boolean().optional(),
+    copy: z.string().optional(),
   }),
   component: ({ props }) => {
     const trigger = useTriggerAction()
+    const run = () => { void trigger(props.label, undefined, props.action as TriggerPlan) }
+    const icon = props.icon == null ? null : <IconByName name={props.icon} />
+    const quiet = props.variant === 'ghost' ? 'ghost' : 'outline'
+    if (props.copy != null) {
+      return <Suspense fallback={null}><LazyCopyButton text={props.copy} label={props.label} variant={quiet} /></Suspense>
+    }
+    if (props.confirm === true) {
+      return <Suspense fallback={null}><LazyConfirmButton label={props.label} onConfirm={run} variant={quiet} icon={icon} /></Suspense>
+    }
     return (
-      <UiButton variant={props.variant ?? 'default'} size={props.size ?? 'sm'} data-brne="button"
-        onClick={() => { void trigger(props.label, undefined, props.action as TriggerPlan) }}>
-        {props.label}
+      <UiButton variant={props.variant ?? 'default'} size={props.size ?? 'sm'} data-brne="button" onClick={run}>
+        {icon}{props.label}
       </UiButton>
     )
   },
@@ -60,7 +70,6 @@ export const Checkbox = defineComponent({
   },
 })
 
-/** The label and an empty box of the height of the control, while the chunk of a control part loads. */
 const controlFallback = (label: string) => (
   <div className="flex min-w-0 flex-col gap-1" aria-busy="true">
     <span className="text-xs text-muted-foreground">{label}</span>
@@ -68,8 +77,6 @@ const controlFallback = (label: string) => (
   </div>
 )
 
-// ui_sdk.lazy: each control part, with UI SDK, renders from its own lazy chunk, as the charts do, so a page with no control
-// does not load UI SDK at the start.
 const LazySelect = lazy(() => import('../ui/select.tsx').then((module) => ({ default: module.Select })))
 export const Select = defineComponent({
   name: 'Select',
@@ -133,6 +140,69 @@ export const Slider = defineComponent({
       <Suspense fallback={controlFallback(props.label)}>
         <LazySlider label={props.label} min={props.min} max={props.max} value={typeof value === 'number' ? value : null} onValueCommit={commit}
           {...(props.step === undefined ? {} : { step: props.step })} />
+      </Suspense>
+    )
+  },
+})
+
+const LazyChipGroup = lazy(() => import('../ui/chip-group.tsx').then((module) => ({ default: module.ChipGroup })))
+export const ChipGroup = defineComponent({
+  name: 'ChipGroup',
+  description: 'A few short choices as chips, with none, one, or many on, such as filters. value: the values that are on. multiple: false turns the others off at a press.',
+  props: z.object({
+    label: z.string(),
+    options: z.array(SelectOptionSchema),
+    value: reactive(z.array(z.string()).nullable().optional()),
+    action: action().optional(),
+    choice: reactive(z.array(z.string()).nullable().optional()),
+    multiple: z.boolean().optional(),
+    hideLabel: z.boolean().optional(),
+  }),
+  component: ({ props }) => {
+    const { value, commit } = useChoice<string[]>('chip-group', props.label, props.value, props.choice, props.action)
+    return (
+      <Suspense fallback={controlFallback(props.label)}>
+        <LazyChipGroup label={props.label} options={toOptions(props.options)} value={value ?? []} onValueChange={commit}
+          {...(props.multiple == null ? {} : { multiple: props.multiple })} {...(props.hideLabel == null ? {} : { hideLabel: props.hideLabel })} />
+      </Suspense>
+    )
+  },
+})
+
+function sendPlan(plan: unknown, target: string): ActionPlan {
+  const steps = typeof plan === 'object' && plan !== null && 'steps' in plan && Array.isArray(plan.steps) ? (plan.steps as ActionPlan['steps']) : []
+  return { steps: [...steps, { type: 'set', target, valueAST: { k: 'Str', v: '' } }] }
+}
+
+const LazyComposer = lazy(() => import('../ui/composer.tsx').then((module) => ({ default: module.Composer })))
+export const Composer = defineComponent({
+  name: 'Composer',
+  description: 'A box to write and send a message. value: a $variable with the text. action runs on the button or Command+Enter. When each step of the action ends well, the box empties. After a refusal, the text stays.',
+  props: z.object({
+    label: z.string(),
+    value: reactive(z.string()),
+    action: action(),
+    placeholder: z.string().optional(),
+    sendLabel: z.string().optional(),
+    note: z.string().optional(),
+  }),
+  component: ({ props }) => {
+    const trigger = useTriggerAction()
+    const read = useGetFieldValue()
+    const field = useStateField(`composer:${props.label}`, props.value)
+    const binding: unknown = props.value
+    const target = isReactiveAssign(binding) ? binding.target : undefined
+    const text = typeof field.value === 'string' ? field.value : ''
+    const send = async () => {
+      if (target === undefined) return { ok: false as const, message: 'The Composer has no $variable, so it can not send.' }
+      await trigger(props.label, undefined, sendPlan(props.action, target))
+      return read(undefined, target) === '' ? { ok: true as const } : { ok: false as const, message: '' }
+    }
+    return (
+      <Suspense fallback={controlFallback(props.label)}>
+        <LazyComposer label={props.label} value={text} onValueChange={field.setValue} onSend={send}
+          {...(props.placeholder == null ? {} : { placeholder: props.placeholder })} {...(props.sendLabel == null ? {} : { sendLabel: props.sendLabel })}
+          {...(props.note == null ? {} : { note: props.note })} />
       </Suspense>
     )
   },
