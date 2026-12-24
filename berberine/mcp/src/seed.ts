@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { InstallOutcome } from './creation.ts'
+import { sourceHash } from './shell-hash.ts'
 
 export const SEED_RECORD = 'berberine-seed-widgets.json'
 const SEED_SLUG = /^[a-z][a-z0-9-]{0,62}$/
@@ -11,7 +12,7 @@ export interface SeedDeps {
   install(dir: string): Promise<InstallOutcome>
   source(slug: string): Promise<string | undefined>
   stale(slug: string): Promise<boolean>
-  hasReturns(slug: string): Promise<boolean>
+  installedHash(slug: string): Promise<string | undefined>
   startMinimised(slug: string): Promise<void>
   profileDir: string
   seedRoot: string
@@ -62,7 +63,7 @@ export async function seedWidgets(deps: SeedDeps): Promise<SeedOutcome> {
       outcome.recorded.push(slug)
       try {
         const source = await deps.source(slug)
-        if (source !== undefined && isSeedFolder(source, slug) && (await deps.stale(slug) || !await deps.hasReturns(slug))) {
+        if (source !== undefined && isSeedFolder(source, slug) && (await deps.stale(slug) || await deps.installedHash(slug) !== await sourceHash(join(deps.seedRoot, slug)))) {
           const installed = await deps.install(join(deps.seedRoot, slug))
           if (installed.slug !== slug) throw new Error(`the folder ${slug} holds the widget ${installed.slug}; a seed folder must have the name of its slug`)
           outcome.rebuilt.push(slug)
@@ -87,6 +88,6 @@ export async function seedWidgets(deps: SeedDeps): Promise<SeedOutcome> {
       deps.logger.warn(`mcp: seed: the install of ${slug} failed; the next host start tries again`, error)
     }
   }
-  deps.logger.info(`mcp: seed: installed ${outcome.installed.join(', ') || 'none'}; in the record before: ${outcome.recorded.join(', ') || 'none'}; stale pages built again: ${outcome.rebuilt.join(', ') || 'none'}; failed: ${outcome.failed.join(', ') || 'none'}`)
+  deps.logger.info(`mcp: seed: installed ${outcome.installed.join(', ') || 'none'}; in the record before: ${outcome.recorded.join(', ') || 'none'}; new versions installed: ${outcome.rebuilt.join(', ') || 'none'}; failed: ${outcome.failed.join(', ') || 'none'}`)
   return outcome
 }

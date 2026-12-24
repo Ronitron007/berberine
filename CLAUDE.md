@@ -148,6 +148,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/canvas.mjs` checks the canvas with a host (`canvas.board`). `widget_install` of the seed folder must pass, and each call must give its full result in at most 500 ms: `add`, `get`, `tree`, `guide`, `update`, `remove`, `mode`, `set`, and `clear`. An `update` that moves a shape must move its arrow and the label of the arrow. `set` and `sync` must refuse a record that would blank the board. `sync` must keep a change of an agent that came during an edit of the operator. `widget_changes` must name the agent for each call.
 
+- `tools/seed-update.mjs` checks with a host that an app update brings the new version of a seed widget and keeps its state (`canvas.ship.update`).
+
 - `tools/widgets-windows.mjs` checks the window data with a host (`window_manager`). The route must set the layer, the lock, and the position of `sample`, and the `hello` frame must give them with `chosen`, also after a host start. A test widget must get its agent defaults in its first `added` frame. A reinstall, a Turn on, and an agent `widget_remove` must keep them. Only the Remove of `main` must clear them. A record with only the minimised state must take the agent defaults one time. A turned-off or removed slug must get `no-window`. The route must refuse the old field `shown` with `bad-request`, and a host start must make a stored record with `shown` false minimised, one time. The route must take `minimised` as an operator choice, and each Minimise must set `minimisedAt`. It must stay through a host start, a reinstall, Turn off and Turn on, and an agent `widget_remove`. The route must refuse `chipX` with `bad-request`, and a host start must delete `chipX`, `chipY`, and their `chosen` entries one time (`tools/widgets-dock-window.mjs`). `main` must refuse `minimised`. The frames must give the chip value of `sample`, and a state write of minimised `sample` must give a `window` frame with the new count. The frames and `window_get` must give the `look` of the definition, also after a reinstall. A `setLook` must stay through a reinstall, Turn off and Turn on, and a host start. `resetLook` and the Remove of `main` must clear it. A bad `window` value, also a bad `window.chip`, `window.icon`, or `window.color`, must fail the test gate with a next step that names the field.
 
 - `tools/widgets-seed-refresh.mjs` checks the program of a built-in widget with a host that starts four times (`main_widget.seed`). When the stored program has an older seed hash or no seed hash, a start stores the new seed program of `sample`. A start with the same seed changes nothing. An agent widget keeps its stored program.
@@ -336,6 +338,7 @@ node tools/in-host-pin.mjs
 node tools/mcp-hold.mjs
 node tools/kit-service.mjs
 node tools/canvas.mjs
+node tools/seed-update.mjs
 node tools/kit-charts.mjs
 node tools/name-check.mjs
 node tools/rename-migration.mjs

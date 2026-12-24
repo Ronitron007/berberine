@@ -101,6 +101,11 @@ async function hashFound(found: Map<string, string | undefined>): Promise<string
   return hash.digest('hex')
 }
 
+export async function sourceHash(dir: string): Promise<string> {
+  const files = await Promise.all(['src', 'page'].map((part) => walkFiles(join(dir, part), { skipHidden: true }).catch((): string[] => []))) // ignore-error: a widget with no page has no page folder, and the compile gate refuses a missing src
+  return hashFound(new Map(files.flat().map((file) => [relative(dir, file), file])))
+}
+
 const shellHashes = new Map<string, Promise<string>>()
 
 export function shellHash(shell: string, kit: string): Promise<string> {
