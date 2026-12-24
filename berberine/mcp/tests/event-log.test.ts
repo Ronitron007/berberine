@@ -1,9 +1,11 @@
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { WidgetChange } from '@berberine/widgets'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EventLog, type Doer, type EventLogOptions } from '../src/event-log.ts'
+import { listenWindowUse } from '../src/window-use.ts'
 
 const AGENT: Doer = { by: 'agent', agent: 'Check Agent', agentId: 'check-agent-1' }
 const NOON = Date.parse('2026-12-23T12:00:00Z')
@@ -84,6 +86,35 @@ describe('acted', () => {
     const log = open()
     for (const change of [{ by: 'page' }, { outcome: 'handler-error' as const }, { kind: 'state' as const }]) log.recordCall(call(change), agentOf)
     expect(await linesOf(log)).toEqual([])
+  })
+})
+
+describe('shown and used', () => {
+  it('have the app and the user as the doer, with at most one use for each widget and minute', async () => {
+    const log = open()
+    const main = new EventEmitter()
+    const stop = listenWindowUse(main, (use) => { log.recordUse(use) })
+    const send = (message: object): void => { main.emit('message', { type: 'berberine-window-use', ...message }) }
+    for (const did of ['shown', 'used', 'used', 'shown']) send({ slug: 'notes', did })
+    send({ slug: 'clock', did: 'used' })
+    time += MINUTE_MS
+    send({ slug: 'notes', did: 'used' })
+    stop()
+    send({ slug: 'late', did: 'shown' })
+    expect((await linesOf(log)).map(({ event, widget, by }) => [event, widget, by])).toEqual([
+      ['shown', 'notes', 'app'], ['used', 'notes', 'user'], ['shown', 'notes', 'app'], ['used', 'clock', 'user'], ['used', 'notes', 'user'],
+    ])
+  })
+
+  it('come only from a message of the right shape, and keep no other field', async () => {
+    const log = open()
+    const main = new EventEmitter()
+    listenWindowUse(main, (use) => { log.recordUse(use) })
+    for (const message of [null, 'text', { type: 'shutdown' }, { type: 'berberine-window-use', slug: 'notes', did: 'typed' }, { type: 'berberine-window-use', did: 'used' }]) main.emit('message', message)
+    main.emit('message', { type: 'berberine-window-use', slug: 'notes', did: 'used', key: 'secret' })
+    const lines = await linesOf(log)
+    expect(lines).toHaveLength(1)
+    expect(JSON.stringify(lines)).not.toContain('secret')
   })
 })
 

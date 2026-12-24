@@ -263,6 +263,35 @@ ${HTTP_HOST}`)
     await expect(refused.start()).rejects.toThrow('channel refused the Host')
   })
 
+  it('tells a running Host that a widget is used, and tells nothing before the start and after the stop', async () => {
+    const runtime = projectWithHost(`
+      process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
+      process.on('message', message => {
+        if (message.type === 'desktop-auth') process.send({ type: 'ready', url: 'http://127.0.0.1:3080/' })
+        if (message.type === 'berberine-window-use') process.send({ type: 'echo', message })
+        if (message.type === 'shutdown') process.send({ type: 'shutdown-complete' }, () => process.disconnect())
+      })
+    `)
+    const received: unknown[] = []
+    const channel: DesktopHostChannel = {
+      attach: () => (message) => {
+        if ((message as { type?: unknown }).type !== 'echo') return false
+        received.push((message as { message: unknown }).message)
+        return true
+      },
+    }
+    const host = new DesktopHostProcess(process.execPath, runtime, runtime, { channels: [channel] })
+    hosts.push(host)
+    const used = { type: 'berberine-window-use', slug: 'notes', did: 'used' } as const
+    host.tell(used)
+    await host.start()
+    host.tell(used)
+    await vi.waitFor(() => { expect(received).toEqual([used]) })
+    await host.stop(true)
+    host.tell(used)
+    expect(received).toEqual([used])
+  })
+
   it('correlates task inspections and admission changes over private IPC', async () => {
     const host = hostProcess(projectWithHost())
     await expect(host.updateTasks('inspect')).rejects.toThrow('Host is unavailable')

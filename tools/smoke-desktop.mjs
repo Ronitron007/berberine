@@ -13,6 +13,7 @@ import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from '.
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkSubscriptions } from './smoke-subscriptions.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
+import { checkUse } from './smoke-use.mjs'
 import { checkSwitcher } from './smoke-switcher.mjs'
 import { checkMainActivity } from './smoke-main-activity.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
@@ -480,6 +481,7 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'mcp-port') failed = await checkMcpPortOwner(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_SUBSCRIPTIONS === '1') failed = await checkSubscriptions({ deadline, temp, mcpTool, findWidgetPage, pollWidget, note })
+        if (failed === undefined && process.env.DSH_SMOKE_USE === '1') failed = await checkUse({ deadline, home, mcpTool, withWidgetWindows, pollUntil, note })
         if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_STARTUP === '1') failed = await checkStartup(deadline)

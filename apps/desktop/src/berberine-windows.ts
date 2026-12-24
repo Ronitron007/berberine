@@ -16,6 +16,7 @@ import { turnOffWidget } from './berberine-turn-off.ts'
 import { bringWidget, WidgetSwitcher } from './berberine-switcher.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
+import { reportPageUse, WINDOW_USE_MESSAGE, type ReportWindowUse } from './berberine-window-use.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
 import { activateFor } from './berberine-window-front.ts'
 import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
@@ -77,7 +78,7 @@ export class DesktopWidgetWindows {
   private stopped = false
   private opens = 0
 
-  constructor(private readonly startup: WindowMarks = NO_WINDOW_MARKS) {}
+  constructor(private readonly startup: WindowMarks = NO_WINDOW_MARKS, private readonly reportUse: ReportWindowUse = () => {}) {}
 
   setDockSettings(settings: (slug: string) => void): void {
     this.dockOwner.settings = settings
@@ -271,6 +272,7 @@ export class DesktopWidgetWindows {
       if (this.windows.get(slug) === entry) this.windows.delete(slug)
       if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
     })
+    reportPageUse(contents, slug, this.reportUse)
     this.setLayer(window, data.layer)
     window.on('will-move', () => {
       entry.nativeMove = true
@@ -318,6 +320,9 @@ export class DesktopWidgetWindows {
     const state: WindowState = this.data.get(slug)?.minimised === true ? 'minimised'
       : entry.loaded === true ? 'visible' : 'not-loaded'
     this.startup.windowState(slug, state)
+    const onScreen = state === 'visible'
+    if (onScreen && entry.onScreen !== true) this.reportUse({ type: WINDOW_USE_MESSAGE, slug, did: 'shown' })
+    entry.onScreen = onScreen
   }
 
   private syncDock(): void {
