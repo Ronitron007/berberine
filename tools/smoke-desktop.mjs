@@ -950,12 +950,12 @@ function wmMain(deadline, body) {
     const entry = this.windows.get('sample')
     if (entry === undefined || entry.window.isDestroyed()) return { error: 'sample has no window' }
     const { window, bar } = entry
-    const contents = bar.view.webContents
+    const contents = new Proxy({}, { get: (_, key) => { const live = bar.view?.webContents; const value = live?.[key]; return typeof value === 'function' ? value.bind(live) : value } })
     const pageContents = entry.page.webContents
     const HEADER = ${String(WM_HEADER_HEIGHT)}
     const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
     ${capturePageRetry.toString()}
-    const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === bar.view)
+    const barEntry = () => [...this.bars.bars.values()].find((item) => item.window === window)
     ${WM_DOCK_HELPERS}
     const read = () => {
       const data = this.data.get('sample')
@@ -964,11 +964,11 @@ function wmMain(deadline, body) {
       return {
         chip: readChip(), minimised: data?.minimised === true,
         visible: window.isVisible(), loaded: entry.loaded === true,
-        barView: children.includes(bar.view) && children.at(-1) === bar.view, barShown: bar.view.getVisible(),
-        pageView: children.includes(entry.page) && children.indexOf(entry.page) < children.indexOf(bar.view),
-        barLoaded: !contents.isLoading() && contents.getURL().startsWith('data:text/html'),
-        ownRenderer: contents.getOSProcessId() !== pageContents.getOSProcessId(),
-        bounds: window.getBounds(), barBounds: bar.view.getBounds(), pageBounds: entry.page.getBounds(),
+        barView: bar.view !== undefined && children.at(-1) === bar.view, barShown: bar.view?.getVisible() === true,
+        pageView: children.includes(entry.page) && children.indexOf(entry.page) === 0, views: children.length,
+        barLoaded: bar.view !== undefined && !contents.isLoading() && contents.getURL().startsWith('data:text/html'),
+        ownRenderer: bar.view !== undefined && contents.getOSProcessId() !== pageContents.getOSProcessId(),
+        bounds: window.getBounds(), barBounds: bar.view?.getBounds() ?? null, pageBounds: entry.page.getBounds(),
         menu: barEntry()?.menu === true,
         hover: barEntry()?.hover === true,
         focused: barEntry()?.focused === true,
@@ -1004,7 +1004,7 @@ function wmMain(deadline, body) {
       if (this.__smokeCursor === undefined) this.__smokeCursor = this.bars.cursorPoint
       this.bars.cursorPoint = () => point
     }
-    const input = (events) => { for (const event of events) contents.sendInputEvent(event) }
+    const input = (events) => { for (const event of events) contents.sendInputEvent?.(event) }
     const rect = async (name) => JSON.parse(await contents.executeJavaScript('JSON.stringify(document.querySelector(\\'[data-bar="' + name + '"]\\')?.getBoundingClientRect() ?? null)'))
     const hoverWindow = async () => {
       const { bounds } = read()
@@ -1610,10 +1610,16 @@ async function checkWmWindowButton(deadline) {
   const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
   const unchip = () => wmMain(deadline, `
     if (read().chip === null) return { ok: true }
+    const from = Date.now()
     const pressed = await clickItem('sample')
     if (typeof pressed === 'string') return { failed: pressed }
     hover({ x: -100000, y: -100000 })
-    return until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null, 5000)`)
+    const opened = await until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null && wm.barLoaded, 5000)
+    let title = null
+    for (const end = Date.now() + 5000; opened.ok && title === null && Date.now() < end; await sleep(50)) {
+      title = await contents.executeJavaScript('(() => { const bar = document.querySelector("[data-berberine-bar]"); return bar === null || bar.hidden ? null : bar.querySelector("[data-bar=title]").textContent })()')
+    }
+    return { ok: opened.ok, drawnMs: Date.now() - from, title, pageFocused: pageContents.isFocused(), views: opened.value.views }`)
 
   for (const [name, count] of [['a click', 1], ['a double click', 2]]) {
     const clicked = await wmMain(deadline, `
@@ -1623,13 +1629,16 @@ async function checkWmWindowButton(deadline) {
       const chipped = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.host?.minimised === true && wm.pending === null, 5000)
       await sleep(500)
       const later = read()
-      return { ok: chipped.ok, chip: chipped.value.chip, visible: later.visible, minimised: later.host?.minimised }`)
+      return { ok: chipped.ok, chip: chipped.value.chip, visible: later.visible, minimised: later.host?.minimised, views: later.views }`)
     const record = await recordOf()
     note(`wm window button ${name}: ${JSON.stringify({ clicked, record })}`)
     if (clicked?.failed !== undefined) return `wm: ${String(clicked.failed)}`
     const reopened = await unchip()
+    note(`wm header after ${name} and an open: ${JSON.stringify(reopened)}`)
     if (clicked?.ok !== true || clicked.visible !== false || clicked.minimised !== true || record?.minimised !== true) return `wm: ${name} of the window button did not make the chip with minimised true in the record: ${JSON.stringify({ clicked, record })}`
     if (reopened?.ok !== true) return `wm: a click on the chip did not open the window again after ${name} of the window button: ${JSON.stringify(reopened)}`
+    if (clicked?.views !== 1) return `wm: a minimised window keeps its header view: ${JSON.stringify(clicked)}`
+    if (reopened?.ok === true && (reopened.title !== 'Sample' || reopened.views !== 2)) return `wm: the window of sample shows no drawn header after an open: ${JSON.stringify(reopened)}`
   }
 
   const area = await wmMain(deadline, `

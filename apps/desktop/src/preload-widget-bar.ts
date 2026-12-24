@@ -32,6 +32,7 @@ function applyLayerMark(layer: WidgetLayer): void {
 function apply(): void {
   const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')
   if (bar === null || state === undefined) return
+  bar.hidden = false
   bar.dataset.watching = String(state.watching)
   const presence = control('presence')
   if (presence !== null) {
