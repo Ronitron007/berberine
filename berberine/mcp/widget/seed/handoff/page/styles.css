@@ -19,17 +19,28 @@
 .handoffs .view button { font-size: 12px; line-height: 1.45; padding: 3px 6px; border-radius: 4px; color: var(--muted-foreground); cursor: pointer; }
 .handoffs .view button:hover { color: var(--foreground); }
 .handoffs .view button[aria-pressed=true] { color: var(--foreground); font-weight: 600; }
-.handoffs .case { margin-bottom: 16px; }
-.handoffs .case h3 { font-size: 12px; font-weight: 500; color: var(--muted-foreground); margin-bottom: 6px; }
-.handoffs .shelf { display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; row-gap: 3px; align-items: center; padding: 0 12px 3px 0;
-  border-bottom: 4px solid color-mix(in srgb, var(--foreground) 22%, transparent); }
-.handoffs .spine { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px;
-  border-radius: 1px 3px 3px 1px; background: var(--binding); color: #fff; cursor: pointer; text-align: left;
-  transition: transform .18s ease, filter .18s ease; filter: saturate(.8) brightness(.9); min-width: 0; }
-.handoffs .spine:hover, .handoffs .spine.out { filter: none; }
-.handoffs .spine.out { transform: translateX(6px); box-shadow: 0 0 0 2px var(--background), 0 0 0 3px var(--binding); }
-.handoffs .spine span { font-size: 12px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.handoffs .spine b { font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums; opacity: .9; flex: none; }
+.handoffs .case { margin-bottom: 18px; }
+.handoffs .case h3 { font-size: 12px; font-weight: 500; color: var(--muted-foreground); margin-bottom: 4px; }
+.handoffs { --wood: #c09363; --wood-edge: #8d6239; --gilt: #ecca80; --title: #fbf1da; --ribbon: #f0b429; }
+@media (prefers-color-scheme: dark) { .handoffs { --wood: #74502f; --wood-edge: #402917; } }
+.handoffs .shelf { display: flex; flex-wrap: wrap; padding: 0 8px; border-radius: 2px; background: linear-gradient(transparent 192px, var(--wood) 192px, var(--wood-edge) 203px, transparent 204px) 0 0 / 100% 204px; }
+.handoffs .spine { height: 204px; padding: 0 1px 12px 0; display: flex; align-items: flex-end; cursor: pointer; }
+.handoffs .spine.first { margin-left: 14px; }
+.handoffs .book { position: relative; display: flex; flex-direction: column; align-items: center; padding: 14px 0 7px; border-radius: 3px 3px 1px 1px; color: var(--title);
+  font-family: 'Iowan Old Style', Palatino, Georgia, serif; font-size: 12.5px; font-weight: 600; line-height: 15px;
+  background: linear-gradient(90deg, rgb(0 0 0 / .22), rgb(255 255 255 / .16) 24%, transparent 48%, transparent 72%, rgb(0 0 0 / .26)), var(--binding); height: var(--tall); transition: height .18s ease, filter .18s ease; }
+.handoffs .book::before, .handoffs .book::after { content: ''; position: absolute; inset-inline: 0; height: 3px; border-block: 1px solid var(--gilt); opacity: .7; }
+.handoffs .book::before { top: 6px; }
+.handoffs .book::after { bottom: 24px; }
+.handoffs .book span { writing-mode: vertical-rl; flex: 1; min-height: 0; max-width: 30px; overflow: hidden; white-space: nowrap; }
+.handoffs .book .long { white-space: normal; }
+.handoffs .book b { height: 15px; margin-top: 11px; font-size: 11.5px; color: var(--gilt); font-variant-numeric: tabular-nums; }
+.handoffs .book i { position: absolute; z-index: 1; bottom: -15px; right: 6px; width: 7px; height: 16px; background: var(--ribbon); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
+.handoffs .spine:hover .book { height: calc(var(--tall) + 5px); filter: brightness(1.12); }
+.handoffs .spine.out .book { height: calc(var(--tall) + 13px); filter: brightness(1.22); }
+.handoffs .spine:focus-visible { outline: none; }
+.handoffs .spine:focus-visible .book { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .handoffs .book { transition: none; } }
 
 .handoffs .page { border-left: 4px solid var(--binding); padding: 2px 0 12px 14px; }
 .handoffs .byline, .handoffs time { font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
 import { ChatPage } from './chat-page.tsx'
-import { ageOf, chatList, keyOf, openCount, type Chat } from './data.ts'
+import { ageOf, chatList, clothsOf, keyOf, openCount, type Chat } from './data.ts'
 import { Shelf } from './shelf.tsx'
 import { useView, ViewSwitch } from './view-switch.tsx'
 
@@ -39,13 +39,13 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
   const waiting = open.filter((chat) => chat.waiting)
   const others = open.filter((chat) => !chat.waiting)
   const shown = chats.find((chat) => keyOf(chat) === chosen) ?? waiting[0] ?? others[0]
+  const cloths = clothsOf([...waiting, ...others, ...away])
   const shownKey = shown === undefined ? '' : keyOf(shown)
   return (
     <section className="handoffs">
       {entries.length > 0 && <ViewSwitch view={view} onView={setView} />}
-      <Shelf label={`Waiting on you · ${String(waiting.length)}`} chats={waiting} chosen={shownKey} choose={choose} />
-      <Shelf label={`Open · ${String(others.length)}`} chats={others} chosen={shownKey} choose={choose} />
-      {shown !== undefined && <ChatPage key={shownKey} chat={shown} view={view} now={now} say={say} />}
+      <Shelf waiting={waiting} others={others} cloths={cloths} chosen={shownKey} choose={choose} />
+      {shown !== undefined && <ChatPage key={shownKey} chat={shown} cloth={cloths.get(shownKey) ?? ''} view={view} now={now} say={say} />}
       {shown === undefined && away.length > 0 && <h2 className="calm">Every chat is put away</h2>}
       {entries.length > 0 && chats.length === 0 && <h2 className="calm">No open to-dos</h2>}
       {entries.length === 0 && <Empty className="nothing" title="No chats yet" hint={NO_CHATS} />}

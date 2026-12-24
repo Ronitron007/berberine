@@ -1,11 +1,11 @@
 import { useState, type CSSProperties } from 'react'
 import { useCall } from '@berberine/widget-kit'
 import { Button } from '@berberine/shell/ui/button.tsx'
-import { ageOf, bindingOf, type Chat } from './data.ts'
+import { ageOf, type Chat } from './data.ts'
 import { ClosedTodos, TodoList } from './todo-list.tsx'
 import type { View } from './view-switch.tsx'
 
-export function ChatPage({ chat, view, now, say }: { chat: Chat, view: View, now: number, say: (text: string) => void }) {
+export function ChatPage({ chat, cloth, view, now, say }: { chat: Chat, cloth: string, view: View, now: number, say: (text: string) => void }) {
   const call = useCall()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -30,7 +30,7 @@ export function ChatPage({ chat, view, now, say }: { chat: Chat, view: View, now
   const run = (action: string, args: Record<string, unknown>, said = '') => { void send(action, args, said) }
 
   return (
-    <article className="page" style={{ '--binding': bindingOf(chat) } as CSSProperties}>
+    <article className="page" style={{ '--binding': cloth } as CSSProperties}>
       <div className="byline">
         <span>{chat.place || source}</span>
         <time title={new Date(updatedAt).toLocaleString()}>{ageOf(now, updatedAt)}</time>
