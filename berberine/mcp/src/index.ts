@@ -1,8 +1,6 @@
-import { execFile } from 'node:child_process'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFile, unlink } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { promisify } from 'node:util'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
@@ -24,6 +22,7 @@ import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
 import { awaitMatcher, firstDeadSlug, missingMutation } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
 import { berberineVersion } from './berberine-version.ts'
+import { CallTraceService } from './call-service.ts'
 import { CallTrace, traceToolCalls } from './call-trace.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
@@ -47,10 +46,13 @@ import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-
 import { isNoteError, MEMORY_DESCRIPTION, MEMORY_GUIDE, MEMORY_INVALID_NEXT_STEP, memoryInput, noteChange } from './memory-tool.ts'
 import { loadSettingsFile, McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
+import { sameProcessAlive } from './process-identity.ts'
 import { traceSwitch } from './trace-setting.ts'
 
 export { McpSettingsService } from './settings-service.ts'
 export type { SetTraceCallsResult, TraceCallsResult } from './trace-setting.ts'
+export type { CallTraceService } from './call-service.ts'
+export type { CallContents, CallFilter, CallList, CallRow } from './recorded-calls.ts'
 export type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 export type { ModeSetting, ModeSettings, PortFile, PortSetting, RefuseBuildsResult, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal, SetRefuseBuildsResult } from './settings-service.ts'
 
@@ -58,6 +60,7 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     widgetInstaller: WidgetInstallerService
     mcpSettings: McpSettingsService
+    callTrace: CallTraceService
   }
 }
 
@@ -67,7 +70,6 @@ export const inject = ['webServer', 'widgets', 'widgetRecords', 'widgetRows']
 const TOKEN_BODY_LIMIT = 4_096
 const FORWARDED_ENV = 'BERBERINE_MCP_FORWARDED'
 const FORWARD_HEADER = 'x-berberine-forward'
-const execFileAsync = promisify(execFile)
 const MAX_AGENTS = 64
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
 const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
@@ -364,38 +366,8 @@ function sameSecret(value: string | string[] | undefined, secret: string): boole
   return got.length === want.length && timingSafeEqual(got, want)
 }
 
-const START_TOLERANCE_MS = 3_000
-
 export function mcpProof(nonce: string, challenge: string): string {
   return createHmac('sha256', nonce).update(challenge).digest('hex')
-}
-
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
-async function processStartMs(pid: number): Promise<number | undefined> {
-  try {
-    const { stdout } = await execFileAsync('ps', ['-o', 'etime=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C' } })
-    const match = /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(stdout)
-    if (match === null) return undefined
-    const [, days = '0', hours = '0', minutes = '0', seconds = '0'] = match
-    return Date.now() - (((Number(days) * 24 + Number(hours)) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000
-  } catch {
-    return undefined
-  }
-}
-
-async function ownerAlive(pid: number, started: unknown): Promise<boolean> {
-  if (!processAlive(pid)) return false
-  if (typeof started !== 'number') return true
-  const actual = await processStartMs(pid)
-  return actual === undefined || Math.abs(actual - started) <= START_TOLERANCE_MS
 }
 
 async function otherOwner(portFile: string): Promise<number | undefined> {
@@ -407,7 +379,7 @@ async function otherOwner(portFile: string): Promise<number | undefined> {
   }
   const pid = current?.pid
   if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return undefined
-  return await ownerAlive(pid, current?.started) ? pid : undefined
+  return await sameProcessAlive(pid, current?.started) ? pid : undefined
 }
 
 async function removePortFile(portFile: string, nonce: string): Promise<void> {
@@ -531,13 +503,16 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   if (watchers) ctx.widgets.listen(({ slug, kind }) => {
     if (slug !== MAIN_SLUG && (kind === 'added' || kind === 'removed')) watchers.membership(slug, kind === 'added')
   })
+  const callsFolder = dshHomePath('berberine', 'calls')
+  const thisHost = { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) }
   const trace = new CallTrace({
-    folder: dshHomePath('berberine', 'calls'),
-    host: { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) },
+    folder: callsFolder,
+    host: thisHost,
     isOn: traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger),
     logger: ctx.logger,
   })
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
+  new CallTraceService(ctx, callsFolder, thisHost, trace)
 
   const stopping = new AbortController()
   ctx.effect(() => () => {

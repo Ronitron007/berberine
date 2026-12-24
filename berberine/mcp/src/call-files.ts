@@ -1,4 +1,4 @@
-import { appendFileSync, closeSync, constants, fchmodSync, fstatSync, mkdirSync, openSync, readdirSync, readSync } from 'node:fs'
+import { appendFileSync, closeSync, constants, fchmodSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, rmSync } from 'node:fs'
 import { appendFile, open, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -12,6 +12,12 @@ const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, O_RDWR } = constan
 export interface CallFilesLimits {
   partBytes: number
   folderBytes: number
+}
+
+export interface WrittenPart {
+  name: string
+  inode: number
+  madeAtMs: number
 }
 
 export const CALL_FILES_LIMITS: CallFilesLimits = { partBytes: 10 * MIB, folderBytes: 100 * MIB }
@@ -35,7 +41,7 @@ function restrictToOwner(path: string, flags: number, mode: number): void {
   }
 }
 
-const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT'
+export const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 function restrictPartToOwner(path: string): void {
   try {
@@ -63,14 +69,19 @@ export class CallFiles {
     for (const name of partsIn(readdirSync(this.folder))) restrictPartToOwner(join(this.folder, name))
   }
 
-  appendNow(line: string): void {
+  appendNow(line: string): WrittenPart {
     let name = this.openPart(readdirSync(this.folder))
-    while (!this.appendNowTo(name, line)) name = partAfter(name)
+    for (;;) {
+      const written = this.appendNowTo(name, line)
+      if (written !== undefined) return written
+      name = partAfter(name)
+    }
   }
 
-  async append(line: string): Promise<void> {
+  async appendWhileKept(start: WrittenPart, line: string): Promise<void> {
+    if (!(await this.isKept(start))) return
     let name = this.openPart(await readdir(this.folder))
-    while (!(await this.appendTo(name, line))) name = partAfter(name)
+    while (await this.appendTo(name, start, line) === 'full') name = partAfter(name)
   }
 
   async prune(): Promise<void> {
@@ -91,6 +102,38 @@ export class CallFiles {
     }
   }
 
+  async partNames(): Promise<string[]> {
+    try {
+      return partsIn(await readdir(this.folder))
+    } catch (error) {
+      if (isMissing(error)) return []
+      throw error
+    }
+  }
+
+  removeAllNow(): void {
+    if (lstatSync(this.folder, { throwIfNoEntry: false })?.isDirectory() !== true) return
+    const errors: Error[] = []
+    for (const name of partsIn(readdirSync(this.folder))) {
+      try {
+        rmSync(join(this.folder, name), { force: true })
+      } catch (error) {
+        errors.push(new Error(`${name} stays (${(error as NodeJS.ErrnoException).code ?? String(error)})`, { cause: error }))
+      }
+    }
+    if (errors.length > 0) throw new AggregateError(errors, errors.map(({ message }) => message).join(', '))
+  }
+
+  private async isKept({ name, inode, madeAtMs }: WrittenPart): Promise<boolean> {
+    try {
+      const { ino, birthtimeMs } = await stat(join(this.folder, name))
+      return ino === inode && birthtimeMs === madeAtMs
+    } catch (error) {
+      if (isMissing(error)) return false
+      throw error
+    }
+  }
+
   private openPart(names: readonly string[]): string {
     const today = dayOf(this.now())
     return newestPartOf(today, names) ?? partName(today, 1)
@@ -100,29 +143,29 @@ export class CallFiles {
     return size > 0 && size + Buffer.byteLength(line) > this.limits.partBytes
   }
 
-  private appendNowTo(name: string, line: string): boolean {
+  private appendNowTo(name: string, line: string): WrittenPart | undefined {
     const file = openSync(join(this.folder, name), O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW, 0o600)
     try {
-      const { size } = fstatSync(file)
-      if (this.isFull(size, line)) return false
+      const { size, ino, birthtimeMs } = fstatSync(file)
+      if (this.isFull(size, line)) return undefined
       const last = Buffer.of(NEWLINE)
       if (size > 0) readSync(file, last, 0, 1, size - 1)
       appendFileSync(file, last[0] === NEWLINE ? line : `\n${line}`)
-      return true
+      return { name, inode: ino, madeAtMs: birthtimeMs }
     } finally {
       closeSync(file)
     }
   }
 
-  private async appendTo(name: string, line: string): Promise<boolean> {
+  private async appendTo(name: string, start: WrittenPart, line: string): Promise<'done' | 'full'> {
     const file = await open(join(this.folder, name), O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW, 0o600)
     try {
       const { size } = await file.stat()
-      if (this.isFull(size, line)) return false
+      if (this.isFull(size, line)) return 'full'
       const last = Buffer.of(NEWLINE)
       if (size > 0) await file.read(last, 0, 1, size - 1)
-      await appendFile(file, last[0] === NEWLINE ? line : `\n${line}`)
-      return true
+      if (await this.isKept(start)) await appendFile(file, last[0] === NEWLINE ? line : `\n${line}`)
+      return 'done'
     } finally {
       await file.close()
     }

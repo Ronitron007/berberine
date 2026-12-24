@@ -12,7 +12,7 @@ export interface TextRecord {
   cut?: true
 }
 
-interface ImageRecord {
+export interface ImageRecord {
   type: 'image'
   mimeType: string
   width?: number
@@ -20,7 +20,7 @@ interface ImageRecord {
   bytes: number
 }
 
-type ContentRecord = ({ type: 'text' } & TextRecord) | ImageRecord | { type: string, bytes: number }
+export type ContentRecord = ({ type: 'text' } & TextRecord) | ImageRecord | { type: string, bytes: number }
 
 export interface Caller {
   agent: string

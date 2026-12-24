@@ -75,6 +75,18 @@ describe('widgetRoute (agent_library.serving.routes)', () => {
   })
 })
 
+describe('the records of main (trace.tab)', () => {
+  const asPage = (path: string) => widgetRoute('sample', new URL(path, 'dsh-app://w-sample.widget/widget/?slug=sample').pathname, true)
+
+  it.each(['/api/widgets/main/call', '../api/widgets/main/call', '/api/widgets/sample/../main/call', '/api/widgets/sample/%2e%2e/main/call'])('are refused to the page of another widget: %s', (path) => {
+    expect(asPage(path)).toEqual({ kind: 'status', status: 403 })
+  })
+
+  it('are out of reach over the origin of main, because a page can connect only to its own origin', () => {
+    expect(WIDGET_CSP).toContain("connect-src 'self';")
+  })
+})
+
 describe('parseWidgetPages (agent_library.serving.changes)', () => {
   it('takes an absolute root and a stamp for each valid slug', () => {
     const parsed = parseWidgetPages({ type: 'berberine-pages', root: '/p/berberine-widgets', pages: { demo: 'page-0123456789abcdef@1' } })

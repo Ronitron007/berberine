@@ -14,6 +14,7 @@ import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkSubscriptions } from './smoke-subscriptions.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkSwitcher } from './smoke-switcher.mjs'
+import { checkMainActivity } from './smoke-main-activity.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
 import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
@@ -140,7 +141,6 @@ const MAIN_PAGE_URL = 'dsh-app://w-main.widget/widget/main.html?slug=main'
 const MAIN_SHOTS = join(tmpdir(), 'berberine-main-page')
 const PANEL_SHOTS = join(tmpdir(), 'berberine-app-menu-bar')
 const SETTINGS_SHOTS = join(tmpdir(), 'berberine-main-settings')
-const SETTINGS_TAB = 2
 const WM_PANEL_SHOTS = join(tmpdir(), 'berberine-wm-panel')
 const WM_HEADER_SHOTS = join(tmpdir(), 'berberine-wm-header')
 const WM_HEADER_HEIGHT = 28
@@ -3800,7 +3800,7 @@ async function checkMain(deadline) {
   const hideOnBlur = await withMenuBar(deadline, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   let page
   try {
-    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainRows({ target, deadline, note, evaluate,
+    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainActivity({ target, deadline, note, evaluate, pressMainTab, shootMain, mcpClient }) ?? await checkMainRows({ target, deadline, note, evaluate,
       cdpSession, cdpCall, clickMain, pollPage, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
       installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
@@ -3850,7 +3850,7 @@ async function checkMain(deadline) {
     await withMenuBar(deadline, 'function () { globalThis.__berberineSmokeFocus?.destroy(); delete globalThis.__berberineSmokeFocus; return true }').catch(() => undefined)
   }
 
-  await pressMainTab(target, SETTINGS_TAB, deadline)
+  await pressMainTab(target, 'Settings', deadline)
   const tabBefore = await activeMainTab(target, deadline)
   if (tabBefore !== 'Settings') return `main: the hidden panel did not switch to Settings before the second launch: ${String(tabBefore)}`
   const second = await launchAgain(atStart.execPath, Math.min(deadline, Date.now() + 60_000))
@@ -4062,9 +4062,9 @@ async function checkConnectPanel(deadline, soon) {
   return undefined
 }
 
-function pressMainTab(target, index, deadline) {
+function pressMainTab(target, title, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => {
-    document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    [...document.querySelectorAll('[data-brne=tab]')].find((tab) => tab.textContent === ${JSON.stringify(title)})?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     return true
   })()`, deadline)
 }
@@ -4118,7 +4118,7 @@ async function checkMainSettings(target, deadline) {
   const modeRow = (name) => (value) => value.modes?.find((mode) => mode.mode === name)
   const create = modeRow('create')
   const windowMode = modeRow('window')
-  await pressMainTab(target, SETTINGS_TAB, deadline)
+  await pressMainTab(target, 'Settings', deadline)
   const shown = await pollSettings(target, soon(), (value) => value.active === 'Settings' && create(value)?.checked === 'true' && value.port !== null && value.login !== null)
   note(`main settings first=${JSON.stringify(shown.value)}`)
   if (!shown.ok) return `main settings: the Settings tab did not show the modes, the port, and the login item: ${JSON.stringify(shown.value)}`
@@ -4245,7 +4245,7 @@ async function checkMainSettings(target, deadline) {
   if (!onShown.ok) return `main settings: the switch of create does not show on, or the tab shows a problem: ${JSON.stringify(onShown.value)}`
   const kit = await checkMainKit(target, deadline)
   if (kit !== undefined) return kit
-  await pressMainTab(target, 0, deadline)
+  await pressMainTab(target, 'Widgets', deadline)
   return undefined
 }
 
@@ -4401,7 +4401,7 @@ async function checkMainPage(target, closed, deadline) {
   if (read.dw.catalog !== 'berberine-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
   if (read.problems.length > 0) return `main: the page shows a problem: ${JSON.stringify(read.problems)}`
-  if (JSON.stringify(read.tabs) !== '["Widgets","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
+  if (JSON.stringify(read.tabs) !== '["Widgets","Activity","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
   await shootMain('main-page.png', deadline)
   await shootMain('panel.png', deadline, PANEL_SHOTS)
   const prefetch = await openRowWithPrefetch(target, 'sample', deadline)
@@ -4422,15 +4422,11 @@ async function checkMainPage(target, closed, deadline) {
   note(`main opened=${JSON.stringify(sampleRow(opened.value))}`)
   if (!opened.ok) return `main: the state of sample did not open: ${JSON.stringify(sampleRow(opened.value) ?? opened.value)}`
   if (!sampleRow(opened.value).turnOff || sampleRow(opened.value).remove) return `main: the controls of sample are wrong: ${JSON.stringify(sampleRow(opened.value))}`
-  const pressTab = (index) => evaluate(target.webSocketDebuggerUrl, `(() => {
-    document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-    return true
-  })()`, deadline)
   const activeTab = () => evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null", deadline)
-  await pressTab(SETTINGS_TAB)
+  await pressMainTab(target, 'Settings', deadline)
   await delay(300)
   const switched = await activeTab()
-  await pressTab(0)
+  await pressMainTab(target, 'Widgets', deadline)
   await delay(300)
   if (switched !== 'Settings' || await activeTab() !== 'Widgets') return `main: the tabs did not switch: ${String(switched)}`
   const kept = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true')
