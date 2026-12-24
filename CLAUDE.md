@@ -194,6 +194,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `node --test tools/desktop-release.test.mjs tools/upload-release-r2.test.mjs tools/promote-release-r2.test.mjs tools/release-run-cleanup.test.mjs` checks the release workflow, `tools/write-macos-signing-env.mjs`, `tools/upload-release-r2.mjs`, `tools/promote-release-r2.mjs` (promotion, staging, audit events, and rollback), and `tools/release-run-cleanup.mjs` against fake S3 servers and temporary folders.
 
+- `tools/metrics/report.mjs` prints the numbers of the spec `metrics`.
+
 - `node tools/name-check.mjs` checks the rename to berberine (`rename.all.check`) with no host. It searches the text and the path of each tracked file and each new file for the old name in any case, and for the old prefix `dw` (`data-dw`, `dataset.dw`, `dw-`, `dwm-`). It fails on each hit outside its kept paths (the records that `tools/name-check-records.txt` lists, `docs/specs/rename.md`, and the migration code and checks), outside the name of the GitHub repository and of the local folder as a whole name, and outside a line with the marker `name-check: old-name`. A README.md is never a record. A hit in a living doc, which is each other file under `docs/`, is a warning that the check lists by file. The docs PR of the rename renames the living docs and sets `LIVING_DOCS_FAIL` to true, which makes each such hit a finding.
 
 - `tools/rename-migration.mjs` checks the migration of `rename.migration` with hosts. It makes a git worktree of the commit `59c6c5d36d`, the last commit with the old name, installs it offline, and builds it. A CLI host of that commit makes an old home with a page widget and a widget with its second bundle name. After the migration, a CLI host of this commit must list both widgets with their state, `widget_reload` of the page widget must pass each page gate on the migrated kit, and the Cursor entry must become `berberine`. A file with a note must take the old place of the home, and a CLI host of the old commit with no home variable must exit with an error. `RENAME_MIGRATION_OLD_USER=<folder>` uses `<folder>/.deepwidgets` (name-check: old-name) in place instead. The check refuses the home folder of this computer with exit code 2, unless `RENAME_MIGRATION_ALLOW_REAL_HOME=1`. It needs the machine lock.
@@ -212,7 +214,7 @@ The file `tools/in-host.mjs` is not a check. It gives the pin wrappers for inspe
 
 | Path | Content |
 |---|---|
-| `docs/specs/` | `product-direction.md`, `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`), `react19.md`, `connect.md`, `canvas.md` (`canvas`), `widget-contract.md` (`contract`), `ui-sdk.md` (`ui_sdk`), `smoke-queue.md` (`smoke_queue`, retired), `skins.md` (`skins`), `switcher.md` (`switcher`), `kit-components.md` (`kit_components`), `component-reuse.md` (`component_reuse`), `widget-reach.md` (`widget_reach`), `agent-fixes.md` (`agent_fixes`) |
+| `docs/specs/` | `product-direction.md`, `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`), `react19.md`, `connect.md`, `canvas.md` (`canvas`), `widget-contract.md` (`contract`), `ui-sdk.md` (`ui_sdk`), `smoke-queue.md` (`smoke_queue`, retired), `skins.md` (`skins`), `switcher.md` (`switcher`), `kit-components.md` (`kit_components`), `component-reuse.md` (`component_reuse`), `widget-reach.md` (`widget_reach`), `agent-fixes.md` (`agent_fixes`), `metrics.md` (`metrics`) |
 | `docs/explore/widget-system/` | The widget decisions (`where-we-stand.md`, `standing.decided`), the checked facts, the open points, and the spikes `widget-kit-spike.md` (`kit_spike`), `plugins-spike.md` (`plugins_spike`), and `packaged-app-decisions.md` |
 | `docs/plans/` | The plans of the specs. Each plan unit is one PR. |
 | `docs/canvas/` | JSON Canvas boards that show how a system works, such as `floating-widget-processes.canvas` and `control-plane-worker-bus.canvas`. |
@@ -338,6 +340,7 @@ node tools/kit-service.mjs
 node tools/canvas.mjs
 node tools/kit-charts.mjs
 node tools/name-check.mjs
+node --test tools/metrics/report.test.mjs
 node tools/rename-migration.mjs
 corepack pnpm --dir apps/desktop run package:mac:arm64:unsigned
 node tools/smoke-packaged-app.mjs
