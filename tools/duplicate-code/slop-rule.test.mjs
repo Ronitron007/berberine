@@ -66,6 +66,17 @@ const UNRELATED_PAIR = `export function sizeLabel(bytes, locale) {
 }
 `
 
+const STOP_HOST = `async function stopHost() {
+  if (child === undefined || child.exitCode !== null) return
+  const exited = new Promise((resolve) => child.once('exit', resolve))
+  child.kill('SIGTERM')
+  const timer = setTimeout(() => child.kill('SIGKILL'), 10_000)
+  await exited
+  clearTimeout(timer)
+}
+`
+const inApply = (...sources) => `export function apply(ctx) {\n${sources.map((source) => source.replace('export ', '')).join('')}}\n`
+
 const scan = (tree) => duplicatesIn(Object.entries(tree).map(([path, source]) => ({ path, source })), JSCPD)
 const failuresOf = (tree, known = []) => scan(tree).compare(known).failures
 
@@ -91,6 +102,32 @@ describe('R3 duplicate-code: what it finds', () => {
     assert.match(failure, /\(readToken\).*\(fetchKey\)/)
   })
 
+  it('finds a copied table between a .ts file and a .tsx file', () => {
+    const table = (name) => `const ${name} = z.object({\n${['id', 'name', 'keys', 'status', 'order'].map((key) => `  ${key}: z.string().min(1).max(80),\n`).join('')}  isDefault: z.boolean(),\n})\nexport default ${name}\n`
+    const [failure] = failuresOf({ 'berberine/demo/src/row.ts': table('rowSchema'), 'berberine/demo/src/view.tsx': table('ViewRow') })
+    assert.match(failure, /\(rowSchema\) is the same code with other names as .*\(ViewRow\)/)
+  })
+
+  it('names the inner function that has the copy', () => {
+    const [failure] = failuresOf({ [A]: inApply(UNRELATED_PAIR, ORIGINAL), [B]: ORIGINAL })
+    assert.match(failure, /tools\/a\.mjs:\d+-\d+ \(apply\.readToken\)/)
+  })
+
+  it('names a method of a class and a function in an object', () => {
+    const method = ORIGINAL.replace('export async function ', 'async ')
+    const [failure] = failuresOf({ [A]: `export class Host {\n${method}}\n`, [B]: `export const host = {\n${ORIGINAL.replace('export async function readToken', 'readToken: async function ')}}\n` })
+    assert.match(failure, /\(Host\.readToken\).*\(host\.readToken\)/)
+  })
+
+  it('finds a copied row of functions that are all short', () => {
+    const row = ['open', 'close', 'hide', 'focus', 'blur'].map((name) => `export function ${name}Window(app, slug) {\n  const window = app.windowOf(slug)\n  window.${name}({ animate: true })\n}\n`).join('')
+    assert.equal(failuresOf({ [A]: row, [B]: row }).length, 1)
+  })
+
+  it('passes a tree with no code', () => {
+    assert.deepEqual(scan({}).groups, [])
+  })
+
   it('gives the lines of the original file', () => {
     const [failure] = failuresOf({ [A]: `${'export const x = 1\n'.repeat(4)}${ORIGINAL}`, [B]: ORIGINAL })
     assert.match(failure, /tools\/a\.mjs:5-17/)
@@ -105,7 +142,7 @@ describe('R3 duplicate-code: what it finds', () => {
   })
 
   it('reads product code and tools, and no test or story', () => {
-    for (const path of ['berberine/mcp/src/index.ts', 'berberine/shell/src/ui/input.tsx', 'apps/desktop/src/berberine-dock.ts', 'tools/canvas.mjs']) assert.ok(isCompared(path), path)
+    for (const path of ['berberine/mcp/src/index.ts', 'berberine/shell/src/ui/input.tsx', 'apps/desktop/src/berberine-dock.ts', 'tools/canvas.mjs', 'tools/fixtures/deep/kit-cli.mjs']) assert.ok(isCompared(path), path)
     for (const path of ['berberine/mcp/tests/seed.ts', 'berberine/a/src/x.spec.ts', 'berberine/storybook/stories/input.stories.tsx', 'tools/a.test.mjs', 'packages/core/src/index.ts', 'apps/desktop/src/main.ts']) assert.ok(!isCompared(path), path)
   })
 })
@@ -129,9 +166,50 @@ describe('R3 duplicate-code: known duplicates', () => {
     }
   })
 
-  it('passes when a copy moves to another file, and when it gets another name in its file', () => {
+  it('passes when a copy moves to another file, and when either copy gets another name in its file', () => {
     assert.deepEqual(failuresOf({ [A]: ORIGINAL, [D]: RENAMED, [C]: ORIGINAL }, known), [])
-    assert.deepEqual(failuresOf({ [A]: ORIGINAL, [B]: RENAMED.replace('fetchKey', 'askKey'), [C]: ORIGINAL }, known), [])
+    assert.deepEqual(failuresOf({ 'tools/0.mjs': ORIGINAL, [B]: RENAMED, [C]: ORIGINAL }, known), [])
+    const pair = scan({ [A]: ORIGINAL, [B]: RENAMED }).groups
+    assert.deepEqual(failuresOf({ [A]: ORIGINAL, [B]: RENAMED.replace('fetchKey', 'askKey') }, pair), [])
+    assert.deepEqual(failuresOf({ [A]: ORIGINAL.replace('readToken', 'askToken'), [B]: RENAMED }, pair), [])
+  })
+
+  it('passes when both copies move out of the function around them', () => {
+    const copies = [ORIGINAL, ORIGINAL.replace('readToken', 'readKey')]
+    const inner = scan({ [A]: inApply(...copies) }).groups
+    assert.deepEqual(inner, [['tools/a.mjs#apply.readKey', 'tools/a.mjs#apply.readToken']])
+    assert.deepEqual(failuresOf({ [A]: copies.join('') }, inner), [])
+  })
+
+  it('knows each function of a copied row of functions, so an edit of one keeps the others known', () => {
+    const row = [ORIGINAL, STOP_HOST, UNRELATED_PAIR]
+    const rows = scan({ [A]: row.join(''), [B]: row.join('') }).groups
+    assert.deepEqual(rows.map((group) => group[0]), ['tools/a.mjs#readToken', 'tools/a.mjs#sizeLabel', 'tools/a.mjs#stopHost'])
+    for (const index of row.keys()) {
+      const without = row.toSpliced(index, 1).join('')
+      const edited = row.with(index, row[index].replace('{\n', "{\n  console.info('one more step')\n")).join('')
+      assert.deepEqual(failuresOf({ [A]: without, [B]: row.join('') }, rows), [])
+      assert.deepEqual(failuresOf({ [A]: edited, [B]: row.join('') }, rows), [])
+    }
+  })
+
+  it('keeps a short function of a copied row, and no single line, in the baseline', () => {
+    const short = 'function check(name, ok) {\n  results.push({ name, ok })\n  console.log(name)\n}\n'
+    const row = `const home = join(work, 'home')\nconst results = []\n${short}${ORIGINAL}`
+    assert.deepEqual(scan({ [A]: row, [B]: row }).groups, [['tools/a.mjs#check', 'tools/b.mjs#check'], ['tools/a.mjs#readToken', 'tools/b.mjs#readToken']])
+  })
+
+  it('fails for a new copy next to a known one, and names only the new one', () => {
+    const row = scan({ [A]: ORIGINAL, [B]: ORIGINAL }).groups
+    const failures = failuresOf({ [A]: ORIGINAL + STOP_HOST, [B]: ORIGINAL + STOP_HOST }, row)
+    assert.equal(failures.length, 1)
+    assert.match(failures[0], /\(stopHost\).*\(stopHost\)/)
+  })
+
+  it('tells how to accept a false alarm, and passes after that', () => {
+    const [failure] = failuresOf({ [A]: ORIGINAL, [B]: RENAMED })
+    const [, group] = /add (\[.*\]) to "duplicates" in tools\/slop-baseline\.json/.exec(failure)
+    assert.deepEqual(failuresOf({ [A]: ORIGINAL, [B]: RENAMED }, [JSON.parse(group)]), [])
   })
 
   it('fails for one more copy, with the same name too', () => {

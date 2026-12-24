@@ -11,6 +11,7 @@ export function groupsOf(pairs) {
 
 export const pathOf = (key) => key.slice(0, key.indexOf('#'))
 export const symbolOf = (key) => key.slice(key.indexOf('#') + 1)
+const ownNameOf = (key) => symbolOf(key).split('.').pop()
 
 const membership = (group, exists) => {
   const members = new Set(group)
@@ -22,7 +23,7 @@ const membership = (group, exists) => {
     members.add(key)
     return true
   }
-  const isMemberOrMoved = (key) => members.has(key) || takePlace(key, (old) => symbolOf(old) === symbolOf(key))
+  const isMemberOrMoved = (key) => members.has(key) || takePlace(key, (old) => ownNameOf(old) === ownNameOf(key))
   const isRenamed = (key) => takePlace(key, (old) => pathOf(old) === pathOf(key))
   return ([first, second]) => {
     const isFirstKnown = isMemberOrMoved(first)

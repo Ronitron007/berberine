@@ -139,7 +139,7 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     writeFileSync(join(dir, 'node_modules', '.bin', 'jscpd'), '#!/bin/sh\necho "unexpected argument" >&2\nexit 2\n', { mode: 0o755 })
     const res = runCheck(dir, ['--skip-lint'])
     assert.equal(res.status, 1)
-    assert.match(res.output, /FAIL \(1 violation\):\n {2}- R3 duplicate-code: jscpd stopped, .*Run "corepack pnpm install --frozen-lockfile".*\nunexpected argument/)
+    assert.match(res.output, /FAIL \(1 violation\):\n {2}- R3 duplicate-code: jscpd is missing, is too old, .*Run "corepack pnpm install --frozen-lockfile".*\nunexpected argument/)
   })
 
   it('R4: rejects new type escapes and unannotated silent catches, but allows // ignore-error:', () => {
@@ -218,11 +218,24 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     git('add', 'README.md')
     const docs = check()
     assert.equal(docs.status, 0, docs.stderr)
+    assert.match(docs.stderr, /skipped R3 and R9, because these packages are missing: typescript, css-tree\. Run/)
 
     git('add', 'tools/sample.mjs')
     const code = check()
     assert.equal(code.status, 1)
     assert.match(code.stderr, /these packages are missing: typescript, css-tree\. Run "corepack pnpm install --frozen-lockfile"/)
+  })
+
+  it('R9: says that it was skipped when only css-tree is missing, and R3 still runs', () => {
+    const dir = makeFixtureRepo()
+    mkdirSync(join(dir, 'node_modules', '.bin'), { recursive: true })
+    symlinkSync(join(REPO_ROOT, 'node_modules', 'typescript'), join(dir, 'node_modules', 'typescript'))
+    writeFileSync(join(dir, 'tools', 'dup-a.mjs'), bootHost)
+    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), startServer)
+    const { status, stderr } = spawnSync(process.execPath, [join(dir, 'tools', 'slop-check.mjs'), '--root', dir, '--skip-lint'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    assert.equal(status, 1)
+    assert.match(stderr, /skipped R9, because these packages are missing: css-tree\. Run/)
+    assert.match(stderr, /R3 duplicate-code: tools\/dup-a/)
   })
 
   it('--ratchet lowers baseline ceilings when debt decreases', () => {

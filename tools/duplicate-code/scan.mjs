@@ -3,13 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+export const MIN_LINES = 6
+
 const SETTINGS = {
   minTokens: 60,
-  minLines: 6,
+  minLines: MIN_LINES,
   similarity: 0.65,
   crossFormats: ['js-ts'],
   ignorePattern: ["(?m)^import\\s[^'\"]*['\"][^'\"]*['\"]"],
-  gitignore: false,
   reporters: ['json'],
   noTips: true,
 }
@@ -20,11 +21,10 @@ const INSTALL = 'Run "corepack pnpm install --frozen-lockfile" in this worktree,
 export class ScanError extends Error {}
 
 function runJscpd(jscpd, tree) {
-  if (jscpd === undefined) throw new ScanError(`R3 duplicate-code: jscpd is not installed. ${INSTALL}`)
   try {
     execFileSync(jscpd, FLAGS, { cwd: tree, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   } catch (error) {
-    throw new ScanError(`R3 duplicate-code: jscpd stopped, because it is too old or cannot read the code. ${INSTALL}\n${error.stderr}`, { cause: error })
+    throw new ScanError(`R3 duplicate-code: jscpd is missing, is too old, or cannot read the code. ${INSTALL}\n${error.stderr ?? error.message}`, { cause: error })
   }
 }
 
@@ -44,7 +44,7 @@ export function findClones(jscpd, files) {
       kind,
       lines,
       similarity,
-      sides: [firstFile, secondFile].map(({ name, start, end }) => ({ path: name, start, end })),
+      sides: [firstFile, secondFile].map(({ name, start, end, startLoc, endLoc }) => ({ path: name, start, end, from: startLoc, to: endLoc })),
     }))
   } finally {
     rmSync(work, { recursive: true, force: true })

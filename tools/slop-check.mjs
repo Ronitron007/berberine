@@ -306,7 +306,8 @@ async function main() {
 
   const lintFailures = opts.skipLint ? [] : runOxlint(opts.root, scope)
   const { metrics, hitLines } = scanStaticMetrics(opts.root, scope)
-  const duplicates = opts.skipDup || missing.length > 0 ? undefined : await readDuplicates(opts.root)
+  if (missing.length > 0) console.warn(`slop-check: skipped ${missing.includes('typescript') ? 'R3 and R9' : 'R9'}, because these packages are missing: ${missing.join(', ')}. Run "corepack pnpm install --frozen-lockfile".`)
+  const duplicates = opts.skipDup || missing.includes('typescript') ? undefined : await readDuplicates(opts.root)
   metrics.duplicates = duplicates?.groups
 
   if (opts.writeBaseline) {

@@ -1,7 +1,7 @@
 import { ownFiles } from '../comment-lint/git.mjs'
 import { groupsOf, newPairs, pathOf, symbolOf } from './groups.mjs'
-import { findClones, ScanError } from './scan.mjs'
-import { symbolAt, unitsOf } from './units.mjs'
+import { findClones, MIN_LINES, ScanError } from './scan.mjs'
+import { piecesOf, unitsOf } from './units.mjs'
 
 export { ScanError }
 
@@ -11,23 +11,34 @@ const IN_SCOPE = [
   /^tools\/.*\.m?js$/u,
 ]
 const TEST_FILE = /\/tests\/|\.(?:spec|test|stories)\.[a-z]+$/u
+const KNOWN_LINES = 4
 const NEXT = 'Keep one and call it from both places, or move it to a shared helper.'
+const acceptText = ([first, second]) => `If they only look alike, add ["${first}", "${second}"] to "duplicates" in tools/slop-baseline.json.`
 
 export const isCompared = (path) => IN_SCOPE.some((pattern) => pattern.test(path)) && !TEST_FILE.test(path)
-
-const allSymbols = (units) => units.flatMap((unit) => [unit.symbol, ...allSymbols(unit.inner)])
 
 function symbolReader(files) {
   const sources = new Map(files.map(({ path, source }) => [path, source]))
   const read = new Map()
   const unitsIn = (path) => {
-    if (!read.has(path)) read.set(path, sources.has(path) ? unitsOf(path, sources.get(path)) : [])
+    if (!read.has(path)) read.set(path, unitsOf(path, sources.get(path) ?? ''))
     return read.get(path)
   }
   return {
-    keyOf: ({ path, start, end }) => `${path}#${symbolAt(unitsIn(path), start, end)}`,
-    exists: (key) => allSymbols(unitsIn(pathOf(key))).includes(symbolOf(key)),
+    piecesIn: (side) => piecesOf(unitsIn(side.path), side).map((piece) => ({ ...piece, path: side.path, key: `${side.path}#${piece.symbol}` })),
+    exists: (key) => unitsIn(pathOf(key)).units.some(({ symbol }) => symbol === symbolOf(key)),
   }
+}
+
+const mostLines = (pieces) => pieces.reduce((most, piece) => (piece.ownLines > most.ownLines ? piece : most))
+
+const wholeFunction = (pieces) => pieces.findLast(({ start, end }) => start === pieces[0].start && end === pieces[0].end)
+
+function functionPairs({ kind, sides }, piecesIn) {
+  const [first, second] = sides.map(piecesIn)
+  if (kind === 'similar') return [[wholeFunction(first), wholeFunction(second)]]
+  if (first.length !== second.length) return [[mostLines(first), mostLines(second)]]
+  return first.map((piece, position) => [piece, second[position]])
 }
 
 const isShiftedList = ({ sides: [first, second] }) =>
@@ -39,23 +50,31 @@ const likeness = ({ kind, similarity }) => {
   return `is ${String(Math.round(similarity * 100))}% the same as`
 }
 
-const place = ({ path, start, end }, key) => `${path}:${String(start)}-${String(end)} (${symbolOf(key)})`
+const place = ({ path, symbol, start, end }) => `${path}:${String(start)}-${String(end)} (${symbol})`
+
+const linesOf = ([first, second]) => Math.min(first.ownLines, second.ownLines)
+
+const pairsWithLines = (pairs, lines) => {
+  const long = pairs.filter((pair) => linesOf(pair) >= lines)
+  return long.length > 0 ? long : pairs.toSorted((a, b) => linesOf(b) - linesOf(a)).slice(0, 1)
+}
+
+const keysOf = (pair) => pair.map(({ key }) => key)
 
 export const measureDuplicates = (root, jscpd) => duplicatesIn(ownFiles(root, isCompared), jscpd)
 
 export function duplicatesIn(files, jscpd) {
-  const { keyOf, exists } = symbolReader(files)
-  const clones = findClones(jscpd, files).filter((clone) => !isShiftedList(clone)).map((clone) => ({ ...clone, keys: clone.sides.map(keyOf) }))
-  const groups = groupsOf(clones.map(({ keys }) => keys))
+  const { piecesIn, exists } = symbolReader(files)
+  const clones = findClones(jscpd, files).filter((clone) => !isShiftedList(clone)).map((clone) => ({ ...clone, pairs: functionPairs(clone, piecesIn) }))
+  const groups = groupsOf(clones.flatMap(({ pairs }) => pairsWithLines(pairs, KNOWN_LINES)).map(keysOf))
   return { groups, compare: (knownGroups) => compareDuplicates({ clones, exists, groups }, knownGroups) }
 }
 
 function compareDuplicates({ clones, exists, groups }, knownGroups) {
-  const added = new Set(newPairs(clones.map(({ keys }) => keys), knownGroups, exists))
-  const failures = clones.filter(({ keys }) => added.has(keys)).map((clone) => {
-    const [first, second] = clone.sides.map((side, position) => place(side, clone.keys[position]))
-    return `R3 duplicate-code: ${first} ${likeness(clone)} ${second}, ${String(clone.lines)} lines. ${NEXT}`
-  })
+  const found = clones.flatMap((clone) => pairsWithLines(clone.pairs, MIN_LINES).map((pair) => ({ clone, pair, keys: keysOf(pair) })))
+  const added = new Set(newPairs(found.map(({ keys }) => keys), knownGroups, exists))
+  const failures = found.filter(({ keys }) => added.has(keys)).map(({ clone, keys, pair: [first, second] }) =>
+    `R3 duplicate-code: ${place(first)} ${likeness(clone)} ${place(second)}, ${String(first.end - first.start + 1)} lines. ${NEXT} ${acceptText(keys)}`)
   const current = new Set(groups.flat())
   const cleared = knownGroups.flat().filter((key) => !current.has(key))
   return { failures, improvements: cleared.map((key) => `R3 duplicate-code: ${key} cleared`) }

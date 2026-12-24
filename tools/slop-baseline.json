@@ -95,8 +95,8 @@
       "apps/desktop/src/berberine-switcher-preload.ts#exposeSwitcher"
     ],
     [
-      "apps/desktop/src/berberine-dock.ts#WidgetDock",
-      "apps/desktop/src/berberine-switcher.ts#WidgetSwitcher"
+      "apps/desktop/src/berberine-dock.ts#WidgetDock.open",
+      "apps/desktop/src/berberine-switcher.ts#WidgetSwitcher.open"
     ],
     [
       "apps/desktop/src/berberine-dock.ts#WidgetDock.stop",
@@ -120,6 +120,10 @@
     [
       "apps/desktop/src/berberine-port-file.ts#startMs",
       "berberine/mcp/src/index.ts#processStartMs"
+    ],
+    [
+      "apps/desktop/src/berberine-screenshot-protocol.ts#export interface ScreenshotRequest {",
+      "apps/desktop/src/berberine-window-front-protocol.ts#export interface FrontRequest {"
     ],
     [
       "apps/desktop/src/berberine-supervisor.ts#DesktopHostSupervisor.disarm",
@@ -148,6 +152,10 @@
     [
       "berberine/mcp/src/kit-tools.ts#installWidget",
       "berberine/mcp/src/kit-tools.ts#reloadWidget"
+    ],
+    [
+      "berberine/mcp/src/kit-tools.ts#registerInstall",
+      "berberine/mcp/src/kit-tools.ts#registerReload"
     ],
     [
       "berberine/mcp/src/settings-service.ts#McpSettingsService.setMode.run",
@@ -281,8 +289,8 @@
       "berberine/widgets/fixtures/safe-mode-widget/index.js#apply"
     ],
     [
-      "berberine/widgets/src/index.ts#WidgetError.constructor",
-      "berberine/widgets/src/window-error.ts#WindowError.constructor"
+      "berberine/widgets/src/index.ts#WidgetError",
+      "berberine/widgets/src/window-error.ts#WindowError"
     ],
     [
       "berberine/widgets/src/storage-legacy.ts#backupExistsError",
@@ -307,6 +315,7 @@
       "tools/kit-charts.mjs#check",
       "tools/kit-service.mjs#check",
       "tools/page-rebuild.mjs#check",
+      "tools/rename-migration.mjs#check",
       "tools/ui-sdk-load.mjs#check",
       "tools/widgets-change-calls.mjs#check",
       "tools/widgets-create.mjs#check",
@@ -317,7 +326,8 @@
     ],
     [
       "tools/brand-classes.mjs#folder",
-      "tools/react-copies.mjs#folder"
+      "tools/react-copies.mjs#folder",
+      "tools/ui-sdk-load.mjs#folder"
     ],
     [
       "tools/brand-classes.mjs#main",
@@ -326,6 +336,16 @@
       "tools/react-copies.mjs#try {",
       "tools/ui-sdk-load.mjs#coreFrom",
       "tools/ui-sdk-load.mjs#try {"
+    ],
+    [
+      "tools/canvas.mjs#body",
+      "tools/widgets-change-calls.mjs#body",
+      "tools/widgets-create.mjs#body",
+      "tools/widgets-describe-stall.mjs#body",
+      "tools/widgets-main.mjs#body",
+      "tools/widgets-mcp.mjs#body",
+      "tools/widgets-row-toggle.mjs#body",
+      "tools/widgets-windows.mjs#body"
     ],
     [
       "tools/canvas.mjs#connect",
@@ -383,12 +403,14 @@
       "tools/widgets-runtime.mjs#startHost",
       "tools/widgets-runtime.mjs#startHost.stop",
       "tools/widgets-watchdog.mjs#startHost",
+      "tools/widgets-watchdog.mjs#startHost.stop",
       "tools/widgets-windows.mjs#startHost"
     ],
     [
       "tools/canvas.mjs#stopHost",
       "tools/kit-service.mjs#stopHost",
       "tools/widgets-create.mjs#stopHost",
+      "tools/widgets-main.mjs#stopHost",
       "tools/widgets-windows.mjs#stopHost"
     ],
     [
@@ -414,15 +436,35 @@
       "tools/widgets-mcp.mjs#cdpSession",
       "tools/widgets-row-toggle.mjs#inHost",
       "tools/widgets-runtime.mjs#cdpSession",
+      "tools/widgets-watchdog.mjs#installBundle",
       "tools/widgets-windows.mjs#inHost"
     ],
     [
       "tools/connect-adapter.mjs#cdpSession.send",
-      "tools/smoke-desktop.mjs#cdpSession.send"
+      "tools/smoke-desktop.mjs#cdpSession.send",
+      "tools/widgets-action-replay.mjs#cdpSession.send",
+      "tools/widgets-mcp.mjs#cdpSession.send",
+      "tools/widgets-runtime.mjs#cdpSession.send"
+    ],
+    [
+      "tools/connect-adapter.mjs#check",
+      "tools/widgets-action-replay.mjs#check",
+      "tools/widgets-blame.mjs#check",
+      "tools/widgets-crash-replay.mjs#check",
+      "tools/widgets-mcp-port.mjs#check",
+      "tools/widgets-runtime.mjs#check",
+      "tools/widgets-storage-bench.mjs#check",
+      "tools/widgets-watchdog.mjs#check"
     ],
     [
       "tools/connect-adapter.mjs#connectInspector",
-      "tools/widgets-action-replay.mjs#connectInspector"
+      "tools/widgets-action-replay.mjs#connectInspector",
+      "tools/widgets-mcp.mjs#connectInspector",
+      "tools/widgets-runtime.mjs#connectInspector"
+    ],
+    [
+      "tools/connect-adapter.mjs#connectInspector.run",
+      "tools/widgets-mcp.mjs#connectInspector.run"
     ],
     [
       "tools/fixtures/attention-widget.mjs#attentionSource",
@@ -479,7 +521,7 @@
       "tools/smoke-dock-window.mjs#installWidget.tool",
       "tools/smoke-main-rows.mjs#checkFailed.tool",
       "tools/smoke-main-stale.mjs#checkStaleRow.tool",
-      "tools/ui-sdk-parts.mjs#checkUiSdkParts"
+      "tools/ui-sdk-parts.mjs#checkUiSdkParts.tool"
     ],
     [
       "tools/smoke-desktop.mjs#checkWmButtons",
@@ -509,6 +551,10 @@
       "tools/widgets-row-toggle.mjs#toggleRow"
     ],
     [
+      "tools/smoke-packaged-app.mjs#cdpReloadUntil.send",
+      "tools/smoke-packaged-app.mjs#withMenuBar.send"
+    ],
+    [
       "tools/trace-client-rows.mjs#finish",
       "tools/trace-late-row.mjs#finish"
     ],
@@ -530,15 +576,24 @@
       "tools/ui-sdk-parts.mjs#checkUiSdkParts.checkControls"
     ],
     [
+      "tools/widgets-action-replay.mjs#connectInspector.run",
+      "tools/widgets-runtime.mjs#connectInspector.run"
+    ],
+    [
       "tools/widgets-action-replay.mjs#crash",
       "tools/widgets-action-replay.mjs#precommit"
+    ],
+    [
+      "tools/widgets-action-replay.mjs#portFree",
+      "tools/widgets-runtime.mjs#portFree"
     ],
     [
       "tools/widgets-action-replay.mjs#waitFor",
       "tools/widgets-blame.mjs#waitFor",
       "tools/widgets-crash-replay.mjs#waitFor",
       "tools/widgets-hmr-guards.mjs#waitFor",
-      "tools/widgets-runtime.mjs#waitFor"
+      "tools/widgets-runtime.mjs#waitFor",
+      "tools/widgets-watchdog.mjs#waitFor"
     ],
     [
       "tools/widgets-change-calls.mjs#ROOT",
@@ -551,11 +606,9 @@
       "tools/widgets-windows.mjs#ROOT"
     ],
     [
-      "tools/widgets-change-calls.mjs#body",
-      "tools/widgets-mcp.mjs#body"
-    ],
-    [
       "tools/widgets-change-calls.mjs#main",
+      "tools/widgets-change-calls.mjs#main.call",
+      "tools/widgets-create.mjs#hostPart.call",
       "tools/widgets-describe-stall.mjs#hostPart",
       "tools/widgets-dock-attention.mjs#install",
       "tools/widgets-main.mjs#hostPart",
@@ -563,6 +616,7 @@
       "tools/widgets-main.mjs#windowPart",
       "tools/widgets-mcp.mjs#installedAwait",
       "tools/widgets-row-toggle.mjs#hostPart",
+      "tools/widgets-row-toggle.mjs#hostPart.call",
       "tools/widgets-windows.mjs#hostPart"
     ],
     [
@@ -571,11 +625,13 @@
     ],
     [
       "tools/widgets-crash-replay.mjs#startHost.getJson",
-      "tools/widgets-crash-replay.mjs#startHost.post"
+      "tools/widgets-crash-replay.mjs#startHost.post",
+      "tools/widgets-watchdog.mjs#startHost.getJson",
+      "tools/widgets-watchdog.mjs#startHost.post"
     ],
     [
-      "tools/widgets-create.mjs#hostPart.call",
-      "tools/widgets-row-toggle.mjs#hostPart.call"
+      "tools/widgets-describe-stall.mjs#hostPart.call",
+      "tools/widgets-main.mjs#hostPart.call"
     ],
     [
       "tools/widgets-hmr-guards.mjs#bundle",
@@ -598,6 +654,10 @@
     [
       "tools/widgets-main.mjs#listRows",
       "tools/widgets-windows.mjs#mainRows"
+    ],
+    [
+      "tools/widgets-main.mjs#openEvents.close",
+      "tools/widgets-mcp.mjs#openEvents.close"
     ],
     [
       "tools/widgets-main.mjs#openEvents.next",
