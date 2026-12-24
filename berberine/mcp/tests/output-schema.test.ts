@@ -113,6 +113,16 @@ describe('a refusal', () => {
     expect(Object.keys(registeredReturns({ returns, refused, rest: { type: 'null' }, diagnostics, $defs: {} }, ['a', 'b', 'c', 's1'].map((name) => ({ slug: 'one', name })), 'one').returns)).toEqual(['c', 's1'])
   })
 
+  it('keeps the type of an action whose named type was read next to a refused type', () => {
+    const { returns, refused } = read("[{ name: 'a', kind: 'query', handler: (): Bad => ({ x: 1 }) }, { name: 'b', kind: 'query', handler: (): { bad: Bad, good: Good } => ({ bad: { x: 1 }, good: { n: 1 } }) }, { name: 'c', kind: 'query', handler: (): Good => ({ n: 1 }) }]", 'interface Bad { x: unknown }\ninterface Good { n: number }')
+    expect([returns, refused]).toEqual([{ c: { $ref: '#/$defs/Good' } }, ['a', 'b']])
+  })
+
+  it('refuses each type of a cycle that has a refused type in it', () => {
+    const { returns, refused } = read("[{ name: 'a', kind: 'query', handler: (): Outer => ({ x: 1 }) }, { name: 'b', kind: 'query', handler: (): Inner => ({}) }]", 'interface Outer { inner?: Inner, x: unknown }\ninterface Inner { outer?: Outer }')
+    expect([returns, refused]).toEqual([{}, ['a', 'b']])
+  })
+
   it('comes for sources with no register call', () => {
     const dir = join(work, 'none')
     mkdirSync(join(dir, 'src'), { recursive: true })

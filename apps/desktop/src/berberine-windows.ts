@@ -31,6 +31,7 @@ const PAGE_FAILURE_WINDOW_MS = 60_000
 const LOAD_FAILURE_SETTLE_MS = 250
 const NATIVE_MOVE_SETTLE_MS = 300
 const CHOICE_RETRY_MS = 1_000
+const OPEN_FOCUS_MS = 5_000
 
 export interface WidgetOriginServers {
   readonly shell: (request: Request, index: boolean) => Promise<Response>
@@ -44,6 +45,7 @@ export class DesktopWidgetWindows {
   private readonly pending = new Map<string, WindowChoice>()
   private readonly sending = new Map<string, ChoiceSend>()
   private readonly listed = new Set<string>()
+  private opening: { entry: WidgetWindow; until: number } | undefined
   readonly bars = new WidgetWindowBars({
     toggleLayer: (slug) => { this.toggleLayer(slug) },
     unlock: (slug) => { unlockChosen(this.windows.get(slug)?.window, this.data.get(slug), (choice) => { this.choose(slug, choice) }) },
@@ -260,6 +262,7 @@ export class DesktopWidgetWindows {
     })
     window.on('focus', () => {
       if (!window.isFocused()) return
+      this.opening = undefined
       if (!contents.isDestroyed() && !contents.isFocused()) contents.focus()
       if (this.windows.get(slug) === entry) this.switcher.order.focused(slug)
     })
@@ -343,6 +346,7 @@ export class DesktopWidgetWindows {
       if (this.data.get(slug)?.minimised !== true) {
         window.showInactive()
         this.bars.watch()
+        if (this.opening?.entry === entry && Date.now() < this.opening.until) this.takeFocus(entry)
       }
       this.report(slug, entry)
     }
@@ -569,9 +573,15 @@ export class DesktopWidgetWindows {
   private openFromDock(slug: string): void {
     this.minimiseChosen(slug, false)
     const entry = this.windows.get(slug)
-    if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return
-    activateFor(entry.window)
-    entry.window.focus()
+    if (entry === undefined || entry.window.isDestroyed()) return
+    if (entry.window.isVisible()) this.takeFocus(entry)
+    else this.opening = { entry, until: Date.now() + OPEN_FOCUS_MS }
+  }
+
+  private takeFocus({ window }: WidgetWindow): void {
+    this.opening = undefined
+    activateFor(window)
+    window.focus()
   }
 
   private dragged(slug: string, point: ScreenPoint, done: boolean, start: ScreenPoint): void {
