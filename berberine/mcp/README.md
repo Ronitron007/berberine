@@ -98,7 +98,7 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
 | `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. `minimised` false on a window that is on screen brings it above the other windows, with no focus (spec `agent_fixes.app`). A value that an agent sets is not an operator choice. |
 | `widget_turn_on` | `window` | Turns on a widget that is off, and gives its row of `widget_list` when it is live (`widget_reach.turn_on`). It is for a request of the user that needs the widget. |
-| `widget_turn_off` | `window` | Turns off a widget, and gives its row of `widget_list` with the status `off`. It is only for a request of the user, never to tidy up. To put a window out of the way, use `window_set` with `minimised` true. |
+| `widget_turn_off` | `window` | Turns off a widget, and gives its row of `widget_list` with the status `off`. Use it only when the user asks to turn that widget off, never to tidy up. To put a window out of the way, use `window_set` with `minimised` true. |
 | `widget_memory` | `memory` | Changes the notes of one widget. `op` is `add` with `text`, `edit` with `id` and `text`, or `remove` with `id`. |
 
 Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`. The errors tell the agent how to go on (`agent_fixes.errors`):

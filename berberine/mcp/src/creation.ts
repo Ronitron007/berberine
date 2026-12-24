@@ -627,7 +627,7 @@ export class WidgetInstaller {
     }
     if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === 'string')) {
       throw new CreationError('install-failed', `the file ${file} is not a list of slugs, so the Turn off of the operator is not known`, {
-        nextStep: `Tell the user that the file ${file} is broken. It lists the widgets that the user turned off in the main window. The user can delete it and turn those widgets off again.`,
+        nextStep: `Tell the user that the file ${file} is broken. It lists the widgets that are turned off. The user can delete it and turn those widgets off again.`,
       })
     }
     return new Set(parsed)

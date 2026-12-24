@@ -165,7 +165,28 @@ describe('widget_reach.turn_off', () => {
     const answer = reach.turnOff('clock').catch((error: unknown) => error)
     await running
     await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS)
-    expect(await answer).toMatchObject({ code: 'timeout', nextStep: expect.stringContaining('widget_list') as string })
+    expect(await answer).toMatchObject({ code: 'timeout', message: expect.stringContaining('the Turn off of clock') as string, nextStep: expect.stringContaining('with the status off, the widget is off') as string })
+  })
+
+  it('does not hold a call for another slug while a Turn off runs', async () => {
+    standings = [live(), { ...live(), slug: 'lamp', summary: { slug: 'lamp', title: 'Lamp', rev: 1, programRev: 1 } }]
+    let end = (): void => undefined
+    setEnabled = () => new Promise((resolve) => { end = () => { standings = [off('clock')]; resolve([]) } })
+    let ended = false
+    const clock = reach.turnOff('clock').finally(() => { ended = true })
+    expect(await reach.turnOn('lamp')).toMatchObject({ slug: 'lamp', status: 'on' })
+    expect(ended).toBe(false)
+    await vi.waitFor(() => { end(); expect(ended).toBe(true) })
+    expect(await clock).toEqual(offRow)
+  })
+
+  it('gives server-stopped when the host ends during the Turn off', async () => {
+    setEnabled = () => {
+      standings = []
+      readable = false
+      return Promise.reject(new Error('the manager is disposed'))
+    }
+    await expect(reach.turnOff('clock')).rejects.toMatchObject({ code: 'server-stopped', nextStep: expect.stringContaining('widget_list') as string })
   })
 
   it('runs calls of one slug in their order, so the state fits the last call', async () => {
