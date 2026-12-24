@@ -75,42 +75,48 @@ describe('the header preload', () => {
     expect(commands()).toEqual(['minimise'])
   })
 
-  it('turns Show on All Desktops off with a click on the all-desktops mark', () => {
-    mouse(at('layer-mark'), 'click')
-    expect(commands()).toEqual(['layer'])
+  const shapes = (): string[] => [...at('layer-mark').querySelectorAll('svg')]
+    .filter(shape => getComputedStyle(shape).display !== 'none').map(shape => shape.innerHTML)
+  const pin = (): Record<string, unknown> => ({
+    shown: getComputedStyle(at('layer-mark')).display !== 'none' && getComputedStyle(at('layer-mark')).opacity !== '0' && shapes().length === 1,
+    crossed: shapes().some(shape => shape.includes('m2 2 20 20')),
+    label: at('layer-mark').getAttribute('aria-label'),
+    says: at('layer-mark').getAttribute('aria-description'),
+    tip: at('layer-mark').dataset.tip,
+    menu: at('layer').getAttribute('aria-checked'),
+  })
+  const PINNED = {
+    shown: true, crossed: false, label: 'Show only on this desktop', menu: 'true',
+    says: 'Shows on all desktops. Click to show it only on this desktop.', tip: 'Shows on all desktops. Click to show it only on this desktop.',
+  }
+  const UNPINNED = {
+    shown: true, crossed: true, label: 'Show on all desktops', menu: 'false',
+    says: 'Shows only on this desktop. Click to show it on all desktops.', tip: 'Shows only on this desktop. Click to show it on all desktops.',
+  }
+
+  it.each([true, false])('changes the pin to a crossed-out pin while the window is not pinned, and back (hover %s)', (hover) => {
+    setState({ layer: 'top', hover })
+    expect(pin()).toEqual(PINNED)
+    setState({ layer: 'normal', hover })
+    expect(pin()).toEqual(UNPINNED)
+    setState({ layer: 'top', hover })
+    expect(pin()).toEqual(PINNED)
   })
 
-  it('keeps the clicked mark in its place until the mouse leaves, and a second click on it does nothing', () => {
+  it('unpins with one click and pins again with the next, while the mouse stays on the pin', () => {
     mouse(at('layer-mark'), 'click')
     setState({ layer: 'normal' })
+    expect(pin()).toEqual(UNPINNED)
     mouse(at('layer-mark'), 'click')
-    mouse(at('layer-mark'), 'dblclick')
-    expect(commands()).toEqual(['layer'])
-    expect(at('layer-mark').dataset.ghost).toBeDefined()
-    setState({ layer: 'normal', hover: false })
-    expect(at('layer-mark').dataset.ghost).toBeUndefined()
-    expect(at('layer-mark').hasAttribute('title')).toBe(false)
-  })
-
-  it('ends the place of the clicked mark when the mouse leaves the header', () => {
-    mouse(at('layer-mark'), 'click')
-    setState({ layer: 'normal' })
-    at('header').dispatchEvent(new MouseEvent('pointerleave'))
-    expect(at('layer-mark').dataset.ghost).toBeUndefined()
-  })
-
-  it('takes a click on the mark at once when an agent turns the layer top again while the mouse is on the header', () => {
-    mouse(at('layer-mark'), 'click')
-    mouse(at('layer-mark'), 'click')
-    setState({ layer: 'normal' })
-    expect(commands()).toEqual(['layer'])
     setState({ layer: 'top' })
-    expect(at('layer-mark').dataset.ghost).toBeUndefined()
-    expect(at('layer-mark').dataset.tip).toMatch(/click to show it only on this desktop/i)
-    mouse(at('layer-mark'), 'click')
-    mouse(at('layer-mark'), 'click')
-    mouse(at('layer-mark'), 'dblclick')
+    expect(pin()).toEqual(PINNED)
     expect(commands()).toEqual(['layer', 'layer'])
+  })
+
+  it('does not start a drag or minimise at a double click on the pin', () => {
+    mouse(at('layer-mark'), 'pointerdown')
+    mouse(at('layer-mark'), 'dblclick')
+    expect(commands()).toEqual([])
   })
 
   it('starts and ends a drag on the drag area, and not on a control, a right click, or a Control-click', () => {
@@ -177,7 +183,6 @@ describe('the lock mark of the header preload (window_manager.header)', () => {
     expect(at('lock-mark').dataset.ghost).toBeUndefined()
     expect(at('lock-mark').dataset.tip).toBe('Position locked. Click to unlock.')
     expect(at('lock-mark').hasAttribute('title')).toBe(false)
-    expect(at('layer-mark').dataset.ghost).toBeUndefined()
   })
 
   it('takes a click on the lock mark at once when an agent locks the window again while the mouse is on the header', () => {

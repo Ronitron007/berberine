@@ -2,6 +2,11 @@ export const WIDGET_BAR_IPC = { command: 'berberine-bar:command', state: 'berber
 
 export type WidgetLayer = 'top' | 'normal'
 
+export const LAYER_MARK: Readonly<Record<WidgetLayer, { readonly label: string; readonly tip: string }>> = {
+  top: { label: 'Show only on this desktop', tip: 'Shows on all desktops. Click to show it only on this desktop.' },
+  normal: { label: 'Show on all desktops', tip: 'Shows only on this desktop. Click to show it on all desktops.' },
+}
+
 export type WidgetBarCommand =
   | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'header-double-click' | 'unlock'
 

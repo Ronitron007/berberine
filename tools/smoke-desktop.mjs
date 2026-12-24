@@ -1037,8 +1037,9 @@ function wmMain(deadline, body) {
       const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.dataset.tip ?? item.getAttribute("title")])) })'))
       const shown = {}
       for (const name of ['window-button', 'more', 'layer-mark', 'lock-mark']) shown[name] = (await shownBox(name)) !== null
-      return { ...state, shown }
+      return { ...state, shown, pin: await pin() }
     }
+    const pin = async () => (await shownBox('layer-mark')) === null ? 'hidden' : contents.executeJavaScript('(() => { const [shape] = [...document.querySelectorAll("[data-bar=layer-mark] svg")].filter((item) => getComputedStyle(item).display !== "none"); return shape?.classList.contains("pin-off") ? "off" : "on" })()')
     // The screen rect of one element of the header: the window is frameless, so its content starts at its bounds.
     const screenRect = async (name) => {
       const box = await inView(name)
@@ -1107,7 +1108,7 @@ function wmMain(deadline, body) {
       const failed = await openMenu()
       if (failed !== undefined) return { failed }
       const value = JSON.parse(await contents.executeJavaScript('JSON.stringify({ layer: document.querySelector("[data-bar=layer]")?.getAttribute("aria-checked") ?? null, lock: document.querySelector("[data-bar=lock]")?.getAttribute("aria-checked") ?? null })'))
-      const layerMark = (await shownBox('layer-mark')) !== null
+      const layerMark = await pin()
       const lockMark = (await shownBox('lock-mark')) !== null
       hover({ x: -100000, y: -100000 })
       const closed = await until((wm) => !wm.menu, 3000)
@@ -1394,7 +1395,7 @@ async function checkWmHeader(deadline) {
   const shownAtRest = rest.header?.shown
   if (rest.header?.title !== 'Sample' || rest.value.title !== 'Sample') return `wm: at rest, the header does not show the title Sample: ${JSON.stringify({ header: rest.header, title: rest.value.title })}`
   if (shownAtRest?.['window-button'] !== false || shownAtRest.more !== false) return `wm: at rest, the header shows a control: ${JSON.stringify(shownAtRest)}`
-  if (shownAtRest['layer-mark'] !== true) return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(shownAtRest)}`
+  if (rest.header.pin !== 'on') return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(rest.header)}`
   if (rest.header.lockParts !== 0 || shownAtRest['lock-mark'] !== false) return `wm: the header has a lock control, or the lock mark of an unlocked window: ${JSON.stringify(rest.header)}`
   const tips = rest.header.tips ?? {}
   const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
@@ -1507,8 +1508,8 @@ async function checkWmAgentMarks(deadline) {
     if (read.lock !== null || read.lockMark !== args.locked) {
       return `wm: after window_set ${JSON.stringify(args)}, the menu shows Lock Position, or the lock mark is not ${args.locked ? 'on' : 'off'}: ${JSON.stringify(read)}`
     }
-    if (read.layerMark !== (want.layer === 'true')) {
-      return `wm: after window_set ${JSON.stringify(args)}, the header does not show the all-desktops mark ${want.layer === 'true' ? 'on' : 'off'}: ${JSON.stringify(read)}`
+    if (read.layerMark !== (want.layer === 'true' ? 'on' : 'off')) {
+      return `wm: after window_set ${JSON.stringify(args)}, the header does not show the pin ${want.layer === 'true' ? 'on' : 'crossed out'}: ${JSON.stringify(read)}`
     }
   }
   note(`wm agent marks: ${JSON.stringify(steps)}`)
@@ -1687,23 +1688,24 @@ async function checkWmMarks(deadline) {
       if (failed !== undefined) return failed
       const done = await until((wm) => test(wm) && wm.pending === null && !wm.menu, 5000)
       await sleep(300)
-      const shown = (await header()).shown
+      const layerMark = await pin()
       const after = read().bounds
       steps.push({
         name, ok: done.ok, top: done.value.top, allSpaces: done.value.allSpaces, host: { layer: done.value.host?.layer },
-        layerMark: shown['layer-mark'], kept: after.x === before.x && after.y === before.y,
+        layerMark, kept: after.x === before.x && after.y === before.y,
       })
       return undefined
     }
-    const failed = await step('layer-mark', (wm) => !wm.top && !wm.allSpaces && wm.host?.layer === 'normal')
-      ?? await step('layer', (wm) => wm.top && wm.allSpaces && wm.host?.layer === 'top')
+    const off = (wm) => !wm.top && !wm.allSpaces && wm.host?.layer === 'normal'
+    const on = (wm) => wm.top && wm.allSpaces && wm.host?.layer === 'top'
+    const failed = await step('layer-mark', off) ?? await step('layer-mark', on) ?? await step('layer', off) ?? await step('layer', on)
     hover({ x: -100000, y: -100000 })
     return { failed, steps }`)
   note(`wm marks: ${JSON.stringify(result)}`)
   if (result?.failed !== undefined) return `wm: ${String(result.failed)}: ${JSON.stringify(result.steps)}`
-  const want = { 'layer-mark': false, layer: true }
-  const wrong = result?.steps?.find((step) => !step.ok || !step.kept || step.layerMark !== want[step.name])
-  if (result?.steps?.length !== 2 || wrong !== undefined) {
+  const want = ['off', 'on', 'off', 'on']
+  const wrong = result?.steps?.find((step, at) => !step.ok || !step.kept || step.layerMark !== want[at])
+  if (result?.steps?.length !== want.length || wrong !== undefined) {
     return `wm: after a click of ${String(wrong?.name ?? 'the mark and the item')}, the window, the Host, or the mark of the header are wrong: ${JSON.stringify(wrong ?? result)}`
   }
   return undefined
