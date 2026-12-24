@@ -4562,7 +4562,7 @@ async function checkMainWindowSteps(target, deadline) {
     if (window?.ok !== true) return `main: after a click of the layer switch, isAlwaysOnTop() or isVisibleOnAllWorkspaces() of the window of sample is not ${String(top)}: ${JSON.stringify(window)}`
     const shownMarks = await wmMain(deadline, 'return marks()')
     note(`main layer ${layer} marks=${JSON.stringify(shownMarks)}`)
-    if (shownMarks?.layer !== String(top) || shownMarks.layerMark !== top || shownMarks.closed !== true) return `main: after a click of the layer switch, the header does not show Show on All Desktops ${top ? 'with' : 'without'} a check mark and its mark: ${JSON.stringify(shownMarks)}`
+    if (shownMarks?.layer !== String(top) || shownMarks.layerMark !== (top ? 'on' : 'off') || shownMarks.closed !== true) return `main: after a click of the layer switch, the header does not show Show on All Desktops ${top ? 'with' : 'without'} a check mark and its mark: ${JSON.stringify(shownMarks)}`
     const after = window.value.bounds
     if (after.x !== before.x || after.y !== before.y) return `main: a click of the layer switch moved the window of sample: ${JSON.stringify({ before, after })}`
   }

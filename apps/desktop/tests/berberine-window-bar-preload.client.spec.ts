@@ -182,6 +182,16 @@ describe('the lock mark of the header preload (window_manager.header)', () => {
     expect(at('lock-mark').hasAttribute('title')).toBe(false)
   })
 
+  it.each(['top', 'normal'])('shows the lock mark while the window is locked, and no lock mark while it is not (layer %s)', (layer) => {
+    const display = (): string => getComputedStyle(at('lock-mark')).display
+    setState({ layer, locked: false })
+    expect(display()).toBe('none')
+    setState({ layer, locked: true })
+    expect(display()).toBe('flex')
+    setState({ layer, locked: false })
+    expect(display()).toBe('none')
+  })
+
   it('sends one unlock for a click on the lock mark, and nothing more for a double click', () => {
     setState({ locked: true })
     mouse(at('lock-mark'), 'click')
