@@ -5,9 +5,10 @@ import type { Agenda, Brief } from './schemas'
 
 export const SLUG = 'morning'
 const DAY_START_MS = 4 * 3_600_000
+const START_ENERGY = 3
 
 export const PORTS: Port[] = [
-  { id: 'energy', kind: 'number', label: 'Energy', min: 1, max: 5, step: 1, start: 3, hint: '1 is empty: short things rise. 5 is full: long things rise' },
+  { id: 'energy', kind: 'number', label: 'Energy', min: 1, max: 5, step: 1, start: START_ENERGY, hint: '1 is empty: short things rise. 5 is full: long things rise' },
   { id: 'night', kind: 'number', label: 'Sunset hour', min: 21, max: 28, step: 0.5, start: 23, hint: 'when the day of the user ends, in hours from midnight: 23 is 11 PM and 26 is 2 AM. The sun sets then, and later things move to tomorrow' },
 ]
 
@@ -49,11 +50,11 @@ export function dateOf(at: number): string {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 }
 export const today = () => dateOf(Date.now() - DAY_START_MS)
-export const energyOf = (state: State) => Number(state.values.energy ?? 3)
+export const energyOf = (state: State) => Number(state.values.energy ?? START_ENERGY)
 
-export function createDay(ctx: WidgetContext) {
+export function createDay({ slot }: { slot: Pick<WidgetContext['slot'], 'start'> }) {
   const freshSlot = (day: string) => ({
-    ...ctx.slot.start(PORTS, { first: { name: 'Energy', text: 'root = Card([Fader("energy", "How much is in the tank?")])' } }),
+    ...slot.start(PORTS, { first: { name: 'Energy', text: 'root = Card([Fader("energy", "How much is in the tank?")])' } }),
     artDay: day,
   })
 
@@ -62,6 +63,7 @@ export function createDay(ctx: WidgetContext) {
     const next = freshSlot(day)
     next.slots.main.rev = state.slots.main.rev + 1
     next.valuesRev = state.valuesRev + 1
+    next.values = { ...next.values, ...state.values, energy: START_ENERGY }
     return { ...state, ...next, said: '' }
   }
 
