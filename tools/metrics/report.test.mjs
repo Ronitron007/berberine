@@ -118,6 +118,21 @@ test('with events, a new widget is on screen at its shown event', async (t) => {
   assert.equal(report.numbers['fast.new'].value, 2 * MINUTE + 9 * SECOND)
 })
 
+test('a new widget that shows before its change is recorded counts, and a show before the install does not', async (t) => {
+  const shownAt = async (at) => (await reportOf(t, {
+    chats: { 'p/a': [typed(0), ...install('ruler', MINUTE, 2 * MINUTE)] },
+    events: [event(-DAY, 'shown', 'other', 'app'), event(at, 'shown', 'ruler', 'app'), made(2 * MINUTE - SECOND, 'ruler')],
+  })).report.numbers['fast.new']
+  assert.deepEqual(await shownAt(2 * MINUTE - 2 * SECOND), { count: 1, value: 2 * MINUTE - 2 * SECOND, highest: 2 * MINUTE - 2 * SECOND })
+  assert.deepEqual(await shownAt(MINUTE - SECOND), { count: 0 })
+})
+
+test('an open of a built-in widget is no wait for an existing widget', async (t) => {
+  const open = (from, slug) => call('window_set', from, from + SECOND, { slug, minimised: false })
+  const { report } = await reportOf(t, { chats: { 'p/a': [typed(0), ...open(3 * SECOND, 'canvas'), typed(MINUTE), ...open(MINUTE + 8 * SECOND, 'ruler')] } })
+  assert.deepEqual(report.numbers['fast.existing'], { count: 1, value: 9 * SECOND, highest: 9 * SECOND })
+})
+
 test('an action on a widget on screen ends the wait, and an action on a minimised widget does not', async (t) => {
   const act = (from) => call('widget_call', from, from + SECOND, { slug: 'ruler', action: 'put' })
   const events = [event(-DAY, 'shown', 'ruler', 'app'), event(9 * SECOND, 'acted', 'ruler', 'agent'), event(5 * MINUTE, 'window', 'ruler', 'user', { did: 'minimise' }), event(10 * MINUTE + 9 * SECOND, 'acted', 'ruler', 'agent')]

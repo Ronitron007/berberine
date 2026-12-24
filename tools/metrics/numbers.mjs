@@ -49,8 +49,8 @@ function madeWidgets(facts, chats, screenFrom) {
       const found = callOf(chats, change, isInstall)
       return { at: change.at, call: found?.call, ask: found && newestAsk(found.chat, found.call.from, false), turn: found && newestAsk(found.chat, found.call.from, true) }
     })
-    const onScreen = shown.get(made.widget)?.find(({ at }) => at >= made.at && at - made.at < SHOWN_LIMIT_MS)?.at
     const [first] = asked
+    const onScreen = shown.get(made.widget)?.find(({ at }) => at >= (first?.call?.from ?? made.at) && at - made.at < SHOWN_LIMIT_MS)?.at
     const end = made.at >= screenFrom ? onScreen : first?.call?.to
     return { widget: made.widget, at: made.at, asked, wait: first?.turn === undefined || end === undefined ? undefined : end - first.turn.at }
   })
@@ -61,13 +61,13 @@ function visibility(facts) {
   return (widget, at) => steps.get(widget)?.findLast((step) => step.at <= at)?.event === 'shown'
 }
 
-function existingWaits(facts, chats, screenFrom) {
+function existingWaits(facts, chats, screenFrom, isCounted) {
   const isOnScreen = visibility(facts)
   const shown = facts.filter(({ event }) => event === 'shown')
   const acted = groupBy(facts.filter(({ event }) => event === 'acted'), ({ widget }) => widget)
   const makes = facts.filter((fact) => isChange(fact) && fact.isNew)
   const momentOf = (call) => {
-    if (!call.ok || call.widget === undefined || isTestWidget(call.widget)) return undefined
+    if (!call.ok || call.widget === undefined || !isCounted(call.widget)) return undefined
     if (OPEN_TOOLS.has(call.tool)) {
       if (call.tool === 'window_set' && !call.opens) return undefined
       if (call.from < screenFrom || isOnScreen(call.widget, call.from)) return call.to
@@ -114,8 +114,9 @@ const share = (part, all) => all === 0 ? { count: 0 } : { count: all, value: par
 
 export function prepare({ facts, eventsFrom, chats, now, builtIn }) {
   const screenFrom = facts.find(({ event }) => event === 'shown')?.at ?? Infinity
-  const counts = ({ widget, by }) => by !== 'app' && !builtIn.has(widget) && !isTestWidget(widget)
-  const screen = facts.filter(({ widget }) => !builtIn.has(widget) && !isTestWidget(widget))
+  const isCounted = (widget) => !builtIn.has(widget) && !isTestWidget(widget)
+  const counts = ({ widget, by }) => by !== 'app' && isCounted(widget)
+  const screen = facts.filter(({ widget }) => isCounted(widget))
   const kept = facts.filter(counts)
   return {
     now,
@@ -123,7 +124,7 @@ export function prepare({ facts, eventsFrom, chats, now, builtIn }) {
     screenFrom,
     kept,
     made: madeWidgets([...kept, ...screen.filter(({ event }) => event === 'shown')], chats, screenFrom),
-    waits: existingWaits(screen, chats, screenFrom),
+    waits: existingWaits(screen, chats, screenFrom, isCounted),
     opens: agentOpens(kept),
     leftOut: new Set(facts.filter((fact) => fact.event === 'changed' && !counts(fact)).map(({ widget }) => widget)).size,
   }
