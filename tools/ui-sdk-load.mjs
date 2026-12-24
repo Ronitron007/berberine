@@ -15,6 +15,7 @@ const PINNED = JSON.parse(readFileSync(join(SHELL, 'package.json'), 'utf8')).dep
 const UI_SDK = ['@ui-sdk/core', '@ui-sdk/react']
 const CODE_MIRROR = /^@(?:codemirror|lezer)\//u
 const CONTROL_PARTS = ['select', 'combobox', 'slider', 'dialog', 'popover']
+const PAGE_ONLY = [/\/berberine\/shell\/src\/ui\/image-upload(?:\.tsx|\/)/u, /\/@ui-sdk\/(?:core|react)\/dist\/(?:.*\/)?file-input/u]
 const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-ui-sdk-load-')))
 const results = []
 
@@ -104,6 +105,8 @@ function checkBuild(build, chunks, outDir, pages, base) {
   }
   const carried = codeMirror(chunks).map(({ name }) => name)
   check(`${build}: no module of CodeMirror, also in no lazy chunk`, carried.length === 0, JSON.stringify(carried))
+  const unasked = [...new Set(chunks.flatMap((chunk) => chunk.modules).filter((id) => PAGE_ONLY.some((pattern) => pattern.test(id))))]
+  check(`${build}: no module of ImageUpload, which the page does not use, also in no lazy chunk`, unasked.length === 0, JSON.stringify(unasked))
   const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]))
   const starts = new Set(pages.flatMap((html) => startLoad(chunks, outDir, html, base)))
   const partChunks = CONTROL_PARTS.map((name) => {

@@ -44,6 +44,7 @@
     "src/shown.ts",
     "src/list-answer.ts",
     "src/reach.ts",
+    "src/recipes.ts",
     "src/answers.ts"
   ],
   "references": [

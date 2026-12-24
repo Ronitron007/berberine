@@ -17,6 +17,7 @@ const RULES: Record<string, string[]> = {
   'number-input': ['tag=input + type=number'],
   'date-picker': ['tag=input + type=date'],
   'input': ['tag=input + type=!hidden,checkbox,radio,range,number,date,file + attr=!role'],
+  'image-upload': ['tag=input + type=file'],
   'switch': ['role=switch'],
   'alert': ['role=alert'],
   'status-line': ['role=status'],
@@ -64,7 +65,7 @@ describe('rule rows of section 3 (S1)', () => {
   })
 
   it('covers each rule row', () => {
-    expect(Object.keys(RULES)).toHaveLength(23)
+    expect(Object.keys(RULES)).toHaveLength(24)
   })
 })
 
@@ -73,7 +74,7 @@ describe('attributes the scan can not read (S2)', () => {
     expect(await usesOf('<input />')).toEqual(['input.tsx'])
   })
 
-  it.each(['<input type="file" />', '<input type={kind} />', '<input {...props} />', '<input type="text" {...props} />'])('gives no input hint for %s', async (jsx) => {
+  it.each(['<input type={kind} />', '<input {...props} />', '<input type="text" {...props} />'])('gives no input hint for %s', async (jsx) => {
     expect(await usesOf(jsx)).toEqual([])
   })
 
