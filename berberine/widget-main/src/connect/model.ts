@@ -24,11 +24,22 @@ export type ConnectOutcome =
   | { ok: true }
   | { ok: false, code: ConnectErrorCode, message: string, command?: string }
 
-export interface ChatAppWriter {
+export interface AppPrograms {
+  bundles: readonly string[]
+  clis: readonly string[]
+}
+
+export interface AfterAdd {
+  afterAdd: string
+  noRestart?: true
+  noCall?: string
+}
+
+export interface ChatAppWriter extends AfterAdd {
   id: ChatAppId
   name: string
-  afterAdd: string
   configFile: string
+  programs: AppPrograms
   detect: () => Promise<boolean>
   state: () => Promise<boolean>
   command: () => Promise<string | undefined>

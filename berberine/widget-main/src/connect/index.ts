@@ -16,6 +16,7 @@ import { windsurfWriter } from './windsurf.ts'
 import { zedWriter } from './zed.ts'
 
 export { CHAT_APP_IDS, ENTRY_NAME, OLD_ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv, type ConnectErrorCode, type ConnectOutcome, type RunResult } from './model.ts'
+export { isOpen, runningPrograms } from './programs.ts'
 export { backupPath } from './safe-edit.ts'
 
 export function hostConnectEnv(): ConnectEnv {

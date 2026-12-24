@@ -6,7 +6,7 @@ export function geminiCliWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
     id: 'gemini-cli',
     name: 'Gemini CLI',
-    afterAdd: 'A new Gemini CLI session sees berberine.',
+    afterAdd: 'Close your Gemini CLI session, then start a new one.',
     bundles: [],
     clis: ['gemini'],
     file: ({ home }) => join(home, '.gemini', 'settings.json'),

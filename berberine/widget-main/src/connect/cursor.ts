@@ -6,7 +6,8 @@ export function cursorWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
     id: 'cursor',
     name: 'Cursor',
-    afterAdd: 'Cursor can need a restart.',
+    afterAdd: 'Quit Cursor with ⌘Q, then open it again.',
+    noCall: 'In Cursor, open Customize in the sidebar and check that berberine is on.',
     bundles: ['Cursor.app', 'Grok Build.app'],
     clis: ['cursor'],
     file: ({ home }) => join(home, '.cursor', 'mcp.json'),

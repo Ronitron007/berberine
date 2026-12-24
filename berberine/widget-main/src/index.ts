@@ -10,7 +10,7 @@ import { activityActions, callInput, callsInput, traceCallsInput, type ActivityR
 import { askFront, askMain, askQuit, askSkin } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
 import { connectActions } from './connect/actions.ts'
-import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD } from './connect/index.ts'
+import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD, runningPrograms } from './connect/index.ts'
 import { CUSTOM_AGENTS_RECORD, CUSTOM_NAME_MAX, type CustomAgentRefusal } from './connect/custom.ts'
 import { FIRST_RUN_RECORD, firstRunActions, firstRunInput, type FirstRunRefusal } from './first-run.ts'
 
@@ -455,13 +455,15 @@ export function apply(ctx: Context): void {
     return result.settings
   }
 
-  const writers = connectWriters(hostConnectEnv())
+  const connectEnv = hostConnectEnv()
+  const writers = connectWriters(connectEnv)
   void migrateConnectEntries(hostConnectEnv(), resolveDshHome(), join(resolveDshHome(), 'berberine', RENAME_AGENTS_RECORD))
     .then((lines) => { for (const line of lines) ctx.logger.info(`widget-main: rename: ${line}`) })
     .catch((error: unknown) => { ctx.logger.warn('widget-main: rename: the entries of the chat apps were not moved', error) })
   const connect = connectActions({
     writers, adapterPath: () => adapterPath(resolveDshHome()), logger: ctx.logger, busy: (message) => refuse('connect-busy', message), refuse,
     customFile: () => join(resolveDshHome(), 'berberine', CUSTOM_AGENTS_RECORD),
+    running: () => runningPrograms(connectEnv.run),
     lastRequests: () => { const mcp = ctx.get('mcpSettings'); return mcp === undefined ? {} : host(() => mcp.lastRequests()) },
   })
   const activity = activityActions({ trace: () => ctx.get('callTrace'), settings: () => ctx.get('mcpSettings'), asHost: host, refuse })

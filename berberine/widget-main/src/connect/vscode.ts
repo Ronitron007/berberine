@@ -6,7 +6,9 @@ export function vscodeWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
     id: 'vscode',
     name: 'VS Code with Copilot',
-    afterAdd: 'Restart VS Code if berberine does not show in its MCP servers.',
+    afterAdd: 'Start a new chat in VS Code and send a message. VS Code then finds berberine.',
+    noRestart: true,
+    noCall: 'If VS Code asks you to trust berberine, say yes.',
     bundles: ['Visual Studio Code.app'],
     clis: ['code'],
     file: ({ home }) => join(home, '.copilot', 'mcp-config.json'),

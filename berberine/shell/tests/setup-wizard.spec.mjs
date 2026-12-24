@@ -1,153 +1,69 @@
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { CallProvider } from '@berberine/widget-kit'
+import { describe, expect, it, vi } from 'vitest'
+import { ConnectAppsView } from '../src/main-widget/connect.tsx'
+import { requestText } from '../src/setup/request.ts'
+import { FIXED, added, app, askText, click, goOn, pick, render, restart, stepOf, stubMain, tried, unmount } from './setup-fixture.mjs'
 
 vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
-let SetupWizard
-let CallProvider
-let ConnectAppsView
-let EXAMPLES
-beforeAll(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  ;({ SetupWizard } = await import('../src/setup/wizard.tsx'))
-  ;({ CallProvider } = await import('@berberine/widget-kit'))
-  ;({ ConnectAppsView } = await import('../src/main-widget/connect.tsx'))
-  ;({ EXAMPLES } = await import('../src/setup/examples.ts'))
-})
-
-let mounted
-afterEach(() => {
-  act(() => { mounted?.root.unmount() })
-  mounted?.node.remove()
-  mounted = undefined
-})
-
-const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
-const app = (id, name, found) => ({ id, name, found, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id} with ${FIXED}`, afterAdd: `Restart ${name}.` })
-
-function stubMain() {
-  const state = {
-    apps: [app('claude-desktop', 'Claude Desktop', false), app('cursor', 'Cursor', true), app('hermes', 'Hermes', true)],
-    custom: { adapterPath: FIXED, agents: [] },
-    widgets: [{ slug: 'sample', title: 'Sample', status: { kind: 'live' }, agent: false }],
-    calls: [],
-  }
-  const answer = (name, args) => {
-    if (name === 'connectApps') return { apps: structuredClone(state.apps), custom: structuredClone(state.custom) }
-    if (name === 'widgets') return { widgets: structuredClone(state.widgets) }
-    if (name === 'connectApp') {
-      const row = state.apps.find((item) => item.id === args.app)
-      const startedAt = Date.now()
-      row.entry = true
-      row.command = FIXED
-      row.change = { state: 'done', kind: 'add', startedAt, endedAt: startedAt + 5, outcome: { ok: true } }
-      return { ok: true, app: args.app, change: { state: 'running', kind: 'add', startedAt } }
-    }
-    if (name === 'addCustomAgent') {
-      const agent = { id: args.name.toLowerCase().replace(/[^a-z0-9]+/gu, '-'), name: args.name, addedAt: Date.now() }
-      state.custom.agents.push(agent)
-      return { ok: true, agent, existed: false }
-    }
-    if (name === 'checkAdapter') return { ok: true, check: { state: 'running', startedAt: Date.now() } }
-    return { ok: true, written: true }
-  }
-  const tools = {
-    callTool: ({ name, arguments: args }) => {
-      state.calls.push({ name, args })
-      return Promise.resolve({ content: [], structuredContent: answer(name, args) })
-    },
-  }
-  return { state, tools, writes: () => state.calls.filter((call) => call.name === 'finishFirstRun').map((call) => call.args) }
-}
-
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
-
-async function render(main) {
-  const node = document.createElement('div')
-  document.body.append(node)
-  const root = createRoot(node)
-  const sent = []
-  const close = vi.fn()
-  let changes = 0
-  const draw = () => h(CallProvider, { tools: main.tools }, h(SetupWizard, { changes, sendAtHide: (name, args) => { sent.push({ name, args }) }, close }))
-  act(() => { root.render(draw()) })
-  mounted = { root, node }
-  await settle()
-  const frame = async () => {
-    changes += 1
-    act(() => { root.render(draw()) })
-    await settle()
-  }
-  return { node, sent, close, frame }
-}
-
-const stepOf = (node) => node.querySelector('[data-brne=setup]')?.dataset.step
-const click = async (element) => { await act(async () => { element.click() }); await settle() }
-const pick = (node, id) => node.querySelector(`[data-brne=setup-agent][data-app="${id}"]`)
-
 describe('first_run.wizard.steps: the walk with a stub of main', () => {
-  it('goes Welcome, Pick, Connect, Done, shows the first request at the write, and keeps it after the first call', async () => {
+  it('goes Welcome, Pick, Connect, Pick widgets, Ask, Done, and moves on only at a press', async () => {
     const main = stubMain()
+    main.state.widgets.push({ slug: 'handoff', title: 'Sync', status: { kind: 'live' }, agent: true })
     const { node, close, frame } = await render(main)
     expect(stepOf(node)).toBe('welcome')
-    expect(node.querySelectorAll('.brnes-dot')).toHaveLength(5)
-    expect(node.textContent).toContain('Ask your chat app for a widget in plain words.')
+    expect(node.querySelectorAll('.brnes-dot')).toHaveLength(6)
     expect(node.querySelector('[data-brne=setup-back]').disabled).toBe(true)
     await click(node.querySelector('[data-brne=setup-start]'))
-
     expect(stepOf(node)).toBe('pick')
     await click(pick(node, 'cursor'))
     expect(stepOf(node)).toBe('connect')
     const row = node.querySelector('[data-brne=connect-app][data-app=cursor]')
     expect(row.dataset.state).toBe('not-connected')
-    const entry = row.querySelector('[data-brne=connect-preview]')
-    expect(entry.textContent).toContain(FIXED)
-    const fold = entry.closest('details')
-    expect(fold.open).toBe(false)
-    expect(fold.querySelector('summary').textContent).toBe('Details')
-    expect(fold.querySelector('[data-brne=connect-changes]').textContent).toBe('Changes to your ~/.cursor/mcp.json')
-    expect(node.querySelector('[data-brne=setup-first-request]')).toBeNull()
+    const fold = row.querySelector('[data-brne=connect-preview]').closest('details')
+    expect([fold.open, fold.querySelector('summary').textContent]).toEqual([false, 'Details'])
+    expect(restart(node)).toBeNull()
 
     await click(row.querySelector('[data-brne=connect]'))
-    expect(main.state.calls.some((call) => call.name === 'connectApp' && call.args.app === 'cursor')).toBe(true)
     await frame()
-    expect(stepOf(node)).toBe('connect')
-    const waiting = node.querySelector('[data-brne=connect-app][data-app=cursor]')
-    expect(waiting.dataset.state).toBe('waiting')
-    expect(node.querySelector('[data-brne=setup-state]').dataset.state).toBe('saved')
-    expect(node.querySelector('[data-brne=setup-first-request] [data-brne=connect-after-add]').textContent).toBe('Restart Cursor.')
-    expect(node.querySelector('[data-brne=setup-request-text]').textContent).toBe(EXAMPLES[0].request)
-    expect(node.querySelector('[data-brne=setup-request-copy]')).not.toBeNull()
-    expect(node.querySelector('.brnes-title').textContent).toBe('Send your first request in Cursor')
+    expect(node.querySelector('[data-brne=setup-added-button]').textContent).toBe('Added')
     const details = node.querySelector('[data-brne=setup-row-details]')
-    expect(node.querySelector('[data-brne=setup-first-request]').compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(details.open).toBe(false)
-    expect(details.contains(waiting)).toBe(true)
+    expect(details.querySelector('[data-brne=connect-app][data-app=cursor]').dataset.state).toBe('waiting')
+    expect(restart(node).dataset.state).toBe('ask')
+    expect(restart(node).querySelector('[data-brne=connect-after-add]').textContent).toBe('Quit Cursor, then open it again.')
+    expect(goOn(node).textContent).toBe('I have restarted')
 
     main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
     await frame()
     expect(stepOf(node)).toBe('connect')
-    expect(node.querySelector('[data-brne=setup-state]').dataset.state).toBe('connected')
-    expect(node.querySelector('[data-brne=setup-state]').textContent).toContain('Connected to Cursor.')
-    expect(node.querySelector('[data-brne=setup-request-text]').textContent).toBe(EXAMPLES[0].request)
+    expect(restart(node).dataset.state).toBe('connected')
+    expect(restart(node).textContent).toContain('Connected to Cursor.')
+    await click(goOn(node))
 
-    await click(node.querySelector('[data-brne=setup-more]'))
-    expect(stepOf(node)).toBe('try')
-    const examples = [...node.querySelectorAll('[data-brne=setup-example]')]
-    expect(examples.map((item) => item.textContent)).toEqual(EXAMPLES.map((example) => expect.stringContaining(example.request)))
-    expect(examples.every((item) => item.querySelector('[data-brne=setup-copy-example]') !== null)).toBe(true)
-    expect(node.textContent).toContain('Give one of these requests to Cursor.')
+    expect(stepOf(node)).toBe('widgets')
+    expect(node.querySelector('.brnes-title').textContent).toBe('What widgets would you like to try?')
+    const cards = [...node.querySelectorAll('[data-brne=setup-widget]')]
+    expect(cards.map((card) => [card.dataset.widget, card.dataset.picked])).toEqual([['handoff', 'false'], ['canvas', 'false'], ['scene-slot', 'false'], ['morning', 'false']])
+    await click(cards[3])
+    await click(cards[0])
+    await click(node.querySelector('[data-brne=setup-widgets-next]'))
 
-    await frame()
-    expect(stepOf(node)).toBe('try')
+    expect(stepOf(node)).toBe('ask')
+    expect(askText(node)).toBe(requestText(new Set(['handoff', 'morning'])))
+    expect(node.querySelector('[data-brne=setup-unheard]')).toBeNull()
     main.state.widgets.push({ slug: 'pomodoro', title: 'Pomodoro', status: { kind: 'live' }, agent: true })
     await frame()
+    expect(stepOf(node)).toBe('ask')
+    await click(node.querySelector('[data-brne=setup-asked]'))
+
     expect(stepOf(node)).toBe('done')
-    expect(node.querySelector('[data-brne=setup-made-widget]').textContent).toContain('Pomodoro')
-    expect(node.textContent).toContain('Your widget is ready')
-    await click(node.querySelector('[data-brne=setup-open-widget]'))
-    expect(main.state.calls.some((call) => call.name === 'open' && call.args.slug === 'pomodoro' && call.args.front === true)).toBe(true)
+    const open = [...node.querySelectorAll('[data-brne=setup-open-widget]')]
+    expect(open.map((item) => item.textContent)).toEqual(['Open Sync'])
+    await click(open[0])
+    expect(main.state.calls.some((call) => call.name === 'open' && call.args.slug === 'handoff' && call.args.front === true)).toBe(true)
     expect(main.writes()).toEqual([{ status: 'done', step: 'done' }])
     expect(node.querySelector('[data-brne=setup-skip]')).toBeNull()
     await click(node.querySelector('[data-brne=setup-finish]'))
@@ -170,42 +86,30 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
     expect(node.querySelector('[data-brne=setup-other]').open).toBe(true)
   })
 
-  it('a row that is Connected when the step shows gives the first request at once, and Back from More ideas stays on Connect', async () => {
+  it('with another app connected, goes from Connect to Ask with the general text, and Back returns to Connect', async () => {
     const main = stubMain()
-    const now = Date.now()
-    Object.assign(main.state.apps.find((item) => item.id === 'hermes'), { entry: true, command: FIXED, lastRequestAt: now })
-    const { node, frame } = await render(main)
-    await click(node.querySelector('[data-brne=setup-start]'))
-    await click(pick(node, 'hermes'))
-    await frame()
-    expect(stepOf(node)).toBe('connect')
-    expect(node.querySelector('[data-brne=setup-state]').dataset.state).toBe('connected')
-    expect(node.querySelector('[data-brne=setup-request-text]')).not.toBeNull()
-    await click(node.querySelector('[data-brne=setup-more]'))
-    expect(stepOf(node)).toBe('try')
+    Object.assign(main.state.apps.find((item) => item.id === 'hermes'), { entry: true, command: FIXED, lastRequestAt: Date.now() })
+    const { node } = await added(main)
+    expect(node.querySelectorAll('.brnes-dot')).toHaveLength(5)
+    main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
+    await tried(goOn(node))
+    expect(stepOf(node)).toBe('ask')
+    expect(askText(node)).toBe(requestText(new Set()))
     await click(node.querySelector('[data-brne=setup-back]'))
-    await frame()
     expect(stepOf(node)).toBe('connect')
     await click(node.querySelector('[data-brne=setup-repick]'))
     expect(stepOf(node)).toBe('pick')
   })
-})
 
-describe('first_run.wizard.steps: an agent that called before the add', () => {
-  it('stays Waiting after the write until a call at or after the add', async () => {
+  it('an app that is connected already counts as the first one when it is the picked one', async () => {
     const main = stubMain()
-    Object.assign(main.state.apps.find((item) => item.id === 'cursor'), { lastRequestAt: Date.now() - 600_000 })
-    const { node, frame } = await render(main)
+    Object.assign(main.state.apps.find((item) => item.id === 'hermes'), { entry: true, command: FIXED, lastRequestAt: Date.now() })
+    const { node } = await render(main)
     await click(node.querySelector('[data-brne=setup-start]'))
-    await click(pick(node, 'cursor'))
-    await click(node.querySelector('[data-brne=connect-app][data-app=cursor] [data-brne=connect]'))
-    await frame()
-    expect(node.querySelector('[data-brne=connect-app][data-app=cursor]').dataset.state).toBe('waiting')
-    expect(stepOf(node)).toBe('connect')
-    expect(node.querySelector('[data-brne=setup-state]').dataset.state).toBe('saved')
-    main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
-    await frame()
-    expect(node.querySelector('[data-brne=setup-state]').dataset.state).toBe('connected')
+    await click(pick(node, 'hermes'))
+    expect(restart(node).dataset.state).toBe('connected')
+    await click(goOn(node))
+    expect(stepOf(node)).toBe('widgets')
   })
 })
 
@@ -234,15 +138,16 @@ describe('first_run.wizard.first_start: the record writes', () => {
     window.dispatchEvent(new Event('pagehide'))
     window.dispatchEvent(new Event('pagehide'))
     expect(early.sent).toEqual([{ name: 'finishFirstRun', args: { status: 'skipped', step: 'welcome' } }])
-    act(() => { mounted.root.unmount() })
-    mounted.node.remove()
+    unmount()
 
     const main2 = stubMain()
     Object.assign(main2.state.apps.find((item) => item.id === 'hermes'), { entry: true, command: FIXED, lastRequestAt: Date.now() })
     const late = await render(main2)
     await click(late.node.querySelector('[data-brne=setup-start]'))
     await click(pick(late.node, 'hermes'))
-    await click(late.node.querySelector('[data-brne=setup-made]'))
+    await click(goOn(late.node))
+    await click(late.node.querySelector('[data-brne=setup-widgets-next]'))
+    await click(late.node.querySelector('[data-brne=setup-asked]'))
     expect(stepOf(late.node)).toBe('done')
     expect(main2.writes()).toEqual([{ status: 'done', step: 'done' }])
     window.dispatchEvent(new Event('pagehide'))
@@ -251,7 +156,7 @@ describe('first_run.wizard.first_start: the record writes', () => {
 })
 
 describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
-  it('keeps the agent at the copy, follows its row, shows the check after 60 s, and goes on at its first call', async () => {
+  it('keeps the agent at the copy, folds its row, asks for a restart, and shows its first call', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true })
     const main = stubMain()
     const { node, frame } = await render(main)
@@ -265,30 +170,17 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     await click(node.querySelector('[data-brne=copy-custom-json]'))
     await frame()
     expect(main.state.calls.some((call) => call.name === 'addCustomAgent' && call.args.name === 'Goose')).toBe(true)
-    const row = () => node.querySelector('[data-brne=custom-agent][data-app=goose]')
-    expect(row()?.dataset.state).toBe('waiting')
-    const help = () => node.querySelector('[data-brne=setup-first-request] [data-brne=setup-help]')
-    expect(node.querySelector('[data-brne=setup-first-request] [data-brne=connect-after-add]')).not.toBeNull()
-    expect(node.querySelector('[data-brne=setup-request-text]')).not.toBeNull()
-    expect(help()).toBeNull()
-    expect(row().querySelector('[data-brne=connect-after-add]')).toBeNull()
-    const request = node.querySelector('[data-brne=setup-first-request]')
     const details = node.querySelector('[data-brne=setup-row-details]')
-    expect(request.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(details.open).toBe(false)
-    expect(details.contains(row())).toBe(true)
-
-    main.state.custom.agents[0].addedAt = Date.now() - 61_000
-    await frame()
-    expect(node.querySelector('[data-brne=setup-state]').dataset.state).toBe('no-call')
-    expect(help().querySelector('[data-brne=check-adapter]')).not.toBeNull()
-    expect(help().querySelector('[data-brne=setup-test-request-text]').textContent).toBe('Can you list my berberine widgets?')
-    expect(stepOf(node)).toBe('connect')
+    expect(details.querySelector('[data-brne=custom-agent][data-app=goose]').dataset.state).toBe('waiting')
+    expect(restart(node).dataset.state).toBe('ask')
+    expect(goOn(node).textContent).toBe('I have restarted')
+    expect(node.querySelector('.brnes-title').textContent).toBe('Connect Goose')
 
     main.state.custom.agents[0].lastRequestAt = Date.now()
     await frame()
     expect(stepOf(node)).toBe('connect')
-    expect(node.querySelector('[data-brne=setup-state]').textContent).toContain('Connected to Goose.')
+    expect(restart(node).textContent).toContain('Connected to Goose.')
   })
 
   it('the Connect tab shows the same check on a custom agent that waits for 60 s', () => {
@@ -297,10 +189,11 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     const root = createRoot(node)
     const custom = { adapterPath: FIXED, agents: [{ id: 'goose', name: 'Goose', addedAt: Date.now() - 61_000 }], check: { state: 'done', startedAt: 1, endedAt: 2, result: { ok: false, code: 'no-answer', message: 'no answer' } } }
     act(() => { root.render(h(CallProvider, { tools: stubMain().tools }, h(ConnectAppsView, { apps: [], custom, refresh: () => {} }))) })
-    mounted = { root, node }
     const row = node.querySelector('[data-brne=custom-agent][data-app=goose]')
     expect(row.querySelector('[data-brne=check-adapter]')).not.toBeNull()
     expect(row.querySelector('[data-brne=check-error]').dataset.code).toBe('no-answer')
+    act(() => { root.unmount() })
+    node.remove()
   })
 })
 
@@ -342,17 +235,17 @@ describe('first_run.wizard.plain and first_run.connect.prereq: Claude and ChatGP
     expect(node.querySelector('[data-brne=connect-app][data-app=codex] [data-brne=connect]').disabled).toBe(false)
     await click(node.querySelector('[data-brne=connect-app][data-app=codex] [data-brne=connect]'))
     await frame()
-    expect(node.querySelector('.brnes-title').textContent).toBe('Send your first request in ChatGPT')
+    expect(restart(node)).not.toBeNull()
   })
 
-  it('a valid entry with no CLI is not blocked, and shows the first request', async () => {
+  it('a valid entry with no CLI is not blocked, and shows the restart part', async () => {
     const main = featured(stubMain())
     Object.assign(main.state.apps[1], { entry: true, command: FIXED })
     const { node } = await render(main)
     await click(node.querySelector('[data-brne=setup-start]'))
     await click(pick(node, 'codex'))
     expect(node.querySelector('[data-brne=setup-prereq]')).toBeNull()
-    expect(node.querySelector('[data-brne=setup-request-text]')).not.toBeNull()
+    expect(restart(node)).not.toBeNull()
   })
 
   it('with no chat app found, says what is needed and offers Set up later', async () => {
@@ -365,25 +258,14 @@ describe('first_run.wizard.plain and first_run.connect.prereq: Claude and ChatGP
     expect(main.writes()).toEqual([{ status: 'skipped', step: 'pick' }])
   })
 
-  it('counts a widget that the first call makes before the step Connect mounts, and not a widget from before', async () => {
-    const main = stubMain()
-    const { node, frame } = await render(main)
-    await click(node.querySelector('[data-brne=setup-start]'))
-    await click(pick(node, 'cursor'))
-    main.state.widgets.push({ slug: 'clock', title: 'World clock', status: { kind: 'live' }, agent: true })
-    await frame()
-    expect(stepOf(node)).toBe('done')
-    expect(node.querySelector('[data-brne=setup-made-widget]').textContent).toContain('World clock')
-  })
-
   it('a failed copy says how to copy by hand', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })
     const main = stubMain()
-    Object.assign(main.state.apps.find((item) => item.id === 'hermes'), { entry: true, command: FIXED })
-    const { node } = await render(main)
-    await click(node.querySelector('[data-brne=setup-start]'))
-    await click(pick(node, 'hermes'))
+    main.state.apps.find((item) => item.id === 'hermes').open = false
+    const { node } = await added(main, 'hermes')
+    await click(goOn(node))
+    await click(node.querySelector('[data-brne=setup-widgets-next]'))
     await click(node.querySelector('[data-brne=setup-request-copy]'))
-    expect(node.querySelector('[data-brne=setup-request] [role=status]').textContent).toBe('Copy did not work. Select the request and press ⌘C.')
+    expect(node.querySelector('[data-brne=setup-copy-note]').textContent).toBe('Copy did not work. Select the message and press ⌘C.')
   })
 })
