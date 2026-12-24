@@ -11,8 +11,10 @@ const KEEP_DONE_MS = 24 * 3_600_000
 
 export const text = (limit: number) => z.string().trim().min(1).max(limit)
 
+export const OTHER_CHAT = 'In each other chat, also a normal chat of the Claude app, use another source, such as "Claude chat": call record first, then todo.'
+
 const CHAT_ID = 'the id of the chat. When the environment variable CLAUDE_CODE_HOST_SESSION_ID is set (local_...), use its value. Otherwise use one fixed id that you choose for this chat'
-const SOURCE = `the app that the chat is in. It is "${APP}" only when CLAUDE_CODE_HOST_SESSION_ID is set: these chats are in the list by themselves. Otherwise use another name, such as "Claude chat", and call record first`
+const SOURCE = `the app that the chat is in. It is "${APP}" only when CLAUDE_CODE_HOST_SESSION_ID is set: only these Claude Code sessions are in the list by themselves. ${OTHER_CHAT}`
 
 export const key = z.object({ chatId: text(128).describe(CHAT_ID), source: text(40).describe(SOURCE) })
 export type Key = z.infer<typeof key>
@@ -75,7 +77,7 @@ export async function changeTodos(w: Scope, chat: Key, change: (list: Todo[]) =>
     const match = state.entries.find((entry) => isSame(entry, chat))
     if (match === undefined) {
       throw new Error(chat.source === APP
-        ? 'No such chat here. The list reads the chats of the Claude app each 15 seconds: check the chatId, wait, and call this again.'
+        ? `No such chat here. Only Claude Code sessions of the Claude app come here by themselves, each 15 seconds. When CLAUDE_CODE_HOST_SESSION_ID is set, check that the chatId is its value, wait, and call this again. ${OTHER_CHAT}`
         : 'No such chat here. Save it with record first.')
     }
     const todos = change(todosOf(match))

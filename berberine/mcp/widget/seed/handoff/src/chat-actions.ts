@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { z } from 'zod'
-import { action, APP, brief, isSame, key, later, linkOf, note, openTodos, settle } from './entries'
+import { action, APP, brief, isSame, key, later, linkOf, note, openTodos, OTHER_CHAT, settle } from './entries'
 
 const MAX_OTHER_CHATS = 80
 
@@ -24,9 +24,9 @@ export const chatActions = [
   }),
   action({
     name: 'record', kind: 'mutation', args: note,
-    description: 'Save or update a chat from outside the Claude app, with its title, summary and next step, and mark it not done; Claude app chats fill themselves in.',
+    description: 'Save or update a chat with its title, summary and next step, and mark it not done. Call it before todo in each chat that is not a Claude Code session, with a source such as "Claude chat". Only Claude Code sessions of the Claude app come here by themselves.',
     handler: async (args, w): Promise<{ updatedAt: number }> => {
-      if (args.source === APP) throw new Error('Chats of the Claude app fill themselves in. Use record only from other places.')
+      if (args.source === APP) throw new Error(`Nothing changed. The source "${APP}" is only for Claude Code sessions, and they come here by themselves. ${OTHER_CHAT}`)
       const { updatedAt } = await w.update((state) => {
         const now = later(state)
         const old = state.entries.find((entry) => isSame(entry, args))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '../widget/seed/handoff/src/chats.ts'
 import { chatActions } from '../widget/seed/handoff/src/chat-actions.ts'
-import { APP, changeTodos, MAX_BUSY_CHATS, merge, settle, sweepTodos, type Entry, type State, type Todo } from '../widget/seed/handoff/src/entries.ts'
+import { APP, changeTodos, EMPTY, MAX_BUSY_CHATS, merge, settle, sweepTodos, type Entry, type State, type Todo } from '../widget/seed/handoff/src/entries.ts'
 import { todoActions } from '../widget/seed/handoff/src/todo-actions.ts'
 import { named, scopeOf } from './widget-scope.ts'
 
@@ -10,6 +10,7 @@ const chatOf = (chatId: string): Chat => ({ chatId, title: chatId, place: 'shop'
 const todoOf = (id: string): Todo => ({ id, text: id, done: false, at: 1 })
 const listed = (chatId: string, todos: Todo[]): Entry[] => merge([], [chatOf(chatId)]).map((entry) => ({ ...entry, todos }))
 const stateOf = (entries: Entry[]): State => settle(entries, 10)
+const said = (call: unknown) => Promise.resolve(call).then(() => '', (error: unknown) => String(error))
 const ids = (entries: Entry[]) => entries.map((entry) => entry.chatId)
 
 describe('Sync: a chat of the Claude app that leaves the read', () => {
@@ -62,5 +63,15 @@ describe('Sync: a chat from another place', () => {
     const w = scopeOf(stateOf([put('empty', []), ...full.slice(1)]))
     await record.handler(noteOf('new'), w)
     expect(ids(w.state.entries)).toEqual(['new', ...ids(full.slice(1))])
+  })
+
+  it('that names the Claude app is told the way out, and the way works', async () => {
+    const w = scopeOf(EMPTY)
+    const todo = named(todoActions, 'todo')
+    const ways = [record.description, await said(todo.handler({ source: APP, chatId: 'mine', add: ['one'] }, w)), await said(record.handler({ ...noteOf('mine'), source: APP }, w))]
+    for (const way of ways) expect(way).toMatch(/Only Claude Code sessions|only for Claude Code sessions/)
+    for (const way of ways) expect(way).toContain('"Claude chat"')
+    await record.handler(noteOf('mine'), w)
+    expect(await todo.handler({ source: 'Claude chat', chatId: 'mine', add: ['one'] }, w)).toMatchObject({ todos: [{ text: 'one' }] })
   })
 })

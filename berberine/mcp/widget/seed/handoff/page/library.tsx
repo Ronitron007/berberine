@@ -7,7 +7,7 @@ import { ageOf, chatList, keyOf, type Chat } from './data.ts'
 import { Shelf } from './shelf.tsx'
 
 const AGE_MS = 30_000
-const NO_CHATS = 'Some chats of the Claude app come here by themselves. For any other chat, ask your agent to save it in Sync.'
+const NO_CHATS = 'Claude Code sessions of the Claude app come here by themselves. In any other chat, ask your agent to save it in Sync.'
 
 function PutAway({ chats, now, choose }: { chats: Chat[], now: number, choose: (key: string) => void }) {
   return (
