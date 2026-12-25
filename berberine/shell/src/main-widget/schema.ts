@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const StatusSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('live') }),
-  z.object({ kind: z.literal('failed'), reason: z.string() }),
+  z.object({ kind: z.literal('failed'), reason: z.string(), dataHeld: z.literal(true).optional() }),
   z.object({ kind: z.literal('safe-mode'), message: z.string() }),
   z.object({ kind: z.literal('turned-off') }),
 ])

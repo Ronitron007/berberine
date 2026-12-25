@@ -232,7 +232,7 @@ async function testValidationAndLegacyThreeTable(full) {
   const opened = await readUnit(dbPaths(three).dbPath, domainTables, async (unit) => { await unit.putRecord('notes', 'alpha', { notes: [{ id: 'n1', text: 'a note', by: 'agent', at: 1 }] }) })
   const withNote = await readUnit(dbPaths(three).dbPath, domainTables)
   record('a database with no table notes opens, keeps each row, and stores a note',
-    !before && hasNotes() && same(opened.tables, { ...threeTables, windows: {}, notes: {} }) && withNote.tables.notes?.alpha?.notes?.[0]?.text === 'a note'
+    !before && hasNotes() && same(opened.tables, { ...threeTables, windows: {}, notes: {}, aside: {} }) && withNote.tables.notes?.alpha?.notes?.[0]?.text === 'a note'
       && bundled.widgetsDomain.tables.notes.valueSchema.safeParse(withNote.tables.notes.alpha).success && same({ ...withNote.tables, notes: {} }, opened.tables),
     JSON.stringify({ before, opened: opened.tables, notes: withNote.tables.notes }))
   record('3-table legacy v1 profile: backup preserves original bytes', (await readFile(dbPaths(three).backupPath, 'utf8')) === threeFile.text)

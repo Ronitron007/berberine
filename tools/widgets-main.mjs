@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
+import { heldPart } from './widgets-main-held.mjs'
 import { oldSourcePart } from './widgets-main-old-source.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -1000,6 +1001,7 @@ async function hostPart() {
   const log = readFileSync(logPath, 'utf8')
   check('the host log has no refusal of the install records', !log.includes('can not use the install records') && !log.includes('can not run host code'), '')
   await client.close().catch(() => undefined).then(() => import('./widgets-main-reach.mjs')).then(({ reachPart }) => reachPart({ connect, restart: (env) => stopHost().then(() => startHost(port, env)), inHost, route, waitRows, body, check, home, work }))
+  await heldPart({ connect, stop: stopHost, start: () => startHost(port), route, waitRows, body, check, home, work })
   await safeModePart(port)
   await silentParentPart(port).then(() => import('./widgets-main-rows.mjs')).then(({ frontAskPart }) => frontAskPart({ child, route, check }))
   await kitLockPart(port)

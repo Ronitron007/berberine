@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { ChevronRight, Eye, EyeOff, Power, PowerOff, RotateCcw } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
-import { eyeAction, eyeLabel, eyePressed, widgetOff } from './grid.ts'
+import { dataHeld, eyeAction, eyeLabel, eyePressed, widgetOff } from './grid.ts'
 import type { GroupId } from './groups.ts'
 import { defaultGlyph, LookIcon } from './look-icon.tsx'
 import { RowMenu, type MenuItem, type MenuPlace } from './row-menu.tsx'
 import type { Widget } from './schema.ts'
-import { BUSY_TEXT, ControlError, type DetailCache, type RowControl } from './widget-row.tsx'
+import { BUSY_TEXT, ControlError, type Confirm, type DetailCache, type RowControl } from './widget-row.tsx'
 
-export type OpenIntent = 'details' | 'look' | 'remove'
+export type OpenIntent = 'details' | 'look' | Confirm
 
 function rowValue(widget: Widget, control: RowControl): string | undefined {
   if (control.busy !== undefined) return BUSY_TEXT[control.busy]
@@ -116,7 +116,11 @@ export function ListRow({ widget, group, control, detail, onOpen }: {
         {widgetOff(widget) ? null : <RowTurnOff control={control} name={name} />}
         <RowToggle widget={widget} group={group} control={control} name={name} />
       </span>
-      {group === 'attention' ? (
+      {dataHeld(widget) ? (
+        <Button variant="outline" size="xs" className="brnem-row-reload" disabled={control.busy !== undefined} onClick={() => { onOpen('startFresh') }} data-brne="start-fresh">
+          <RotateCcw />{control.busy === 'startFresh' ? BUSY_TEXT.startFresh : 'Start fresh'}
+        </Button>
+      ) : group === 'attention' ? (
         <Button variant="outline" size="xs" className="brnem-row-reload" disabled={control.busy !== undefined} onClick={() => { void control.run('reload') }} data-brne="reload">
           <RotateCcw />{control.busy === 'reload' ? BUSY_TEXT.reload : 'Reload'}
         </Button>

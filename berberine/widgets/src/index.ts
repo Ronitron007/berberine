@@ -18,6 +18,7 @@ import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
+import { asideOf, asideSchema, dropOldRequests, heldReason, releaseAside } from './aside.ts'
 import { changedRecord, chipOfState, windowDataOf, windowDids } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
@@ -26,7 +27,7 @@ import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from 
 import { checkCycles, subscribe } from './subscriptions.ts'
 import { serviceObject } from './service-object.ts'
 import { WidgetRowsService } from './widget-rows.ts'
-import { checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
+import { assertStorable, checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, storableResult, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) }
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -146,6 +147,7 @@ export const WIDGET_ERROR_STATUS = {
   'bad-request': 400,
   'safe-mode': 503,
   'widget-failed': 503,
+  'data-held': 503,
 } as const
 
 export type WidgetErrorCode = keyof typeof WIDGET_ERROR_STATUS
@@ -271,6 +273,7 @@ export interface WidgetSummary {
   programRev: number
   off?: { reason: 'safe-mode', message: string }
   failed?: string
+  dataHeld?: true
 }
 
 export interface CallOutcome {
@@ -345,6 +348,7 @@ export const widgetsDomain = defineDomain({
     requests: domainTable(requestSchema),
     windows: domainTable(storedWindowSchema),
     notes: domainTable(notesSchema),
+    aside: domainTable(asideSchema),
   },
 })
 
@@ -398,6 +402,8 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   builtInRow(row: string): boolean
   restoreProgram(slug: string, record: ProgramRecord | undefined, by: string): Promise<void>
   adoptSeed(slug: string, seed: string): Promise<void>
+  heldReason(slug: string): Promise<string | undefined>
+  releaseHeld(slug: string): Promise<boolean>
   clearOff(slug: string): void
   builtInSlug(slug: string): Promise<boolean>
   holdLift(slug: string): void
@@ -495,6 +501,7 @@ function buildRegistration(def: WidgetDef<unknown>): Registration {
   }
   const subscriptions = checkSubscriptions(def.slug, def.actions, def.subscriptions)
   const window = windowDefaults(def.slug, def.window)
+  if (def.initialState !== undefined) assertStorable(def.initialState)
   return { subscriptions, slug: def.slug, title: def.title, about: contractLine(def.about), program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
 }
 
@@ -618,12 +625,20 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).adoptSeed(slug, seed))
   }
 
+  heldReason(slug: string): Promise<string | undefined> {
+    return guard(() => runtimeOf(this).heldReason(slug))
+  }
+
   clearOff(slug: string): void {
     guard(() => { runtimeOf(this).clearOff(slug) })
   }
 
   builtInSlug(slug: string): Promise<boolean> {
     return guard(() => runtimeOf(this).builtInSlug(slug))
+  }
+
+  releaseHeld(slug: string): Promise<boolean> {
+    return guard(() => runtimeOf(this).releaseHeld(slug))
   }
 
   holdLift(slug: string): void {
@@ -830,6 +845,7 @@ export function apply(ctx: Context, config: Config): void {
     const now = Date.now()
     const expired = [...opened.table('requests').entries()].filter(([, record]) => now - record.at > requestTtlMs).map(([key]) => key)
     if (expired.length > 0) await opened.table('requests').deleteMany(expired)
+    await dropOldRequests(opened.table('aside'), now - requestTtlMs)
     return opened
   })
   ready.catch((error: unknown) => { ctx.logger.error('widgets: the storage domain did not open; each widget call fails', error) })
@@ -938,7 +954,7 @@ export function apply(ctx: Context, config: Config): void {
   const windowOf = (slug: string): WindowData => windowData(slug, windowRecord(slug))
   function chipOf(slug: string): WindowChip {
     const registration = widgets.get(slug)?.registration
-    return chipOfState(registration?.title ?? slug, registration?.window.chip, () => stateOf(slug)?.data ?? registration?.initialState)
+    return chipOfState(registration?.title ?? slug, held(slug) === undefined ? registration?.window.chip : undefined, () => stateOf(slug)?.data ?? registration?.initialState)
   }
 
   function sendEvent(message: unknown): void {
@@ -978,9 +994,24 @@ export function apply(ctx: Context, config: Config): void {
     else if (change.table === 'program') push(change.key, { type: 'program', rev })
   })
 
+  function held(slug: string): string | undefined {
+    if (domain === undefined || slug === MAIN_SLUG || stateOf(slug) !== undefined) return undefined
+    const record = asideOf(domain.table('aside'), 'state', slug)
+    return record === undefined ? undefined : heldReason(record)
+  }
+  async function releaseHeld(slug: string): Promise<boolean> {
+    const store = await ready
+    return held(slug) !== undefined && releaseAside(store.table('aside'), 'state', slug, Date.now())
+  }
+  function refuseHeld(slug: string): void {
+    const reason = held(slug)
+    if (reason !== undefined) throw new WidgetError('data-held', `${slug}: ${reason}`)
+  }
+
   function liveEntry(slug: string): Entry {
     const entry = widgets.get(slug)
     if (entry === undefined) throw new WidgetError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
+    refuseHeld(slug)
     if (entry.failure !== undefined) throw new WidgetError('widget-failed', `${slug} failed: ${entry.failure}`)
     return entry
   }
@@ -1057,6 +1088,7 @@ export function apply(ctx: Context, config: Config): void {
     try {
       const data = fn(draftOf(entry, run).data)
       if (data instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+      assertStorable(data)
       run.draft = { data, changed: true }
       return Promise.resolve(data)
     } catch (error) {
@@ -1079,6 +1111,7 @@ export function apply(ctx: Context, config: Config): void {
       if (run.signal?.aborted === true) throw new WidgetError('timeout', 'a write after the timeout was refused')
       data = fn(current.data)
       if (data instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+      assertStorable(data)
       run.committed = true
       const rev = current.rev + 1
       const now = Date.now()
@@ -1199,7 +1232,7 @@ export function apply(ctx: Context, config: Config): void {
         }
         throw ended.error
       }
-      return { result: ended.result ?? null, rev: stateOf(entry.slug)?.rev ?? 0 }
+      return { result: storableResult(ended.result), rev: stateOf(entry.slug)?.rev ?? 0 }
     }
     if (action.kind === 'query') return slot.run({ slug: entry.slug, run }, job)
     return enqueue(entry, timeoutOf(entry, action), run, job)
@@ -1257,6 +1290,9 @@ export function apply(ctx: Context, config: Config): void {
     if (mark !== undefined) {
       if (mark.hash !== hash) throw new WidgetError('idempotency-conflict', `the requestId ${requestId} was used for a different call`)
       return { result: null, rev: mark.rev, replayed: true, resultLost: true }
+    }
+    if (asideOf((await ready).table('aside'), 'requests', key) !== undefined) {
+      return { result: null, rev: stateOf(entry.slug)?.rev ?? 0, replayed: true, resultLost: true }
     }
     try {
       const outcome = await runAction(entry, action, parsed, caller, request)
@@ -1328,6 +1364,7 @@ export function apply(ctx: Context, config: Config): void {
         requestBody: 'buffered',
         fetch: guarded(async () => {
           try {
+            refuseHeld(slug)
             if (entry.failure !== undefined) throw new WidgetError('widget-failed', `${slug} failed: ${entry.failure}`)
             await entry.seeded
             const program = opened().table('program').get(slug)
@@ -1365,7 +1402,7 @@ export function apply(ctx: Context, config: Config): void {
           return eventStream(request, entry.streams, () => ({
             type: 'hello',
             rev: stateOf(slug)?.rev ?? 0,
-            programRev: entry.failure === undefined ? domain?.table('program').get(slug)?.rev ?? 0 : -1,
+            programRev: entry.failure === undefined && held(slug) === undefined ? domain?.table('program').get(slug)?.rev ?? 0 : -1,
           }), slug === MAIN_SLUG ? [{ type: 'data' }] : [])
         }),
       }),
@@ -1393,6 +1430,10 @@ export function apply(ctx: Context, config: Config): void {
 
   async function seed(registration: Registration): Promise<void> {
     const store = await ready
+    if (held(registration.slug) !== undefined) {
+      signalMain()
+      refuseHeld(registration.slug)
+    }
     const program = store.table('program').get(registration.slug)
     const hash = seedHash(registration.program)
     const hashed = registration.agent === true || registration.builtIn === true
@@ -1435,7 +1476,7 @@ export function apply(ctx: Context, config: Config): void {
       || (registration.row !== undefined && rowId(registration.row) === `berberine-widget-${slug}` && !registration.builtIn)
     const owner = committedRow(slug)
     const deferred = registration.replaceable && owner !== undefined && registration.row !== undefined && rowId(registration.row) !== owner
-    if (failure !== undefined && registration.row !== undefined && rowId(registration.row) === ownerName(slug)) fallBack(slug, registration.row)
+    if (failure !== undefined && held(slug) === undefined && registration.row !== undefined && rowId(registration.row) === ownerName(slug)) fallBack(slug, registration.row)
     const current = widgets.get(slug)
     if (failure !== undefined && deferred) return () => Promise.resolve()
     if (current === undefined) return failure === undefined && deferred && !standby.has(slug) ? wait(registration) : start(registration, Promise.resolve(), failure)
@@ -1586,12 +1627,15 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   function summary(entry: Entry): WidgetSummary {
+    const dataHeld = held(entry.slug)
+    const failed = dataHeld ?? entry.failure
     return {
       slug: entry.slug,
       title: entry.registration.title,
       rev: stateOf(entry.slug)?.rev ?? 0,
       programRev: domain?.table('program').get(entry.slug)?.rev ?? 0,
-      ...(entry.failure === undefined ? {} : { failed: entry.failure }),
+      ...(failed === undefined ? {} : { failed }),
+      ...(dataHeld === undefined ? {} : { dataHeld: true as const }),
     }
   }
   function offSummary(slug: string, item: { title: string, message: string }): WidgetSummary {
@@ -1713,6 +1757,8 @@ export function apply(ctx: Context, config: Config): void {
       }, undefined, () => fiber !== undefined && isBuiltInRow(ctx, fiber), reason))
       return async () => { for (const dispose of disposers) await dispose() }
     },
+    dataHeld: held,
+    dataRead: Promise.allSettled([ready]),
     failed: (row) => { rowFailed(row) },
     refused(rows) {
       for (const { row, slugs } of rows) {
@@ -1752,6 +1798,8 @@ export function apply(ctx: Context, config: Config): void {
     builtInRow: (row) => [...widgets.values()].some((entry) => entry.registration.row === row && entry.registration.builtIn === true),
     restoreProgram: (slug, record, by) => admit(() => restoreProgram(slug, record, by)),
     adoptSeed: (slug, seed) => admit(() => adoptSeed(slug, seed)),
+    heldReason: async (slug) => { await ready; return held(slug) },
+    releaseHeld: (slug) => admit(() => releaseHeld(slug)),
     clearOff: (slug) => { if (off.get(slug)?.agent === true) off.delete(slug) },
     commit,
     committed: (slug) => commits.get(slug),

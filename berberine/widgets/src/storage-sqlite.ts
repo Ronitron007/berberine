@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import { SqliteStorageBackend, type JournalMode } from '@deepseek-ai/dsh-storage-sqlite'
 import z from '@deepseek-ai/schemastery'
+import { moveBadRowsAside } from './storage-aside.ts'
 import { WIDGET_TABLES } from './storage-legacy.ts'
 import { WidgetsStorageError, acquireWidgetsWriter, migrateWidgetsStorage, type WidgetsWriter } from './storage-migrate.ts'
 
@@ -76,6 +78,17 @@ function logStartupError(ctx: Context, error: unknown): void {
   ctx.logger.error(`storage-sqlite: ${detail}`)
 }
 
+function clearBadRows(ctx: Context, path: string): void {
+  if (!existsSync(path)) return
+  try {
+    const { moved, returned } = moveBadRowsAside(path)
+    for (const { table, key, reason } of moved) ctx.logger.error(`storage-sqlite: the saved record ${key} of ${table} cannot be read, and it is kept in the table aside: ${reason}`)
+    for (const { table, key } of returned) ctx.logger.warn(`storage-sqlite: the saved record ${key} of ${table} can be read again, and it is back in use`)
+  } catch (error) {
+    ctx.logger.error('storage-sqlite: the check for bad records failed; the storage opens without it', error)
+  }
+}
+
 export async function apply(ctx: Context, config: Config): Promise<void> {
   let writer: WidgetsWriter | undefined
   let backend: SqliteStorageBackend | undefined
@@ -86,6 +99,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       const home = resolveHome(config)
       writer = await acquireWidgetsWriter(home)
       await migrateWidgetsStorage(writer.home, { writer })
+      clearBadRows(ctx, resolve(config.path))
     }
     const created = new SqliteStorageBackend({
       path: config.path,

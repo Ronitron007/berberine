@@ -6,7 +6,7 @@ import { createIsolation } from '../../../../../berberine/widgets/src/isolation.
 import { fakeCtx } from './fake-ctx.ts'
 const [row, register, root] = process.argv.slice(2)
 const { ctx, load } = fakeCtx(root === '' ? {} : { [row]: root })
-const isolation = createIsolation(ctx, { hold: () => async () => {}, failed: () => {} })
+const isolation = createIsolation(ctx, { dataHeld: () => undefined, dataRead: Promise.resolve(), hold: () => async () => {}, failed: () => {} })
 const hooks = (globalThis as Record<symbol, Set<(e: unknown, ev: string) => void>>)[Symbol.for('berberine.fatal.hooks')]
 load(row, () => {
   if (register === '1') isolation.track(row, root, row.replace(/^berberine-(?:widget|agent)-/, ''))

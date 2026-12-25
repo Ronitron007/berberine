@@ -33,3 +33,4 @@ export type { ActionKind, ActionKinds, Check, Drawing, FlatState, Port, SlotData
 export { validate, type Rules } from './validate.ts'
 export { checkContract, contractGaps, contractLine } from './contract.ts'
 export { checkSubscriptions, type Subscription } from './subscriptions.ts'
+export { assertStorable, jsonLoss, storableResult } from './storable.ts'
