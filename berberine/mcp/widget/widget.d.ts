@@ -153,7 +153,7 @@ declare module 'berberine:widget' {
     /** The rev of its last change. */
     rev?: number
   }
-  /** One slot: its drawings (at most 6) and the open drawing. */
+  /** One slot: its drawings and the open drawing. */
   export interface SlotView {
     drawings: Drawing[]
     open: string

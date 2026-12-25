@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
-import { checkContract, checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
+import { assertStorable, checkContract, checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, jsonLoss, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
 import type { GapRule } from './contract-gaps.ts'
 import { jsonAnswer } from './json-answer.ts'
 import LUCIDE_NAMES from './icon-names.json' with { type: 'json' }
@@ -21,6 +21,7 @@ export interface TestRunAction {
   kind: 'query' | 'mutation'
   outcome: 'ok' | 'threw' | 'skipped'
   message?: string
+  loss?: string
   result?: unknown
 }
 
@@ -123,6 +124,7 @@ function checkDefinition(def: WidgetDefLike): void {
     names.add(action.name)
   }
   checkSubscriptions(def.slug, def.actions, def.subscriptions)
+  if (def.initialState !== undefined) assertStorable(def.initialState)
 }
 
 interface Call {
@@ -219,6 +221,7 @@ class StandInWidgets extends Service {
 function transform(fn: (state: unknown) => unknown, state: unknown): unknown {
   const next = fn(state)
   if (next instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+  assertStorable(next)
   return next
 }
 
@@ -260,8 +263,9 @@ async function callAction(widgets: StandInWidgets, def: WidgetDefLike, action: A
     ])
     call.ended = true
     widgets.commit(call)
+    const loss = call.draft?.changed === true ? jsonLoss(call.draft.data) : undefined
     const result = action.kind === 'query' ? jsonAnswer(answer) : undefined
-    return result === undefined ? { ...base, outcome: 'ok' } : { ...base, outcome: 'ok', result }
+    return { ...base, outcome: 'ok', ...(loss === undefined ? {} : { loss }), ...(result === undefined ? {} : { result }) }
   } catch (error) {
     return { ...base, outcome: 'threw', message: textOf(error) }
   } finally {

@@ -2,8 +2,8 @@
 .sl-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
 .sl-tab { display: inline-flex; align-items: center; flex: none; border-radius: 999px; color: var(--muted-foreground); font-size: 12px; }
 .sl-tab > button:first-child { padding: 4px 4px 4px 12px; }
-.sl-tab .sl-x { width: 20px; height: 20px; margin-right: 3px; border-radius: 999px; opacity: 0; line-height: 1; }
-.sl-tab:hover .sl-x, .sl-tab .sl-x:focus-visible { opacity: .75; }
+.sl-tab .sl-x { width: 20px; height: 20px; margin-right: 3px; border-radius: 999px; opacity: .7; line-height: 1; }
+.sl-tab .sl-x:is(:hover, :focus-visible) { opacity: 1; background: color-mix(in srgb, var(--foreground) 12%, transparent); }
 .sl-tab:hover { color: var(--foreground); }
 .sl-tab[data-on] { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 9%, transparent); font-weight: 500; }
 .sl-body { min-width: 0; animation: sl-come .22s ease-out; }

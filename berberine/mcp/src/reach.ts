@@ -28,7 +28,7 @@ const STILL_STOPPING_STEP = 'The Turn off goes on in the host. Do not call widge
 const RESTARTING_STEP = 'The host of berberine starts or restarts, so the status of the widgets is not known now. This does not mean that a widget does not exist: do not make a new one. Call widget_list in a few seconds and read the status. A widget that crashed the host then has the status failed with the reason.'
 
 export class ReachError extends Error {
-  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'timeout' | 'server-stopped' | 'unknown-action' | 'invalid-args' | 'internal-error', message: string, readonly nextStep?: string, readonly detail: { args?: unknown, source?: string } = {}) {
+  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'data-held' | 'safe-mode' | 'timeout' | 'server-stopped' | 'unknown-action' | 'invalid-args' | 'internal-error', message: string, readonly nextStep?: string, readonly detail: { args?: unknown, source?: string } = {}) {
     super(message)
     this.name = 'ReachError'
   }
@@ -120,6 +120,8 @@ async function whileReadable<T>(widgetRows: WidgetRows, work: () => Promise<T>):
 
 const unknown = (slug: string): ReachError => new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
 
+const heldError = (slug: string, reason: string): ReachError => new ReachError('data-held', `${slug}: ${reason}`)
+
 function liveRow(slug: string, standing: WidgetStanding | undefined, deps: ListDeps): ListRow {
   if (standing === undefined) throw unknown(slug)
   const { status } = standing
@@ -129,7 +131,7 @@ function liveRow(slug: string, standing: WidgetStanding | undefined, deps: ListD
     case 'turned-off': throw new ReachError('widget-off', `${slug} is turned off`, TURN_ON_STEP)
     case 'failed':
       if (isLoading(standing)) throw new ReachError('timeout', `the start of ${slug} still runs`, STILL_STARTING_STEP)
-      throw new ReachError('widget-failed', `${slug} failed: ${status.reason}`)
+      throw status.dataHeld === true ? heldError(slug, status.reason) : new ReachError('widget-failed', `${slug} failed: ${status.reason}`)
   }
 }
 
@@ -169,6 +171,7 @@ export function createExplain(deps: ExplainDeps): Reach['explain'] {
     if (status === undefined) return new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}; the widgets are ${standings.map((item) => item.slug).join(', ') || 'none'}`)
     if (status.kind === 'safe-mode') return new ReachError('safe-mode', status.message)
     if (status.kind !== 'failed') return error
+    if (status.dataHeld === true) return heldError(slug, status.reason)
     return failed(slug, `${slug} failed: ${status.reason}`)
   }
 }

@@ -172,6 +172,20 @@ try {
   check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
     query('writeLater')?.outcome === 'ok' && queryReport?.faults.length === 0 && queries.test?.ok === true, queryDetail)
 
+  const json = await testRun(bundle('json-state', insertAfter(source, 'actions: [\n', `
+      { name: 'saveNothing', kind: 'mutation', description: 'Save undefined.', handler: async (_args, w) => { await w.update(() => Reflect.get({}, 'gone')) } },
+      { name: 'savePlain', kind: 'mutation', description: 'Save plain JSON.', handler: async (_args, w) => { await w.update((state) => Object.assign({ none: undefined }, state)) } },
+      { name: 'saveSet', kind: 'mutation', description: 'Save a Set.', handler: async (_args, w) => { await w.update((state) => Object.assign({ tags: new Set(['a']) }, state)) } },
+`)), undefined)
+  const jsonWarnings = json.test?.warnings ?? []
+  check('one_bad_record.write: an action that saves undefined gives threw, as in the runtime',
+    reportOf(json.run)?.actions.find((entry) => entry.name === 'saveNothing')?.outcome === 'threw' && jsonWarnings.some((line) => line.includes('saveNothing') && line.includes('nothing was saved')), JSON.stringify(jsonWarnings))
+  check('one_bad_record.write: a Set in the state gives a warning that names its place, and plain JSON gives none',
+    jsonWarnings.some((line) => line.includes('saveSet') && line.includes('state.tags is Set')) && !jsonWarnings.some((line) => line.includes('savePlain')), JSON.stringify(jsonWarnings))
+  const jsonStart = await testRun(bundle('json-start', insertAfter(source, 'initialState: ', 'Object.assign(() => 0, { count: 0, note: "" }) as { count: number, note: string } ?? ')), undefined)
+  check('one_bad_record.write: a function as the initial state fails the test gate with the reason',
+    jsonStart.test?.ok === false && jsonStart.test.diagnostics.some((line) => line.includes('must be a JSON value')), describe(jsonStart))
+
   const asks = await testRun(bundle('attention', attentionSource('attention-gate')), undefined)
   const askReport = reportOf(asks.run)
   const ask = (name) => askReport?.actions.find((entry) => entry.name === name)

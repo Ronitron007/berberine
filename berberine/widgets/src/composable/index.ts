@@ -24,7 +24,7 @@ export function createSlot(env: SlotEnv): Slot {
 
 export { LANG_CORE, loadCatalog, readyCatalog, SLOT_CATALOG_ENV, slotCatalogFile, UNAVAILABLE, unavailableText } from './catalog.ts'
 export type { PortRef, ReadyCatalog, SlotCatalog } from './catalog.ts'
-export { MAX_DRAWINGS, type RunningActions, type SlotAction, type SlotEnv, type SlotScope } from './actions.ts'
+export { type RunningActions, type SlotAction, type SlotEnv, type SlotScope } from './actions.ts'
 export { isFlat, isNested, normalize } from './normalize.ts'
 export { mergeChange } from './patch.ts'
 export { renameToggle } from './rename.ts'
@@ -33,3 +33,4 @@ export type { ActionKind, ActionKinds, Check, Drawing, FlatState, Port, SlotData
 export { validate, type Rules } from './validate.ts'
 export { checkContract, contractGaps, contractLine } from './contract.ts'
 export { checkSubscriptions, type Subscription } from './subscriptions.ts'
+export { assertStorable, jsonLoss, storableResult } from './storable.ts'

@@ -5,6 +5,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
@@ -155,6 +156,57 @@ const CASES = [
   ['host-throw', 'host', null],
 ]
 
+function editRow(table, change) {
+  const db = new DatabaseSync(join(home, 'storages', 'widgets.db'))
+  try {
+    for (const { key, value } of db.prepare(`SELECT key, value FROM u_widgets_${table}`).all()) {
+      const next = change(key, value)
+      if (next !== undefined) db.prepare(`UPDATE u_widgets_${table} SET value = ? WHERE key = ?`).run(next, key)
+    }
+  } finally {
+    db.close()
+  }
+}
+
+async function checkHeld(port, inspectPort, fixtures) {
+  const widgetOf = async (host) => (await host.getJson('/api/widgets')).body?.widgets?.find((widget) => widget.slug === 'held')
+  rmSync(join(state, 'crash.json'), { force: true })
+  rmSync(join(state, 'quarantine.json'), { force: true })
+  let host = await startHost(port, inspectPort)
+  try {
+    const result = await installBundle(inspectPort, join(fixtures, 'held-widget'))
+    check('held: the widget is live and its timer writes', result?.application === 'applied' && await waitFor(async () => (await widgetOf(host))?.rev > 1, 20_000), JSON.stringify(result))
+  } finally {
+    await host.stop()
+  }
+
+  let text
+  editRow('state', (key, value) => { if (key !== 'held') return undefined; text = value; return value.slice(0, 8) })
+  for (const start of ['first', 'second']) {
+    host = await startHost(port, inspectPort)
+    try {
+      await waitFor(async () => (await widgetOf(host)) !== undefined, 20_000)
+      const exit = await Promise.race([host.exited, sleep(2_000).then(() => null)])
+      check(`held: the ${start} start with an unreadable state keeps the host up, because the timer of the widget does not run`, exit === null && readRecord() === undefined, JSON.stringify({ exit, message: readRecord()?.error?.message }))
+      const listed = await widgetOf(host)
+      check(`held: the ${start} start lists the reason`, listed?.dataHeld === true && /cannot be read/.test(listed.failed ?? ''), JSON.stringify(listed))
+      const [call, program, add] = [await host.post('/api/widgets/held/call', { action: 'get' }), await host.getJson('/api/widgets/held/program'), await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 1 } })]
+      check(`held: the ${start} start gives data-held for the widget, and sample works`, call.status === 503 && call.body?.error?.code === 'data-held' && program.body?.error?.code === 'data-held' && add.status === 200, JSON.stringify({ call, program, add: add.status }))
+    } finally {
+      await host.stop()
+    }
+  }
+
+  editRow('aside', (_key, value) => JSON.stringify({ ...JSON.parse(value), text }))
+  host = await startHost(port, inspectPort)
+  try {
+    const rev = JSON.parse(text).rev
+    check('held: a record that is readable again brings the widget back with its state, and its timer writes', await waitFor(async () => { const widget = await widgetOf(host); return widget?.failed === undefined && widget?.rev > rev }, 20_000), JSON.stringify(await widgetOf(host)))
+  } finally {
+    await host.stop()
+  }
+}
+
 async function main() {
   const port = await freePort()
   const inspectPort = await freePort()
@@ -284,6 +336,7 @@ async function main() {
     } finally {
       await host.stop()
     }
+    await checkHeld(port, inspectPort, fixtures)
   } finally {
     stub.close()
   }

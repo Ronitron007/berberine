@@ -61,7 +61,7 @@ function WidgetFace({ widget, group, place, open, visible, onOpen, onBack, onCha
     <article ref={node} className="brnem-face" onClickCapture={dropSecondClick} data-brne="widget-row" data-slug={widget.slug} data-open={shown ? 'true' : 'false'}
       data-group={group} data-place={place} hidden={!shown && !visible}>
       {open !== undefined
-        ? <DetailView widget={widget} detail={detail} control={control} onBack={onBack} confirmRemove={open.intent === 'remove'}
+        ? <DetailView widget={widget} detail={detail} control={control} onBack={onBack} confirm={open.intent === 'remove' || open.intent === 'startFresh' ? open.intent : undefined}
             icon={<LookButton widget={widget} open={open.intent === 'look'} onChanged={onChanged} />} />
         : <ListRow widget={widget} group={group} control={control} detail={detail} onOpen={onOpen} />}
     </article>

@@ -56,7 +56,7 @@ const provisionalExists = () => existsSync(join(process.env.DSH_HOME!, 'berberin
 /** The next Host: the real isolation start, then the Loader loads each widget row. */
 function nextHost(): { a1: string, sample: string, quarantine: unknown } {
   const { ctx, load } = fakeCtx({ [A1]: join(R, 'pkg-a1'), [SAMPLE]: join(R, 'pkg-sample') })
-  createIsolation(ctx, { hold: () => async () => {}, failed: () => {} })
+  createIsolation(ctx, { dataHeld: () => undefined, dataRead: Promise.resolve(), hold: () => async () => {}, failed: () => {} })
   const file = join(process.env.DSH_HOME!, 'berberine', 'quarantine.json')
   return { a1: load(A1), sample: load(SAMPLE), quarantine: existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [] }
 }
@@ -136,6 +136,7 @@ describe('crash_lifecycle replays', () => {
     const { ctx, load } = fakeCtx({ [A1]: join(R, 'pkg-a1') })
     const held: { slugs: string[], row: string, reason: string }[] = []
     createIsolation(ctx, {
+      dataHeld: () => undefined, dataRead: Promise.resolve(),
       hold: (slugs, row, reason) => { held.push({ slugs, row, reason }); return async () => {} },
       failed: () => {},
     })

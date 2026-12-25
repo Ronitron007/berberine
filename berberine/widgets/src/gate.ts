@@ -19,7 +19,7 @@ interface GateTree {
 }
 
 export interface GateOpener {
-  held(entry: GateEntry): string | undefined
+  held(entry: GateEntry): Promise<string | undefined>
   run(entry: GateEntry, load: () => Promise<void>): Promise<void>
   refused(entries: GateEntry[]): void
 }
@@ -86,7 +86,9 @@ async function load(gate: GateState, opener: GateOpener, entry: GateEntry, init:
     refuse(gate, opener, entry)
     return loadStub(gate, name, init)
   }
-  if (name !== undefined && opener.held(entry) !== undefined) return loadStub(gate, name, init)
+  const reason = await opener.held(entry)
+  if (!loadable(entry)) return
+  if (name !== undefined && reason !== undefined) return loadStub(gate, name, init)
   return opener.run(entry, init)
 }
 

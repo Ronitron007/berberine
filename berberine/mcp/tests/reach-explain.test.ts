@@ -17,6 +17,7 @@ const all = [
   standing('off', { kind: 'turned-off' }),
   standing('safe', { kind: 'safe-mode', message: 'the host is in safe mode' }),
   standing('broken', { kind: 'failed', reason: 'timer throw' }),
+  standing('held', { kind: 'failed', reason: 'its saved data cannot be read', dataHeld: true }),
 ]
 const explainWith = (source: string | undefined) => createExplain({ standings: () => Promise.resolve(all), source: () => Promise.resolve(source), settingsFile })
 const missing = (slug: string) => Object.assign(new Error(`no widget ${slug}`), { code: 'unknown-widget' })
@@ -28,7 +29,15 @@ describe('agent_fixes.errors: a slug that is not live', () => {
 
   it('gives widget-off for a widget that the user turned off, and names the widgets for an unknown slug', async () => {
     expect(await explainWith(dir)('off', missing('off'))).toMatchObject({ code: 'widget-off' })
-    expect(await explainWith(dir)('ghost', missing('ghost'))).toMatchObject({ code: 'unknown-widget', message: 'no widget "ghost"; the widgets are live, off, safe, broken' })
+    expect(await explainWith(dir)('ghost', missing('ghost'))).toMatchObject({ code: 'unknown-widget', message: 'no widget "ghost"; the widgets are live, off, safe, broken, held' })
+  })
+})
+
+describe('one_bad_record.hold: a widget whose saved data cannot be read', () => {
+  it('gives data-held with no folder and no widget_reload, because a change of the files does not repair saved data', async () => {
+    const error = await explainWith(dir)('held', missing('held'))
+    expect(error).toMatchObject({ code: 'data-held', message: 'held: its saved data cannot be read' })
+    expect(error).toHaveProperty('nextStep', undefined)
   })
 })
 

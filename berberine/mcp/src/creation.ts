@@ -61,6 +61,7 @@ export type CreationErrorCode =
   | 'not-installed'
   | 'creation-unavailable'
   | 'kit-unavailable'
+  | 'data-held'
 
 export class CreationError extends Error {
   readonly code: CreationErrorCode
@@ -812,6 +813,9 @@ export class WidgetInstaller {
     if (!replaced && this.services.widgets.list().some((item) => item.slug === slug && item.off === undefined)) {
       throw new CreationError('slug-taken', `a widget that is not an agent bundle has the slug ${JSON.stringify(slug)}`)
     }
+    const held = await this.services.records.heldReason(slug)
+    if (replaced && held !== undefined) throw new CreationError('data-held', `${slug}: ${held}; nothing was installed, and the installed version stays`)
+    if (held !== undefined) warnings.push(`${slug} is installed, but ${held}. Tell the user to press Start fresh in the berberine panel`)
     this.services.records.clearOff(slug)
     await this.migrateSeed(slug)
     await mkdir(this.root, { recursive: true })
@@ -836,7 +840,7 @@ export class WidgetInstaller {
     const before = await this.services.records.programRecord(slug)
     this.services.records.holdLift(slug)
     try {
-      const done = await this.loadNew({ slug, widget, folder, name, old, replaced, before, off, gates: outcome.gates, warnings })
+      const done = await this.loadNew({ slug, widget, folder, name, old, replaced, before, off, held: held !== undefined, gates: outcome.gates, warnings })
       const page = await this.linkPage(slug, outcome.page?.name).catch((error: unknown) => {
         done.warnings.push(`the page link of the built page was not written into the profile: ${errorText(error)}`)
         return undefined
@@ -857,10 +861,11 @@ export class WidgetInstaller {
     replaced: boolean
     before: ProgramRecord | undefined
     off: boolean
+    held: boolean
     gates: GateReport[]
     warnings: string[]
   }): Promise<InstallOutcome> {
-    const { slug, widget, folder, name, old, replaced, before, off } = job
+    const { slug, widget, folder, name, old, replaced, before, off, held } = job
     const was = this.services.records.committed(slug)
     const result = await this.services.pluginManager.installBundle(folder)
     const diagnostics = resultDiagnostics(result)
@@ -869,7 +874,7 @@ export class WidgetInstaller {
     let registered = settled !== false
     if (off && settled === 'changed') warnings.push(`the row ${name} started on, because the profile patch turned it on; the installer turned it off, but its code ran once`)
     if (registered && !off) {
-      registered = await this.waitFor(() => this.registeredName(slug, [name], ['live', 'standby']) !== undefined)
+      registered = await this.waitFor(() => this.registeredName(slug, [name], held ? ['live', 'standby', 'failed'] : ['live', 'standby']) !== undefined)
       if (!registered) diagnostics.push(`the widget ${slug} of ${name} did not register within ${String(LIVE_WAIT_MS)} ms`)
     }
     if (registered) this.services.records.commit(slug, name)
