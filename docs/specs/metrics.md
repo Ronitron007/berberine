@@ -23,16 +23,18 @@ berberine writes one line for each event. The line has the time, the version of 
 | `changed` | An install or a reload ended, also when a gate refused it | `how`: `install` or `reload`. `result`: `ok` or the error code. `isNew`: the slug had no widget before. |
 | `removed` | A widget was removed | none |
 | `turned` | A widget was turned on or off | `on` |
-| `window` | A window setting was changed | `did`: `open`, `minimise`, `move`, `resize`, `layer`, `lock`, or `reset` |
+| `window` | A window setting got a different value. A drag that changes the size and the corner is one `resize`. | `did`: `open`, `minimise`, `move`, `resize`, `layer`, `lock`, or `reset` |
 | `shown` | A widget window came on screen | none. The doer is `app`. |
 | `used` | The user clicked, typed, or scrolled in the page of a widget | none |
-| `acted` | An agent ran an action that can change the widget | none |
+| `acted` | An agent ran an action that can change the widget, and it ended with success | none |
 
 - `used` and `acted` have at most one line for each widget, doer, and minute. Thus a fast widget does not fill the disk.
 
-- `used` comes from the input events of the window. A timer of the page, or a report of the page such as `seen`, is not use.
+- `used` comes from the input events of the window. A timer of the page, or a report of the page such as `seen`, is not use. A key with Command, Control, or Option is not use, because it is often a shortcut.
 
 - No line has text that the user typed, a key, a click position, a window position, the arguments of a call, or an answer.
+
+- A refused install can have no widget name, because the gate stopped before it read the name.
 
 - The change of a window setting is recorded where the host stores it. That place already knows if the user or an agent made the change (`window_manager.data`). Thus the header, the dock, the panel, and the shortcuts need no recorder of their own.
 
@@ -48,7 +50,7 @@ berberine writes one line for each event. The line has the time, the version of 
 
 - A failed write logs one warning. It never delays or fails the action of the user or the agent.
 
-- Nothing leaves the computer.
+- The files stay on the computer. The spec `usage_data` sends a part of the events, with no name of an own widget.
 
 ## The asks `metrics.asks`
 
@@ -56,7 +58,7 @@ berberine does not see the chat. Claude Code writes a log of each chat on the co
 
 - Only the report of `metrics.report` reads these logs. The app never reads them.
 
-- The report keeps the time of an ask, the id of the chat, and the calls to berberine. It does not store or show the text of a chat.
+- The report keeps the time of an ask, the id of the chat, and the calls to berberine. It does not store or show the text of a chat. It keeps the times of a log that went away.
 
 - The format of the logs is not public, and it can change. Thus the report shows how many chats and calls it read, and how many lines it could not read.
 
@@ -81,7 +83,7 @@ An ask that arrives while the agent works does not start the clock again. When t
 
 | Name | Formula |
 |---|---|
-| `right.asks` | For each new widget, the number of turns with a change of that widget in the first 24 hours. |
+| `right.asks` | For each new widget, the number of different asks behind its changes in the first 24 hours. The ask behind a change is the newest ask before it, also one that came while the agent worked. Only widgets whose first 24 hours ended count. |
 | `right.hour` | For each new widget, the number of changes in the first 60 minutes. |
 | `right.own_changes` | `right.hour` minus the number of asks behind these changes. These are the changes that the agent made with no new ask. |
 | `right.header` | The number of `window` and `turned` events for each kind, with the user and the agent apart. |
@@ -111,7 +113,7 @@ The report leaves out each widget whose slug has the word `test`, the built-in w
 
 - **Why the user closed a window.** `right.closed_soon` counts the close and not the reason.
 
-- **Other people.** Each number is about one computer.
+- **Other people.** Each number is about one computer. `usage_data` adds the numbers of other people.
 
 ## What the old data already shows `metrics.baseline`
 
@@ -153,7 +155,7 @@ For the time before the events, the report uses two sources. The first one is th
 |---|---|
 | Record facts with no opinion first. No number for "useful". | The operator, 24 December 2026 |
 | The numbers of Fast, Right, and Sticks, without `sticks.again` and `right.own_changes` | The operator, 24 December 2026 |
-| Nothing leaves the computer. | The operator, 24 December 2026 |
+| Nothing leaves the computer. | The operator, 24 December 2026. The operator replaced it on 26 December 2026 (`usage_data.decisions`). |
 | `right.asks` is in Right. Each event has its doer. | Proposed by the Master session |
 | Raw events for 400 days in place of daily counts. The report is a script and a widget, and not a tab. | This spec |
 
