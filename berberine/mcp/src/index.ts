@@ -445,6 +445,10 @@ export class WidgetInstallerService extends Service {
   turn<T>(slug: string, off: boolean, change: () => Promise<T>): Promise<T> {
     return this.installer.turn(slug, off, change, { by: 'user' })
   }
+
+  alone<T>(work: () => Promise<T>): Promise<T> {
+    return this.installer.serial(work)
+  }
 }
 
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) }

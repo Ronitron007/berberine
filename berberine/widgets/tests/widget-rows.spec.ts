@@ -26,7 +26,7 @@ describe('the service widgetRows', () => {
 
   it('a change with no plugin manager tells that, and not that the row is missing', async () => {
     await expect(ctx.widgetRows.setEnabled('alpha', false)).rejects.toMatchObject({ code: 'unavailable' })
-    await expect(ctx.widgetRows.restart('alpha')).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(ctx.widgetRows.restart('alpha', () => Promise.reject(new Error('it prepared')))).rejects.toMatchObject({ code: 'unavailable' })
   })
 
   it('is readable only while the plugin manager and the Loader run', async () => {
