@@ -14,3 +14,4 @@ These reviews capture the November 2026 product, pliability, UI architecture, an
 - [Verification of the patterns](pattern-verification.md) gives a check for each pattern, the results of three blind trials, and a pipeline that says who runs which check and when (24 December 2026, proposed).
 - [Change list](change-list.md) has the 47 single changes, in the order of their worth, from the comparison with other repositories.
 - [Comparison with well-kept public repositories](model-repos.md) has the method, the ratings, and the choices to keep.
+- [Coding rules](coding-rules.md) has 11 rules for a new change to our own code, each with a fault in our code of today (25 December 2026). Each agent reads it before a change. It is not a merge condition.

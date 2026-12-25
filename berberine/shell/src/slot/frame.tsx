@@ -3,7 +3,7 @@ import { ACTION_STEPS, Renderer, useTriggerAction, type OpenUIError } from '@ope
 import { useCall, useChangeCount, useToolProvider } from '@berberine/widget-kit'
 import { widgetLibrary } from '../library.tsx'
 import { BeforeContext, LooksContext, slotControls } from './controls.tsx'
-import { Guard, SlotRunContext } from './guard.tsx'
+import { Guard, IdleContext, SlotRunContext } from './guard.tsx'
 import { SLOT_PARENTS } from './library.ts'
 import { usePorts } from './ports.ts'
 import type { Drawing, SlotData } from './use-slot.ts'
@@ -12,6 +12,7 @@ import './slot.css'
 const slotLibrary = widgetLibrary.extend({ components: { add: Object.values(slotControls).map((component) => ({ component, slots: SLOT_PARENTS })) } })
 
 const NO_FADE = { opacity: 1 }
+const NONE_IDLE: readonly string[] = []
 const HINT = 'Ask the agent for controls. They come here.'
 
 function Refresh({ ids }: { ids: RefObject<string[]> }) {
@@ -105,9 +106,10 @@ export interface SlotFrameProps {
   id?: string
   hint?: string
   className?: string
+  idle?: readonly string[]
 }
 
-export function SlotFrame({ data, id = 'main', hint = HINT, className }: SlotFrameProps) {
+export function SlotFrame({ data, id = 'main', hint = HINT, className, idle = NONE_IDLE }: SlotFrameProps) {
   const call = useCall()
   const view = data.slots[id]
   const drawings = view?.drawings ?? []
@@ -128,7 +130,7 @@ export function SlotFrame({ data, id = 'main', hint = HINT, className }: SlotFra
       )}
       {drawing !== undefined && !drawing.validated
         ? <Repair drawing={drawing} />
-        : <Live drawing={drawing} rev={rev} seenRev={view?.seen.rev ?? rev} id={id} hint={hint} />}
+        : <IdleContext.Provider value={idle}><Live drawing={drawing} rev={rev} seenRev={view?.seen.rev ?? rev} id={id} hint={hint} /></IdleContext.Provider>}
     </section>
   )
 }

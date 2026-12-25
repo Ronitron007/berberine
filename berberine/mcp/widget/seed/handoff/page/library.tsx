@@ -1,10 +1,11 @@
 import { createLibrary, defineComponent } from '@openuidev/react-lang'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
 import { ChatPage } from './chat-page.tsx'
 import { ChatGroup, PutAway } from './chat-list.tsx'
 import { chatList, keyOf, openCount, type Chat } from './data.ts'
+import { findChats, Results, SearchField, wordsOf } from './find.tsx'
 import { useView, ViewSwitch } from './view-switch.tsx'
 
 const AGE_MS = 30_000
@@ -19,31 +20,47 @@ function Chats({ entries, problem }: { entries: Chat[], problem: string | undefi
   const [chosen, choose] = useState('')
   const [held, hold] = useState('')
   const [view, setView] = useView()
+  const [query, setQuery] = useState('')
+  const words = wordsOf(query)
+  const showList = useCallback(() => { choose('') }, [])
+  const search = (next: string) => {
+    setQuery(next)
+    if (wordsOf(next).join(' ') === words.join(' ')) return
+    hold('')
+    if (wordsOf(next).length > 0) choose('')
+  }
+  const isSearch = words.length > 0
+  const found = isSearch ? findChats(entries, words) : []
   const chats = view === 'open' ? entries.filter((chat) => openCount(chat) > 0) : entries
   const open = chats.filter((chat) => !chat.done)
   const away = chats.filter((chat) => chat.done)
   const waiting = open.filter((chat) => chat.waiting)
   const others = open.filter((chat) => !chat.waiting)
-  const picked = chats.find((chat) => keyOf(chat) === chosen)
-  const first = open.find((chat) => keyOf(chat) === held) ?? waiting[0] ?? others[0]
+  const picked = (isSearch ? entries : chats).find((chat) => keyOf(chat) === chosen)
+  const first = (isSearch ? entries : open).find((chat) => keyOf(chat) === held) ?? (isSearch ? found[0]?.chat : waiting[0] ?? others[0])
   const firstKey = first === undefined ? '' : keyOf(first)
   if (firstKey !== held) hold(firstKey)
   const shown = picked ?? first
   const shownKey = shown === undefined ? '' : keyOf(shown)
   if (entries.length === 0) return <Empty className="nothing" title="No chats yet" hint={problem ?? NO_CHATS} />
   return (
-    <section className={['sync', picked && 'picked', shown === undefined && 'alone'].filter(Boolean).join(' ')}>
+    <section className={['sync', picked && 'picked', shown === undefined && !isSearch && 'alone'].filter(Boolean).join(' ')}>
       <nav className="list" aria-label="Chats">
+        <SearchField query={query} onQuery={search} onHidden={showList} onEnter={() => { if (isSearch) choose(shownKey) }} />
         <div className="rows">
-          <ChatGroup label="Waiting on you" chats={waiting} isWaiting chosen={shownKey} choose={choose} />
-          <ChatGroup label="Open" chats={others} chosen={shownKey} choose={choose} />
-          {open.length === 0 && <h2 className="calm">{away.length > 0 ? 'Every chat is put away' : 'No open to-dos'}</h2>}
-          <PutAway chats={away} now={now} chosen={shownKey} choose={choose} />
+          {isSearch ? <Results found={found} words={words} now={now} chosen={shownKey} choose={choose} /> : (
+            <>
+              <ChatGroup label="Waiting on you" chats={waiting} isWaiting chosen={shownKey} choose={choose} />
+              <ChatGroup label="Open" chats={others} chosen={shownKey} choose={choose} />
+              {open.length === 0 && <h2 className="calm">{away.length > 0 ? 'Every chat is put away' : 'No open to-dos'}</h2>}
+              <PutAway chats={away} now={now} chosen={shownKey} choose={choose} />
+            </>
+          )}
         </div>
         {problem !== undefined && <p role="alert">{problem}</p>}
-        <div className="foot"><ViewSwitch view={view} onView={(next) => { if (picked === undefined) choose(''); setView(next) }} /></div>
+        {!isSearch && <div className="foot"><ViewSwitch view={view} onView={(next) => { if (picked === undefined) choose(''); setView(next) }} /></div>}
       </nav>
-      {shown !== undefined && <ChatPage key={shownKey} chat={shown} view={view} now={now} onBack={() => { choose('') }} />}
+      {shown !== undefined && <ChatPage key={shownKey} chat={shown} view={isSearch ? 'all' : view} words={words} isPicked={picked !== undefined} now={now} onBack={showList} />}
     </section>
   )
 }

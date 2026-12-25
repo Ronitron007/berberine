@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetRowsError, WidgetStanding } from '@berberine/widgets'
 import type { WidgetInstaller } from './creation.ts'
 import type { Doer } from './event-log.ts'
+import { hold } from './hold.ts'
 import { listRow, onFirst, type ListDeps, type ListRow, type StoredLines } from './list-answer.ts'
 import { readSettings } from './settings-service.ts'
 
@@ -56,18 +57,22 @@ export interface Reach {
   explain(slug: string | undefined, error: unknown): Promise<unknown>
 }
 
-async function limited<T>(work: Promise<T>, message: string, nextStep: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const limit = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new ReachError('timeout', message, nextStep))
-    }, TURN_LIMIT_MS)
+async function limited<T>(stop: AbortSignal, run: () => Promise<T>, message: string, nextStep: string): Promise<T> {
+  const started = Promise.withResolvers<{ work: Promise<T> }>()
+  const event = await hold({
+    request: new AbortController().signal,
+    stop,
+    timeoutMs: TURN_LIMIT_MS,
+    nextStep: RESTARTING_STEP,
+    watch: (end) => {
+      const work = run()
+      started.resolve({ work })
+      work.then(end, end)
+      return undefined
+    },
   })
-  try {
-    return await Promise.race([work, limit])
-  } finally {
-    clearTimeout(timer)
-  }
+  if (event === 'timeout') throw new ReachError('timeout', message, nextStep)
+  return (await started.promise).work
 }
 
 interface Turn {
@@ -168,7 +173,7 @@ export function createExplain(deps: ExplainDeps): Reach['explain'] {
   }
 }
 
-function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: ListDeps): Pick<Reach, 'turnOn' | 'turnOff'> {
+function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: ListDeps, stop: AbortSignal): Pick<Reach, 'turnOn' | 'turnOff'> {
   const { widgetRows } = ctx
   const standingOf = async (slug: string): Promise<WidgetStanding | undefined> => (await readStandings(widgetRows)).find((standing) => standing.slug === slug)
 
@@ -202,7 +207,7 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
     }
   }
 
-  async function stop(slug: string, doer: Doer): Promise<ListRow> {
+  async function end(slug: string, doer: Doer): Promise<ListRow> {
     const before = await standingOf(slug)
     if (before === undefined) throw unknown(slug)
     const failure = before.turnedOff ? undefined : await turn(slug, false, doer)
@@ -229,20 +234,22 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
 
   return {
     turnOn: (slug, doer) => limited(
-      whileReadable(widgetRows, () => inOrder(slug, true, () => start(slug, doer))),
+      stop,
+      () => whileReadable(widgetRows, () => inOrder(slug, true, () => start(slug, doer))),
       `the Turn on of ${slug} did not end in ${String(TURN_LIMIT_MS)} ms: the start of the widget, or a change of a widget before it, still runs`,
       STILL_STARTING_STEP,
     ),
 
     turnOff: (slug, doer) => limited(
-      whileReadable(widgetRows, () => inOrder(slug, false, () => stop(slug, doer))),
+      stop,
+      () => whileReadable(widgetRows, () => inOrder(slug, false, () => end(slug, doer))),
       `the Turn off of ${slug} did not end in ${String(TURN_LIMIT_MS)} ms: the stop of the widget, or a change of a widget before it, still runs`,
       STILL_STOPPING_STEP,
     ),
   }
 }
 
-export function createReach(ctx: Context, installer: () => WidgetInstaller, settingsFile: string): Reach {
+export function createReach(ctx: Context, installer: () => WidgetInstaller, settingsFile: string, stop: AbortSignal): Reach {
   const { widgets, widgetRecords: records, widgetRows } = ctx
   const deps = {
     describe: (slug: string) => widgets.describe(slug),
@@ -259,7 +266,7 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
       return { cursor, widgets: onFirst(standings.map((standing) => listRow(standing, stored.get(standing.slug), deps))) }
     }),
 
-    ...createSwitch(ctx, installer, deps),
+    ...createSwitch(ctx, installer, deps, stop),
 
     explain: createExplain({
       standings: () => whileReadable(widgetRows, () => readStandings(widgetRows)),

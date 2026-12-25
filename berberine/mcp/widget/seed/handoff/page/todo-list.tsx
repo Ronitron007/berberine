@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Stage, Todo } from './data.ts'
+import { MarkedGoal, useHitInView } from './find.tsx'
 
 export type Run = (action: string, args: Record<string, unknown>) => void
 
@@ -16,9 +17,10 @@ function Stages({ stages }: { stages: Stage[] }) {
   )
 }
 
-export function TodoList({ todos, busy, run }: { todos: Todo[], busy: boolean, run: Run }) {
+export function TodoList({ todos, words, isPicked, busy, run }: { todos: Todo[], words: string[], isPicked: boolean, busy: boolean, run: Run }) {
   const [dragged, setDragged] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
+  const list = useHitInView(words, isPicked)
   const drop = (on: string) => {
     if (dragged === null || dragged === on) return
     const ids = todos.map((todo) => todo.id).filter((id) => id !== dragged)
@@ -27,7 +29,7 @@ export function TodoList({ todos, busy, run }: { todos: Todo[], busy: boolean, r
   }
   const looks = (todo: Todo) => [todo.done && 'did', dragged === todo.id && 'lifted', over === todo.id && dragged !== todo.id && 'over'].filter(Boolean).join(' ')
   return (
-    <ol className="todos" onDragEnd={() => { setDragged(null); setOver(null) }}>
+    <ol ref={list} className="todos" onDragEnd={() => { setDragged(null); setOver(null) }}>
       {todos.map((todo) => (
         <li
           key={todo.id} draggable className={looks(todo)}
@@ -37,7 +39,7 @@ export function TodoList({ todos, busy, run }: { todos: Todo[], busy: boolean, r
         >
           <button type="button" className="box" aria-pressed={todo.done} aria-label={`${todo.done ? 'Not done' : 'Done'}: ${todo.text}`} disabled={busy} onClick={() => { run('tick', { id: todo.id, done: !todo.done }) }} />
           <div className="goal">
-            <span>{todo.text}</span>
+            <MarkedGoal todo={todo} words={words} />
             {!todo.done && todo.stages !== undefined && todo.stages.length > 0 && <Stages stages={todo.stages} />}
           </div>
           <button type="button" className="away" aria-label={`Close: ${todo.text}`} disabled={busy} onClick={() => { run('remove', { id: todo.id }) }}>×</button>

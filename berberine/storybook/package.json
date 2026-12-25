@@ -2,6 +2,7 @@
   "name": "@berberine/storybook",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "storybook dev --port 6016 --disable-telemetry",

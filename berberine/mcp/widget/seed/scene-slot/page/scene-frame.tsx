@@ -8,7 +8,15 @@ import { createRenderer, threeLibrary, type ThreeRenderer } from './vendor/scene
 export interface SceneDrawing { name: string, text: string, phase: 'partial' | 'stopped' | 'done' }
 export interface SceneView { drawings: SceneDrawing[], open: string, rev: number, seen: { rev: number, errors: string[] } }
 
-export const bindPorts = (text: string, values: Values): string => text.replace(/"(?:[^"\\]|\\.)*(?:"|$)|\$([A-Za-z_]\w*)/g, (whole, id?: string) => {
+const VARIABLE = /"(?:[^"\\]|\\.)*(?:"|$)|\$([A-Za-z_]\w*)/g
+
+export function idlePorts(view: SceneView, ids: string[]): string[] {
+  const text = view.drawings.find((one) => one.name === view.open)?.text ?? ''
+  const read = new Set([...text.matchAll(VARIABLE)].map((one) => one[1]))
+  return ids.filter((id) => !read.has(id))
+}
+
+export const bindPorts = (text: string, values: Values): string => text.replace(VARIABLE, (whole, id?: string) => {
   const value = id === undefined ? undefined : values[id]
   return value === undefined ? whole : JSON.stringify(value)
 })
