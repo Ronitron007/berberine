@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedFunction } from './in-host.mjs'
 import { CHILD, FRAME_CHILD, FRAME_HTML, LIBRARY, LOOPING_CHILD, NEXT_LIBRARY, LOST_STYLES, THROWING_LIBRARY, WARNING_STYLES, templateText, writePageWidget } from './fixtures/page-widget.mjs'
+import { storedDataPart } from './widgets-create-stored.mjs'
 import { returnsPart } from './widgets-mcp-returns.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -682,6 +683,7 @@ async function libraryPart(call, slugs) {
   check('the page widget is live', (await slugs()).includes(LIBRARY_SLUG), JSON.stringify(await slugs()))
   for (const slug of [LIBRARY_SLUG, `${LIBRARY_SLUG}-plain`]) await call('widget_remove', { slug })
   await returnsPart({ tool: call, check, dir: join(work, 'agent', 'returns-check') })
+  await storedDataPart({ tool: call, check, dir: join(work, 'agent', 'stored') })
 }
 
 async function desktopPart() {
