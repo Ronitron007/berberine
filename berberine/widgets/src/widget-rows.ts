@@ -103,8 +103,8 @@ class Rows {
   }
 
   async restart(slug: string, prepare: () => Promise<void>): Promise<WidgetRowChange[]> {
-    const targets = await this.targets(slug, true)
     const work = async (): Promise<WidgetRowChange[]> => {
+      const targets = await this.targets(slug, true)
       await prepare()
       const changed: WidgetRowChange[] = []
       for (const row of targets) changed.push(await this.loadAgain(row))
