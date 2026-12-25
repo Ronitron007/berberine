@@ -47,7 +47,7 @@ Agents often miss these steps. Do them in this order.
 
 1. Call widget_list. It gives each widget with its status, and a cursor for widget_changes. on: the widget runs. off: it is installed and turned off. failed: it does not run, and failed gives the reason. safe-mode: safe mode keeps it off. When the request needs a widget that is off, call widget_turn_on, and tell the user that you turned it on. A tool gives widget-off for such a widget.
 2. Call widget_describe with a slug before you call an action of that widget. It gives the contract: about says what the widget is for, and each action has a description and its args JSON Schema. gaps names each line that an older widget does not have. It gives no state.
-3. To read the state of a widget, call widget_changes with its slug and no since. It gives the state, its rev, and a cursor.
+3. To read a widget, call its query for that, such as get, when widget_describe lists one: it can be much shorter. Else call widget_changes with its slug and no since. It gives the whole state, its rev, and a cursor.
 4. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
 5. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Add slug to get only the changes of one widget. Each change names who made it in \`by\`. ${BY_RULE} A change of kind \`call\` means that a mutation call ended: \`outcome\` is \`ok\` or the error code of the call, and \`rev\` is the state revision at its end.
 6. A tool error gives code, message, and nextStep. Do what nextStep says. \`ignored\` in an answer names the fields that the tool or the action does not know, such as items[].naem: they had no effect.

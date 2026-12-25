@@ -6,8 +6,6 @@ import { SlotRefusal, type ActionKind, type ActionKinds, type Check, type Drawin
 import { validate } from './validate.ts'
 import { fitAll, guideText, startValues } from './values.ts'
 
-export const MAX_DRAWINGS = 6
-
 export type RunningActions = ReadonlyMap<string, { readonly kind: ActionKind, readonly handler?: unknown }>
 
 export interface SlotEnv {
@@ -76,7 +74,6 @@ function kitOf(env: SlotEnv, ports: readonly Port[], slots: readonly string[]): 
     let result = cache.get(drawing.text)
     if (!result) {
       result = check(drawing.text)
-      if (cache.size >= MAX_DRAWINGS) cache.delete(cache.keys().next().value ?? '')
       cache.set(drawing.text, result)
     }
     return { ...visible, validated: result.ok, validationErrors: [...result.errors] }
@@ -93,6 +90,8 @@ function kitOf(env: SlotEnv, ports: readonly Port[], slots: readonly string[]): 
         cache.clear()
         previous = key
       }
+      const texts = new Set(Object.values(now.slots).flatMap((view) => view.drawings.map((drawing) => drawing.text)))
+      for (const text of cache.keys()) if (!texts.has(text)) cache.delete(text)
       const views = Object.entries(now.slots).map(([id, view]): [string, SlotView] => [
         id, { ...view, drawings: view.drawings.map(drawing => readDrawing(drawing, key)) },
       ])
@@ -140,7 +139,6 @@ function show(view: SlotView, checkedAgainst: string, values: Values, name: stri
   const rev = view.rev + 1
   const drawing: Drawing = { name, text, before, checkedAgainst, rev, validated: true, validationErrors: [] }
   const old = view.drawings.some((one) => one.name === name)
-  if (!old && view.drawings.length >= MAX_DRAWINGS) throw new SlotRefusal(`the slot is full: it holds ${String(MAX_DRAWINGS)} drawings, ${view.drawings.map((one) => `"${one.name}"`).join(', ')}. Nothing changed. Ask the user which one can go, take it out with drop, and send the draw again. A draw with one of these names replaces that drawing.`)
   const drawings = old ? view.drawings.map((one) => (one.name === name ? drawing : one)) : [...view.drawings, drawing]
   return { ...view, drawings, open: name, rev }
 }
@@ -195,7 +193,7 @@ function valueWrites(kit: Kit): SlotAction[] {
 function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
   return [
     define({
-      name: 'draw', kind: 'mutation', description: 'Show new controls in a slot from the whole program text, under a name. A draw of an old name replaces that drawing. A full slot refuses a new name. To change a part, use edit.',
+      name: 'draw', kind: 'mutation', description: 'Show new controls in a slot from the whole program text, under a name. A draw of an old name replaces that drawing. To change a part, use edit.',
       args: z.object({ name: NAME.describe('a short title, for example "Dirty bass"'), screen: TEXT.describe('the OpenUI text of the controls, with a root statement'), slot: SLOT }).describe('draw controls in the slot. Call guide first'),
       handler: async ({ name, screen, slot }, w) => {
         readyCatalog(env.catalog)
@@ -250,7 +248,7 @@ function slotWrites(kit: Kit): SlotAction[] {
       }),
     }),
     define({
-      name: 'drop', kind: 'mutation', description: 'Take a drawing out of the slot, by its name. When it was open, the newest other drawing opens.', args: z.object({ name: NAME, slot: SLOT }).describe('take a drawing away'),
+      name: 'drop', kind: 'mutation', description: 'Take a drawing out of the slot, by its name, when the user asks. When it was open, the newest other drawing opens.', args: z.object({ name: NAME, slot: SLOT }).describe('take a drawing away'),
       handler: ({ name, slot }, w) => change(w, slot, (view) => {
         named(view, name)
         const drawings = view.drawings.filter((one) => one.name !== name)

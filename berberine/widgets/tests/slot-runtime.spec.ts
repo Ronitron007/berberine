@@ -127,16 +127,16 @@ describe('a stale edit: rev of the last draw of the agent', () => {
 })
 
 describe('a drawing that is there stays until someone takes it out', () => {
-  it('refuses a seventh drawing with the names of the six, and takes it after a drop', async () => {
+  it('takes each new name, and keeps the others', async () => {
     await synth()
     const screen = 'root = Card([Knob("cutoff")])'
-    const names = ['A', 'B', 'C', 'D', 'E', 'F']
+    const names = Array.from({ length: 12 }, (_, at) => `Sound ${String(at)}`)
     for (const name of names) await call('synth', 'draw', { name, screen })
-    await refused('synth', 'draw', { name: 'G', screen }, /slot is full.*"A", "B", "C", "D", "E", "F".*Ask the user/)
-    await call('synth', 'draw', { name: 'A', screen })
-    await call('synth', 'drop', { name: 'B' })
-    await call('synth', 'draw', { name: 'G', screen })
-    expect((await data('synth')).slots.main?.drawings.map((drawing) => drawing.name)).toEqual(['A', 'C', 'D', 'E', 'F', 'G'])
+    await call('synth', 'draw', { name: 'Sound 0', screen })
+    await call('synth', 'drop', { name: 'Sound 1' })
+    const { main } = (await data('synth')).slots
+    expect(main?.drawings.map((drawing) => drawing.name)).toEqual(names.filter((name) => name !== 'Sound 1'))
+    expect(main?.drawings.every((drawing) => drawing.validated)).toBe(true)
   })
 })
 

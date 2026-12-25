@@ -3,10 +3,9 @@ import { createParser, mergeStatements } from './vendor/lang.js'
 import { GUIDE, ROOT, SCHEMA } from './vendor/catalog.js'
 
 export type Phase = 'partial' | 'stopped' | 'done'
-export interface SceneDrawing { name: string, text: string, before: Record<string, number | boolean | string | number[]>, validated: boolean, validationErrors: string[], phase: Phase, rev?: number }
+export interface SceneDrawing { name: string, text: string, before: Record<string, number | boolean | string | number[]>, validated: boolean, validationErrors: string[], phase: Phase, rev?: number, bare?: boolean }
 export interface SceneView { drawings: SceneDrawing[], open: string, rev: number, seen: { rev: number, errors: string[] } }
 
-export const MAX_DRAWINGS = 6
 export const EMPTY: SceneView = { drawings: [], open: '', rev: 1, seen: { rev: 0, errors: [] } }
 
 const parser = createParser(SCHEMA, ROOT)
@@ -92,12 +91,11 @@ function refuseStopped(drawing: SceneDrawing): void {
 export function draw(view: SceneView, name: string, text: string, partial: boolean, ports: string[]): SceneView {
   const old = view.drawings.find((one) => one.name === name)
   if (partial && old) refuseStopped(old)
-  if (!old && view.drawings.length >= MAX_DRAWINGS) throw new Error(`the slot is full: it holds ${String(MAX_DRAWINGS)} drawings, ${view.drawings.map((one) => `"${one.name}"`).join(', ')}. Nothing changed. Ask the user which one can go, take it out with drop, and send the draw again. A draw with one of these names replaces that drawing.`)
   if (!partial) {
     const errors = check(text, ports)
     if (errors.length > 0) throw new Error(`the drawing "${name}" did not pass the check. Nothing changed. Fix these and send it again:\n- ${errors.join('\n- ')}`)
   }
-  const next: SceneDrawing = { name, text, before: {}, validated: true, validationErrors: [], phase: partial ? 'partial' : 'done', rev: view.rev + 1 }
+  const next: SceneDrawing = { name, text, before: {}, validated: true, validationErrors: [], phase: partial ? 'partial' : 'done', rev: view.rev + 1, ...(old?.bare === true ? { bare: true } : {}) }
   const drawings = old ? view.drawings.map((one) => (one === old ? next : one)) : [...view.drawings, next]
   return changed(view, { drawings, open: name })
 }
@@ -115,7 +113,7 @@ function drawingOf(view: SceneView, { rev, name, partial }: Edit): SceneDrawing 
   const drawing = named(view, name ?? view.open)
   if (partial) refuseStopped(drawing)
   const changedAt = drawing.rev ?? view.rev
-  if (rev !== undefined && changedAt > rev) throw new Error(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
+  if (rev !== undefined && changedAt > rev) throw new Error(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get with name: "${drawing.name}", read it, and send the edit again with rev ${String(view.rev)}.`)
   return drawing
 }
 
@@ -137,6 +135,24 @@ export function drop(view: SceneView, name: string): SceneView {
   return changed(view, { drawings, open: view.open === name ? drawings.at(-1)?.name ?? '' : view.open })
 }
 
+export function putBack(view: SceneView, drawing: SceneDrawing, at: number): SceneView {
+  return changed(view, { drawings: view.drawings.toSpliced(at, 0, drawing), open: drawing.name })
+}
+
+export function showControls(view: SceneView, name: string, shown: boolean): SceneView {
+  const now = named(view, name)
+  const { bare: _bare, ...rest } = now
+  return { ...view, drawings: view.drawings.map((one) => (one === now ? { ...rest, ...(shown ? {} : { bare: true }) } : one)) }
+}
+
+export type ListedDrawing = Omit<SceneDrawing, 'text'> & { text?: string }
+export type ListedView = Omit<SceneView, 'drawings'> & { drawings: ListedDrawing[] }
+
+export function listed(view: SceneView, name?: string): ListedView {
+  if (name !== undefined) named(view, name)
+  return { ...view, drawings: view.drawings.map(({ text, ...one }) => (one.name === view.open || one.name === name ? { ...one, text } : one)) }
+}
+
 export function stop(view: SceneView): SceneView {
   const now = view.drawings.find((one) => one.name === view.open)
   if (now?.phase !== 'partial') throw new Error('the open drawing is not partial. Nothing changed.')
@@ -152,7 +168,7 @@ export const guide = (ports: string[]): string => `Draw in this slot with draw, 
 - To stream, send draw with partial: true and the whole text so far, or edit with partial: true and the next statements. End with a call without partial. A part shows as soon as its statement is complete.
 - When a call says that the user stopped the drawing, send no more partial text.
 - These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. The drawing can only read them, and a control in the slot "main" moves them. For a control inside the drawing, define a variable with another name. The window hides the control of a port that the open drawing does not read: hidden in the answer of draw and edit names it.
-- The slot holds ${String(MAX_DRAWINGS)} drawings. A full slot refuses a new name: ask the user which drawing can go, then drop it.
+- The slot keeps each drawing, with no limit. Give a new thing a new name: a draw with an old name replaces that drawing. Drop a drawing only when the user asks for it.
 - Give edit the name of the drawing and the rev of your last draw or edit in this slot: it works also when the user opened another drawing.
 - Query, Mutation, Photo, @ToAssistant, @OpenUrl, @CopyToClipboard, the share of a Button, and a Button with no action do not work here, also where the text below names them: draw refuses them. In an action, use only @Set and @Reset.
 - The window sets the height of a Figure: it fills the space that the Text and the controls leave, so leave options.height out. Two lines of Text and one row of controls fit in a small window, above or below the Figure.
