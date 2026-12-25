@@ -1,5 +1,7 @@
 # Plan for one bad saved record `one_bad_record.plan`
 
+**Built on 26 December 2026.** The spec tells what is on `main` (`one_bad_record.built`).
+
 This plan implements `docs/specs/one-bad-record.md`. Each unit is one PR with a check that can fail. Each unit names a mutant. The check must fail on the mutant.
 
 ## Units `one_bad_record.plan.units`
