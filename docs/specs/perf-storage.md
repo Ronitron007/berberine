@@ -18,6 +18,8 @@ The units `perf_storage.migrate` and `perf_storage.route` are on `main` ([Ronitr
 
 - **A conflict.** When an older host wrote `widgets.json` during the cutover, the start gives `legacy-conflict` and keeps both versions. It can keep one in `widgets.json.conflict-*`. Each start refuses until a person compares the files and moves the extra one aside. No recovery step writes over a row in `widgets.db`.
 
+- **A record that cannot be read.** Before the backend opens, the row moves each such record to the table `aside`. Only its own widget stops. The [spec `one_bad_record`](one-bad-record.md) tells the rest.
+
 - **A leftover file.** When the database already has the marker or rows, a `widgets.json` that appears later stays in place. The host logs a warning and uses the database.
 
 - **A downgrade.** An older version does not read `widgets.db`. It finds no `widgets.json`, starts with no widget data, and writes a new `widgets.json`. A later start of the new version ignores that file.

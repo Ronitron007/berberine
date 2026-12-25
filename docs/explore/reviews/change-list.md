@@ -2,7 +2,7 @@
 
 This list gives what to change, delete, or replace in nine parts of berberine. It is the result of [the comparison with other repositories](model-repos.md) of 24 December 2026.
 
-The code was read at main `a09e0f9d`. No item is built. The checks under "Done when" are not written yet. "Fails today" is what we expect from reading the code, not the result of a run. A changed file can make an item wrong, so check the cited code before the work starts.
+The code was read at main `a09e0f9d`. One item is built: `one_bad_value`. The checks under "Done when" are not written yet. "Fails today" is what we expect from reading the code, not the result of a run. A changed file can make an item wrong, so check the cited code before the work starts.
 
 ## How the order was made `change_list.order`
 
@@ -30,7 +30,7 @@ Inside a class, small work comes first. A size is an estimate.
 | `chart_colours` | Chart colours that can be seen | small | now |
 | `size_classes` | Size classes that work | small | now |
 | `part_list` | Give agents the part list | small | now |
-| `one_bad_value` | One bad value must not stop all widgets | small | next |
+| `one_bad_value` | One bad value must not stop all widgets | small | built |
 | `install_test_channel` | Own channel for the install test | small | next |
 | `query_copy` | Queries read a copy | small | next |
 | `slot_values_fresh` | Slot values never go stale | small | next |
@@ -225,6 +225,8 @@ Add one line to the guide: an action with no required argument really runs at ea
 ## Do next `change_list.next`
 
 ### One bad value must not stop all widgets `change_list.one_bad_value`
+
+**Built on 26 December 2026,** with version 0.3.16. [The spec](../../specs/one-bad-record.md) tells what the app does now. The text below is from before the change.
 
 **Problem.** If widget code stores nothing or a function as its new state, the app says ok and writes a broken record. At the next start the storage does not open, and no widget works until a person repairs the file by hand.
 
