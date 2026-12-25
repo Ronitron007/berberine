@@ -8,6 +8,13 @@ it('distinguishes interactive work from direct answers and prioritises reuse', (
   expect(INTERACT_GUIDE).toContain('preserve saved inputs')
 })
 
+it('sends an agent to the widgets before it answers a request to see something or builds a page', () => {
+  const first = 'When the user asks to see, draw, or make something, do this before you answer in chat or build a page'
+  expect(SERVER_INSTRUCTIONS).toContain(first)
+  expect(SERVER_INSTRUCTIONS.indexOf(first)).toBeLessThan(SERVER_INSTRUCTIONS.indexOf('Answer one-off questions directly'))
+  expect(INTERACT_GUIDE).toContain('use the widget that shows it, and do not build a page of your own')
+})
+
 it('separates snapshots, local links and decisions that need an agent', () => {
   expect(INTERACT_GUIDE).toContain('read once and apply once')
   expect(INTERACT_GUIDE).toContain('shared: true')

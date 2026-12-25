@@ -4,16 +4,27 @@ import { widgetLibrary } from '@berberine/shell/library'
 import { isSlotData, PortsContext, SlotFrame, useSlotPorts, type SlotData } from '@berberine/shell/slot'
 import { Page } from '@berberine/shell/ui/page.tsx'
 import type { Stroke } from './ink.tsx'
-import { SceneFrame, type SceneView } from './scene-frame.tsx'
+import { idlePorts, SceneFrame, type SceneView } from './scene-frame.tsx'
 
 type Data = SlotData & { slots: { scene: SceneView }, inks?: Record<string, Stroke[]> }
 const isData = (value: unknown): value is Data => isSlotData(value) && value.slots.scene !== undefined
 
 function View({ data }: { data: Data }) {
   const ports = useSlotPorts(data)
+  const idle = idlePorts(data.slots.scene, data.ports.map((port) => port.id))
+  const { main, scene } = data.slots
+  const controls = main?.drawings.find((one) => one.name === main.open)?.text ?? ''
+  const moved = data.ports.filter((port) => new RegExp(`"${port.id}"|\\b${port.id}\\s*:`).test(controls))
+  const drawing = scene.drawings.find((one) => one.name === scene.open)
+  const useless = drawing?.phase !== 'partial' && moved.length > 0 && moved.every((port) => idle.includes(port.id))
   return (
     <PortsContext.Provider value={ports}>
-      <Page flush bottom={<SlotFrame data={data} id="main" hint="Ask your agent for controls. They come here." />}>
+      <Page flush bottom={(
+        <>
+          <SlotFrame data={data} id="main" idle={idle} hint="Ask your agent for controls. They come here." />
+          {useless && <p className="text-xs text-muted-foreground" role="status">{drawing === undefined ? 'The controls show when a drawing uses them.' : 'These controls do nothing on this drawing.'}</p>}
+        </>
+      )}>
         <div className="flex h-full flex-col"><SceneFrame view={data.slots.scene} inks={data.inks ?? {}} /></div>
       </Page>
     </PortsContext.Provider>

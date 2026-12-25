@@ -168,7 +168,7 @@ describe('start: the nested start state of a slot widget', () => {
     const slot = createSlot({ catalog, running: () => undefined })
     const state = slot.start(PORTS, { first: { name: 'First', text: 'root = Card([Knob("cutoff"), OnOff("arrows")])' } })
     expect(state.slots.main).toEqual({
-      drawings: [{ name: 'First', text: 'root = Card([Knob("cutoff"), OnOff("arrows")])', before: state.values, checkedAgainst: expect.any(String), validated: true, validationErrors: [] }],
+      drawings: [{ name: 'First', text: 'root = Card([Knob("cutoff"), OnOff("arrows")])', before: state.values, checkedAgainst: expect.any(String), rev: 1, validated: true, validationErrors: [] }],
       open: 'First', rev: 1, seen: { rev: 0, errors: [] },
     })
   })
