@@ -155,6 +155,72 @@ export const openui = {
 
 export const base = { bundle: true, format: 'esm', target: 'es2022', nodePaths: [join(WORK, 'node_modules')], plugins: [openui], logLevel: 'warning', legalComments: 'inline' }
 
+const ACTIONS = `## Action — what a click does
+
+A click runs one step, or the steps of Action([...]) in order. onClick of a part takes the same steps as a Button.
+- @Set($variable, value) — Set a $variable to a value
+- @Reset($variable, ...) — Set each $variable back to its declared default
+
+\`\`\`
+root = Stack([fig, controls])
+$open = false
+$turn = 0
+fig = Figure("<What it is>", [base, lid], {spin: $turn})
+base = Box([2, 1, 2], [0, 0, 0], "steel")
+lid = Box([2, 0.1, 2], [0, $open ? 1.4 : 0.55, 0], "copper", {}, @Set($open, !$open))
+controls = Stack([Button("Open and turn", Action([@Set($open, true), @Set($turn, 1)])), Button("Start again", @Reset($open, $turn))], "row")
+\`\`\`
+
+`
+
+const same = (text) => text
+
+const SECTIONS = {
+  '': (text) => swap(text, [['Your ENTIRE response must be valid openui-lang code — no markdown fences, no commentary outside the code.', 'The text that you send in draw and edit is only openui-lang code — no markdown fences, no commentary.']]),
+  'Syntax Rules': (text) => swap(text, [
+    ['`SomeComp([children], "row", "l")` NOT `SomeComp([children], direction: "row", gap: "l")`', '`Stack([a, b], "row")` NOT `Stack([a, b], direction: "row")`'],
+    ['Undeclared $variables are auto-created with null default.', 'draw refuses a $variable that is not declared and is no port.'],
+    ['`query.field`', '`row.field`'],
+  ]),
+  'Component Signatures': (text) => swap(sharedOptions(text), [['### Forms and controls', '### Controls'], ['See the Action section for available steps (@ToAssistant, @OpenUrl, @Set, @Reset).', 'The steps are @Set and @Reset.']]),
+  'Built-in Functions': (text) => swap(text, [
+    ['`@Count(@Filter(data.rows, "field", "==", "val"))` for KPIs/chart values, `@Round(@Avg(data.rows.score), 1)`, `@Each(data.rows, "item", Comp(item.field))` for per-item rendering.', '`@Count(@Filter(rows, "h", ">", 1))`, `@Round(@Avg(rows.h), 1)`, `@Each(rows, "row", Box(row.size, row.at))` for one part per row.'],
+    ['`data.rows.field` extracts a field from every row → use with @Sum, @Avg, charts, tables.', '`rows.h` extracts the field h from every row → use with @Sum, @Avg.'],
+    ['`list = @Each(rows, "t", Comp(t.name))`', '`list = @Each(rows, "t", Sphere(t.r))`'],
+    ['`item = Comp(t.name)`', '`item = Sphere(t.r)`'],
+  ]),
+  'Action — Button Behavior': () => ACTIONS,
+  'Hoisting & Streaming (CRITICAL)': same,
+  'Examples': (text) => text.replaceAll(/height: \d+, /g, '').replaceAll('$explode', '$apart').replace('Slider("explode"', 'Slider("apart"'),
+  'Important Rules': () => '',
+  'Final Verification': (text) => swap(text, [
+    [' (options: {height: 520} to {height: 580})', ''],
+    ['optional follow-up Buttons (@ToAssistant)', 'optional Buttons (@Set, @Reset)'],
+  ]),
+}
+
+function sharedOptions(text) {
+  const shared = /^Box\(.*?options\?: \{(.*?)\}, onClick/m.exec(text)?.[1]
+  if (shared === undefined || text.split(shared).length < 3) throw new Error('the source changed: the parts share no options')
+  return swap(text.replaceAll(shared, 'PartOptions'), [['\n### 3D figure', `\`PartOptions\` in a signature stands for these keys, so write the keys: ${shared}.\n\n### 3D figure`]])
+}
+
+function guideOf({ scenePromptLibrary, promptOptions, defineComponent, vec3Schema }) {
+  const { Button, Figure, Note, Badge } = scenePromptLibrary.components
+  const change = (one, props, description = one.description) => defineComponent({ ...one, props, description })
+  const words = (one, pairs) => swap(one.description, pairs)
+  const library = scenePromptLibrary.extend({ components: { override: [
+    change(Button, Button.props.omit({ share: true }).extend({ action: Button.props.shape.action.unwrap() }), words(Button, [[' (default: sends its label to the assistant); share adds a small copy/open-link button', '']])),
+    change(Figure, Figure.props.extend({ options: Figure.props.shape.options.unwrap().omit({ height: true }).optional() })),
+    change(Note, Note.props.extend({ at: vec3Schema }), words(Note, [[' In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units.', ' `at` is a 3D point.']])),
+    change(Badge, Badge.props.extend({ at: vec3Schema }), words(Badge, [[' In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units (the circle is centred there).', ' `at` is a 3D point.']])),
+  ] } })
+  const parts = library.prompt({ ...promptOptions, actions: {} }).split(/^(?=## )/m).map((text) => [/^## (.*)/.exec(text)?.[1] ?? '', text])
+  const names = parts.map(([name]) => name)
+  if (names.join('\n') !== Object.keys(SECTIONS).join('\n')) throw new Error(`the source changed, the guide has these sections: ${names.join(', ')}`)
+  return parts.map(([name, text]) => SECTIONS[name](text)).join('')
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const banner = (what) => ({ js: `/* ${what}, bundled from jaibhasin/openui 02a8fbee by build-vendor.mjs. MIT. */` })
   const entry = (contents) => ({ stdin: { contents, resolveDir: HERE } })
@@ -163,9 +229,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await Promise.all([
     esbuild.build({ ...base, ...entry(`export { createRenderer, threeLibrary } from 'threejs-lang'`), platform: 'browser', minify: true, banner: banner('threejs-lang with three.js r187'), outfile: join(pageOut, 'scene.js') }),
     esbuild.build({ ...base, ...entry(`export { createParser, mergeStatements } from '@openuidev/lang-core'`), platform: 'neutral', mainFields: ['module', 'main'], minify: true, banner: banner('The parser of @openuidev/lang-core 1.3'), outfile: join(hostOut, 'lang.js') }),
-    esbuild.build({ ...base, ...entry(`export { threeLibrary, scenePromptLibrary, promptOptions } from 'threejs-lang'`), platform: 'node', outfile: join(tmp, 'catalog.mjs') }),
+    esbuild.build({ ...base, ...entry(`export { threeLibrary, scenePromptLibrary, promptOptions, defineComponent, vec3Schema } from 'threejs-lang'`), platform: 'node', outfile: join(tmp, 'catalog.mjs') }),
   ])
-  const { threeLibrary, scenePromptLibrary, promptOptions } = await import(pathToFileURL(join(tmp, 'catalog.mjs')).href)
-  writeFileSync(join(hostOut, 'catalog.js'), `/* Written by build-vendor.mjs. */\nexport const ROOT = ${JSON.stringify(threeLibrary.root)}\nexport const SCHEMA = JSON.parse(${JSON.stringify(JSON.stringify(threeLibrary.toJSONSchema()))})\nexport const GUIDE = ${JSON.stringify(scenePromptLibrary.prompt(promptOptions))}\n`)
+  const catalog = await import(pathToFileURL(join(tmp, 'catalog.mjs')).href)
+  const { threeLibrary } = catalog
+  writeFileSync(join(hostOut, 'catalog.js'), `/* Written by build-vendor.mjs. */\nexport const ROOT = ${JSON.stringify(threeLibrary.root)}\nexport const SCHEMA = JSON.parse(${JSON.stringify(JSON.stringify(threeLibrary.toJSONSchema()))})\nexport const GUIDE = ${JSON.stringify(guideOf(catalog))}\n`)
   console.log(readFileSync(join(pageOut, 'scene.js')).length, 'bytes page;', readFileSync(join(hostOut, 'lang.js')).length, 'bytes parser;', readFileSync(join(hostOut, 'catalog.js')).length, 'bytes catalog; root', threeLibrary.root)
 }

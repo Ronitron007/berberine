@@ -51,7 +51,7 @@ export function readActions(stock: StockActions) {
 export function drawingActions(stock: StockActions) {
   return [
     action({
-      name: 'draw', kind: 'mutation', description: 'Show a drawing in a slot from the whole program text, under a name. For the slot "scene", partial: true streams it. hidden names each port whose control the window hides, because the open 3D drawing does not read it.',
+      name: 'draw', kind: 'mutation', description: 'Show a drawing in a slot from the whole program text, under a name. For the slot "scene", partial: true streams it. shown says if the window has drawn it, with the errors that the page found. When it is false, why gives the reason. hidden names each port whose control the window hides, because the open 3D drawing does not read it.',
       args: z.object({ name: NAME, screen: TEXT, slot: SLOT, partial: PARTIAL }),
       handler: async ({ name, screen, slot, partial }, w): Promise<Drawn> => {
         if (partial && slot === 'scene') refuseRemoved(w.state, name)
