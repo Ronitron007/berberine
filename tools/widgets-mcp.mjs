@@ -143,6 +143,7 @@ const CALL_ROUTE = `
 let inspectPort
 
 async function startHost(port) {
+  if (child !== undefined && child.exitCode === null && child.signalCode === null) throw new Error(`the host ${String(child.pid)} still runs, so a new host can not start`)
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
