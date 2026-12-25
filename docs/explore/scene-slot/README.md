@@ -111,10 +111,10 @@ No second review looked at the fixes.
 `OPENUI_SRC` is a checkout of the openui repository at `02a8fbee`. `WORK` is a folder where npm installed `esbuild`, `three@0.187.0`, `zod`, `playwright-core`, and `gpt-tokenizer`.
 
 ```bash
-node build-vendor.mjs
+OUT=widget node build-vendor.mjs
 node --no-warnings --test scene.test.mjs
 node --no-warnings bench/run.mjs
 python3 bench/summary.py results/<file>.json
 ```
 
-`build-vendor.mjs` writes the bundles in `widget/page/vendor/` and `widget/src/vendor/`. Git ignores them. Then copy `widget/` to `~/berberine-widgets/scene-slot/` and call `widget_install` with that folder.
+With `OUT=widget`, `build-vendor.mjs` writes the bundles of the spike in `widget/page/vendor/` and `widget/src/vendor/`. Git ignores them. With no `OUT`, it writes the bundles of the seed widget `berberine/mcp/widget/seed/scene-slot/`. Then copy `widget/` to `~/berberine-widgets/scene-slot/` and call `widget_install` with that folder.

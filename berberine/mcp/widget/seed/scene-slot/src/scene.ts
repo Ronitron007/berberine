@@ -113,7 +113,7 @@ function drawingOf(view: SceneView, { rev, name, partial }: Edit): SceneDrawing 
   const drawing = named(view, name ?? view.open)
   if (partial) refuseStopped(drawing)
   const changedAt = drawing.rev ?? view.rev
-  if (rev !== undefined && changedAt > rev) throw new Error(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get, read it, and send the edit again with rev ${String(view.rev)}.`)
+  if (rev !== undefined && changedAt > rev) throw new Error(`the drawing "${drawing.name}" changed after rev ${String(rev)}, at rev ${String(changedAt)}. Nothing changed. Call get with name: "${drawing.name}", read it, and send the edit again with rev ${String(view.rev)}.`)
   return drawing
 }
 

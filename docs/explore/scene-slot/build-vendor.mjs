@@ -4,6 +4,8 @@
  * npm packages come from WORK/node_modules (esbuild 0.28.2, three 0.187.0, zod 4.6.6).
  *
  *     OPENUI_SRC=<checkout> WORK=<folder> node build-vendor.mjs
+ *
+ * OUT=widget writes the bundles of the spike in this folder.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -13,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = resolve(process.env.OPENUI_SRC, 'packages')
 const WORK = resolve(process.env.WORK)
-const SEED = resolve(HERE, '../../../berberine/mcp/widget/seed/scene-slot')
+const OUT = resolve(HERE, process.env.OUT ?? '../../../berberine/mcp/widget/seed/scene-slot')
 export const esbuild = createRequire(join(WORK, 'x.js'))('esbuild')
 
 /** The parser of lang-core sends usage events to PostHog when it runs in Node. This stub sends none. */
@@ -106,7 +108,7 @@ const evaluateTree = (text) => swap(text, [
 
 /**
  * A tag stays inside the picture: a left or right tag moves in by its width, and a row above or below that is too wide
- * gives tags to the other row. While the whole drawing turns, the dot stays on the middle of its part: the box around a
+ * gives tags to the other row. In a turning drawing the choice does not follow the angle, so no tag jumps. While the whole drawing turns, the dot stays on the middle of its part: the box around a
  * turning part grows and shrinks, so its faces are off the part.
  */
 const label = (text) => swap(text, [
@@ -119,7 +121,7 @@ const label = (text) => swap(text, [
   ['  // Above and below: one row', `  const rowWidth = (list: Placed[]) => list.reduce((sum, p) => sum + tagWidth(p.inst) + TAG_GAP_PX, -TAG_GAP_PX);
   const room = w - 2 * EDGE_PX;
   for (const [from, to, way] of [[sides.above, sides.below, 1], [sides.below, sides.above, -1]] as const) {
-    from.sort((a, b) => way * (a.ay - b.ay));
+    if (figure.root.rotation.y === 0) from.sort((a, b) => way * (a.ay - b.ay));
     while (from.length > 1 && rowWidth(from) > room && rowWidth([...to, from.at(-1)!]) <= room) to.push(from.pop()!);
   }
 
@@ -151,7 +153,7 @@ export const base = { bundle: true, format: 'esm', target: 'es2022', nodePaths: 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const banner = (what) => ({ js: `/* ${what}, bundled from jaibhasin/openui 02a8fbee by build-vendor.mjs. MIT. */` })
   const entry = (contents) => ({ stdin: { contents, resolveDir: HERE } })
-  const pageOut = join(SEED, 'page/vendor'), hostOut = join(SEED, 'src/vendor'), tmp = join(WORK, 'tmp')
+  const pageOut = join(OUT, 'page/vendor'), hostOut = join(OUT, 'src/vendor'), tmp = join(WORK, 'tmp')
   for (const dir of [pageOut, hostOut, tmp]) mkdirSync(dir, { recursive: true })
   await Promise.all([
     esbuild.build({ ...base, ...entry(`export { createRenderer, threeLibrary } from 'threejs-lang'`), platform: 'browser', minify: true, banner: banner('threejs-lang with three.js r187'), outfile: join(pageOut, 'scene.js') }),

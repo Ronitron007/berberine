@@ -20,15 +20,18 @@ function View({ data }: { data: Data }) {
   }
   const controls = drawing !== undefined && main?.drawings.some((one) => useful(one.text)) === true
   const open = main?.drawings.find((one) => one.name === main.open)
+  const strip = <SlotFrame data={data} id="main" idle={idle} hint="Ask your agent for controls. They come here." />
+  const shown = controls && drawing.bare !== true
   return (
     <PortsContext.Provider value={ports}>
-      <Page flush bottom={controls && drawing.bare !== true && (
+      <Page flush bottom={shown && (
         <>
-          <SlotFrame data={data} id="main" idle={idle} hint="Ask your agent for controls. They come here." />
+          {strip}
           {open !== undefined && !useful(open.text) && <p className="text-xs text-muted-foreground" role="status">“{open.name}” is for another drawing.</p>}
         </>
       )}>
         <div className="flex h-full flex-col"><SceneFrame view={scene} inks={data.inks ?? {}} dropped={data.dropped?.rev === scene.rev ? data.dropped.name : undefined} controls={controls} /></div>
+        {!shown && <div hidden>{strip}</div>}
       </Page>
     </PortsContext.Provider>
   )

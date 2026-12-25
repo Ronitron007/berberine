@@ -13,6 +13,11 @@ function lastOut({ slots, inks }: State, slot: Dropped['slot'], name: string): D
   return drawing && { rev, slot, at, drawing }
 }
 
+export function refuseRemoved({ dropped }: State, name: string): void {
+  if (dropped?.slot !== 'scene' || dropped.drawing.name !== name || dropped.drawing.phase === 'done') return
+  throw new Error(`the user removed the drawing "${name}" before it was complete. Nothing changed. Send no more partial text for it. If the user asks for it again, send the whole text with no partial.`)
+}
+
 export async function takeOut(w: Scope, stock: StockActions, slot: Dropped['slot'], name: string): Promise<{ rev: number }> {
   const dropped = lastOut(w.state, slot, name)
   const answer = slot === 'scene' ? await changeScene(w, (view) => scene.drop(view, name)) : await stock('drop').handler({ name }, forMain(w))

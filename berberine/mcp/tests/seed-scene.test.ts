@@ -112,6 +112,7 @@ describe('3D scene: an edit after the user opened another drawing', () => {
     const newer = draw(looking, 'Bridge', scene('Newer'), false, PORTS)
     expect(() => edit(newer, { ...change('Cables'), rev: both.rev, name: 'Bridge' }, PORTS)).toThrow(/"Bridge" changed after rev 3, at rev 5/)
     expect(() => edit(newer, { ...change('Cables'), rev: both.rev }, PORTS)).toThrow(/after rev 3.*rev 5.*Call get/)
+    expect(() => edit(newer, { ...change('Cables'), rev: both.rev, name: 'Bridge' }, PORTS)).toThrow(/Call get with name: "Bridge"/)
   })
 
   it('takes a drawing from before this version, which has no rev, only at the rev of the slot', () => {

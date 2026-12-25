@@ -66,7 +66,9 @@ export function SceneFrame({ view, inks, dropped, controls }: { view: SceneView,
   const drawing = view.drawings.find((one) => one.name === view.open)
   const name = drawing?.name ?? ''
   const stored = inks[name] ?? []
-  const strokes = [...stored, ...pending.filter((one) => one.name === name && !stored.some((old) => old.id === one.stroke.id)).map((one) => one.stroke)]
+  const saved = pending.filter((one) => one.name === name && stored.some((old) => old.id === one.stroke.id))
+  if (saved.length > 0) setPending(pending.filter((one) => !saved.includes(one)))
+  const strokes = [...stored, ...pending.filter((one) => one.name === name && !saved.includes(one)).map((one) => one.stroke)]
   const act: Act = async (action, args) => {
     const answer = await call(action, args)
     setRefusal(answer.ok ? '' : answer.message)

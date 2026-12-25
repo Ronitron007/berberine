@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { putBack, takeOut } from '../widget/seed/scene-slot/src/drop.ts'
+import { putBack, refuseRemoved, takeOut } from '../widget/seed/scene-slot/src/drop.ts'
 import { draw, EMPTY } from '../widget/seed/scene-slot/src/scene.ts'
 import type { Scope, State } from '../widget/seed/scene-slot/src/state.ts'
 import type { StockActions } from '../widget/seed/scene-slot/src/stock.ts'
@@ -36,4 +36,14 @@ it('does not replace a new drawing that took the name', async () => {
   await w.update((state) => ({ ...state, slots: { ...state.slots, scene: draw(state.slots.scene, 'Bridge', text, false, []) } }))
   await expect(putBack(w)).rejects.toThrow(/there is a new drawing "Bridge"/)
   expect(names(w)).toEqual(['Table', 'Lamp', 'Bridge'])
+})
+
+it('keeps a drawing away that the user removed while it streamed', async () => {
+  const w = widget()
+  await w.update((state) => ({ ...state, slots: { ...state.slots, scene: draw(state.slots.scene, 'Car', 'root = Stack([', true, []) } }))
+  await takeOut(w, stock, 'scene', 'Car')
+  expect(() => { refuseRemoved(w.state, 'Car') }).toThrow(/user removed the drawing "Car"/)
+  expect(() => { refuseRemoved(w.state, 'Boat') }).not.toThrow()
+  await takeOut(w, stock, 'scene', 'Lamp')
+  expect(() => { refuseRemoved(w.state, 'Lamp') }).not.toThrow()
 })
