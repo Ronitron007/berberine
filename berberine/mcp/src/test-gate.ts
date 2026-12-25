@@ -88,6 +88,7 @@ export async function testGate(staging: string, child: string, gaps: GapRule = '
     if (result.gaps.length > 0) warnings.push(`the widget has no ${result.gaps.join(', ')}. widget_describe names each one in gaps.`)
     for (const action of result.actions) {
       if (action.outcome === 'threw') warnings.push(`action ${action.name} threw: ${action.message ?? ''}`)
+      else if (action.loss !== undefined) warnings.push(`action ${action.name} saves a value that JSON does not keep, so it is lost or changed after a restart: ${action.loss}. Save plain JSON values only`)
       else if (action.outcome === 'skipped') warnings.push(`action ${action.name}: ${action.message ?? 'not called'}`)
     }
   }

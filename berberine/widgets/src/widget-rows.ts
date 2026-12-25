@@ -13,7 +13,7 @@ declare module '@deepseek-ai/cordis' {
 
 export type WidgetStatus =
   | { kind: 'live' }
-  | { kind: 'failed', reason: string }
+  | { kind: 'failed', reason: string, dataHeld?: true }
   | { kind: 'safe-mode', message: string }
   | { kind: 'turned-off' }
 
@@ -64,7 +64,7 @@ const FIBER_PHASES: readonly WidgetPluginRow['fiberPhase'][] = ['pending', 'load
 
 function statusOf(slug: string, summary: WidgetSummary | undefined, rows: readonly WidgetPluginRow[], turnedOff: boolean): WidgetStatus {
   if (summary?.off !== undefined) return { kind: 'safe-mode', message: summary.off.message }
-  if (summary?.failed !== undefined) return { kind: 'failed', reason: summary.failed }
+  if (summary?.failed !== undefined) return { kind: 'failed', reason: summary.failed, ...(summary.dataHeld === undefined ? {} : { dataHeld: true }) }
   if (summary !== undefined) return { kind: 'live' }
   if (turnedOff) return { kind: 'turned-off' }
   return { kind: 'failed', reason: rows.filter((row) => row.enabled).map((row) => row.diagnostic ?? `the row ${row.id} is ${row.fiberPhase ?? 'not running'} and did not register ${slug}`).join('; ') }

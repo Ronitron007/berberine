@@ -109,6 +109,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'bad-request': 'Fix the request as the message says, then retry.',
   'safe-mode': 'The host runs in safe mode after repeated crashes, so this widget is off. Tell the user. Do not retry until the host restarts normally.',
   'widget-failed': 'The widget does not run, and it has no folder of files that you can change. Do not retry. Tell the user the message.',
+  'data-held': 'The saved data of this widget cannot be read, so the widget does not run. Do not retry, and do not change the files of the widget: that does not repair saved data. Tell the user: the data is kept, and the berberine panel shows the reason.',
   'widget-off': PANEL_STEP,
   'stale-cursor': 'The change feed was reset (a host restart or a gap). Call widget_list for the current state and use its cursor.',
   'internal-error': 'The host failed. Tell the user the message. Do not retry in a loop.',
