@@ -2,6 +2,7 @@
   "name": "@berberine/trim",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "files": [
     "cordis.patch.yml"

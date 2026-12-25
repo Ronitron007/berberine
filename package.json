@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-root",
   "version": "0.2.3-alpha.3",
-  "license": "Apache-2.0 AND MIT",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.28.5",
