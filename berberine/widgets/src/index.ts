@@ -18,7 +18,7 @@ import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
-import { asideOf, asideSchema, dropOldRequests, heldReason } from './aside.ts'
+import { asideOf, asideSchema, dropOldRequests, heldReason, releaseAside } from './aside.ts'
 import { changedRecord, chipOfState, windowDataOf, windowDids } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
@@ -402,6 +402,8 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   builtInRow(row: string): boolean
   restoreProgram(slug: string, record: ProgramRecord | undefined, by: string): Promise<void>
   adoptSeed(slug: string, seed: string): Promise<void>
+  heldReason(slug: string): Promise<string | undefined>
+  releaseHeld(slug: string): Promise<boolean>
   clearOff(slug: string): void
   builtInSlug(slug: string): Promise<boolean>
   holdLift(slug: string): void
@@ -623,12 +625,20 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).adoptSeed(slug, seed))
   }
 
+  heldReason(slug: string): Promise<string | undefined> {
+    return guard(() => runtimeOf(this).heldReason(slug))
+  }
+
   clearOff(slug: string): void {
     guard(() => { runtimeOf(this).clearOff(slug) })
   }
 
   builtInSlug(slug: string): Promise<boolean> {
     return guard(() => runtimeOf(this).builtInSlug(slug))
+  }
+
+  releaseHeld(slug: string): Promise<boolean> {
+    return guard(() => runtimeOf(this).releaseHeld(slug))
   }
 
   holdLift(slug: string): void {
@@ -988,6 +998,10 @@ export function apply(ctx: Context, config: Config): void {
     if (domain === undefined || slug === MAIN_SLUG || stateOf(slug) !== undefined) return undefined
     const record = asideOf(domain.table('aside'), 'state', slug)
     return record === undefined ? undefined : heldReason(record)
+  }
+  async function releaseHeld(slug: string): Promise<boolean> {
+    const store = await ready
+    return held(slug) !== undefined && releaseAside(store.table('aside'), 'state', slug, Date.now())
   }
   function refuseHeld(slug: string): void {
     const reason = held(slug)
@@ -1784,6 +1798,8 @@ export function apply(ctx: Context, config: Config): void {
     builtInRow: (row) => [...widgets.values()].some((entry) => entry.registration.row === row && entry.registration.builtIn === true),
     restoreProgram: (slug, record, by) => admit(() => restoreProgram(slug, record, by)),
     adoptSeed: (slug, seed) => admit(() => adoptSeed(slug, seed)),
+    heldReason: async (slug) => { await ready; return held(slug) },
+    releaseHeld: (slug) => admit(() => releaseHeld(slug)),
     clearOff: (slug) => { if (off.get(slug)?.agent === true) off.delete(slug) },
     commit,
     committed: (slug) => commits.get(slug),

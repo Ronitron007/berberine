@@ -3,7 +3,7 @@ import { Eye, EyeOff, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Switch } from '../ui/switch.tsx'
-import { eyeAction, isCardStatus, widgetOff } from './grid.ts'
+import { dataHeld, eyeAction, isCardStatus, widgetOff } from './grid.ts'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { useCall, useChangeCount } from '@berberine/widget-kit'
 import { ProgramTextSchema, WidgetDetailSchema, type Widget, type WidgetDetail } from './schema.ts'
@@ -56,7 +56,7 @@ function ProgramField({ slug, rev }: { slug: string, rev: number }) {
   )
 }
 
-export type Control = 'open' | 'minimise' | 'setLayer' | 'setLock' | 'resetPosition' | 'turnOff' | 'turnOn' | 'remove' | 'reload'
+export type Control = 'open' | 'minimise' | 'setLayer' | 'setLock' | 'resetPosition' | 'turnOff' | 'turnOn' | 'remove' | 'reload' | 'startFresh'
 
 export const BUSY_TEXT: Record<Control, string> = {
   open: 'Opening…',
@@ -68,6 +68,7 @@ export const BUSY_TEXT: Record<Control, string> = {
   turnOn: 'Turning on…',
   remove: 'Removing…',
   reload: 'Reloading…',
+  startFresh: 'Starting fresh…',
 }
 
 export interface RowControl {
@@ -93,32 +94,58 @@ export function useRowControl(slug: string, onChanged: () => void): RowControl {
   return { busy, error, run, clearError: () => { setError(undefined) } }
 }
 
-export function Controls({ widget, control, confirmRemove = false }: { widget: Widget, control: RowControl, confirmRemove?: boolean }) {
+export type Confirm = 'remove' | 'startFresh'
+
+function confirmable(widget: Widget, confirm: Confirm | undefined): Confirm | undefined {
+  if (confirm === 'remove') return widget.agent ? confirm : undefined
+  return dataHeld(widget) ? confirm : undefined
+}
+
+function ConfirmBox({ id, label, action, busy, onRun, onCancel, children }: {
+  id: string
+  label: string
+  action: string
+  busy: boolean
+  onRun: () => void
+  onCancel: () => void
+  children: ReactNode
+}) {
+  return (
+    <div className="brnem-confirm" role="alertdialog" aria-label={label} data-brne={`${id}-confirm`}>
+      <span className="text-foreground">{children}</span>
+      <span className="flex justify-end gap-2">
+        <Button variant="outline" size="xs" onClick={onCancel} disabled={busy}>Cancel</Button>
+        <Button variant="destructive" size="xs" onClick={onRun} disabled={busy} data-brne={`${id}-confirm-button`}>{action}</Button>
+      </span>
+    </div>
+  )
+}
+
+export function Controls({ widget, control, confirm }: { widget: Widget, control: RowControl, confirm?: Confirm | undefined }) {
   const { busy, error } = control
-  const [confirming, setConfirming] = useState(confirmRemove && widget.agent)
+  const [asked, setAsked] = useState(confirm)
+  const confirming = confirmable(widget, asked)
   const name = widget.title ?? widget.slug
 
   async function run(which: Control): Promise<void> {
     await control.run(which)
-    setConfirming(false)
+    setAsked(undefined)
   }
 
   const off = widgetOff(widget)
   const eye = eyeAction(widget)
   return (
     <div className="flex flex-col gap-2" data-brne="controls">
-      {confirming ? (
-        <div className="brnem-confirm" role="alertdialog" aria-label={`Remove ${name}`} data-brne="remove-confirm">
-          <span className="text-foreground">
-            Remove <strong className="font-medium">{name}</strong>? The widget and its window go away. Its state stays in storage.
-          </span>
-          <span className="flex justify-end gap-2">
-            <Button variant="outline" size="xs" onClick={() => { setConfirming(false) }} disabled={busy !== undefined}>Cancel</Button>
-            <Button variant="destructive" size="xs" onClick={() => { void run('remove') }} disabled={busy !== undefined} data-brne="remove-confirm-button">
-              {busy === 'remove' ? BUSY_TEXT.remove : 'Remove'}
-            </Button>
-          </span>
-        </div>
+      {confirming === 'remove' ? (
+        <ConfirmBox id="remove" label={`Remove ${name}`} action={busy === 'remove' ? BUSY_TEXT.remove : 'Remove'} busy={busy !== undefined}
+          onRun={() => { void run('remove') }} onCancel={() => { setAsked(undefined) }}>
+          Remove <strong className="font-medium">{name}</strong>? The widget and its window go away. Its state stays in storage.
+        </ConfirmBox>
+      ) : confirming === 'startFresh' ? (
+        <ConfirmBox id="start-fresh" label={`Start ${name} fresh`} action={busy === 'startFresh' ? BUSY_TEXT.startFresh : 'Start fresh'} busy={busy !== undefined}
+          onRun={() => { void run('startFresh') }} onCancel={() => { setAsked(undefined) }}>
+          Start <strong className="font-medium">{name}</strong> fresh? It begins again as a new widget. The old data stays in the app's storage, but the widget does not use it again.
+        </ConfirmBox>
       ) : (
         <span className="flex flex-wrap items-center gap-2">
           {eye === undefined ? null : (
@@ -141,13 +168,17 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
               <PowerOff />{busy === 'turnOff' ? BUSY_TEXT.turnOff : 'Turn off'}
             </Button>
           )}
-          {isCardStatus(widget.status.kind) || widget.stalePage === true ? (
+          {dataHeld(widget) ? (
+            <Button size="xs" onClick={() => { control.clearError(); setAsked('startFresh') }} disabled={busy !== undefined} data-brne="start-fresh">
+              <RotateCcw />Start fresh
+            </Button>
+          ) : isCardStatus(widget.status.kind) || widget.stalePage === true ? (
             <Button variant="outline" size="xs" onClick={() => { void run('reload') }} disabled={busy !== undefined} data-brne="reload">
               <RotateCcw />{busy === 'reload' ? BUSY_TEXT.reload : 'Reload'}
             </Button>
           ) : null}
           {widget.agent ? (
-            <Button variant="ghost" size="xs" className="brnem-remove" onClick={() => { control.clearError(); setConfirming(true) }}
+            <Button variant="ghost" size="xs" className="brnem-remove" onClick={() => { control.clearError(); setAsked('remove') }}
               disabled={busy !== undefined} data-brne="remove">
               <Trash2 />Remove
             </Button>
@@ -317,7 +348,7 @@ function kindLine(widget: Widget): string {
   return parts.join(' · ')
 }
 
-export function DetailView({ widget, detail, control, onBack, icon, confirmRemove }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, icon?: ReactNode, confirmRemove?: boolean }) {
+export function DetailView({ widget, detail, control, onBack, icon, confirm }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, icon?: ReactNode, confirm?: Confirm | undefined }) {
   const { fetch } = detail
   useEffect(() => { fetch() }, [fetch])
   const [openAt] = useState(detail.at)
@@ -340,7 +371,7 @@ export function DetailView({ widget, detail, control, onBack, icon, confirmRemov
         <StatusPill status={widget.status} />
       </div>
       <StatusCallout widget={widget} />
-      <Controls widget={widget} control={control} confirmRemove={confirmRemove ?? false} />
+      <Controls widget={widget} control={control} confirm={confirm} />
       <section className="brnem-detail-section" aria-label="Window">
         <WindowFields widget={widget} control={control} />
       </section>

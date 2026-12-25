@@ -128,6 +128,26 @@ it('stays held over a restart, and comes back when the record can be read again'
   expect(aside()).toEqual([])
 })
 
+it('starts fresh after a release, stays fresh over restarts, and keeps the old text', async () => {
+  await both()
+  const text = '{"rev":4,"data":'
+  put('state', 'alpha', text)
+  await host(async ({ records }) => {
+    expect(await records.heldReason('alpha')).toContain('its saved data cannot be read')
+    expect(await records.releaseHeld('alpha')).toBe(true)
+    expect(await records.releaseHeld('alpha')).toBe(false)
+  })
+  for (const n of [1, 2]) expect((await host(({ widgets }) => act(widgets, 'alpha', 'add'))).result).toEqual({ n })
+  expect(aside()).toEqual([expect.objectContaining({ table: 'state', key: 'alpha', text, released: expect.any(Number) })])
+})
+
+it('a release of a widget that works changes nothing', async () => {
+  await both()
+  put('aside', 'state:alpha:1', JSON.stringify({ table: 'state', key: 'alpha', text: '{"rev":', reason: 'r', at: 1 }))
+  await host(async ({ records }) => { expect(await records.releaseHeld('alpha')).toBe(false) })
+  expect(aside()).toEqual([expect.not.objectContaining({ released: expect.anything() })])
+})
+
 it('gives back only the newest record of a widget, and never over a live one', async () => {
   await both()
   const kept = (at: number, text: string): unknown => put('aside', `state:alpha:${String(at)}`, JSON.stringify({ table: 'state', key: 'alpha', text, reason: 'r', at }))
