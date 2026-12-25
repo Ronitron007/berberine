@@ -28,8 +28,8 @@ function unreadable(table: RecordTable, text: string): string | undefined {
   let value: unknown
   try {
     value = JSON.parse(text)
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error)
+  } catch {
+    return 'its text is not valid JSON'
   }
   const checked = widgetsDomain.tables[table].valueSchema.safeParse(value)
   if (checked.success) return undefined

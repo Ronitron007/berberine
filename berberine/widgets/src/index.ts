@@ -997,8 +997,8 @@ export function apply(ctx: Context, config: Config): void {
   function liveEntry(slug: string): Entry {
     const entry = widgets.get(slug)
     if (entry === undefined) throw new WidgetError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
-    if (entry.failure !== undefined) throw new WidgetError('widget-failed', `${slug} failed: ${entry.failure}`)
     refuseHeld(slug)
+    if (entry.failure !== undefined) throw new WidgetError('widget-failed', `${slug} failed: ${entry.failure}`)
     return entry
   }
   function opened(): WidgetsDomain {
@@ -1350,6 +1350,7 @@ export function apply(ctx: Context, config: Config): void {
         requestBody: 'buffered',
         fetch: guarded(async () => {
           try {
+            refuseHeld(slug)
             if (entry.failure !== undefined) throw new WidgetError('widget-failed', `${slug} failed: ${entry.failure}`)
             await entry.seeded
             const program = opened().table('program').get(slug)
@@ -1461,7 +1462,7 @@ export function apply(ctx: Context, config: Config): void {
       || (registration.row !== undefined && rowId(registration.row) === `berberine-widget-${slug}` && !registration.builtIn)
     const owner = committedRow(slug)
     const deferred = registration.replaceable && owner !== undefined && registration.row !== undefined && rowId(registration.row) !== owner
-    if (failure !== undefined && registration.row !== undefined && rowId(registration.row) === ownerName(slug)) fallBack(slug, registration.row)
+    if (failure !== undefined && held(slug) === undefined && registration.row !== undefined && rowId(registration.row) === ownerName(slug)) fallBack(slug, registration.row)
     const current = widgets.get(slug)
     if (failure !== undefined && deferred) return () => Promise.resolve()
     if (current === undefined) return failure === undefined && deferred && !standby.has(slug) ? wait(registration) : start(registration, Promise.resolve(), failure)
@@ -1613,14 +1614,14 @@ export function apply(ctx: Context, config: Config): void {
 
   function summary(entry: Entry): WidgetSummary {
     const dataHeld = held(entry.slug)
-    const failed = entry.failure ?? dataHeld
+    const failed = dataHeld ?? entry.failure
     return {
       slug: entry.slug,
       title: entry.registration.title,
       rev: stateOf(entry.slug)?.rev ?? 0,
       programRev: domain?.table('program').get(entry.slug)?.rev ?? 0,
       ...(failed === undefined ? {} : { failed }),
-      ...(entry.failure === undefined && dataHeld !== undefined ? { dataHeld: true as const } : {}),
+      ...(dataHeld === undefined ? {} : { dataHeld: true as const }),
     }
   }
   function offSummary(slug: string, item: { title: string, message: string }): WidgetSummary {
@@ -1742,6 +1743,8 @@ export function apply(ctx: Context, config: Config): void {
       }, undefined, () => fiber !== undefined && isBuiltInRow(ctx, fiber), reason))
       return async () => { for (const dispose of disposers) await dispose() }
     },
+    dataHeld: held,
+    dataRead: Promise.allSettled([ready]),
     failed: (row) => { rowFailed(row) },
     refused(rows) {
       for (const { row, slugs } of rows) {
