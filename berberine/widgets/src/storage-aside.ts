@@ -14,12 +14,18 @@ export interface AsideMoves {
   returned: { table: string, key: string }[]
 }
 
+interface Bad {
+  rowid: number
+  record: AsideRecord
+}
+
 interface Aside {
   id: string
   record: AsideRecord
 }
 
 interface Row {
+  rowid: number
   key: string
   value: string
 }
@@ -47,23 +53,32 @@ function presentTables(db: DatabaseSync): RecordTable[] {
 }
 
 function* rowsOf(db: DatabaseSync, table: string): Generator<Row> {
-  for (const { key, value } of db.prepare(`SELECT key, value FROM ${physical(table)}`).iterate()) yield { key: String(key), value: String(value) }
+  for (const { id, key, value } of db.prepare(`SELECT rowid AS id, key, value FROM ${physical(table)}`).iterate()) yield { rowid: Number(id), key: String(key), value: String(value) }
 }
 
-function badRows(db: DatabaseSync, tables: readonly RecordTable[], at: number): AsideRecord[] {
-  const bad: AsideRecord[] = []
+function bytesBeyond(db: DatabaseSync, table: string, rowid: number, text: string): Pick<AsideRecord, 'bytes'> {
+  const raw = db.prepare(`SELECT CAST(value AS BLOB) AS raw FROM ${physical(table)} WHERE rowid = ?`).get(rowid)?.raw
+  if (!(raw instanceof Uint8Array)) throw new Error(`the row ${String(rowid)} of ${table} has no bytes`)
+  const bytes = Buffer.from(raw)
+  return bytes.equals(Buffer.from(text)) ? {} : { bytes: bytes.toString('base64') }
+}
+
+const bytesOf = ({ text, bytes }: AsideRecord): Buffer => bytes === undefined ? Buffer.from(text) : Buffer.from(bytes, 'base64')
+
+function badRows(db: DatabaseSync, tables: readonly RecordTable[], at: number): Bad[] {
+  const bad: Bad[] = []
   for (const table of tables) {
-    for (const { key, value: text } of rowsOf(db, table)) {
+    for (const { rowid, key, value: text } of rowsOf(db, table)) {
       const reason = unreadable(table, text)
-      if (reason !== undefined) bad.push({ table, key, text, reason, at })
+      if (reason !== undefined) bad.push({ rowid, record: { table, key, text, ...bytesBeyond(db, table, rowid, text), reason, at } })
     }
   }
   return bad
 }
 
-function readableAgain(db: DatabaseSync, tables: readonly RecordTable[], bad: readonly AsideRecord[]): Aside[] {
+function readableAgain(db: DatabaseSync, tables: readonly RecordTable[], bad: readonly Bad[]): Aside[] {
   if (!tables.includes(ASIDE)) return []
-  const newest = new Map<string, Aside | undefined>(bad.map(({ table, key }) => [`${table}:${key}`, undefined]))
+  const newest = new Map<string, Aside | undefined>(bad.map(({ record: { table, key } }) => [`${table}:${key}`, undefined]))
   for (const { key: id, value } of rowsOf(db, ASIDE)) {
     if (unreadable(ASIDE, value) !== undefined) continue
     const record = asideSchema.parse(JSON.parse(value))
@@ -79,17 +94,18 @@ function readableAgain(db: DatabaseSync, tables: readonly RecordTable[], bad: re
   })
 }
 
-function applyMoves(db: DatabaseSync, bad: readonly AsideRecord[], back: readonly Aside[]): AsideMoves {
+function applyMoves(db: DatabaseSync, bad: readonly Bad[], back: readonly Aside[]): AsideMoves {
   const moves: AsideMoves = { moved: [], returned: [] }
   db.exec(`CREATE TABLE IF NOT EXISTS ${physical(ASIDE)} (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`)
-  for (const record of bad) {
+  for (const { rowid, record } of bad) {
     const { table, key, reason, at } = record
-    db.prepare(`DELETE FROM ${physical(table)} WHERE key = ?`).run(key)
-    db.prepare(`INSERT INTO ${physical(ASIDE)} (key, value) VALUES (?, ?)`).run(`${table}:${key}:${String(at)}`, JSON.stringify(record))
+    db.prepare(`DELETE FROM ${physical(table)} WHERE rowid = ?`).run(rowid)
+    db.prepare(`INSERT INTO ${physical(ASIDE)} (key, value) VALUES (?, ?)`).run(`${table}:${key}:${String(at)}:${String(rowid)}`, JSON.stringify(record))
     moves.moved.push({ table, key, reason })
   }
-  for (const { id, record: { table, key, text } } of back) {
-    if (db.prepare(`INSERT OR IGNORE INTO ${physical(table)} (key, value) VALUES (?, ?)`).run(key, text).changes === 0) continue
+  for (const { id, record } of back) {
+    const { table, key } = record
+    if (db.prepare(`INSERT OR IGNORE INTO ${physical(table)} (key, value) VALUES (?, CAST(? AS TEXT))`).run(key, bytesOf(record)).changes === 0) continue
     db.prepare(`DELETE FROM ${physical(ASIDE)} WHERE key = ?`).run(id)
     moves.returned.push({ table, key })
   }

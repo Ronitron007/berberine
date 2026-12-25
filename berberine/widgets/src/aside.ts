@@ -5,6 +5,7 @@ export const asideSchema = z.object({
   table: z.string(),
   key: z.string(),
   text: z.string(),
+  bytes: z.base64().optional(),
   reason: z.string(),
   at: z.number(),
   released: z.number().optional(),

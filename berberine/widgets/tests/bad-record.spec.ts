@@ -6,6 +6,8 @@ import { Context } from '@deepseek-ai/cordis'
 import Storage from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { widgetsDomain } from '../src/index.ts'
 import type { WidgetAction, WidgetDef, WidgetRecordsService, WidgetsService } from '../src/index.ts'
 import * as StorageSqlite from '../src/storage-sqlite.ts'
 import { moveBadRowsAside } from '../src/storage-aside.ts'
@@ -71,7 +73,7 @@ function sql(text: string, ...values: string[]): Record<string, unknown>[] {
   }
 }
 const put = (table: string, key: string, text: string): unknown => sql(`INSERT OR REPLACE INTO u_widgets_${table} (key, value) VALUES (?, ?)`, key, text)
-const aside = (): { table: string, key: string, text: string, reason: string }[] => sql('SELECT value FROM u_widgets_aside').map((row) => JSON.parse(String(row.value)) as never)
+const aside = (): { table: string, key: string, text: string, bytes?: string, reason: string }[] => sql('SELECT value FROM u_widgets_aside').map((row) => JSON.parse(String(row.value)) as never)
 const act = (widgets: WidgetsService, slug: string, name: string, requestId?: string) => widgets.call(slug, name, {}, { caller: 'test', ...(requestId === undefined ? {} : { requestId }) })
 const both = (): Promise<unknown> => host(async ({ widgets }) => { await act(widgets, 'alpha', 'add'); await act(widgets, 'beta', 'add') })
 
@@ -126,6 +128,45 @@ it('stays held over a restart, and comes back when the record can be read again'
   put('aside', String(row!.key), JSON.stringify({ ...JSON.parse(String(row!.value)) as object, text: '{"rev":4,"data":{"n":4}}' }))
   expect(await host(({ widgets }) => act(widgets, 'alpha', 'get'))).toMatchObject({ result: { n: 4 }, rev: 4 })
   expect(aside()).toEqual([])
+})
+
+const hex = (text: string): string => Buffer.from(text).toString('hex')
+const putBytes = (key: string, bytes: string): unknown => sql(`INSERT OR REPLACE INTO u_widgets_state (key, value) VALUES (?, CAST(unhex(?) AS TEXT))`, key, bytes)
+const storedBytes = (key: string): unknown => sql('SELECT hex(CAST(value AS BLOB)) AS bytes FROM u_widgets_state WHERE key = ?', key)[0]?.bytes
+
+it.each([
+  ['a zero byte in the middle', `${hex('{"rev":4,"data":{"n":"before')}0000${hex('after"}}')}`],
+  ['a zero byte after a record that is complete', `${hex('{"rev":"x","data":{"n":7}}')}00${hex('after')}`],
+  ['bytes that are not UTF-8', `${hex('{"rev":"x","data":{"n":"')}ff80c3${hex('"}}')}`],
+])('keeps each byte of a bad record with %s', async (_, bytes) => {
+  await both()
+  putBytes('alpha', bytes)
+  await host(async ({ widgets }) => { await expect(act(widgets, 'alpha', 'get')).rejects.toMatchObject({ code: 'data-held' }) })
+  expect(storedBytes('alpha')).toBeUndefined()
+  expect(aside().map((record) => Buffer.from(record.bytes ?? '', 'base64').toString('hex'))).toEqual([bytes])
+})
+
+it.each([
+  ['a zero byte', `${hex('{"rev":4,"data":{"n":7}}')}00${hex('after')}`],
+  ['bytes that are not UTF-8', `${hex('{"rev":4,"data":{"n":"')}ff80c3${hex('"}}')}`],
+  ['plain text', hex('{"rev":4,"data":{"n":"é 🙂"}}')],
+])('a record with %s goes back with the same bytes when a later app can read it', async (_, bytes) => {
+  await both()
+  putBytes('alpha', bytes)
+  const older = vi.spyOn(widgetsDomain.tables.state.valueSchema, 'safeParse').mockReturnValue(z.never().safeParse(1))
+  expect(moveBadRowsAside(db).moved).toHaveLength(2)
+  older.mockRestore()
+  expect(moveBadRowsAside(db).returned).toContainEqual({ table: 'state', key: 'alpha' })
+  expect(String(storedBytes('alpha')).toLowerCase()).toBe(bytes)
+  expect(aside()).toEqual([])
+})
+
+it('moves a bad row whose key has a zero byte, and the next start finds nothing more to move', async () => {
+  await both()
+  sql(`INSERT INTO u_widgets_state (key, value) VALUES (CAST(unhex('6162006364') AS TEXT), '{'), (CAST(unhex('6162006566') AS TEXT), '[')`)
+  expect(moveBadRowsAside(db).moved).toHaveLength(2)
+  expect(moveBadRowsAside(db).moved).toEqual([])
+  expect(aside().map((record) => record.text).sort()).toEqual(['[', '{'])
 })
 
 it('gives back only the newest record of a widget, and never over a live one', async () => {
