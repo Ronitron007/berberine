@@ -108,7 +108,8 @@ const evaluateTree = (text) => swap(text, [
 
 /**
  * A tag stays inside the picture: a left or right tag moves in by its width, and a row above or below that is too wide
- * gives tags to the other row. The last label of the drawing goes first, whatever the angle, so no tag jumps when the view turns. While the whole drawing turns, the dot stays on the middle of its part: the box around a
+ * gives tags to the other row. Each tag keeps room for its height, and its place starts at the dot as it is drawn, so it
+ * holds when the frames stop before the dot comes to rest. The last label of the drawing goes first, whatever the angle, so no tag jumps when the view turns. While the whole drawing turns, the dot stays on the middle of its part: the box around a
  * turning part grows and shrinks, so its faces are off the part.
  * The tag of a part with mirrored copies points at the first copy: the middle of all copies is often empty air.
  */
@@ -124,6 +125,19 @@ const label = (text) => swap(text, [
   ['    const tagX =\n', '    const widest = Math.max(0, ...list.map((p) => tagWidth(p.inst)));\n    const tagX =\n'],
   ['Math.max(EDGE_PX, minX - SIDE_MARGIN_PX)', 'Math.max(EDGE_PX + widest, minX - SIDE_MARGIN_PX)'],
   ['Math.min(w - EDGE_PX, maxX + SIDE_MARGIN_PX)', 'Math.min(w - EDGE_PX - widest, maxX + SIDE_MARGIN_PX)'],
+  ['const { anchor, ax, ay } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);', `const { anchor } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);
+    const { x: ax, y: ay } = toScreen(anchor, camera, w, h);`],
+  ['    const overflow = list.length ? list[list.length - 1]!.y - (h - EDGE_PX) : 0;\n    if (overflow > 0) for (const p of list) p.y = Math.max(EDGE_PX, p.y - overflow);\n', `    const edge = EDGE_PX + tallest(list) / 2;
+    const overflow = list.length ? list.at(-1)!.y - (h - edge) : 0;
+    if (overflow > 0) for (const p of list) p.y -= overflow;
+    const underflow = list.length ? edge - list[0]!.y : 0;
+    if (underflow > 0) for (const p of list) p.y += underflow;
+`],
+  ['Math.max(EDGE_PX + FONT_PX, minY - SIDE_MARGIN_PX)', 'Math.max(EDGE_PX + tallest(list), minY - SIDE_MARGIN_PX)'],
+  ['Math.min(h - EDGE_PX - FONT_PX, maxY + SIDE_MARGIN_PX)', 'Math.min(h - EDGE_PX - tallest(list), maxY + SIDE_MARGIN_PX)'],
+  ['/** Draw one label:', `const tallest = (list: { inst: LabelInstance }[]) => Math.max(0, ...list.map((p) => p.inst.tag.offsetHeight || FONT_PX * 1.75));
+
+/** Draw one label:`],
   ['  // Above and below: one row', `  const rowWidth = (list: Placed[]) => list.reduce((sum, p) => sum + tagWidth(p.inst) + TAG_GAP_PX, -TAG_GAP_PX);
   const room = w - 2 * EDGE_PX;
   for (const [from, to] of [[sides.above, sides.below], [sides.below, sides.above]] as const) {
