@@ -12,13 +12,17 @@ The `.d.ts` files beside them are berberine code.
 
 ## Source and changes
 
-The two OpenUI packages come from https://github.com/jaibhasin/openui, a fork of https://github.com/thesysdev/openui, at the commit `02a8fbee4b4bf4d439063a078f184744d78f8c97`. `docs/explore/scene-slot/build-vendor.mjs` in the berberine repository makes the bundles. It changes the source in three places:
+The two OpenUI packages come from https://github.com/jaibhasin/openui, a fork of https://github.com/thesysdev/openui, at the commit `02a8fbee4b4bf4d439063a078f184744d78f8c97`. `docs/explore/scene-slot/build-vendor.mjs` in the berberine repository makes the bundles. It changes the source in five places:
 
 - The usage events of the parser are removed.
 
 - A started query fetch has a `catch`.
 
 - The canvas goes into the element `[data-scene-canvas]` of the page, when the page has one.
+
+- A formula that a drawing uses in many places is worked out one time in each pass, and an inner `@Each` keeps its own loop variable.
+
+- The tag of a `Label` stays inside the picture, and its dot stays on its part while the drawing turns.
 
 ## OpenUI
 

@@ -1,4 +1,4 @@
-import type { Port, SlotState, Values, WidgetAction, WidgetScope } from 'berberine:widget'
+import type { Port, SlotState, SlotView, Values, WidgetAction, WidgetScope } from 'berberine:widget'
 import { z } from 'zod'
 import * as scene from './scene'
 
@@ -11,11 +11,17 @@ export const PORT_IDS = PORTS.map((port) => port.id)
 
 interface Stroke { id: string, points: number[] }
 
+export type Dropped = { rev: number } & (
+  | { slot: 'scene', at: number, drawing: scene.SceneDrawing, strokes: Stroke[] }
+  | { slot: 'main', at: number, drawing: SlotView['drawings'][number] }
+)
+
 export interface State {
   inks: Record<string, Stroke[]>
   values: Values
   valuesRev: number
   readings?: Record<string, string>
+  dropped?: Dropped
   slots: { main: SlotState['slots'][string], scene: scene.SceneView }
 }
 

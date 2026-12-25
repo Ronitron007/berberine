@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { check, draw, drop, edit, EMPTY, guide, hiddenControls, MAX_DRAWINGS, open, stop, type SceneView } from '../widget/seed/scene-slot/src/scene.ts'
+import { check, draw, drop, edit, EMPTY, guide, hiddenControls, listed, open, putBack, showControls, stop, type SceneView } from '../widget/seed/scene-slot/src/scene.ts'
 
 const program = (part: string) => `$open = false\nroot = Stack([Text("Hi"), ${part}])`
 
@@ -48,19 +48,39 @@ const drawAll = (names: string[]): SceneView => names.reduce((view, name) => dra
 const textOf = (view: SceneView, name: string) => view.drawings.find((one) => one.name === name)?.text
 const change = (words: string) => ({ change: `title = Text("${words}")`, partial: false })
 
-describe('3D scene: a full slot', () => {
-  const names = Array.from({ length: MAX_DRAWINGS }, (_, at) => `Drawing ${String(at)}`)
-  const full = drawAll(names)
+describe('3D scene: the drawings stay until the user removes one', () => {
+  const names = Array.from({ length: 40 }, (_, at) => `Drawing ${String(at)}`)
+  const many = drawAll(names)
 
-  it.each([false, true])('refuses a new name and names each drawing (partial %s)', (partial) => {
-    expect(() => draw(full, 'Bridge', scene('Bridge'), partial, PORTS)).toThrow(/slot is full.*"Drawing 0".*"Drawing 5".*Ask the user which one can go/)
-    expect(full.drawings.map((one) => one.name)).toEqual(names)
+  it('takes each new name, and replaces a drawing under its name', () => {
+    expect(many.drawings.map((one) => one.name)).toEqual(names)
+    const next = draw(many, 'Drawing 0', scene('New'), false, PORTS)
+    expect(textOf(next, 'Drawing 0')).toBe(scene('New'))
+    expect(next.drawings).toHaveLength(names.length)
   })
 
-  it('still replaces a drawing under its name, and takes a new one after a drop', () => {
-    expect(textOf(draw(full, 'Drawing 0', scene('New'), false, PORTS), 'Drawing 0')).toBe(scene('New'))
-    const next = draw(drop(full, 'Drawing 2'), 'Bridge', scene('Bridge'), false, PORTS)
-    expect(next.drawings.map((one) => one.name)).toEqual([...names.filter((name) => name !== 'Drawing 2'), 'Bridge'])
+  it('gives the text of the open drawing and of the named one only', () => {
+    const texts = (name?: string) => listed(many, name).drawings.filter((one) => one.text !== undefined).map((one) => one.name)
+    expect(texts()).toEqual(['Drawing 39'])
+    expect(texts('Drawing 3')).toEqual(['Drawing 3', 'Drawing 39'])
+    expect(() => texts('Bridge')).toThrow(/Bridge/)
+  })
+
+  it('puts a removed drawing back in its place, and opens it', () => {
+    const gone = drop(many, 'Drawing 2')
+    const back = putBack(gone, many.drawings[2]!, 2)
+    expect(back.drawings).toEqual(many.drawings)
+    expect(back).toMatchObject({ open: 'Drawing 2', rev: gone.rev + 1 })
+  })
+
+  it('keeps hidden controls through an edit and a redraw, and shows them on a new drawing', () => {
+    const bare = showControls(many, 'Drawing 39', false)
+    const isBare = (view: SceneView, name = 'Drawing 39') => view.drawings.find((one) => one.name === name)?.bare === true
+    expect(isBare(bare)).toBe(true)
+    expect(isBare(edit(bare, { ...change('Other'), rev: bare.rev }, PORTS))).toBe(true)
+    expect(isBare(draw(bare, 'Drawing 39', scene('Again'), false, PORTS))).toBe(true)
+    expect(isBare(draw(bare, 'Bridge', scene('Bridge'), false, PORTS), 'Bridge')).toBe(false)
+    expect(isBare(showControls(bare, 'Drawing 39', true))).toBe(false)
   })
 })
 

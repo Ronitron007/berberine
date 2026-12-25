@@ -1,10 +1,13 @@
 import type { Port } from 'berberine:widget'
 import { z } from 'zod'
 import * as scene from './scene'
+import { putBack, takeOut } from './drop'
 import { action, changeScene, NAME, PARTIAL, PORT_IDS, SLOT, TEXT, type State } from './state'
 import { forMain, type StockActions } from './stock'
 
 const MAIN_GUIDE = 'This widget has two slots. The 3D scene is the slot "scene": call guide again with slot: "scene" for its language. The text below is for the slot "main", with the controls. The window hides the control of a port that the open 3D drawing does not read, and hidden in the answer of draw and edit names it.'
+
+type Listed = Omit<State, 'slots' | 'dropped'> & { ports: Port[], dropped?: { slot: 'main' | 'scene', name: string, rev: number }, slots: { main: State['slots']['main'], scene: scene.ListedView } }
 
 interface Drawn { rev: number, validated: boolean, hidden: string[] }
 
@@ -17,10 +20,16 @@ function drawn(state: State, answer: { rev: number, validated: boolean }): Drawn
 export function readActions(stock: StockActions) {
   return [
     action({
-      name: 'get', kind: 'query', description: 'Give the ports, the value of each port, and the two slots with their drawings and revs.',
-      handler: (_args, w): State & { ports: Port[] } => {
+      name: 'get', kind: 'query', description: 'Give the ports, the value of each port, and the two slots with their drawings and revs. In the slot "scene", only the open drawing has its text. For the text of another one, send its name.',
+      args: z.object({ name: NAME.optional().describe('a drawing of the slot "scene", to get its text too') }),
+      handler: ({ name }, w): Listed => {
+        const { dropped, ...state } = w.state
         const main = stock('get').handler({}, forMain(w))
-        return { ...w.state, ports: main.ports, slots: { main: main.slots.main ?? w.state.slots.main, scene: w.state.slots.scene } }
+        return {
+          ...state, ports: main.ports,
+          ...(dropped === undefined ? {} : { dropped: { slot: dropped.slot, name: dropped.drawing.name, rev: dropped.rev } }),
+          slots: { main: main.slots.main ?? state.slots.main, scene: scene.listed(state.slots.scene, name) },
+        }
       },
     }),
     action({
@@ -65,9 +74,18 @@ export function drawingActions(stock: StockActions) {
       handler: ({ name, slot }, w): Promise<{ rev: number }> => (slot === 'scene' ? changeScene(w, (view) => scene.open(view, name)) : stock('open').handler({ name }, forMain(w))),
     }),
     action({
-      name: 'drop', kind: 'mutation', description: 'Take a drawing out of a slot, by its name.',
+      name: 'drop', kind: 'mutation', description: 'Take a drawing out of a slot, by its name. Do this only when the user asks. restore puts the last one back.',
       args: z.object({ name: NAME, slot: SLOT }),
-      handler: ({ name, slot }, w): Promise<{ rev: number }> => (slot === 'scene' ? changeScene(w, (view) => scene.drop(view, name)) : stock('drop').handler({ name }, forMain(w))),
+      handler: ({ name, slot }, w): Promise<{ rev: number }> => takeOut(w, stock, slot, name),
+    }),
+    action({
+      name: 'restore', kind: 'mutation', description: 'Put back the drawing that was taken out last, in its old place.',
+      handler: (_args, w): Promise<{ name: string }> => putBack(w),
+    }),
+    action({
+      name: 'controls', kind: 'mutation', description: 'Hide or show all controls while a drawing of the slot "scene" is open. The user has a button for it. A new drawing shows its controls.',
+      args: z.object({ name: NAME, shown: z.boolean() }),
+      handler: ({ name, shown }, w): Promise<{ rev: number }> => changeScene(w, (view) => scene.showControls(view, name, shown)),
     }),
   ] as const
 }

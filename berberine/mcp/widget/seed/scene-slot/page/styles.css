@@ -38,8 +38,16 @@
 .scene-box .openui-three-root > .oui3-stack > :not(.oui3-figure, :has(.oui3-figure)):last-child { margin-bottom: 10px; }
 .scene-box .oui3-figure-title { border: 0; padding: 10px 14px 0; font-weight: 600; background: none; }
 .scene-box .oui3-figure-viewport { flex: 1 0 min(160px, 45cqh); height: auto !important; }
+@container (max-width: 480px) { .scene-box .oui3-label-tag { font-size: 12px; padding-inline: 6px; } }
+@container (max-width: 360px) { .scene-box .oui3-label-tag { font-size: 11px; padding-inline: 4px; } }
+.scene-box .oui3-stack--row:has(> .oui3-slider-field) { flex-wrap: wrap; }
+.scene-box .oui3-stack--row > .oui3-slider-field { flex: 1 1 128px; min-width: 0; }
+.scene-box .oui3-slider { min-width: 0; accent-color: var(--primary); }
 .scene-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
 .scene-foot:empty { display: none; }
+.scene-pick { width: 176px; }
+.scene-pick > :first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.scene-box[data-bare] :is(.oui3-field, .oui3-button, .oui3-button-group), .scene-box[data-bare] .oui3-stack:has(.oui3-field, .oui3-button):not(:has(> :not(.oui3-field, .oui3-button, .oui3-button-group))) { display: none; }
 
 :root { --ink: #c2188f; }
 @media (prefers-color-scheme: dark) { :root { --ink: #ff7ad1; } }
