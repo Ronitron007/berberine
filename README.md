@@ -131,4 +131,4 @@ This section is about DeepSeek Harness, not berberine. The `npx @deepseek-ai/dsh
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) by DeepSeek AI is the base of this project. The source is MIT-licensed, and the imported commits are in [UPSTREAM.md](UPSTREAM.md).
 - [Cordis](https://github.com/cordiverse/cordis) by Shigma and the Cordis contributors is the plugin framework. Cordis and its foundation libraries are vendored in `vendor/` with their MIT `LICENSE` files. [vendor/README.md](vendor/README.md) records the upstream commits and the local changes.
 
-The license is [MIT](LICENSE), copyright 2026 DeepSeek. Third-party dependencies and their licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That file is generated and still says "DeepSeek Harness".
+Our own code has the [Apache License 2.0](LICENSE). The code of DeepSeek Harness keeps its MIT license, copyright 2026 DeepSeek. The file `LICENSE` has both texts, because each package of the app gets a copy of it. Third-party dependencies and their licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That file is generated and still says "DeepSeek Harness".
