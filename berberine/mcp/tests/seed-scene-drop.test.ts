@@ -44,6 +44,8 @@ it('keeps a drawing away that the user removed while it streamed', async () => {
   await takeOut(w, stock, 'scene', 'Car')
   expect(() => { refuseRemoved(w.state, 'Car') }).toThrow(/user removed the drawing "Car"/)
   expect(() => { refuseRemoved(w.state, 'Boat') }).not.toThrow()
+  await w.update((state) => ({ ...state, slots: { ...state.slots, scene: draw(state.slots.scene, 'Car', text, false, []) } }))
+  expect(() => { refuseRemoved(w.state, 'Car') }).not.toThrow()
   await takeOut(w, stock, 'scene', 'Lamp')
   expect(() => { refuseRemoved(w.state, 'Lamp') }).not.toThrow()
 })

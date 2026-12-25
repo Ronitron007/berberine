@@ -108,11 +108,17 @@ const evaluateTree = (text) => swap(text, [
 
 /**
  * A tag stays inside the picture: a left or right tag moves in by its width, and a row above or below that is too wide
- * gives tags to the other row. In a turning drawing the choice does not follow the angle, so no tag jumps. While the whole drawing turns, the dot stays on the middle of its part: the box around a
+ * gives tags to the other row. The last label of the drawing goes first, whatever the angle, so no tag jumps when the view turns. While the whole drawing turns, the dot stays on the middle of its part: the box around a
  * turning part grows and shrinks, so its faces are off the part.
+ * The tag of a part with mirrored copies points at the first copy: the middle of all copies is often empty air.
  */
 const label = (text) => swap(text, [
   ['function anchorOf(target: THREE.Object3D, camera: THREE.Camera)', 'function anchorOf(target: THREE.Object3D, camera: THREE.Camera, turned: boolean)'],
+  ['  const box = measureParts(target, false);\n', `  const twins = target.children.filter((one) => one.visible && one.name.endsWith("-mirror"));
+  for (const twin of twins) twin.visible = false;
+  const box = measureParts(target, false);
+  for (const twin of twins) twin.visible = true;
+`],
   ['  if (spinsWithTarget(target)) return centre;', '  if (turned || spinsWithTarget(target)) return centre;'],
   ['anchorOf(target, camera);', 'anchorOf(target, camera, figure.root.rotation.y !== 0);'],
   ['    const tagX =\n', '    const widest = Math.max(0, ...list.map((p) => tagWidth(p.inst)));\n    const tagX =\n'],
@@ -120,8 +126,7 @@ const label = (text) => swap(text, [
   ['Math.min(w - EDGE_PX, maxX + SIDE_MARGIN_PX)', 'Math.min(w - EDGE_PX - widest, maxX + SIDE_MARGIN_PX)'],
   ['  // Above and below: one row', `  const rowWidth = (list: Placed[]) => list.reduce((sum, p) => sum + tagWidth(p.inst) + TAG_GAP_PX, -TAG_GAP_PX);
   const room = w - 2 * EDGE_PX;
-  for (const [from, to, way] of [[sides.above, sides.below, 1], [sides.below, sides.above, -1]] as const) {
-    if (figure.root.rotation.y === 0) from.sort((a, b) => way * (a.ay - b.ay));
+  for (const [from, to] of [[sides.above, sides.below], [sides.below, sides.above]] as const) {
     while (from.length > 1 && rowWidth(from) > room && rowWidth([...to, from.at(-1)!]) <= room) to.push(from.pop()!);
   }
 

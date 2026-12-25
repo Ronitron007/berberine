@@ -104,7 +104,7 @@ export interface Edit { change: string, rev?: number | undefined, name?: string 
 
 function moved(view: SceneView, rev: number): Error {
   const last = view.drawings.find((one) => one.rev === rev)
-  const step = last === undefined ? 'Call get, read it, and send the edit again with name and the new rev.' : `Send the edit again with the same rev and with name, the drawing that you mean. "${last.name}" has rev ${String(rev)}.`
+  const step = last === undefined ? 'Call get with the name of the drawing that you mean, read it, and send the edit again with that name and the new rev.' : `Send the edit again with the same rev and with name, the drawing that you mean. "${last.name}" has rev ${String(rev)}.`
   return new Error(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. ${step}`)
 }
 
