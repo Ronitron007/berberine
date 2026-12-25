@@ -819,7 +819,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (installer === undefined) throw new CreationError('creation-unavailable', 'the host has no plugin manager or no profile')
     return installer
   }
-  const reach = createReach(ctx, creator, settingsFile)
+  const reach = createReach(ctx, creator, settingsFile, stopping.signal)
   ctx.inject(['pluginManager', 'profileContext'], (inner) => {
     installer = new WidgetInstaller({
       pluginManager: inner.pluginManager,

@@ -4,6 +4,7 @@ import { legacyTemplateText } from './fixtures/legacy-widget-template.mjs'
 
 const REASON = 'the check stops this start'
 const ANSWER_MS = 25_000
+const START_AFTER_CRASH_MS = 1_000
 
 function source(slug, title, fault) {
   const text = legacyTemplateText(slug, title)
@@ -203,7 +204,7 @@ async function offAfterStart({ tool, check }) {
     kept?.status === 'off' && on.body?.status === 'on' && state?.count === 14, JSON.stringify({ kept, on: on.body, state }))
 }
 
-async function offInSafeMode({ connect, start, body, check }) {
+async function offInSafeMode({ connect, start, stop, body, check }) {
   process.env.BERBERINE_SAFE_MODE = '1'
   await start().finally(() => { delete process.env.BERBERINE_SAFE_MODE })
   const client = await connect()
@@ -218,6 +219,7 @@ async function offInSafeMode({ connect, start, body, check }) {
   check('in safe mode, widget_turn_off gives off, also for a second call, and the stored Turn off keeps a reload off',
     before === 'safe-mode' && answers.every((answer) => answer.body?.status === 'off') && reloaded.body?.turnedOff?.code === 'turned-off', JSON.stringify({ before, answers: answers.map((answer) => answer.body), reloaded: reloaded.body }))
   await client.close()
+  await stop()
 }
 
 export async function newClient({ base, challenge, Client, StreamableHTTPClientTransport }) {
@@ -237,8 +239,11 @@ export const exitOf = async (host) => host.exitCode ?? host.signalCode ?? await 
 
 export async function reachCrashPart({ connect, openInspector, body, check, main, host, start, work }) {
   const slug = 'reach-crash'
-  host().kill('SIGKILL')
-  await exitOf(host())
+  const stop = () => {
+    host().kill('SIGKILL')
+    return exitOf(host())
+  }
+  await stop()
   await start()
   const client = await connect()
   const tool = async (name, args) => {
@@ -252,7 +257,7 @@ export async function reachCrashPart({ connect, openInspector, body, check, main
   const installed = await tool('widget_install', { dir: work })
   await main('turnOff', { slug })
   const inspector = await openInspector()
-  await inspector.run('globalThis.reachFault = new Promise((resolve) => { setTimeout(resolve, 400) })')
+  await inspector.run(`globalThis.reachFault = new Promise((resolve) => { setTimeout(resolve, ${String(START_AFTER_CRASH_MS)}) })`)
   inspector.close()
 
   const turnedOn = tool('widget_turn_on', { slug }).catch((error) => ({ cut: String(error).slice(0, 200) }))
@@ -274,5 +279,5 @@ export async function reachCrashPart({ connect, openInspector, body, check, main
   check('until the host ends, each widget_list has the widget or gives server-stopped, and then widget_describe gives server-stopped too',
     lists.length > 0 && lists.every((item) => item.isError ? item.body?.error?.code === 'server-stopped' : item.body.widgets.some((widget) => widget.slug === slug)) && ending.every((item) => item === 'server-stopped'),
     JSON.stringify({ lists: lists.map((item) => item.isError ? item.body?.error?.code : 'ok'), ending }))
-  await offInSafeMode({ connect, start, body, check })
+  await offInSafeMode({ connect, start, stop, body, check })
 }
