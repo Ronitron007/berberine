@@ -6,7 +6,9 @@ Three words have a special meaning here. "The host" is the background process th
 
 ## Status `coding_rules.status`
 
-- The rules are a guide for the person or agent that writes the code. Rohan has not made them a condition for a merge.
+- Each agent reads this file before it changes berberine code, and follows each rule whose "When" line fits. Rohan decided this on 25 December 2026, and `head.rules` in `CLAUDE.md` says it.
+
+- The rules are not a condition for a merge.
 
 - A finding needs a real case: this occurs, and then the user or the agent sees that. "It breaks a rule" is not a finding.
 
