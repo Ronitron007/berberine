@@ -6,6 +6,7 @@ import type { WidgetStanding } from '@berberine/widgets'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WidgetInstaller } from '../src/creation.ts'
 import type { Doer } from '../src/event-log.ts'
+import { ServerStoppedError } from '../src/hold.ts'
 import { createReach, TURN_LIMIT_MS, type Reach } from '../src/reach.ts'
 
 let work: string
@@ -15,6 +16,7 @@ let readable: boolean
 let setEnabled: (slug: string, enabled: boolean) => Promise<unknown[]>
 let startRefusal: () => { code: string, message: string } | undefined
 let reach: Reach
+let stopping: AbortController
 let installer: WidgetInstaller
 let recorded: unknown[]
 
@@ -42,7 +44,8 @@ beforeEach(() => {
   ctx.provide('widgetInstaller', {} as never)
   ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => startRefusal(), setEnabled: (slug: string, enabled: boolean) => setEnabled(slug, enabled) } as never)
   installer = new WidgetInstaller({ profileDir: work, events: { record: (...line: unknown[]) => { recorded.push(line) } } } as never)
-  reach = createReach(ctx, () => installer, join(work, 'settings.json'))
+  stopping = new AbortController()
+  reach = createReach(ctx, () => installer, join(work, 'settings.json'), stopping.signal)
 })
 afterEach(async () => {
   vi.useRealTimers()
@@ -97,6 +100,30 @@ describe('widget_reach.turn_on: a widget that does not start', () => {
     await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS)
     expect(await answer).toMatchObject({ code: 'timeout', nextStep: expect.stringContaining('widget_list') as string })
     expect(stored()).toEqual([])
+  })
+})
+
+describe('widget_reach: the MCP server stops during a call', () => {
+  it.each(['turnOn', 'turnOff'] as const)('%s gives server-stopped at once, also when the change of the widget never ends', async (name) => {
+    if (name === 'turnOff') standings = [{ ...off('clock'), status: { kind: 'live' }, turnedOff: false }]
+    let changing = (): void => undefined
+    const running = new Promise<void>((resolve) => { changing = resolve })
+    setEnabled = () => { changing(); return new Promise(() => undefined) }
+    const answer = reach[name]('clock', AGENT).catch((error: unknown) => error)
+    await running
+    stopping.abort()
+    const error = await answer
+    expect(error).toBeInstanceOf(ServerStoppedError)
+    expect(error).toMatchObject({ nextStep: expect.stringContaining('widget_list') as string })
+  })
+
+  it('changes nothing for a call after the stop', async () => {
+    const enabled = vi.fn(() => Promise.resolve([]))
+    setEnabled = enabled
+    stopping.abort()
+    await expect(reach.turnOn('clock', AGENT)).rejects.toBeInstanceOf(ServerStoppedError)
+    expect(enabled).not.toHaveBeenCalled()
+    expect(stored()).toEqual(['clock'])
   })
 })
 
