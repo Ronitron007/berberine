@@ -157,7 +157,7 @@ export const base = { bundle: true, format: 'esm', target: 'es2022', nodePaths: 
 
 const ACTIONS = `## Action — what a click does
 
-A click runs one step, or the steps of Action([...]) in order. onClick of a part takes the same steps as a Button.
+A click runs one step, or the steps of Action([...]) in order. onClick of a part takes the same steps as a Button. An action can have a name: \`go = Action([...])\`, then \`Button("Go", go)\`.
 - @Set($variable, value) — Set a $variable to a value
 - @Reset($variable, ...) — Set each $variable back to its declared default
 
@@ -199,17 +199,39 @@ const SECTIONS = {
   ]),
 }
 
+const SHAPES = ['Box', 'Cyl', 'Sphere', 'Torus', 'Plane', 'Tube', 'Lathe', 'Extrude', 'Gear', 'Helix']
+const BEVELLED = ['Box', 'Cyl', 'Extrude', 'Gear']
+const SHAPE_ONLY = ['mirror', 'cut', 'cutAt', 'opacity', 'pulse']
+const SHARED = ['rotate', 'scale', 'hidden', ...SHAPE_ONLY]
+const mask = (names) => Object.fromEntries(names.map((name) => [name, true]))
+
+function workingOptions(name, options) {
+  const dead = ['name', ...(BEVELLED.includes(name) ? [] : ['bevel']), ...(SHAPES.includes(name) ? [] : SHAPE_ONLY), ...(SHAPES.includes(name) && name !== 'Plane' ? [] : ['outline'])]
+  const working = options.omit(mask(dead))
+  const shared = SHARED.filter((key) => key in working.shape)
+  return working.pick(mask(shared)).extend(working.omit(mask(shared)).shape)
+}
+
 function sharedOptions(text) {
-  const shared = /^Box\(.*?options\?: \{(.*?)\}, onClick/m.exec(text)?.[1]
-  if (shared === undefined || text.split(shared).length < 3) throw new Error('the source changed: the parts share no options')
-  return swap(text.replaceAll(shared, 'PartOptions'), [['\n### 3D figure', `\`PartOptions\` in a signature stands for these keys, so write the keys: ${shared}.\n\n### 3D figure`]])
+  const shared = /^Plane\(.*?options\?: \{(.*?)\}, onClick/m.exec(text)?.[1]
+  if (shared === undefined || text.split(shared).length !== SHAPES.length + 1) throw new Error('the source changed: the shapes do not share their options')
+  return swap(text.replaceAll(shared, '...PartOptions'), [['\n### 3D figure', `\`...PartOptions\` stands for these keys of each shape. Write the keys themselves: ${shared}.
+- rotate is in degrees.
+- cut removes the half that it names: "z" removes the front, "-z" the back. cutAt moves the plane. It is a coordinate of the whole Figure, not of the part.
+- A Group and a Repeat ignore ${SHAPE_ONLY.join(', ')}, and outline: set them on the shapes inside. A shape in a Repeat never pulses.
+- On the axis "y", arcStart 0 is the front (+z), and the arc goes from there toward +x. With no arcStart, the opening is at the front. The arc of a Torus starts at +x and goes toward the front.
+
+### 3D figure`]])
 }
 
 function guideOf({ scenePromptLibrary, promptOptions, defineComponent, vec3Schema }) {
-  const { Button, Figure, Note, Badge } = scenePromptLibrary.components
+  const { Button, Figure, Repeat, Note, Badge } = scenePromptLibrary.components
   const change = (one, props, description = one.description) => defineComponent({ ...one, props, description })
   const words = (one, pairs) => swap(one.description, pairs)
+  const withOptions = (one, description) => change(one, one.props.extend({ options: workingOptions(one.name, one.props.shape.options.unwrap()).optional() }), description)
   const library = scenePromptLibrary.extend({ components: { override: [
+    ...[...SHAPES, 'Group'].map((name) => withOptions(scenePromptLibrary.components[name])),
+    withOptions(Repeat, words(Repeat, [['or a line (layout.line: { step })', 'or a line (layout.line: { step }), which starts at the place of the part and is not centred on it']])),
     change(Button, Button.props.omit({ share: true }).extend({ action: Button.props.shape.action.unwrap() }), words(Button, [[' (default: sends its label to the assistant); share adds a small copy/open-link button', '']])),
     change(Figure, Figure.props.extend({ options: Figure.props.shape.options.unwrap().omit({ height: true }).optional() })),
     change(Note, Note.props.extend({ at: vec3Schema }), words(Note, [[' In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units.', ' `at` is a 3D point.']])),

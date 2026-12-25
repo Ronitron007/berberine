@@ -34,8 +34,20 @@ describe('3D scene: the guide', () => {
     expect(found(/(?<![@\w])([A-Z]\w*)\(/g).filter((name) => !signatures.includes(name) && !PLACEHOLDERS.includes(name))).toEqual([])
   })
 
-  it.each([...REFUSED, ...NOT_TAUGHT, 'Query', 'Mutation', 'tables', 'charts', 'KPIs', 'data\\.rows', 'query\\.', 'assistant', 'share', 'height\\??:', '\\$explode'])('does not teach %s', (word) => {
+  it.each([...REFUSED, ...NOT_TAUGHT, '@Run', 'Query', 'Mutation', 'tables', 'charts', 'KPIs', 'data\\.rows', 'query\\.', 'assistant', 'share', 'height\\??:', '\\$explode'])('does not teach %s', (word) => {
     expect(taught.split('\n').filter((line) => !line.startsWith('- These ports') && new RegExp(`(?<!\\w)${word}(?!\\w)`).test(line))).toEqual([])
+  })
+
+  it.each(signatures)('gives %s only arguments and options of the catalog', (name) => {
+    const [signature = ''] = taught.split('\n').find((line) => line.startsWith(`${name}(`))?.split(' — ') ?? []
+    const shared = signature.includes('...PartOptions') ? /^`\.\.\.PartOptions`.*/m.exec(taught)?.[0] ?? '' : ''
+    const known = JSON.stringify(SCHEMA.$defs[name])
+    expect(found(/(\w+)\??: /g, `${signature} ${shared.replace('themselves: ', '')}`).filter((key) => !known.includes(`"${key}":`))).toEqual([])
+  })
+
+  it('leaves out what draw refuses or the page ignores', () => {
+    expect(taught).toMatch(/^Button\(label: string, action: ActionExpression/m)
+    expect(taught).not.toMatch(/^(?:Group|Repeat)\(.*(?:PartOptions|mirror|cut|bevel|opacity|pulse|outline)/m)
   })
 
   it('gives each component of the catalog, but for the named ones', () => {
