@@ -18,6 +18,7 @@ import { rowsError } from './reach.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord, sourceHash } from './shell-hash.ts'
+import { storedDataWarnings } from './stored-data-check.ts'
 import { testGate } from './test-gate.ts'
 import type { TestRunWidget } from './testrun-child.ts'
 
@@ -768,7 +769,7 @@ export class WidgetInstaller {
     const how = expected === undefined ? 'install' : 'reload'
     let widget = expected
     try {
-      const outcome = await this.installNow(dir, expected, gaps, (slug) => { widget ??= slug })
+      const outcome = await this.installNow(dir, expected, gaps, doer, (slug) => { widget ??= slug })
       this.services.events.record({ event: 'changed', widget: outcome.slug, how, result: 'ok', isNew: !outcome.replaced }, doer)
       return outcome
     } catch (error) {
@@ -779,20 +780,20 @@ export class WidgetInstaller {
     }
   }
 
-  private async installNow(dir: string, expected: string | undefined, gaps: GapRule, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
+  private async installNow(dir: string, expected: string | undefined, gaps: GapRule, doer: Doer, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
     const source: BundleSource = { dir, hash: await sourceHash(dir) }
     const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit, gaps)
     onSlug(outcome.widget?.slug)
     try {
-      return await this.installGated(source, expected, outcome)
+      return await this.installGated(source, expected, outcome, doer)
     } catch (error) {
       if (outcome.page !== undefined && !outcome.page.reused && outcome.widget !== undefined) await this.dropBuild(outcome.widget.slug, outcome.page.name)
       throw error
     }
   }
 
-  private async installGated(source: BundleSource, expected: string | undefined, outcome: GatesOutcome): Promise<InstallOutcome> {
+  private async installGated(source: BundleSource, expected: string | undefined, outcome: GatesOutcome, doer: Doer): Promise<InstallOutcome> {
     const failed = outcome.gates.find((gate) => !gate.ok)
     if (failed !== undefined || outcome.widget === undefined || outcome.code === undefined || outcome.returns === undefined) {
       const gate = failed?.gate ?? 'test'
@@ -831,6 +832,7 @@ export class WidgetInstaller {
     const off = (await this.turnedOffSlugs()).has(slug)
     await writeBundle(folder, name, widget, code, returns, source, folder === this.folderOf(slug), off)
 
+    const hadData = await this.services.records.stateRecord(slug) !== undefined
     const before = await this.services.records.programRecord(slug)
     this.services.records.holdLift(slug)
     try {
@@ -839,6 +841,7 @@ export class WidgetInstaller {
         done.warnings.push(`the page link of the built page was not written into the profile: ${errorText(error)}`)
         return undefined
       })
+      if (hadData && !off && doer.by !== 'app') done.warnings.push(...await storedDataWarnings(this.services.widgets, slug, warnings))
       return page === undefined ? done : { ...done, page }
     } finally {
       this.services.records.settleLift(slug, false)
