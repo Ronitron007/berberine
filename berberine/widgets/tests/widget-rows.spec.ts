@@ -26,7 +26,22 @@ describe('the service widgetRows', () => {
 
   it('a change with no plugin manager tells that, and not that the row is missing', async () => {
     await expect(ctx.widgetRows.setEnabled('alpha', false)).rejects.toMatchObject({ code: 'unavailable' })
-    await expect(ctx.widgetRows.restart('alpha')).rejects.toMatchObject({ code: 'unavailable' })
+    await expect(ctx.widgetRows.restart('alpha', () => Promise.reject(new Error('it prepared')))).rejects.toMatchObject({ code: 'unavailable' })
+  })
+
+  it('a restart prepares nothing when a reload turns the row off while the restart waits for it', async () => {
+    const row = { id: 'berberine-agent-alpha', options: { id: 'berberine-agent-alpha', name: 'berberine-widget-alpha' }, disabled: false, init: () => Promise.resolve() }
+    const steps: string[] = []
+    ctx.provide('pluginManager', {} as never)
+    ctx.provide('loader', { entries: () => [row] } as never)
+    ctx.provide('hmr', { runExclusive: (work: () => Promise<unknown>) => {
+      steps.push('waited')
+      row.disabled = true
+      return work()
+    } } as never)
+    const restarted = ctx.widgetRows.restart('alpha', () => { steps.push('prepared'); return Promise.resolve() })
+    await expect(restarted).rejects.toMatchObject({ code: 'no-row' })
+    expect(steps).toEqual(['waited'])
   })
 
   it('is readable only while the plugin manager and the Loader run', async () => {
