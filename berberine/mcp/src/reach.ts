@@ -58,7 +58,7 @@ export interface Reach {
 }
 
 async function limited<T>(stop: AbortSignal, run: () => Promise<T>, message: string, nextStep: string): Promise<T> {
-  const { promise, resolve } = Promise.withResolvers<T>()
+  const started = Promise.withResolvers<{ work: Promise<T> }>()
   const event = await hold({
     request: new AbortController().signal,
     stop,
@@ -66,13 +66,13 @@ async function limited<T>(stop: AbortSignal, run: () => Promise<T>, message: str
     nextStep: RESTARTING_STEP,
     watch: (end) => {
       const work = run()
-      resolve(work)
+      started.resolve({ work })
       work.then(end, end)
       return undefined
     },
   })
   if (event === 'timeout') throw new ReachError('timeout', message, nextStep)
-  return promise
+  return (await started.promise).work
 }
 
 interface Turn {

@@ -127,6 +127,36 @@ describe('widget_reach: the MCP server stops during a call', () => {
   })
 })
 
+describe('widget_reach: a change that fails after its answer', () => {
+  const unhandled: unknown[] = []
+  const collect = (error: unknown): void => { unhandled.push(error) }
+  beforeEach(() => {
+    unhandled.length = 0
+    process.on('unhandledRejection', collect)
+  })
+  afterEach(() => { process.off('unhandledRejection', collect) })
+
+  it.each([['turnOn', 'timeout'], ['turnOff', 'timeout'], ['turnOn', 'stop'], ['turnOff', 'stop']] as const)('%s leaves no unhandled rejection after a %s, because that would end the host', async (name, cause) => {
+    if (name === 'turnOff') standings = [{ ...off('clock'), status: { kind: 'live' }, turnedOff: false }]
+    const late = Promise.withResolvers<unknown[]>()
+    const running = Promise.withResolvers<undefined>()
+    setEnabled = () => { running.resolve(undefined); return late.promise }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const answer = reach[name]('clock', AGENT).catch((error: unknown) => error)
+    await running.promise
+    if (cause === 'stop') stopping.abort()
+    else await vi.advanceTimersByTimeAsync(TURN_LIMIT_MS)
+    if (cause === 'stop') expect(await answer).toBeInstanceOf(ServerStoppedError)
+    else expect(await answer).toMatchObject({ code: 'timeout' })
+
+    const ended = vi.spyOn(ctx.get('widgetRows')!, 'standings')
+    late.reject(rowsError('change-failed', 'late'))
+    await vi.waitFor(() => { expect(ended).toHaveBeenCalled() })
+    for (let i = 0; i < 5; i += 1) await new Promise((resolve) => { setImmediate(resolve) })
+    expect(unhandled).toEqual([])
+  })
+})
+
 describe('widget_reach.turn_on: a start that still runs', () => {
   const loading: WidgetStanding = { slug: 'clock', status: { kind: 'failed', reason: 'the row clock is loading' }, agent: true, turnedOff: false, rows: [{ entryId: 'clock' as never, id: 'clock', moduleName: 'clock', enabled: true, fiberPhase: 'loading' }] }
 
