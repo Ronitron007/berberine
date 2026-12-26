@@ -28,7 +28,7 @@ async function openDetail(widget, answer = (args) => ({ ok: true, slug: args.slu
   const tools = { callTool: ({ name, arguments: args }) => {
     if (name === 'widget') return new Promise(() => {})
     calls.push([name, args])
-    return Promise.resolve({ content: [], structuredContent: answer(args) })
+    return Promise.resolve(answer(args)).then((structuredContent) => ({ content: [], structuredContent }))
   } }
   const node = document.createElement('div')
   document.body.append(node)
@@ -105,6 +105,32 @@ it('a refused name stays in the field with the reason beside it, and other failu
   await press(at('name-field'), 'Enter')
   expect(at('name-error').textContent).toBe('The name was not saved. Try again.')
   expect(at('name-field').value).toBe('Groceries')
+})
+
+it('leaving the field after a refused name closes it, and does not save the same name again', async () => {
+  const { calls, at, edit } = await openDetail(plain, () => ({ ok: false, code: 'bad-name', message: 'Too long.' }))
+  type(edit(), 'Groceries')
+  await press(at('name-field'), 'Enter')
+  expect(at('name-error').textContent).toBe('Too long.')
+  act(() => { at('name-field').blur() })
+  await settle()
+  expect(calls).toHaveLength(1)
+  expect(at('name-field')).toBeNull()
+  expect(at('name').textContent).toBe('Sample')
+})
+
+it('Escape while a save runs keeps the field open, so a refusal still shows', async () => {
+  let refuse
+  const { at, edit } = await openDetail(plain, () => new Promise((done) => { refuse = () => { done({ ok: false, code: 'bad-name', message: 'Too long.' }) } }))
+  type(edit(), 'Groceries')
+  await press(at('name-field'), 'Enter')
+  await press(at('name-field'), 'Escape')
+  expect(at('name-field')?.value).toBe('Groceries')
+  await act(async () => { refuse() })
+  await settle()
+  expect(at('name-error').textContent).toBe('Too long.')
+  await press(at('name-field'), 'Escape')
+  expect(at('name-field')).toBeNull()
 })
 
 it('offers the name of the code only for a renamed widget, and goes back to it', async () => {

@@ -41,7 +41,7 @@ function NameField({ name, codeTitle, onSave, onReset, onEnd }: {
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      onEnd(true)
+      if (!busy.current) onEnd(true)
     } else if (event.key === 'Enter' && event.target === field.current) {
       event.preventDefault()
       save(true)
@@ -50,7 +50,7 @@ function NameField({ name, codeTitle, onSave, onReset, onEnd }: {
   function onBlur(event: FocusEvent): void {
     const windowLeft = document.activeElement === event.target
     if (windowLeft || busy.current || event.currentTarget.contains(event.relatedTarget)) return
-    if (text.trim() === '') onEnd(false)
+    if (text.trim() === '' || error !== undefined) onEnd(false)
     else save(false)
   }
   return (
