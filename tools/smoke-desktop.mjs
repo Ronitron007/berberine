@@ -2895,6 +2895,20 @@ async function checkCanvasStale(slug, profile, seedLines, soon) {
   return undefined
 }
 
+async function checkCanvasView({ slug, tool, place, until }) {
+  const call = (action, args) => tool('widget_call', { slug, action, args })
+  const isFarSeen = (at) => at.x <= 5000 && at.y <= 4000 && at.x + at.w >= 5160 && at.y + at.h >= 4080
+  const added = await call('add', { elements: [{ type: 'rectangle', id: 'far', x: 5000, y: 4000, label: 'Far' }] })
+  if (added.isError || isFarSeen(await place())) return 'canvas: the far shape is on the screen before the call view'
+  const viewed = await call('view', { focus: ['far'] })
+  let at = await place()
+  for (; Date.now() < until && !isFarSeen(at); await delay(100)) at = await place()
+  if (viewed.isError || !isFarSeen(at)) return `canvas: the call view did not bring the far shape on the screen: ${JSON.stringify([viewed.body, at])}`
+  await call('remove', { ids: ['far'] })
+  await call('view', {})
+  await delay(700)
+}
+
 async function checkCanvas(deadline) {
   const hiddenCalls = [
     ['add', { elements: [{ type: 'rectangle', id: 'a', x: 80, y: 80, width: 160, height: 80, label: 'Start', fill: '#4263eb' }] }],
@@ -2936,11 +2950,11 @@ async function checkCanvas(deadline) {
   if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the install'
   const page = await findWidgetPage(slug, soon(), 'page')
   if (page === undefined) return `canvas: no page at ${widgetUrl(slug, 'page')}`
-  const shapes = () => evaluate(page.webSocketDebuggerUrl, 'window.__dwCanvas === undefined ? null : window.__dwCanvas.shapes()', soon(5_000))
+  const probe = (name) => evaluate(page.webSocketDebuggerUrl, `window.__dwCanvas === undefined ? null : window.__dwCanvas.${name}()`, soon(5_000))
   const waitShapes = async (want, until) => {
     let count
     while (Date.now() < until) {
-      count = await shapes().catch(() => null)
+      count = await probe('shapes').catch(() => null)
       if (count === want) return count
       await delay(100)
     }
@@ -2985,6 +2999,8 @@ async function checkCanvas(deadline) {
   const share = changed / Math.max(1, shownShot.width * shownShot.height)
   note(`canvas after open pixels changed=${share.toFixed(4)} size=${String(shownShot.width)}x${String(shownShot.height)}`)
   if (share < 0.01) return `canvas: the board did not draw the shapes after the Open: ${(share * 100).toFixed(2)}% of the pixels changed`
+  const viewProblem = await checkCanvasView({ slug, tool, place: () => probe('view'), until: soon(5_000) })
+  if (viewProblem !== undefined) return viewProblem
 
   const session = await cdpSession(page.webSocketDebuggerUrl, soon())
   try {

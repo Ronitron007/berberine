@@ -1,20 +1,73 @@
 import './image-patch.ts'
 import '@quickdrawjs/core/styles.css'
 import { defineComponent } from '@openuidev/react-lang'
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
-import { Quickdraw, Store, type BoardRecord, type Diff } from '@quickdrawjs/react'
+import { Quickdraw, Store, type BoardRecord, type Bounds, type Diff, type Editor } from '@quickdrawjs/react'
 import { widgetLibrary } from '@berberine/shell/library'
 import { ToolsContext, type CallTool } from './tools.ts'
 
-interface Answer { records: BoardRecord[] }
+interface View { count: number, box?: Bounds }
+interface Answer { records: BoardRecord[], view?: View }
 
 const SYNC_DELAY_MS = 300
+const VIEW_MS = 300
+const TOOLBAR_PX = 64
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000]
 
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x !== null && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : x))
 
-function BoardView({ records, call }: { records: BoardRecord[], call: CallTool | null }) {
+function show(editor: Editor, box: Bounds): void {
+  const { w, h } = editor.viewSize()
+  const zoom = Math.min(1, Math.max(1, w - TOOLBAR_PX * 2) / box.w, Math.max(1, h - TOOLBAR_PX * 2) / box.h)
+  const frame = { w: w / zoom, h: h / zoom }
+  const isStill = document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  editor.followBounds({ x: box.x + (box.w - frame.w) / 2, y: box.y + (box.h - frame.h) / 2, ...frame }, { animate: isStill ? 0 : VIEW_MS })
+}
+
+function useAgentView(editor: Editor | null, view: View | undefined): void {
+  const done = useRef(0)
+  const latest = useRef(view)
+  const isPressed = useRef(false)
+  const showLatest = useCallback(() => {
+    const next = latest.current
+    if (editor === null || next?.box === undefined || next.count === done.current || isPressed.current) return
+    done.current = next.count
+    show(editor, next.box)
+  }, [editor])
+
+  useEffect(() => {
+    latest.current = view
+    showLatest()
+  }, [view, showLatest])
+
+  useEffect(() => {
+    if (editor === null) return
+    const press = (): void => { isPressed.current = true }
+    const release = (): void => { isPressed.current = false; showLatest() }
+    editor.container.addEventListener('pointerdown', press, true)
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    return () => {
+      editor.container.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+    }
+  }, [editor, showLatest])
+}
+
+function useProbe(store: Store, editor: Editor | null): void {
+  useEffect(() => {
+    const probe = {
+      shapes: () => store.ids().filter((id) => store.get(id)?.typeName === 'shape').length,
+      view: () => editor?.viewportPageBounds(),
+    }
+    ;(window as unknown as { __dwCanvas?: typeof probe }).__dwCanvas = probe
+  }, [store, editor])
+}
+
+function BoardView({ records, view, call }: { records: BoardRecord[], view: View | undefined, call: CallTool | null }) {
+  const [editor, setEditor] = useState<Editor | null>(null)
   const store = useMemo(() => new Store(), [])
   const dirty = useRef(new Map<string, number>())
   const seen = useRef(new Map<string, BoardRecord>())
@@ -86,14 +139,12 @@ function BoardView({ records, call }: { records: BoardRecord[], call: CallTool |
   }, { source: 'user' }), [store, flush])
   useEffect(() => () => { clearTimeout(timer.current) }, [])
 
-  useEffect(() => {
-    const probe = { shapes: () => store.ids().filter((id) => store.get(id)?.typeName === 'shape').length }
-    ;(window as unknown as { __dwCanvas?: typeof probe }).__dwCanvas = probe
-  }, [store])
+  useProbe(store, editor)
+  useAgentView(editor, view)
 
   return (
     <div style={{ height: 'calc(100vh - 24px)', minHeight: 200, position: 'relative' }} data-brne="canvas-board">
-      <Quickdraw store={store} watermark={false} />
+      <Quickdraw store={store} watermark={false} onMount={setEditor} />
     </div>
   )
 }
@@ -106,7 +157,7 @@ const Board = defineComponent({
     const call = useContext(ToolsContext)
     const answer = props.answer as Answer | null | undefined
     if (answer === null || answer === undefined || !Array.isArray(answer.records)) return <p className="text-xs text-muted-foreground">Loading the board.</p>
-    return <BoardView records={answer.records} call={call} />
+    return <BoardView records={answer.records} view={answer.view} call={call} />
   },
 })
 
