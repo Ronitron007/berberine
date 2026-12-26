@@ -40,11 +40,12 @@ export async function makeReport({ home, chatsRoot, split, now = Date.now(), bui
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { json: { type: 'boolean', default: false }, split: { type: 'string' }, all: { type: 'boolean', default: false }, 'with-me': { type: 'boolean', default: false }, home: { type: 'string' }, chats: { type: 'string' } } })
+  const { values } = parseArgs({ options: { json: { type: 'boolean', default: false }, split: { type: 'string' }, all: { type: 'boolean', default: false }, 'with-me': { type: 'boolean', default: false }, install: { type: 'string' }, home: { type: 'string' }, chats: { type: 'string' } } })
   const home = resolve(values.home ?? process.env.BERBERINE_HOME ?? process.env.DSH_HOME ?? join(homedir(), '.berberine'))
-  if (values.all) {
-    if (values.split !== undefined) throw new Error('--split works for this computer only, not with --all')
-    const all = installsReport({ rows: await readRows(), own: await ownInstall(join(home, 'berberine', 'usage.json')), withMe: values['with-me'], builtIn: builtInWidgets() })
+  if (values.install === '') throw new Error('--install needs the start of an ID')
+  if (values.all || values.install !== undefined) {
+    if (values.split !== undefined) throw new Error('--split works for this computer only, not with --all or --install')
+    const all = installsReport({ rows: await readRows(), own: await ownInstall(join(home, 'berberine', 'usage.json')), withMe: values['with-me'], only: values.install, builtIn: builtInWidgets() })
     console.log(values.json ? JSON.stringify(all) : installsText(all))
     return
   }
