@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { heldPart } from './widgets-main-held.mjs'
+import { keepForSafeMode, memoriesPart, safeModeMemories } from './widgets-main-memories.mjs'
 import { oldSourcePart } from './widgets-main-old-source.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -231,7 +232,7 @@ async function mainRows() {
 }
 
 const LIST_FIELDS = new Set(['slug', 'title', 'about', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
-const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
+const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look', 'memories'])
 
 const LEGACY_SLUG = 'main-legacy'
 
@@ -959,6 +960,8 @@ async function hostPart() {
   const offMain = await route('main', 'turnOff', { slug: 'main' })
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir).then(() => import('./widgets-main-notes.mjs')).then(({ notesPart }) => notesPart({ call, route, waitRows, check, slug: SLUG, dir, settingsFile: join(home, 'berberine', 'settings.json') }))
+  await memoriesPart({ call, route, waitRows, check, slug: SLUG })
+  await keepForSafeMode({ route, check, slug: SAFE_SLUG })
   await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ openMinimisePart }) => openMinimisePart({ inHost, openEvents, route, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
 
   const before = (await mainRows()).get(SLUG)?.state
@@ -1160,6 +1163,7 @@ async function safeModePart(port) {
   await windowKeptPart().then(() => import('./widgets-main-rows.mjs')).then(({ chipFrontPart }) => chipFrontPart({ inHost, route, check }))
   const first = await waitRows((rows) => rows.get(SAFE_SLUG)?.status?.kind === 'safe-mode')
   check('safe mode: the agent widget has the status safe-mode and no turnedOff', first.get(SAFE_SLUG)?.status?.kind === 'safe-mode' && first.get(SAFE_SLUG)?.turnedOff === undefined, JSON.stringify(first.get(SAFE_SLUG)))
+  await safeModeMemories({ route, check, slug: SAFE_SLUG })
   const off = await route('main', 'turnOff', { slug: SAFE_SLUG })
   const offRow = (await waitRows((rows) => rows.get(SAFE_SLUG)?.turnedOff === true)).get(SAFE_SLUG)
   check('safe mode: Turn off keeps the status safe-mode and sets turnedOff', off.body?.result?.ok === true && offRow?.status?.kind === 'safe-mode' && offRow.turnedOff === true && offRow.rows?.every((row) => row.enabled === false),

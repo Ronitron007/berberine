@@ -49,6 +49,13 @@ export const WidgetSchema = z.object({
 })
 export type Widget = z.infer<typeof WidgetSchema>
 
+export const MemoriesSchema = z.object({
+  items: z.array(z.object({ id: z.string(), text: z.string(), by: z.string(), at: z.number() })),
+  max: z.number(),
+  textMax: z.number(),
+})
+export type Memories = z.infer<typeof MemoriesSchema>
+
 export const WidgetDetailSchema = z.object({
   slug: z.string(),
   catalog: z.string().optional(),
@@ -58,6 +65,7 @@ export const WidgetDetailSchema = z.object({
   source: z.string().optional(),
   rows: z.array(z.object({ id: z.string(), entryId: z.string(), name: z.string(), enabled: z.boolean() })),
   look: LookSchema.optional(),
+  memories: MemoriesSchema.optional(),
 })
 export type WidgetDetail = z.infer<typeof WidgetDetailSchema>
 
