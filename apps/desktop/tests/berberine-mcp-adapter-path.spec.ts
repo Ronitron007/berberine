@@ -1,10 +1,11 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
-import { mcpAdapterPath, mcpAdapterScript, writeMcpAdapterScript } from '../src/berberine-mcp-adapter-path.ts'
+import { mcpAdapterPath, writeMcpAdapterScript } from '../src/berberine-mcp-adapter-path.ts'
 
 const dirs: string[] = []
 afterEach(async () => { for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true }) })
@@ -14,11 +15,46 @@ async function temp(): Promise<string> {
   return dir
 }
 
+async function appThatSays(path: string, word: string): Promise<void> {
+  await writeFile(path, `#!/bin/sh\necho "${word} $*"\n`)
+  await chmod(path, 0o755)
+}
+
+async function startFile(home: string, bin: string): Promise<string> {
+  const written = await writeMcpAdapterScript(home, bin, 'adapter.js')
+  if (!('path' in written)) throw written.error
+  return written.path
+}
+
 describe.skipIf(process.platform === 'win32')('connect.path', () => {
-  it('writes the exact script text', () => {
-    expect(mcpAdapterScript('/h', '/app/bin', '/app/adapter.js')).toBe(
-      "#!/bin/sh\nBERBERINE_HOME='/h' DSH_HOME='/h' ELECTRON_RUN_AS_NODE=1 exec '/app/bin' '/app/adapter.js' \"$@\"\n",
-    )
+  it('never starts an app that was put in its place, and says what to do', async () => {
+    const home = await temp()
+    const bin = join(home, 'berberine')
+    await appThatSays(bin, 'old')
+    const start = await startFile(home, bin)
+    expect(execFileSync(start, ['--app', 'cursor'], { encoding: 'utf8' })).toBe('old adapter.js --app cursor\n')
+
+    await rename(bin, join(home, 'the old app'))
+    await appThatSays(bin, 'half copied')
+    const run = spawnSync(start, [], { encoding: 'utf8', env: { ...process.env, BERBERINE_ADAPTER_WAITED: '60' } })
+    expect(run.status).toBe(1)
+    expect(run.stdout).toBe('')
+    expect(run.stderr).toContain('Open berberine one time')
+  })
+
+  it('waits while the app is replaced, and starts the new one after its first start', async () => {
+    const home = await temp()
+    const bin = join(home, 'berberine')
+    await appThatSays(bin, 'old')
+    const start = await startFile(home, bin)
+    await rename(bin, join(home, 'the old app'))
+    await appThatSays(bin, 'half copied')
+
+    const waiting = promisify(execFile)(start, ['--app', "it's cursor"], { encoding: 'utf8' })
+    await rm(bin)
+    await appThatSays(bin, 'new')
+    await startFile(home, bin)
+    expect((await waiting).stdout).toBe("new adapter.js --app it's cursor\n")
   })
 
   it('quotes paths with spaces and quotes, run through sh with a stub binary', async () => {
@@ -39,16 +75,16 @@ describe.skipIf(process.platform === 'win32')('connect.path', () => {
     const home = await temp()
     await mkdir(join(home, 'bin'))
     await writeFile(join(home, 'bin', 'berberine-mcp'), 'old', { mode: 0o600 })
-    const written = await writeMcpAdapterScript(home, '/x', '/y')
+    const written = await writeMcpAdapterScript(home, process.execPath, '/y')
     expect('path' in written).toBe(true)
-    expect(await readFile(join(home, 'bin', 'berberine-mcp'), 'utf8')).toContain("exec '/x' '/y'")
+    expect(await readFile(join(home, 'bin', 'berberine-mcp'), 'utf8')).toContain(`exec '${process.execPath}' '/y'`)
     expect(await readdir(join(home, 'bin'))).toEqual(['berberine-mcp'])
   })
 
   it('returns an error instead of throwing when the write fails', async () => {
     const home = await temp()
     await writeFile(join(home, 'bin'), 'a file, not a folder')
-    const written = await writeMcpAdapterScript(home, '/x', '/y')
+    const written = await writeMcpAdapterScript(home, process.execPath, '/y')
     expect('error' in written).toBe(true)
   })
 

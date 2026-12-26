@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { chmod, mkdir, open, rename, unlink } from 'node:fs/promises'
+import { chmod, mkdir, open, rename, stat, unlink } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
@@ -9,8 +9,36 @@ function quote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`
 }
 
-export function mcpAdapterScript(home: string, execPath: string, adapterPath: string): string {
-  return `#!/bin/sh\nBERBERINE_HOME=${quote(home)} DSH_HOME=${quote(home)} ELECTRON_RUN_AS_NODE=1 exec ${quote(execPath)} ${quote(adapterPath)} "$@"\n`
+const WAIT_SECONDS = 60
+
+export interface McpAdapterTarget {
+  home: string
+  execPath: string
+  execInode: string
+  adapterPath: string
+}
+
+export function mcpAdapterScript({ home, execPath, execInode, adapterPath }: McpAdapterTarget): string {
+  return `#!/bin/sh
+waited=\${BERBERINE_ADAPTER_WAITED:-0}
+case "$(/bin/ls -di ${quote(execPath)} 2>/dev/null)" in
+  '${execInode} '*) ;;
+  *)
+    if [ "$waited" -ge ${String(WAIT_SECONDS)} ]; then
+      echo 'berberine was moved or replaced. Open berberine one time, then connect again.' >&2
+      exit 1
+    fi
+    /bin/sleep 1
+    BERBERINE_ADAPTER_WAITED=$((waited + 1)) exec ${quote(mcpAdapterScriptPath(home))} "$@"
+    ;;
+esac
+unset BERBERINE_ADAPTER_WAITED
+BERBERINE_HOME=${quote(home)} DSH_HOME=${quote(home)} ELECTRON_RUN_AS_NODE=1 exec ${quote(execPath)} ${quote(adapterPath)} "$@"
+`
+}
+
+function mcpAdapterScriptPath(home: string): string {
+  return join(home, 'bin', MCP_ADAPTER_NAME)
 }
 
 export function mcpAdapterPath(dshDir: string): string {
@@ -26,16 +54,17 @@ export async function writeMcpAdapterScript(
   execPath: string,
   adapterPath: string,
 ): Promise<{ path: string } | { error: Error }> {
-  const dir = join(home, 'bin')
-  const target = join(dir, MCP_ADAPTER_NAME)
+  const target = mcpAdapterScriptPath(home)
+  const dir = dirname(target)
   const temp = join(dir, `.${MCP_ADAPTER_NAME}.${String(process.pid)}.${Math.random().toString(36).slice(2)}.tmp`)
   let created = false
   try {
+    const { ino } = await stat(execPath, { bigint: true })
     await mkdir(dir, { recursive: true })
     const file = await open(temp, 'wx', 0o755)
     created = true
     try {
-      await file.writeFile(mcpAdapterScript(home, execPath, adapterPath))
+      await file.writeFile(mcpAdapterScript({ home, execPath, execInode: String(ino), adapterPath }))
     } finally {
       await file.close()
     }
