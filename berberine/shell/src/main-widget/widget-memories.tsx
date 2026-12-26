@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { useCall, type CallResult } from '@berberine/widget-kit'
 import { z } from 'zod'
 import type { MemoryChange } from './agent-memories.tsx'
@@ -7,7 +7,7 @@ import { Loading, useAnswerUntilRefresh } from './settings.tsx'
 
 const AgentMemories = lazy(() => import('./agent-memories.tsx').then((module) => ({ default: module.AgentMemories })))
 
-const ChangedSchema = z.object({ memories: MemoriesSchema })
+const AnswerSchema = z.object({ memories: MemoriesSchema })
 
 const ACTION = { add: 'addMemory', edit: 'editMemory', remove: 'removeMemory' } as const satisfies Record<MemoryChange['op'], string>
 
@@ -22,6 +22,7 @@ function lockedText({ status }: Widget): string | undefined {
 
 const REFUSED: Partial<Record<string, string>> = {
   'memories-full': 'Not saved, because each place is in use. Change or delete one, then save again.',
+  'memories-unreadable': 'berberine cannot read what was saved here, so nothing was changed.',
   'unknown-memory': 'This one was deleted a moment ago. Save again to add it.',
   'widget-off': 'This widget is off. Turn it on, then try again.',
   'safe-mode': 'Safe mode keeps this widget off, so nothing was changed.',
@@ -30,23 +31,51 @@ const REFUSED: Partial<Record<string, string>> = {
   'unknown-widget': 'This widget is gone, so nothing was changed.',
 }
 
-function problemOf(answer: CallResult & { ok: false }, op: MemoryChange['op']): string {
-  const known = answer.code === undefined ? undefined : REFUSED[answer.code]
-  return known ?? `${op === 'remove' ? 'It was not deleted.' : 'It was not saved.'} Try again.`
-}
+const NOT_DONE = {
+  add: 'It was not saved. Try again.',
+  edit: 'It was not saved. Try again.',
+  remove: 'It was not deleted. Try again.',
+} as const satisfies Record<MemoryChange['op'], string>
+
+const NOT_KNOWN = {
+  add: 'berberine did not answer, so it is not known if this was saved. Look at the list before you save again.',
+  edit: 'berberine did not answer, so it is not known if this was saved. You can save it again.',
+  remove: 'berberine did not answer, so it is not known if this was deleted. If you still see it, delete it again.',
+} as const satisfies Record<MemoryChange['op'], string>
 
 export function WidgetMemories({ widget, memories, onChanged }: { widget: Widget, memories: Memories | undefined, onChanged: () => void }) {
   const call = useCall()
   const [kept, keep] = useAnswerUntilRefresh<Memories>(memories)
   const shown = kept ?? memories
+  const unsure = useRef(false)
 
-  async function change({ op, ...fields }: MemoryChange): Promise<string | undefined> {
+  function show(answer: CallResult): Memories | undefined {
+    const read = answer.ok ? AnswerSchema.safeParse(answer.result) : undefined
+    if (read?.success !== true) return undefined
+    keep(read.data.memories)
+    return read.data.memories
+  }
+
+  async function change(wanted: MemoryChange): Promise<string | undefined> {
+    const { op, ...fields } = wanted
+    if (unsure.current) {
+      const now = show(await call('widget', { slug: widget.slug }))
+      if (now === undefined) return NOT_KNOWN[op]
+      unsure.current = false
+      if (wanted.op === 'add' && 'items' in now && now.items.some(({ text }) => text === wanted.text)) return undefined
+    }
     const answer = await call(ACTION[op], { slug: widget.slug, ...fields })
     onChanged()
-    if (!answer.ok) return op === 'remove' && answer.code === 'unknown-memory' ? undefined : problemOf(answer, op)
-    const changed = ChangedSchema.safeParse(answer.result)
-    if (changed.success) keep(changed.data.memories)
-    return undefined
+    if (answer.ok) {
+      show(answer)
+      return undefined
+    }
+    if (answer.code === undefined) {
+      unsure.current = true
+      return NOT_KNOWN[op]
+    }
+    if (op === 'remove' && answer.code === 'unknown-memory') return undefined
+    return REFUSED[answer.code] ?? NOT_DONE[op]
   }
 
   if (shown === undefined) return <Loading />

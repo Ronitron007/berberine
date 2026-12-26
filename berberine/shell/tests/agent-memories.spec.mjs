@@ -1,98 +1,6 @@
-import { act, createElement as h } from 'react'
-import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createNotes, NOTE_KINDS } from '../../widgets/src/notes.ts'
-
-const stub = vi.hoisted(() => ({ count: 0 }))
-
-vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => stub.count, usePageVisible: () => true }))
-
-let WidgetBoard
-let CallProvider
-beforeAll(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  HTMLElement.prototype.scrollIntoView = () => {}
-  ;({ WidgetBoard } = await import('../src/main-widget/widget-board.tsx'))
-  ;({ CallProvider } = await import('@berberine/widget-kit'))
-  await import('../src/main-widget/agent-memories.tsx')
-})
-
-let mounted
-beforeEach(() => { stub.count = 0 })
-afterEach(() => {
-  act(() => { mounted?.root.unmount() })
-  mounted?.node.remove()
-  mounted = undefined
-})
-
-const WISH = 'Use this when I ask how a bridge works.'
-const tick = () => act(() => new Promise((done) => { setTimeout(done, 0) }))
-
-async function openDetail({ memories = [], status = { kind: 'live' } } = {}) {
-  const table = new Map(memories.length === 0 ? [] : [['canvas', { notes: memories.map((text, at) => ({ id: `m${String(at)}`, text, by: 'Claude Code', at: Date.now() - 180_000 })) }]])
-  const store = createNotes(NOTE_KINDS.when, async () => ({ get: (slug) => table.get(slug), put: async (slug, record) => { table.set(slug, record) }, delete: async (slug) => table.delete(slug) }), () => true)
-  const { max, textMax } = NOTE_KINDS.when
-  const listed = async () => ({ items: await store.notes('canvas'), max, textMax })
-  const calls = []
-  const refuse = { next: undefined }
-  const slow = { read: undefined }
-  const OPS = { addMemory: 'add', editMemory: 'edit', removeMemory: 'remove' }
-  async function answer(name, { slug, ...args }) {
-    if (name === 'widget') await slow.read
-    if (name === 'widget') return { ok: true, slug, state: { rev: 1, data: null }, rows: [], memories: await listed() }
-    calls.push({ name, ...args })
-    const refusal = refuse.next
-    refuse.next = undefined
-    if (refusal !== undefined) return { ok: false, ...refusal }
-    try {
-      await store.changeNotes(slug, { op: OPS[name], ...args }, 'you')
-      return { ok: true, slug, memories: await listed() }
-    } catch (error) {
-      return { ok: false, code: error.code, message: error.message }
-    }
-  }
-  const tools = { callTool: async ({ name, arguments: args }) => ({ content: [], structuredContent: await answer(name, args) }) }
-  const node = document.createElement('div')
-  document.body.append(node)
-  const root = createRoot(node)
-  const widget = { slug: 'canvas', title: '2D canvas', status, agent: true }
-  const draw = (next = widget) => act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets: [next], onChanged: () => {} }))) })
-  mounted = { root, node }
-  draw()
-  if (node.querySelector('[data-brne=row-toggle]') === null) act(() => { node.querySelector('[data-brne=group-head]').click() })
-  act(() => { node.querySelector('[data-brne=row-toggle]').click() })
-  await vi.waitFor(async () => { await tick(); expect(node.querySelector('[data-brne=agent-memories]')).not.toBeNull() })
-  const section = () => node.querySelector('[data-brne=agent-memories]')
-  const find = (name, within = section()) => within.querySelector(`[data-brne=${name}]`)
-  return {
-    calls, refuse, slow, draw, widget, section, find,
-    texts: () => [...section().querySelectorAll('[data-brne=memory-text]')].map((one) => one.textContent),
-    row: (id) => section().querySelector(`[data-brne=memory][data-id="${id}"]`),
-    stored: async () => (await store.notes('canvas')).map(({ text }) => text),
-    async press(button) {
-      act(() => { button.click() })
-      await tick()
-      await tick()
-    },
-    type(text, within) {
-      const field = (within ?? section()).querySelector('textarea')
-      act(() => {
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, text)
-        field.dispatchEvent(new Event('input', { bubbles: true }))
-      })
-    },
-    async byAgent(change) {
-      await store.changeNotes('canvas', change, 'Codex')
-      stub.count += 1
-      draw()
-      await tick()
-      await tick()
-    },
-  }
-}
-
-const five = ['one', 'two', 'three', 'four', 'five']
-const typed = (scope) => scope.querySelector('textarea')?.value
+import { act } from 'react'
+import { describe, expect, it } from 'vitest'
+import { five, openDetail, typed, WISH } from './agent-memories-fixture.mjs'
 
 describe('agent_memory.panel: the section "When agents use this"', () => {
   it('helps when there is none: an example in the voice of the user, and when an agent picks up a change', async () => {
@@ -181,7 +89,7 @@ describe('agent_memory.panel: the limits', () => {
 describe('agent_memory.panel: an error keeps the text', () => {
   it.each([
     [{ code: 'widget-off', message: 'canvas is turned off' }, 'This widget is off. Turn it on, then try again.'],
-    [{ message: 'fetch failed' }, 'It was not saved. Try again.'],
+    [{ code: 'bad-request', message: 'no' }, 'It was not saved. Try again.'],
   ])('shows %j beside the control in plain words', async (refusal, words) => {
     const page = await openDetail()
     await page.press(page.find('memory-add'))
@@ -198,7 +106,7 @@ describe('agent_memory.panel: an error keeps the text', () => {
     const page = await openDetail({ memories: ['one', 'two'] })
     await page.press(page.find('confirm-button', page.row('m1')))
     await act(() => new Promise((done) => { setTimeout(done, 520) }))
-    page.refuse.next = { message: 'fetch failed' }
+    page.refuse.next = { code: 'bad-request', message: 'no' }
     await page.press(page.find('confirm-button', page.row('m1')))
     expect(page.find('memory-error', page.row('m1')).textContent).toBe('It was not deleted. Try again.')
     expect(page.texts()).toEqual(['one', 'two'])

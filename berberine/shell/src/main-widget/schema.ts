@@ -49,11 +49,11 @@ export const WidgetSchema = z.object({
 })
 export type Widget = z.infer<typeof WidgetSchema>
 
-export const MemoriesSchema = z.object({
-  items: z.array(z.object({ id: z.string(), text: z.string(), by: z.string(), at: z.number() })),
-  max: z.number(),
-  textMax: z.number(),
-})
+const MemoryLimits = z.object({ max: z.number(), textMax: z.number() })
+export const MemoriesSchema = z.union([
+  MemoryLimits.extend({ items: z.array(z.object({ id: z.string(), text: z.string(), by: z.string(), at: z.number() })) }),
+  MemoryLimits.extend({ unreadable: z.literal(true) }),
+])
 export type Memories = z.infer<typeof MemoriesSchema>
 
 export const WidgetDetailSchema = z.object({
