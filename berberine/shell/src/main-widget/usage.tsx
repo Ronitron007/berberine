@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useCall, usePageVisible } from '@berberine/widget-kit'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCall, useChangeCount, usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Switch } from '../ui/switch.tsx'
@@ -11,7 +11,13 @@ const SentSchema = z.object({ last: z.object({ at: z.number(), lines: z.number()
 type Usage = z.output<typeof UsageSchema>
 type Sent = z.output<typeof SentSchema>
 
+const USAGE_EVENT = 'brnem-usage'
+
 export const USAGE_TEXT = 'berberine sends how it works: which features run, when, and what fails. It never sends your words, or the names and contents of your widgets.'
+
+function tellAll(usage: Usage): void {
+  window.dispatchEvent(new CustomEvent<Usage>(USAGE_EVENT, { detail: usage }))
+}
 
 function useUsage(isShown: boolean) {
   const call = useCall()
@@ -19,18 +25,28 @@ function useUsage(isShown: boolean) {
   const [usage, setUsage] = useState<Usage | undefined>(undefined)
   const [readError, setReadError] = useState<string | undefined>(undefined)
 
+  const changes = useChangeCount()
+  const untilRead = usage === undefined ? changes : 0
+
+  const read = useCallback(async () => {
+    const answer = await call('usage', {})
+    const parsed = UsageSchema.safeParse(answer.ok ? answer.result : undefined)
+    if (parsed.success) tellAll(parsed.data)
+    setReadError(parsed.success ? undefined : answer.ok ? 'The host gave an answer that the page can not read.' : answer.message)
+  }, [call])
+
   useEffect(() => {
-    if (!isShown) return
-    void call('usage', {}).then((answer) => {
-      const parsed = UsageSchema.safeParse(answer.ok ? answer.result : undefined)
-      if (parsed.success) setUsage(parsed.data)
-      setReadError(parsed.success ? undefined : answer.ok ? 'The host gave an answer that the page can not read.' : answer.message)
-    })
-  }, [call, isShown])
+    const take = (event: Event): void => { setUsage((event as CustomEvent<Usage>).detail) }
+    window.addEventListener(USAGE_EVENT, take)
+    return () => { window.removeEventListener(USAGE_EVENT, take) }
+  }, [])
+
+  useEffect(() => { if (isShown) void read() }, [read, isShown, untilRead])
 
   async function change(name: 'setUsage' | 'usageNotice', args: Record<string, unknown>): Promise<boolean> {
     const parsed = UsageSchema.safeParse(await control.run(name, args))
-    if (parsed.success) setUsage(parsed.data)
+    if (parsed.success) tellAll(parsed.data)
+    else await read()
     return parsed.success
   }
   return { usage, readError, busy: control.busy, error: control.error, done: control.done, change }

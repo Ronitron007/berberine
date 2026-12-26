@@ -84,7 +84,7 @@ export class UsageSender {
   }
 
   async noticeRead(): Promise<SetUsageResult> {
-    return this.state === undefined ? this.answer() : this.change({ ...this.state, isNoticeRead: true })
+    return this.state?.noticedAt === undefined ? this.answer() : this.change({ ...this.state, isNoticeRead: true })
   }
 
   async setOn(on: boolean): Promise<SetUsageResult> {
