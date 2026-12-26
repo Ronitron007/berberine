@@ -11,11 +11,19 @@ This plan implements `docs/specs/usage-data.md`. Each unit is one PR. A fresh re
 | `usage_data.sender` | The sender in the host, the setting, the switch and "Show what was sent" in Settings, the notice in Welcome and in the panel | A CLI host against the local server, then one smoke run after a yes of the operator | A send before the notice, or in the first 10 minutes. A send after the switch is off. The switch off with no delete request. A server that never answers delays the quit. |
 | `usage_data.report` | `report.mjs --all` | `node --test tools/metrics/report.test.mjs` with the lines of three installs | One install counts for two. The install of the operator is in the numbers. |
 
+The unit of the spec `failures` comes after these four:
+
+| Unit | Change | Check | A change that must make it fail |
+|---|---|---|---|
+| `failures.record` | `recordFailure` in Electron main, the listeners of `failures.kinds`, the event `failed` in the contract, the sender, the server, and the report. `crashed` goes away. | Specs of Electron main with stubs, specs of `mcp` and of the server, and `tools/widgets-usage.mjs` with a killed Host | A message, a stack, or an own slug is in the file that leaves. A give-up gives no line. A window with no code of its own gives no line when its page dies. A timer that fails each second gives more than one line in an hour. |
+
 ## Order `usage_data.plan.order`
 
 - `usage_data.lines` and `usage_data.server` can run at the same time. They share the list of permitted fields.
 
 - `usage_data.sender` comes next. No release has it before the server runs and the privacy page is on the site.
+
+- `failures.record` comes before the deploy of the Worker, because the server refuses an event that it does not know.
 
 - The deploy of the Worker is a change of a live system. It needs a yes of the operator of its own.
 
