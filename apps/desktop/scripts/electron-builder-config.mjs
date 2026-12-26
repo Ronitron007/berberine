@@ -1,6 +1,7 @@
 import { readBerberineRelease } from './berberine-release.mjs'
 import { readInstallerLocales, renderInstallerStrings } from './installer-locales.mjs'
-import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
+// berberine-trim: packaged_app.omit. The app has no LibreOffice.
+// import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 // berberine-trim: packaged_app.unpack. Unpack the berberine gate toolchain and widget-kit core to app.asar.unpacked.
 import { berberinePackageDirectories } from '../../../scripts/berberine-packages.mjs'
 import { sharedTextureAddonNames, verifySharedTextureAddons } from './verify-shared-texture.mjs'
@@ -89,7 +90,8 @@ export function createElectronBuilderConfig(
   let windowsCode = []
   const receiverBase = `lib/native/${resolvedPlatform}-${resolvedArch}/frame-forwarding`
   const unpack = [`${receiverBase}.json`, '**/*.{node,dylib,dll,so,exe}', '**/*.so.*', '**/spawn-helper', '**/@vscode/ripgrep-*/bin/rg',
-    `**/node_modules/@deepseek-ai/libreoffice-kit-${resolvedPlatform}-${resolvedArch}/**/*`,
+    // berberine-trim: packaged_app.omit.
+    // `**/node_modules/@deepseek-ai/libreoffice-kit-${resolvedPlatform}-${resolvedArch}/**/*`,
     // LaunchServices opens the Computer Use helper as an application, so every file of its bundles stays on disk.
     // Both architectures ship: they form one notarized payload whose manifest staging verifies as a whole.
     '**/node_modules/@deepseek-ai/dsh-cua-macos/native/bin/**/*']
@@ -228,11 +230,12 @@ export function createElectronBuilderConfig(
     },
     beforePack: async context => {
       await verifySharedTextureAddons(fileURLToPath(new URL('..', import.meta.url)), { platform: resolvedPlatform, arch: resolvedArch })
-      const office = await officePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
-      // berberine-trim: packaged_app.unpack. Unpack the berberine gate toolchain and widget-kit core alongside Office.
+      // berberine-trim: packaged_app.omit.
+      // const office = await officePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
+      // berberine-trim: packaged_app.unpack. Unpack the berberine gate toolchain and widget-kit core.
       // const patterns = office.map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
       const berberine = await berberinePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
-      const patterns = [...office, ...berberine].map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
+      const patterns = berberine.map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
       const existing = context.packager.config.asarUnpack ?? []
       context.packager.config.asarUnpack = [...(typeof existing === 'string' ? [existing] : existing), ...patterns]
       if (packagesWindows) windowsCode = await prepareWindowsAsarUnpack(context, buildPaths.dsh)

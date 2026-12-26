@@ -1,13 +1,14 @@
 /** Prepare Desktop resources and publish their versions after every preparation stage succeeds. */
 
 import { execFileSync } from 'node:child_process'
-import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { downloadArtifact } from '@electron/get'
 import extractZip from 'extract-zip'
-import { readPrimaryRuntime } from '../../../packages/skill/tool-workspace-dependencies/src/index.ts'
+// berberine-trim: packaged_app.omit. The payload has only pnpm and no runtime.json.
+// import { readPrimaryRuntime } from '../../../packages/skill/tool-workspace-dependencies/src/index.ts'
 import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { packagingStep } from './packaging-step.mjs'
 import { preparePrimaryRuntime } from './prepare-primary-runtime.ts'
@@ -71,8 +72,12 @@ async function main(): Promise<void> {
     nodeVersion = await prepareElectron(target)
     await preparePrimary()
   }
-  const { pnpm } = await readPrimaryRuntime(join(RUNTIME_ROOT, 'primary-runtime'))
-  if (pnpm === undefined) throw new Error('desktop runtime: primary-runtime manifest has no pnpm version')
+  // berberine-trim: packaged_app.omit. Old lines:
+  // const { pnpm } = await readPrimaryRuntime(join(RUNTIME_ROOT, 'primary-runtime'))
+  // if (pnpm === undefined) throw new Error('desktop runtime: primary-runtime manifest has no pnpm version')
+  const manifest = JSON.parse(readFileSync(join(RUNTIME_ROOT, 'primary-runtime', 'dependencies', 'pnpm', 'package.json'), 'utf8')) as { version?: unknown }
+  const pnpm = manifest.version
+  if (typeof pnpm !== 'string' || !/^\d+\.\d+\.\d+/u.test(pnpm)) throw new Error('desktop runtime: the prepared pnpm package has no valid version')
   await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:cli', async () => { prepareCli(target) })
   writeFileSync(join(RUNTIME_ROOT, 'versions.json'), `${JSON.stringify({
     schemaVersion: 1,
