@@ -187,7 +187,7 @@ async function walkSteps(h) {
   await click(h, page, '[data-brne=setup-widgets-next]')
   if (!(await waitStep(h, page, 'ask')).ok) return 'first-run: Continue did not show the step Ask'
   const text = await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]')?.textContent ?? ''", soon(h, 5000))
-  const missing = cards.filter(({ slug }) => !text.includes(`(${slug})`)).map(({ slug }) => slug)
+  const missing = cards.filter(({ slug }) => !text.includes(`${slug} ("`)).map(({ slug }) => slug)
   if (!text.includes('Please save these rules') || missing.length > 0 || text.includes('Now get the memories') !== cards.length > 0) return `first-run: the text to copy does not have the rules and the picked widgets: ${JSON.stringify({ missing, text })}`
   await shoot(h, page, 'ask')
   await click(h, page, '[data-brne=setup-asked]')

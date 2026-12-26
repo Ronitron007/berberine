@@ -15,16 +15,22 @@ export const isStarter = (slug: string): slug is StarterSlug => Object.hasOwn(ST
 export interface TeachWidget extends TaughtWidget { about?: string, look?: Look }
 
 const NAME_MAX = 60
+const DOUBLE_QUOTES = /["“”„‟«»″‶＂〝〞〟❝❞❠ʺˮ˝״]|\u{1F676}|\u{1F677}|\u{1F678}/gu
 const HIDDEN = /(?![\u200C\u200D])\p{Cf}/gu
 const NOT_TAUGHT = 'sample'
 
 const ListSchema = z.object({ widgets: z.array(WidgetSchema.pick({ slug: true, title: true, about: true, status: true, look: true })) })
 
 function shortName(title: string | undefined, slug: string): string {
-  const line = (title ?? '').replace(HIDDEN, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()
+  const line = (title ?? '').replace(HIDDEN, '').replace(DOUBLE_QUOTES, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()
   if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(line)) return slug
-  const letters = Array.from(new Intl.Segmenter().segment(line), ({ segment }) => segment)
-  return letters.length <= NAME_MAX ? letters.join('') : `${letters.slice(0, NAME_MAX - 1).join('').trimEnd()}…`
+  if (line.length <= NAME_MAX) return line
+  let start = ''
+  for (const { segment } of new Intl.Segmenter().segment(line)) {
+    if (start.length + segment.length >= NAME_MAX) break
+    start += segment
+  }
+  return start === '' ? slug : `${start.trimEnd()}…`
 }
 
 const firstSentence = (about: string): string => /^.*?[.!?](?=\s|$)/su.exec(about)?.[0] ?? about

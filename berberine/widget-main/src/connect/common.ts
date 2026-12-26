@@ -13,7 +13,8 @@ export function homeText(env: ConnectEnv, file: string): string {
   return file.startsWith(`${env.home}/`) ? `~${file.slice(env.home.length)}` : file
 }
 
-export const saveInFile = (env: ConnectEnv, file: string): string => `Save them in ${homeText(env, file)}.`
+export const saveInFile = (env: ConnectEnv, file: string): string =>
+  `Save them in ${homeText(env, file)}, in one part with the heading berberine. If that part is there already, replace it.`
 
 export const adapterArgs = (id: ChatAppId): string[] => ['--app', id]
 

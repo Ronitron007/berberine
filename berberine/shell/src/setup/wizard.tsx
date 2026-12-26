@@ -23,7 +23,7 @@ const HEARD_TRIES = 4
 const HEARD_WAIT_MS = 1_000
 const LIST_WAIT_MS = 8_000
 
-function useMainQuery(name: string, changes: number): { data: unknown, failed: boolean, refresh: () => Promise<unknown> } {
+function useMainQuery(name: string, changes: number): { data: unknown, failed: boolean, refresh: () => Promise<unknown>, startOver: () => void } {
   const call = useCall()
   const [data, setData] = useState<unknown>(null)
   const [failed, setFailed] = useState(false)
@@ -41,7 +41,13 @@ function useMainQuery(name: string, changes: number): { data: unknown, failed: b
     return answer.ok ? answer.result : undefined
   }, [call, name])
   useEffect(() => { void refresh() }, [refresh, changes])
-  return { data, failed, refresh }
+  const startOver = useCallback(() => {
+    shown.current = sent.current
+    setData(null)
+    setFailed(false)
+    void refresh()
+  }, [refresh])
+  return { data, failed, refresh, startOver }
 }
 
 function connectData(answer: unknown): ConnectData {
@@ -62,10 +68,13 @@ function useLate(waiting: boolean, afterMs: number): boolean {
   return late
 }
 
-function widgetList({ data, failed }: { data: unknown, failed: boolean }): WidgetList {
+const NONE_UNPICKED: ReadonlySet<string> = new Set()
+const pickKey = ({ kind, id }: PickedAgent): string => `${kind}:${id ?? ''}`
+
+function widgetList(data: unknown): WidgetList {
+  if (data === null) return { state: 'loading' }
   const widgets = teachWidgets(data)
-  if (widgets !== undefined) return { state: 'ready', widgets }
-  return { state: failed || data !== null ? 'failed' : 'loading' }
+  return widgets === undefined ? { state: 'failed' } : { state: 'ready', widgets }
 }
 
 function StepDots({ step }: { step: StepName }) {
@@ -125,44 +134,54 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   const [step, setStep] = useState<StepName>('welcome')
   const [picked, setPicked] = useState<PickedAgent | undefined>(undefined)
   const [unheard, setUnheard] = useState(false)
-  const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(new Set())
+  const [unpickedBy, setUnpickedBy] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
   const { skip, refused } = useFirstRunRecord(step, sendAtHide, close)
 
   const { data: connected, refresh: readApps } = useMainQuery('connectApps', changes)
   const widgetsQuery = useMainQuery('widgets', changes)
-  const { refresh: readWidgets } = widgetsQuery
+  const { refresh: readWidgets, startOver: readNewList } = widgetsQuery
   const refresh = useCallback(() => { void readApps() }, [readApps])
   const readList = useCallback(() => { void readWidgets() }, [readWidgets])
   usePoll(step === 'pick' || step === 'connect' || step === 'ask', refresh)
   const teaching = step === 'widgets' || step === 'ask'
-  const read = widgetList(widgetsQuery)
+  const read = widgetList(widgetsQuery.data)
   const late = useLate(teaching && read.state === 'loading', LIST_WAIT_MS)
   const list: WidgetList = late && read.state === 'loading' ? { state: 'failed' } : read
   usePoll(teaching && (widgetsQuery.failed || list.state === 'failed'), readList)
   const now = useClock(1_000)
   const data = connectData(connected)
+  const app = picked === undefined ? '' : pickKey(picked)
+  const unpicked = unpickedBy.get(app) ?? NONE_UNPICKED
   const picks = list.state === 'ready' ? list.widgets.filter((widget) => !unpicked.has(widget.slug)) : []
 
   const pickAgent = (agent: PickedAgent): void => {
     setUnheard(false)
-    setUnpicked(new Set())
     setPicked(agent)
     setStep('connect')
   }
-  const toggle = (slug: string): void => { setUnpicked((old) => old.has(slug) ? new Set([...old].filter((item) => item !== slug)) : new Set([...old, slug])) }
-  const back = (): void => { setStep(STEPS[Math.max(0, STEPS.indexOf(step) - 1)] ?? 'welcome') }
+  const toggle = (slug: string): void => {
+    setUnpickedBy((all) => {
+      const old = all.get(app) ?? NONE_UNPICKED
+      return new Map(all).set(app, old.has(slug) ? new Set([...old].filter((item) => item !== slug)) : new Set([...old, slug]))
+    })
+  }
+  const go = (next: StepName): void => {
+    if (next === 'widgets') readNewList()
+    setStep(next)
+  }
+  const back = (): void => { go(STEPS[Math.max(0, STEPS.indexOf(step) - 1)] ?? 'welcome') }
 
   let body
   if (step === 'welcome') body = <WelcomeStep onNext={() => { setStep('pick') }} />
   else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={refresh} onLater={() => { void skip() }} />
   else if (step === 'connect') {
-    body = <ConnectStep key={`${picked.kind}:${picked.id ?? ''}`} picked={picked} data={data} now={now} refresh={refresh} heard={() => heardFrom(picked, readApps)}
-      onKept={(id) => { setPicked({ kind: 'custom', id }) }} onNext={(silent) => { setUnheard(silent); readList(); setStep('widgets') }} onRepick={() => { setStep('pick') }} />
+    body = <ConnectStep key={app} picked={picked} data={data} now={now} refresh={refresh} heard={() => heardFrom(picked, readApps)}
+      onKept={(id) => { setPicked({ kind: 'custom', id }) }} onNext={(silent) => { setUnheard(silent); go('widgets') }} onRepick={() => { setStep('pick') }} />
   } else if (step === 'widgets') body = <TeachStep name={pickedName(picked, data)} list={list} picks={picks} unpicked={unpicked} onToggle={toggle} onNext={() => { setStep('ask') }} />
   else if (step === 'ask') {
-    const app = pickedApp(picked, data)
+    const row = pickedApp(picked, data)
     const connected = pickedConnected(picked, data)
-    body = <AskStep name={pickedName(picked, data)} text={requestText(savePlace(picked, data), picks)} unlisted={list.state !== 'ready'} unheard={unheard && !connected} hint={app?.noCall ?? ''} tip={app?.noRestart === true && !connected ? app.noCall : undefined} closed={app?.open === false} onNext={() => { setStep('done') }} />
+    body = <AskStep name={pickedName(picked, data)} text={requestText(savePlace(picked, data), picks)} unlisted={list.state !== 'ready'} unheard={unheard && !connected} hint={row?.noCall ?? ''} tip={row?.noRestart === true && !connected ? row.noCall : undefined} closed={row?.open === false} onNext={() => { setStep('done') }} />
   } else body = <DoneStep widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={close} />
 
   return (

@@ -12,11 +12,10 @@ const LAST = 'When you are done, tell me in a short list what you saved. If you 
 function widgetParts(picks: readonly TaughtWidget[]): string[] {
   if (picks.length === 0) return []
   const which = picks.length === 1 ? 'this widget' : 'each of these widgets'
-  const names = picks.map(({ slug, name }) => `${name} (${slug})`).join(', ')
-  const morning = picks.find((widget) => widget.slug === 'morning')
+  const names = picks.map(({ slug, name }) => `${slug} ("${name}")`).join(', ')
   return [
-    `Now get the memories of ${which} with widget_describe and part "memories", and save them in the same place: ${names}.`,
-    ...(morning === undefined ? [] : [`Also set up a schedule that fills ${morning.name} each day at 8 am.`]),
+    `Now get the memories of ${which} with widget_describe and part "memories", and keep them with these rules: ${names}.`,
+    ...(picks.some((widget) => widget.slug === 'morning') ? ['Also set up a schedule that fills Morning each day at 8 am.'] : []),
   ]
 }
 
