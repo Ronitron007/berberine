@@ -14,6 +14,8 @@ export type ConfirmButtonProps = {
   confirmLabel?: string;
   /** Runs on the second press. The button asks again for each run. */
   onConfirm: () => void;
+  /** What the button acts on, such as the text of its row. Only a screen reader reads it, as in "Delete: Buy milk". */
+  subject?: string;
   /** `ghost` has no fill and no line, for a button in a row of a list. While it asks, each variant is red. */
   variant?: "outline" | "ghost";
   disabled?: boolean;
@@ -39,7 +41,7 @@ const DOUBLE = 500;
  * @match-none it is a plain button; the two step ask needs handler analysis.
  * @program Button
  */
-function ConfirmButton({ label, confirmLabel = `${label}?`, onConfirm, variant = "outline", hideLabel = false, icon, disabled = false, className }: ConfirmButtonProps) {
+function ConfirmButton({ label, confirmLabel = `${label}?`, subject, onConfirm, variant = "outline", hideLabel = false, icon, disabled = false, className }: ConfirmButtonProps) {
   const [asking, setAsking] = useState(false);
   const askedAt = useRef(0);
   useEffect(() => {
@@ -71,6 +73,7 @@ function ConfirmButton({ label, confirmLabel = `${label}?`, onConfirm, variant =
       }}
       onBlur={() => { setAsking(false); }}
       render={<Button variant={asking ? "destructive" : variant} size={iconOnly ? "icon-sm" : "sm"} className={className} />}
+      {...(subject === undefined ? {} : { "aria-label": asking ? `${confirmLabel} ${subject}` : `${label}: ${subject}` })}
       data-brne="confirm-button"
     >
       {icon}
