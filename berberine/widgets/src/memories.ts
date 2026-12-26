@@ -25,11 +25,11 @@ export interface WidgetPurpose {
 
 const MARK_LENGTH = 6
 
-const oneLine = (text: string): string => text.replace(/\s+/gu, ' ').trim()
+const oneLine = (text: string): string => text.replace(/(?![\u200c\u200d])\p{Cf}/gu, '').replace(/[\s\p{Cc}\p{Cs}]+/gu, ' ').trim()
 
 export function personalMemories({ slug, title, about }: WidgetPurpose, items: WidgetNote[]): PersonalMemories {
   const block = [
-    `${oneLine(title)} (berberine widget, slug ${slug})`,
+    `${slug} ("${oneLine(title.replaceAll('"', ''))}"), a berberine widget`,
     ...(about === null ? [] : [`What it is for: ${oneLine(about)}`]),
     ...(items.length === 0 ? [] : ['What the user wants:', ...items.map((item) => `- ${oneLine(item.text)}`)]),
   ].join('\n')
