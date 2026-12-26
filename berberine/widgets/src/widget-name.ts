@@ -19,9 +19,9 @@ export function parseName(value: unknown, refuse: (message: string) => never): s
   const name = value.trim()
   if (!VISIBLE.test(name)) return refuse('A name needs at least one character.')
   if (LINE_BREAK.test(name)) return refuse('A name is one line of text.')
+  if (name.length > STORED_MAX) return refuse('This name is too long. Use a shorter one.')
   const count = [...GRAPHEMES.segment(name)].length
   if (count > NAME_MAX) return refuse(`This name has ${String(count)} characters. Use ${String(NAME_MAX)} at most.`)
-  if (name.length > STORED_MAX) return refuse('This name is too long. Use a shorter one.')
   return name
 }
 

@@ -31,6 +31,7 @@ function NameField({ name, codeTitle, onSave, onReset, onEnd }: {
     busy.current = false
     setError(problem)
     if (problem === undefined) onEnd(byKey)
+    else field.current?.focus()
   }
   function save(byKey: boolean): void {
     if (text.trim() === name) onEnd(byKey)

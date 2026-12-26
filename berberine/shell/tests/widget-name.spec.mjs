@@ -154,3 +154,16 @@ it('the list shows the name', async () => {
   act(() => { at('detail-back').click() })
   expect(row()).toBe('Groceries')
 })
+
+it('a name that is refused after a click outside gives the focus back to the field, so Escape closes it', async () => {
+  const { at, edit } = await openDetail(plain, () => ({ ok: false, code: 'bad-name', message: 'This name is too long.' }))
+  type(edit(), 'Too long')
+  const outside = document.body.appendChild(document.createElement('button'))
+  act(() => { outside.focus() })
+  await settle()
+  outside.remove()
+  expect(at('name-error').textContent).toBe('This name is too long.')
+  expect(document.activeElement).toBe(at('name-field'))
+  await press(at('name-field'), 'Escape')
+  expect(at('name-field')).toBeNull()
+})
