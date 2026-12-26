@@ -54,8 +54,9 @@ function firstCallWaits({ lines }, { made }) {
   const calls = lines.filter(({ kind }) => kind === 'call')
   return made.flatMap(({ widget, at }) => {
     const change = lines.find((line) => line.event === 'changed' && line.isNew === true && line.widget === widget && line.at === at)
-    const shown = lines.find((line) => line.event === 'shown' && line.widget === widget && line.at >= at && line.at - at < SHOWN_LIMIT_MS)
-    return change?.run === undefined || shown === undefined ? [] : [{ at, wait: shown.at - firstCallOfTask(calls, change) }]
+    const build = calls.findLast((call) => BUILD_TOOLS.has(call.tool) && call.run === change?.run && (call.widget ?? widget) === widget && call.at <= at)
+    const shown = lines.find((line) => line.event === 'shown' && line.widget === widget && line.at >= build?.at && line.at - at < SHOWN_LIMIT_MS)
+    return shown === undefined ? [] : [{ at, wait: shown.at - firstCallOfTask(calls, change) }]
   })
 }
 

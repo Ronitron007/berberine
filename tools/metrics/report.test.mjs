@@ -232,6 +232,15 @@ test('the time from the first call of an agent stops at a break of more than 10 
   assert.equal(wait([...earlier, ...THREE]).value, 4 * MINUTE + SECOND)
 })
 
+test('a new widget that shows before its change is recorded has a time from the first call, and one with no call has none', () => {
+  const wait = (rows) => reportAll(rows).numbers['fast.first_call']
+  const install = [called('one', 0, 'widget_guide'), called('one', MINUTE, 'widget_install', { durationMs: 30_000, widget: 'handoff' }), madeBy('one', MINUTE + 29 * SECOND, 'handoff')]
+  const shownAt = (at) => did('one', at, 'shown', 'handoff', 'app')
+  assert.equal(wait([...install, shownAt(MINUTE + 28 * SECOND)]).value, MINUTE + 28 * SECOND)
+  assert.equal(wait([...install, shownAt(30 * SECOND)]).count, 0)
+  assert.equal(wait([madeBy('one', MINUTE, 'handoff'), shownAt(MINUTE + SECOND)]).count, 0)
+})
+
 test('an install is in use in a week only when a person or an agent did something', () => {
   const week = 7 * DAY
   const { weeks } = reportAll([called('one', 0, 'widget_list'), did('one', week, 'used', 'canvas', 'user'), called('two', 0, 'widget_list'), started('two', week, 1_000), did('two', week, 'shown', 'canvas', 'app')])
