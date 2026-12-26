@@ -153,6 +153,12 @@ async function main(): Promise<void> {
     const officeEngine = selectOfficeEngine(officeManifest, target)
     // berberine-trim: packaged_app.types. Compute the berberine package closure whose .d.ts files must stay.
     const berberineDeclarations = await berberineTypePackageNames(BUILD_ROOT, target)
+    // berberine-trim: packaged_app.unused. Added lines.
+    await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:check-omitted-packages', async () => {
+      const { needed, missing } = await traceAppPackages(BUILD_ROOT, target)
+      const absent = [...missing, ...[...needed].filter(name => omittedPart(name) !== undefined)]
+      if (absent.length > 0) throw new Error(`desktop runtime: the app leaves out packages that it needs: ${absent.join(', ')}`)
+    })
     mkdirSync(DSH_OUTPUT_ROOT, { recursive: true })
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:materialize-modules', async () => {
       cpSync(modules, join(DSH_OUTPUT_ROOT, 'node_modules'), {
@@ -177,11 +183,6 @@ async function main(): Promise<void> {
         throw new Error(`desktop runtime: missing private Host file ${file}`)
       }
     }
-    // berberine-trim: packaged_app.unused. Added lines.
-    await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:trace-packages', async () => {
-      const { missing } = await traceAppPackages(DSH_OUTPUT_ROOT, target)
-      if (missing.length > 0) throw new Error(`desktop runtime: the app needs packages that it leaves out: ${missing.join(', ')}`)
-    })
     // berberine-trim: packaged_app.omit. The app has no LibreOffice.
     // if (!existsSync(join(DSH_OUTPUT_ROOT, 'node_modules', '@deepseek-ai', `libreoffice-kit-${officeEngine}`, 'prebuilds.json'))) {
     //   throw new Error(`desktop runtime: missing required LibreOffice engine ${officeEngine}`)

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, relative, sep } from 'node:path'
+import { basename, join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import yaml from 'js-yaml'
 import { berberineTypePackageNames } from './berberine-packages.mjs'
@@ -9,8 +9,7 @@ const REPOSITORY = fileURLToPath(new URL('../', import.meta.url))
 const { build } = createRequire(join(REPOSITORY, 'berberine/mcp/package.json'))('esbuild')
 const HOST = '@deepseek-ai/dsh-desktop-host'
 const LOADED_BY_NAME = ['open', '@deepseek-ai/dsh-web-frontend', 'node-addon-require-builtin', '@sentry/node-native-stacktrace']
-const OPTIONAL_IMPORTS = new Set(['bufferutil', 'source-map-support', 'utf-8-validate'])
-const ASSETS = ['.css', '.html', '.md', '.mp3', '.node', '.png', '.svg', '.ttf', '.wasm', '.webp', '.woff', '.woff2', '.yml']
+const ASSETS = ['.html', '.md', '.mp3', '.node', '.png', '.svg', '.ttf', '.wasm', '.webp', '.woff', '.woff2', '.yml']
 const ROW_SCHEMA = yaml.DEFAULT_SCHEMA.extend([
   new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: (source) => ({ source }) }),
 ])
@@ -29,7 +28,7 @@ export function installedPackages(modules) {
       if (!entry.isDirectory() || entry.name.startsWith('.')) continue
       const path = join(folder, entry.name)
       if (entry.name.startsWith('@')) {
-        for (const name of readdirSync(path)) add(join(path, name), `${entry.name}/${name}`)
+        for (const inner of readdirSync(path, { withFileTypes: true })) if (inner.isDirectory()) add(join(path, inner.name), `${entry.name}/${inner.name}`)
       } else add(path, entry.name)
     }
   }
@@ -41,8 +40,15 @@ export function installedPackages(modules) {
   return found
 }
 
+function isPlatformPackage(folders = []) {
+  return folders.some((folder) => {
+    const { os, cpu } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
+    return os !== undefined || cpu !== undefined
+  })
+}
+
 function rowIds(file) {
-  return readFileSync(join(REPOSITORY, 'berberine/trim', file), 'utf8').split('\n')
+  return readFileSync(join(REPOSITORY, 'berberine/trim', file), 'utf8').split(/\r?\n/u)
     .filter((line) => line !== '' && !line.startsWith('#')).map((line) => line.split(' ')[0])
 }
 
@@ -57,26 +63,28 @@ function rowModules(modules, bundles) {
   const names = new Map()
   const collect = (value) => {
     if (typeof value !== 'object' || value === null) return
-    if (typeof value.id === 'string' && typeof value.name === 'string' && !names.has(value.id)) names.set(value.id, value.name)
+    if (typeof value.id === 'string' && typeof value.name === 'string') names.set(value.id, new Set([...(names.get(value.id) ?? []), value.name]))
     Object.values(value).forEach(collect)
   }
   for (const file of bundles.flatMap((name) => patchFiles(join(modules, name)))) collect(yaml.load(readFileSync(file, 'utf8'), { schema: ROW_SCHEMA }))
-  return rowIds('rows.host.txt').map((id) => {
-    const name = names.get(id)
-    if (name === undefined) throw new Error(`app packages: no bundle names the module of the row ${id}`)
-    return name
+  return rowIds('rows.host.txt').flatMap((id) => {
+    const found = names.get(id)
+    if (found === undefined) throw new Error(`app packages: no bundle names the module of the row ${id}`)
+    return [...found]
   })
 }
 
-async function trace(root, entryPoints, platform, missing) {
+export async function traceImports(root, entryPoints, platform) {
+  const absent = new Set()
   const resolver = {
-    name: 'record-missing-imports',
+    name: 'record-absent-packages',
     setup({ onResolve, resolve }) {
       onResolve({ filter: /.*/ }, async ({ path, pluginData, ...args }) => {
         if (pluginData === 'resolved') return undefined
         const result = await resolve(path, { kind: args.kind, importer: args.importer, resolveDir: args.resolveDir, pluginData: 'resolved' })
-        if (result.errors.length === 0) return result
-        if (!OPTIONAL_IMPORTS.has(path)) missing.add(`${path} (from ${args.importer === '' ? 'the kept rows' : relative(root, args.importer)})`)
+        const isInRuntime = result.external || result.path.startsWith(`${root}${sep}`)
+        if (result.errors.length === 0 && isInRuntime) return result
+        absent.add(packageOfImport(path))
         return { path, external: true }
       })
     },
@@ -85,7 +93,7 @@ async function trace(root, entryPoints, platform, missing) {
     absWorkingDir: root, bundle: true, entryPoints, format: 'esm', loader: Object.fromEntries(ASSETS.map((extension) => [extension, 'empty'])),
     logLevel: 'silent', metafile: true, outdir: join(root, 'trace'), platform, plugins: [resolver], target: 'esnext', write: false,
   })
-  return Object.keys(metafile.inputs)
+  return new Set([...absent, ...Object.keys(metafile.inputs).map(packageOfPath)])
 }
 
 export async function traceAppPackages(runtime, target) {
@@ -94,41 +102,40 @@ export async function traceAppPackages(runtime, target) {
   const { PROFILE_TEMPLATES } = await import(pathToFileURL(join(modules, '@deepseek-ai/dsh-official-bundles/lib/index.js')).href)
   const { bundles } = PROFILE_TEMPLATES.web
   const installed = installedPackages(modules)
-  const manifest = (name) => {
-    const path = join(modules, name, 'package.json')
-    return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined
+  const dependencies = (name) => {
+    const [folder] = (installed.get(name) ?? []).toSorted((a, b) => a.length - b.length)
+    if (folder === undefined) return { required: [], optional: [] }
+    const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
+    return { required: Object.keys(manifest.dependencies ?? {}), optional: Object.keys(manifest.optionalDependencies ?? {}) }
   }
-  const missing = new Set()
+  const scripts = (name) => {
+    const folder = join(modules, name, 'lib')
+    return existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith('.js')).map((file) => join(folder, file)) : []
+  }
+  const isClient = (file) => /^client.*\.js$/u.test(basename(file))
   const rows = rowModules(modules, bundles)
   const clients = rowIds('rows.client.txt')
-  const clientFiles = clients.flatMap((name) => {
-    const folder = join(modules, name, 'lib')
-    return existsSync(folder) ? readdirSync(folder).filter((file) => /^client.*\.js$/u.test(file)).map((file) => join(folder, file)) : []
-  })
-  const inputs = (await Promise.all([
-    trace(root, [...new Set(rows), ...['index', 'cli'].map((name) => join(modules, HOST, 'lib', `${name}.js`))], 'node', missing),
-    trace(root, clientFiles, 'browser', missing),
-  ])).flat()
-  const kept = new Set([
-    ...inputs.map((path) => packageOfPath(path.split(sep).join('/'))), ...await berberineTypePackageNames(root, target),
-    ...bundles, ...rows.map(packageOfImport), ...clients,
+  const ownFiles = [...installed.keys()].filter((name) => name.startsWith('@berberine/')).flatMap(scripts).filter((file) => !isClient(file))
+  const hostFiles = ['index', 'cli'].map((name) => join(modules, HOST, 'lib', `${name}.js`))
+  const [host, client, gates] = await Promise.all([
+    traceImports(root, [...new Set(rows), ...ownFiles, ...hostFiles], 'node'),
+    traceImports(root, clients.flatMap(scripts).filter(isClient), 'browser'),
+    berberineTypePackageNames(root, target),
   ])
-  const keepWithDependencies = (name, seen = new Set()) => {
-    const value = manifest(name)
-    if (value === undefined || seen.has(name)) return
+  const roots = [HOST, ...bundles, ...rows.map(packageOfImport), ...clients, ...LOADED_BY_NAME]
+  const missing = roots.filter((name) => !installed.has(name))
+  const needed = new Set([...host, ...client, ...gates, ...roots])
+  const addWithDependencies = (name, seen) => {
+    if (seen.has(name)) return
     seen.add(name)
-    kept.add(name)
-    for (const dependency of Object.keys({ ...value.dependencies, ...value.optionalDependencies })) keepWithDependencies(dependency, seen)
+    needed.add(name)
+    const { required, optional } = dependencies(name)
+    for (const dependency of [...required, ...optional]) addWithDependencies(dependency, seen)
   }
-  for (const name of LOADED_BY_NAME) {
-    if (manifest(name) === undefined) missing.add(`${name} (loaded by name)`)
-    keepWithDependencies(name)
+  const followed = new Set()
+  for (const name of LOADED_BY_NAME) addWithDependencies(name, followed)
+  for (const name of [...needed]) {
+    for (const dependency of dependencies(name).optional) if (isPlatformPackage(installed.get(dependency))) addWithDependencies(dependency, followed)
   }
-  for (const name of [...kept]) {
-    for (const dependency of Object.keys(manifest(name)?.optionalDependencies ?? {})) {
-      const value = manifest(dependency)
-      if (value?.os !== undefined || value?.cpu !== undefined) kept.add(dependency)
-    }
-  }
-  return { kept, missing: [...missing].sort(), unused: [...installed.keys()].filter((name) => !kept.has(name)).sort() }
+  return { needed, missing, unused: [...installed.keys()].filter((name) => !needed.has(name)).sort() }
 }

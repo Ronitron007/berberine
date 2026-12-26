@@ -11,6 +11,7 @@ it.each([
   ['sherpa-onnx-node/package.json', 'local speech engine'],
   ['@deepseek-ai/dsh/docs', 'repository docs'],
   ['openai', 'unused package openai'],
+  ['node_modules/@deepseek-ai/dsh/docs/readme.md', 'repository docs'],
   ['outer/node_modules/@google/genai/dist/index.js', 'unused package @google/genai'],
   ['@deepseek-ai\\dsh-experimental-inspector\\lib\\index.js', 'unused package @deepseek-ai/dsh-experimental-inspector'],
   ['@deepseek-ai/dsh/docs/brand/inspiration/r0.png', 'repository docs'],
