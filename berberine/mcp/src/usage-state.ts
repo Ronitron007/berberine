@@ -5,7 +5,7 @@ import { linePlaceSchema } from './line-tail.ts'
 import { openCallsSchema } from './usage-lines.ts'
 
 const progress = z.object({
-  places: z.object({ starts: linePlaceSchema.optional(), events: linePlaceSchema.optional(), calls: linePlaceSchema.optional() }),
+  places: z.object({ starts: linePlaceSchema.optional(), failures: linePlaceSchema.optional(), events: linePlaceSchema.optional(), calls: linePlaceSchema.optional() }),
   open: openCallsSchema,
 })
 const madeBatch = z.object({ install: z.string(), lines: z.array(z.unknown()) })

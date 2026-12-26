@@ -66,13 +66,15 @@ try {
   await host.stop()
 
   noticedBefore(11)
-  await host.start({ ...env, BERBERINE_LAST_CRASH: 'widget' })
-  const sent = await until(rows, (all) => all.some(({ event }) => event === 'crashed'))
+  const failure = { time: new Date().toISOString(), version: '1.2.3', packaged: true, place: 'host', failure: 'error', cause: 'TypeError', widget: SECRET.toLowerCase(), after: 'restart' }
+  writeFileSync(join(host.home, 'berberine', 'failures.jsonl'), `${JSON.stringify(failure)}\n`)
+  await host.start(env)
+  const sent = await until(rows, (all) => all.some(({ event }) => event === 'failed'))
   const tools = sent.filter(({ kind }) => kind === 'call').map(({ tool, type, result, agent }) => [tool, type ?? null, result, agent])
   check('the calls after the notice go, with the type and with no action', short(tools) === short([['widget_call', 'mutate', 'ok', 'other'], ['widget_describe', null, 'ok', 'other'], ['widget_call', null, 'unknown-widget', 'other'], ['widget_list', null, 'ok', 'other']]), short(tools))
-  check('a crash of the host before goes, with its cause', sent.filter(({ event, byWidget, by }) => event === 'crashed' && byWidget === true && by === 'app').length === 1, short(sent.at(-1)))
+  check('a failure of the app goes, with its cause and a code of the widget', sent.filter(({ event, cause, widget, by }) => event === 'failed' && cause === 'TypeError' && /^w-[0-9a-f]{16}$/u.test(widget) && by === 'app').length === 1, short(sent.at(-1)))
   const text = JSON.stringify(sent)
-  check('no line has an input, a custom agent, or a folder', ![SECRET, 'FV Replay', work, '"action"'].some((word) => text.includes(word)))
+  check('no line has an input, a custom agent, or a folder', ![SECRET, SECRET.toLowerCase(), 'FV Replay', work, '"action"'].some((word) => text.includes(word)))
   const last = await panel('usageSent')
   check('Show what was sent gives the batch of the server', short(JSON.parse(last.result?.last?.text ?? '{}').lines?.map(({ id }) => id).sort()) === short(sent.map(({ id }) => id).sort()), short(last))
 

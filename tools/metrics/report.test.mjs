@@ -198,7 +198,8 @@ const THREE = [
   started('one', 0, 2_000), called('one', MINUTE, 'widget_guide'), called('one', 4 * MINUTE, 'widget_install', { durationMs: 9_000 }),
   madeBy('one', 5 * MINUTE, 'handoff'), did('one', 5 * MINUTE + SECOND, 'shown', 'handoff', 'app'), did('one', 13 * DAY, 'used', 'handoff', 'user'),
   started('two', 0, 4_000), called('two', MINUTE, 'widget_call', { result: 'unknown-widget', durationMs: 1_500 }),
-  madeBy('two', 5 * MINUTE, 'handoff'), did('two', DAY, 'crashed', undefined, 'app', { byWidget: true }),
+  madeBy('two', 5 * MINUTE, 'handoff'), did('two', DAY, 'failed', 'handoff', 'app', { place: 'host', failure: 'error', cause: 'TypeError', after: 'restart' }),
+  did('two', DAY, 'failed', undefined, 'app', { place: 'page', failure: 'script', cause: 'TypeError', part: 'panel' }),
   started('mine', 0, 60_000), madeBy('mine', 5 * MINUTE, 'handoff'),
 ]
 
@@ -217,12 +218,14 @@ test('the install of the operator is left out, unless the report runs with it', 
   assert.equal(reportAll(THREE).installs, 3)
 })
 
-test('failed calls, slow calls, start time, and crashes come from the lines', () => {
+test('failed calls, slow calls, start time, and failures come from the lines', () => {
   const { numbers } = reportAll(THREE, { own: 'mine' })
   assert.deepEqual(numbers['right.failed_calls'], { count: 3, value: 1 / 3, codes: { 'unknown-widget': 1 }, installs: 2 })
   assert.deepEqual(numbers['fast.slow_calls'], { count: 2, value: 0.5, installs: 2 })
   assert.deepEqual(numbers['fast.start'], { count: 2, value: 3_000, highest: 4_000, installs: 2 })
-  assert.deepEqual(numbers['right.crashes'], { count: 3, value: 1, byWidget: 1, starts: 2, installs: 2 })
+  const { kinds, ...failures } = numbers['right.failures']
+  assert.deepEqual(failures, { count: 4, value: 2, byWidget: 1, starts: 2, installs: 2 })
+  assert.deepEqual(Object.entries(kinds).map(([kind, { count }]) => [kind, count]), [['host error TypeError', 1], ['page panel script TypeError', 1]])
 })
 
 test('the time from the first call of an agent stops at a break of more than 10 minutes, and needs the window', () => {
@@ -252,7 +255,8 @@ test('the text over all installs says how many installs each number has, and wha
   const text = installsText(reportAll(THREE, { own: 'mine' }))
   assert.match(text, /of 2 installs/u)
   assert.match(text, /left out/u)
-  assert.match(text, /crashes +1 \(1 by a widget\) in 2 starts +2 installs/u)
+  assert.match(text, /failures of the app +2 \(1 by a widget\) in 2 starts +2 installs/u)
+  assert.match(text, /page panel script TypeError +1 +in \d/u)
   assert.match(text, /Why calls failed: unknown-widget 1/u)
   assert.match(text, /Not measured/u)
   assert.match(installsText(reportAll([])), /no data of other people/u)

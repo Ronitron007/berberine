@@ -45,6 +45,7 @@ const open = (options: Partial<Parameters<typeof UsageSender.open>[0]> = {}): Pr
   file: stateFile(), server: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`, macos: 27, logger: { warn }, now: () => now,
   sources: {
     starts: { folder: home, partNames: () => Promise.resolve(['startup.jsonl']) },
+    failures: { folder: home, partNames: () => Promise.resolve(['failures.jsonl']) },
     events: new CallFiles(join(home, 'events'), CALL_FILES_LIMITS, () => now), calls: new CallFiles(join(home, 'calls'), CALL_FILES_LIMITS, () => now),
   },
   ...options,
@@ -71,6 +72,19 @@ afterEach(async () => {
   server.closeAllConnections()
   await new Promise((resolve) => { server.close(resolve) })
   rmSync(home, { recursive: true, force: true })
+})
+
+describe('a failure of the app', () => {
+  it('goes one time, and one from before the notice never goes', async () => {
+    const failed = (time: number): string => `${JSON.stringify({ time: new Date(time).toISOString(), version: '0.3.17', packaged: true, place: 'app', failure: 'ended', cause: 'other' })}\n`
+    writeFileSync(join(home, 'failures.jsonl'), failed(START - 1))
+    await noticed()
+    appendFileSync(join(home, 'failures.jsonl'), failed(now))
+    await sender.run()
+    now += 60 * MINUTE_MS
+    await sender.run()
+    expect(posts().flatMap(({ lines }) => lines)).toMatchObject([{ event: 'failed', place: 'app', failure: 'ended' }])
+  })
 })
 
 describe('the notice', () => {

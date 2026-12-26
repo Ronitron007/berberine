@@ -16,6 +16,22 @@ export const RESULT_CODES = [
   'not-resizable', 'notes-full', 'safe-mode', 'screenshot-unavailable', 'server-stopped', 'slug-changed', 'slug-taken', 'timeout',
   'timeout-after-write', 'unknown-action', 'unknown-note', 'unknown-widget', 'widget-failed', 'widget-off', 'window-loading', 'window-locked',
 ] as const
+export const FAILURE_CAUSES = [
+  'Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError',
+  'AbortError', 'DataCloneError', 'InvalidStateError', 'NetworkError', 'NotAllowedError', 'NotFoundError', 'QuotaExceededError', 'SecurityError', 'TimeoutError',
+  'EACCES', 'EADDRINUSE', 'EBUSY', 'ECONNREFUSED', 'ECONNRESET', 'EMFILE', 'ENOENT', 'ENOSPC', 'ENOTFOUND', 'EPERM', 'EPIPE', 'EROFS', 'ETIMEDOUT',
+  'SIGABRT', 'SIGBUS', 'SIGHUP', 'SIGILL', 'SIGINT', 'SIGKILL', 'SIGSEGV', 'SIGTERM', 'SIGTRAP', 'exit-code',
+  'abnormal-exit', 'crashed', 'integrity-failure', 'killed', 'launch-failed', 'memory-eviction', 'oom',
+  'ERR_ACCESS_DENIED', 'ERR_CONNECTION_REFUSED', 'ERR_FAILED', 'ERR_FILE_NOT_FOUND', 'ERR_UNEXPECTED',
+] as const
+export const FAILURES = {
+  host: ['error', 'stall', 'exit'],
+  page: ['gone', 'load', 'script'],
+  app: ['error', 'ended'],
+  update: ['download', 'install'],
+} as const
+export const FAILURE_PARTS = ['widget', 'header', 'panel', 'dock', 'switcher', 'setup', 'other'] as const
+export const HOST_AFTERS = ['restart', 'safe-mode', 'stopped'] as const
 export const OTHER = 'other'
 
 const about = {
@@ -32,6 +48,7 @@ const milliseconds = z.number().min(0)
 
 const doer = { by: z.enum(['user', 'app', 'agent']), agent: agent.optional(), run: run.optional() }
 const event = { ...about, ...doer, kind: z.literal('event') }
+const failed = { ...event, event: z.literal('failed'), cause: z.enum([...FAILURE_CAUSES, OTHER]), widget: widget.optional() }
 
 const eventLine = z.discriminatedUnion('event', [
   z.strictObject({ ...event, event: z.literal('changed'), widget: widget.optional(), how: z.enum(['install', 'reload']), result, isNew: z.boolean().optional() }),
@@ -41,7 +58,12 @@ const eventLine = z.discriminatedUnion('event', [
   z.strictObject({ ...event, event: z.literal('shown'), widget }),
   z.strictObject({ ...event, event: z.literal('used'), widget }),
   z.strictObject({ ...event, event: z.literal('acted'), widget }),
-  z.strictObject({ ...event, event: z.literal('crashed'), byWidget: z.boolean() }),
+  z.discriminatedUnion('place', [
+    z.strictObject({ ...failed, place: z.literal('host'), failure: z.enum(FAILURES.host), after: z.enum(HOST_AFTERS) }),
+    z.strictObject({ ...failed, place: z.literal('page'), failure: z.enum(FAILURES.page), part: z.enum(FAILURE_PARTS) }),
+    z.strictObject({ ...failed, place: z.literal('app'), failure: z.enum(FAILURES.app) }),
+    z.strictObject({ ...failed, place: z.literal('update'), failure: z.enum(FAILURES.update) }),
+  ]),
 ])
 
 const callLine = z.strictObject({

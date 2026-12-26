@@ -4,13 +4,14 @@ import { readTail } from './line-tail.ts'
 import type { TailPlace } from './line-tail.ts'
 import { USAGE_BATCH_LINES } from './usage-line.ts'
 import type { UsageLine } from './usage-line.ts'
-import { eventUsageLine, startupUsageLine, UsageCalls, UsageNames } from './usage-lines.ts'
+import { eventUsageLine, failureUsageLine, startupUsageLine, UsageCalls, UsageNames } from './usage-lines.ts'
 import type { UsageInstall, UsageOutbox, UsageProgress } from './usage-state.ts'
 
 export type LineSource = Pick<CallFiles, 'folder' | 'partNames'>
 
 export interface UsageSources {
   starts: LineSource
+  failures: LineSource
   events: LineSource
   calls: LineSource
 }
@@ -58,8 +59,9 @@ export async function makeBatch({ id, key, progress }: UsageInstall, { sources, 
   }
 
   const starts = await take(sources.starts, progress.places.starts, (text) => newLine(startupUsageLine(recordOf(text), macos)))
+  const failures = await take(sources.failures, progress.places.failures, (text) => newLine(failureUsageLine(recordOf(text), names)))
   const events = await take(sources.events, progress.places.events, (text) => newLine(eventUsageLine(recordOf(text), names)))
   const called = await take(sources.calls, progress.places.calls, callLine)
   calls.dropOlder(lastStart)
-  return { batch: { install: id, lines }, next: { places: { starts, events, calls: called }, open: calls.open } }
+  return { batch: { install: id, lines }, next: { places: { starts, failures, events, calls: called }, open: calls.open } }
 }
