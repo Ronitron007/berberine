@@ -17,6 +17,13 @@ describe('the name that the operator picks for a widget', () => {
     expect(() => parseName(7, refuse)).toThrow('A name is a text.')
   })
 
+  it('counts the characters that the user sees, and still has a limit for the stored text', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}'
+    for (const name of [family.repeat(6), family.repeat(60), 'क्षि'.repeat(60)]) expect(parseName(name, refuse)).toBe(name)
+    expect(() => parseName(family.repeat(61), refuse)).toThrow('This name has 61 characters. Use 60 at most.')
+    expect(() => parseName(`a${'\u0301'.repeat(2000)}`, refuse)).toThrow('This name is too long. Use a shorter one.')
+  })
+
   it('wins over the title of the code, which stays as codeTitle only when it differs', () => {
     expect(widgetTitles(undefined, 'Code')).toEqual({ title: 'Code' })
     expect(widgetTitles(record, 'Code')).toEqual({ title: 'Code' })
