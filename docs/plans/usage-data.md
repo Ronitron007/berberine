@@ -29,6 +29,8 @@ The unit of the spec `failures` comes after these four:
 
 ## Deploy the server `usage_data.plan.deploy`
 
+The server is live at `stats.berberine.app` since 2026-12-26, from the commit `fcb018cc`. That deploy used the Cloudflare connector in place of `wrangler`, and steps 1 to 6 passed. Step 7 needs `wrangler login`.
+
 Each step changes the Cloudflare account of the operator. Do these steps only after the word of the operator, in the folder `berberine/usage-server`.
 
 1. Make the database with `node_modules/.bin/wrangler d1 create berberine-usage`.
