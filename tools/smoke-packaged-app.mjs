@@ -596,6 +596,10 @@ try {
   const payload = [primary, join(primary, 'dependencies')].map((folder) => readdirSync(folder).join())
   check('primary-runtime has only pnpm', payload.join(' > ') === 'dependencies > pnpm', payload.join(' > '))
 
+  check('no installer of the dsh command', !existsSync(join(resources, 'runtime', 'cli')))
+  const languages = readdirSync(join(resources, '..', 'Frameworks', 'Electron Framework.framework', 'Resources')).filter((name) => name.endsWith('.lproj'))
+  check('only the English language files', languages.includes('en.lproj') && languages.every((name) => /^en(?:_|\.)/u.test(name)), languages.join(', '))
+
   const fakeOsHome = join(work, 'fake-os-home')
   mkdirSync(fakeOsHome, { recursive: true })
   const homeEnv = { ...process.env, HOME: fakeOsHome, USERPROFILE: fakeOsHome, ELECTRON_RUN_AS_NODE: '1' }

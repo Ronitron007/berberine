@@ -46,7 +46,8 @@ import type { DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
 import { DesktopUpdateCoordinator } from './update-coordinator.ts'
 import { prepareDesktopUpdateWindow } from './update-window.ts'
-import { DesktopCommandManager } from './command-management.ts'
+// berberine-trim: packaged_app.unused.
+// import { DesktopCommandManager } from './command-management.ts'
 import { serveWebDocument, forwardWebRequest, removeLegacyHostCookies } from './web-document.ts'
 import { DesktopFatalRecovery } from './fatal-recovery.ts'
 import { pruneCrashReports, RendererConsoleTail, writeCrashReport, type CrashReportSource } from './crash-report.ts'
@@ -649,17 +650,18 @@ async function main(): Promise<void> {
       detail: [formatDesktopMessage(locale.messages.aboutVersion, { version: identity.version }), buildDetail()].join('\n'),
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
-  const commandManager = new DesktopCommandManager({
-    // berberine-trim: packaged_app.omit; added line.
-    node: process.execPath,
-    resources: process.resourcesPath,
-    isPackaged: app.isPackaged,
-    isInstalledLocation: () => process.platform !== 'darwin' || app.isInApplicationsFolder(),
-    isInstalling: () => updateState.phase === 'installing',
-    isQuitting,
-    messages: () => currentDesktopLocale().messages,
-    show: ordinaryMessageBox,
-  })
+  // berberine-trim: packaged_app.unused. The app does not install the command `dsh`.
+  // const commandManager = new DesktopCommandManager({
+  //   // berberine-trim: packaged_app.omit; added line.
+  //   node: process.execPath,
+  //   resources: process.resourcesPath,
+  //   isPackaged: app.isPackaged,
+  //   isInstalledLocation: () => process.platform !== 'darwin' || app.isInApplicationsFolder(),
+  //   isInstalling: () => updateState.phase === 'installing',
+  //   isQuitting,
+  //   messages: () => currentDesktopLocale().messages,
+  //   show: ordinaryMessageBox,
+  // })
   const appPreload = fileURLToPath(new URL('./preload-app.cjs', import.meta.url))
   const applicationUrl = `${SCHEME}://app/`
   let hostUrl: string | undefined
@@ -1002,7 +1004,8 @@ async function main(): Promise<void> {
   const updates = new DesktopUpdateCoordinator(
     publishUpdate,
     async () => {
-      await commandManager.idle()
+      // berberine-trim: packaged_app.unused.
+      // await commandManager.idle()
       await workspaceRecovery
       await startup?.catch(() => undefined)
       const host = backend.host
@@ -1609,8 +1612,9 @@ async function main(): Promise<void> {
       enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
     { type: 'separator' },
     { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
-    ...process.platform === 'darwin' || process.platform === 'win32'
-      ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
+    // berberine-trim: packaged_app.unused.
+    // ...process.platform === 'darwin' || process.platform === 'win32'
+    //   ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
     { type: 'separator' },
     ...development ? [
       { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' as const },

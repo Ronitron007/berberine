@@ -34,8 +34,11 @@ vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
   return { ...actual, cpSync: (...args: Parameters<typeof actual.cpSync>) => {
     if (String(args[0]).endsWith(join('lib', 'command-manager-entry.js'))) {
-      if (state.failure === 'cli') throw new Error('command manager copy failed')
+      // berberine-trim: packaged_app.unused.
+      // if (state.failure === 'cli') throw new Error('command manager copy failed')
       actual.writeFileSync(args[1], 'command manager fixture')
+    } else if (state.failure === 'cli' && String(args[0]).endsWith('node-bin')) {
+      throw new Error('node launcher copy failed')
     } else actual.cpSync(...args)
   } }
 })
@@ -72,7 +75,7 @@ afterEach(async () => {
   await rm(state.root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
 })
 
-it.each(['mac-arm64', 'mac-x64', 'win-x64'] as const)('prepares %s with one pnpm distribution and its CLI resources', async (target) => {
+it.each(['mac-arm64', 'mac-x64', 'win-x64'] as const)('prepares %s with one pnpm distribution and no installer of the dsh command', async (target) => {
   state.target = target
   const windows = target === 'win-x64'
   if (windows) process.argv.push('--defer-primary-runtime-smoke')
@@ -82,21 +85,27 @@ it.each(['mac-arm64', 'mac-x64', 'win-x64'] as const)('prepares %s with one pnpm
   expect(existsSync(join(runtime, 'pnpm'))).toBe(false)
   expect(existsSync(join(runtime, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'))).toBe(true)
   expect(existsSync(join(runtime, 'bin', 'node'))).toBe(true)
-  expect(existsSync(join(runtime, 'cli', 'bin', windows ? 'dsh.cmd' : 'dsh'))).toBe(true)
-  expect(readFileSync(join(runtime, 'cli', 'command-manager.js'), 'utf8')).toBe('command manager fixture')
-  expect(existsSync(join(runtime, 'cli', 'command-path.ps1'))).toBe(true)
+  // berberine-trim: packaged_app.unused.
+  // expect(existsSync(join(runtime, 'cli', 'bin', windows ? 'dsh.cmd' : 'dsh'))).toBe(true)
+  // expect(readFileSync(join(runtime, 'cli', 'command-manager.js'), 'utf8')).toBe('command manager fixture')
+  // expect(existsSync(join(runtime, 'cli', 'command-path.ps1'))).toBe(true)
+  expect(existsSync(join(runtime, 'cli'))).toBe(false)
   expect(JSON.parse(readFileSync(join(runtime, 'versions.json'), 'utf8'))).toEqual({
     schemaVersion: 1, node: '24.18.1', pnpm: '11.7.0',
   })
   expect(state.preparePrimary).toHaveBeenCalledWith({ deferSmoke: windows })
-  if (windows) expect(state.commandLink).not.toHaveBeenCalled()
-  else expect(state.commandLink).toHaveBeenCalledWith(join(runtime, 'cli'), target === 'mac-arm64' ? 'arm64' : 'x64', '12.0')
+  // berberine-trim: packaged_app.unused.
+  // if (windows) expect(state.commandLink).not.toHaveBeenCalled()
+  // else expect(state.commandLink).toHaveBeenCalledWith(join(runtime, 'cli'), target === 'mac-arm64' ? 'arm64' : 'x64', '12.0')
+  expect(state.commandLink).not.toHaveBeenCalled()
 })
 
 it.each([
   ['electron', 'Electron extraction failed'],
   ['primary', 'primary preparation failed'],
-  ['cli', 'command manager copy failed'],
+  // berberine-trim: packaged_app.unused.
+  // ['cli', 'command manager copy failed'],
+  ['cli', 'node launcher copy failed'],
 ] as const)('does not publish versions when %s preparation fails', async (failure, error) => {
   state.failure = failure
   const runtime = join(state.root, 'runtime')
@@ -140,11 +149,15 @@ it.each(['electron', 'primary'] as const)('overlaps Windows payloads and waits f
     await vi.waitFor(() => { expect([...started].sort()).toEqual(['electron', 'primary']) }, { timeout: 5000 })
     ;(last === 'electron' ? primary : electron).resolve(undefined)
     await vi.waitFor(() => { expect(finished.size).toBe(1) }, { timeout: 5000 })
-    expect(existsSync(join(state.root, 'runtime', 'cli'))).toBe(false)
+    // berberine-trim: packaged_app.unused.
+    // expect(existsSync(join(state.root, 'runtime', 'cli'))).toBe(false)
+    expect(existsSync(join(state.root, 'runtime', 'bin'))).toBe(false)
     expect(existsSync(join(state.root, 'runtime', 'versions.json'))).toBe(false)
     ;(last === 'electron' ? electron : primary).resolve(undefined)
     expect(await outcome).toBeUndefined()
-    expect(existsSync(join(state.root, 'runtime', 'cli', 'command-manager.js'))).toBe(true)
+    // berberine-trim: packaged_app.unused.
+    // expect(existsSync(join(state.root, 'runtime', 'cli', 'command-manager.js'))).toBe(true)
+    expect(existsSync(join(state.root, 'runtime', 'bin', 'node'))).toBe(true)
     expect(existsSync(join(state.root, 'runtime', 'versions.json'))).toBe(true)
   } finally {
     electron.resolve(undefined)
@@ -174,11 +187,15 @@ it.each(['electron', 'primary'] as const)('drains the sibling after Windows %s f
     await vi.waitFor(() => { expect([...started].sort()).toEqual(['electron', 'primary']) }, { timeout: 5000 })
     ;(failed === 'electron' ? electron : primary).reject(failure)
     await vi.waitFor(() => { expect(completed.has(failed)).toBe(true) }, { timeout: 5000 })
-    expect(existsSync(join(state.root, 'runtime', 'cli'))).toBe(false)
+    // berberine-trim: packaged_app.unused.
+    // expect(existsSync(join(state.root, 'runtime', 'cli'))).toBe(false)
+    expect(existsSync(join(state.root, 'runtime', 'bin'))).toBe(false)
     expect(existsSync(join(state.root, 'runtime', 'versions.json'))).toBe(false)
     ;(failed === 'electron' ? primary : electron).resolve(undefined)
     expect(await outcome).toEqual({ error: failure, completed: ['electron', 'primary'] })
-    expect(existsSync(join(state.root, 'runtime', 'cli'))).toBe(false)
+    // berberine-trim: packaged_app.unused.
+    // expect(existsSync(join(state.root, 'runtime', 'cli'))).toBe(false)
+    expect(existsSync(join(state.root, 'runtime', 'bin'))).toBe(false)
     expect(existsSync(join(state.root, 'runtime', 'versions.json'))).toBe(false)
   } finally {
     electron.resolve(undefined)
