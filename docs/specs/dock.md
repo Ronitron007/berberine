@@ -183,7 +183,9 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 ### The place `dock.window.place`
 
-- The dock is one window of Electron main. It shows while at least one widget is minimised. With no minimised widget, the dock does not show.
+- The dock is one window of Electron main. It exists for the minimised widgets. With no minimised widget, the dock does not show.
+
+- The dock is hidden at rest. `dock.hide` tells when it shows.
 
 - The dock sits at the right edge of the work area of the primary display, in the middle of its height. A gap of 8 points separates it from the right edge.
 
@@ -197,11 +199,11 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 ### The items `dock.window.items`
 
-- An item is a square of 28 points with rounded corners. It shows the icon on the colour of the widget, 16 points high.
+- An item is a square of 28 points with rounded corners (`dock.corners`). It shows the icon on the colour of the widget, 16 points high.
 
 - The runtime writes the time of each write of `minimised: true` to `minimisedAt` in the record. The item of the oldest `minimisedAt` is at the top.
 
-- On hover, the dock grows to the left. Each item then also shows the title and the chip value. The right edge of the dock does not move.
+- The open dock is wide. Each item then also shows the title and the chip value. A peek is narrow and shows only the icons (`dock.hide.states`). When a peek becomes open, the dock grows to the left. The right edge of the dock does not move.
 
 - A click on an item opens the window at its last size and place. Electron main writes `minimised: false` through the route, as the click on the chip did. The item leaves the dock.
 
@@ -271,6 +273,74 @@ The operator asked for "Close" on 2026-12-22: "add close in the right click of w
 
 - The guide, the template, and `widget.d.ts` tell agents about the dock in place of the chip.
 
+## The dock hides `dock.hide`
+
+On 2026-12-23 the operator asked: "Dock should hide and appear like a usual mac dock". On 2026-12-26 the operator agreed to each rule of this section, one step at a time.
+
+### The states `dock.hide.states`
+
+| State | What the operator sees |
+|---|---|
+| hidden | Nothing. The window of the dock is hidden, so it takes no click. |
+| open | The wide dock, with the icons, the titles, and the chip values |
+| peek | The narrow dock, with the icons only, for a short time |
+
+### How the dock opens `dock.hide.open`
+
+- The edge strip is a thin strip at the right edge of the work area of the primary display. It is as high as the dock, and it is in the same place.
+
+- When the pointer stays in the edge strip for the dwell, the dock opens. The dwell keeps a scroll bar at the edge usable.
+
+- A pointer at the right edge above or below the dock does not open it.
+
+- The dock opens wide at once. It slides in from the right.
+
+### How the dock hides `dock.hide.close`
+
+- The dock stays open while the pointer is on it. The gap between the dock and the right edge counts as the dock.
+
+- When the pointer is away for the leave time, the dock slides out and hides. A pointer that comes back earlier keeps the dock open.
+
+- A pointer that comes back during the slide opens the dock again.
+
+- The dock stays open while the menu of an item is open.
+
+- After a click on an item, the dock hides when the pointer leaves, as at each other time.
+
+- When the last item goes, the dock hides at once.
+
+### When the dock peeks `dock.hide.peek`
+
+- A widget that becomes minimised gives a peek. Thus the operator sees where the window went. This is also true for a Minimise by an agent.
+
+- An accepted attention (`dock.attention`) gives a longer peek. The item jiggles after the dock is in view, and it gets its dot.
+
+- A second peek during a peek can make the peek longer. It never makes the peek shorter.
+
+- When the pointer comes on the dock during a peek, the dock opens.
+
+- When a peek ends, the dock slides out and hides.
+
+- The items that come at an app start give no peek, because no widget became minimised then. Electron main compares `minimisedAt` and `attentionAt` with the time. A value older than 5 s gives no peek.
+
+- The dot stays on the item while the dock is hidden. The operator sees it when the dock opens the next time. The operator accepted this on 2026-12-26.
+
+### The slide `dock.hide.motion`
+
+- The page of the dock slides its content. The window of the dock does not move, so nothing shows on a display to the right.
+
+- With `prefers-reduced-motion`, the dock shows and hides with no slide.
+
+## The corners `dock.corners`
+
+On 2026-12-26 the operator showed a screenshot of the dock and asked: "If apple was making it would it do this". The screenshot gave about 16 points for the corner of the dock and about 6 points for the corner of an icon (measured). The code has 12 and 6. The reason is that macOS also rounds a frameless window (inferred, `roundedCorners` of Electron is true by default).
+
+- The corners of the dock and of an icon have one centre. Thus the radius of an icon is the radius of the dock less the padding.
+
+- The dock has a radius of 16 points and a padding of 6 points. An icon has a radius of 10 points.
+
+- The window of the dock sets `roundedCorners` to false. Only the page draws the corners.
+
 ## Attention `dock.attention`
 
 - The widget API gets `w.attention()` in a handler, and `ctx.widgets.attention(slug)` outside a call, for example in a timer. Each one asks for the eye of the operator.
@@ -303,8 +373,14 @@ The operator did not decide these items. A later decision can change each one.
 
 | Item | Choice |
 |---|---|
-| The size of an item | 28 points square, with corners of 6 points. A gap of 6 points separates two items. The column has a padding of 6 points. |
-| The width of the dock on hover | 220 points |
+| The size of an item | 28 points square. `dock.corners` gives the corners. A gap of 6 points separates two items. The column has a padding of 6 points. |
+| The width of the open dock | 220 points |
+| The edge strip | The last 2 points at the right edge of the work area |
+| The dwell | 200 ms |
+| The leave time | 300 ms |
+| The slide | 200 ms |
+| The peek of a new item | 1.5 s |
+| The peek of an attention | 3 s |
 | The jiggle | A rotation of 8 degrees to each side, three times in 600 ms |
 | The dot | A circle of 8 points, a Hive fill with a Bark rim, at the top-right corner of the item |
 | The limit of attention | 10 s for each slug |
@@ -335,6 +411,10 @@ The research of 2026-12-09 looked at these items:
 
 ## Open points `dock.open`
 
+- **A display to the right:** when another display touches the right edge, the pointer does not stop there. Thus the operator must hold the pointer in the edge strip. Nobody tried this.
+
+- **The corner of the window:** nobody checked that `roundedCorners` false gives the corner of the page on macOS 27. The app run of `dock.hide` checks it.
+
 - **A click on the dock:** nobody checked if a click on an item makes berberine the active app. The unit `dock.window` records it.
 
 - **A real pointer on the eye:** nobody checked if a real pointer click reaches the eye today. The unit `dock.eye` records the result of its first real click.
@@ -348,6 +428,8 @@ The research of 2026-12-09 looked at these items:
 - A dot or a jiggle on a window that is open on screen, or on a tile of the panel
 
 - A sound
+
+- A setting that keeps the dock in view
 
 
 ## Accepted review findings `dock.accepted`
