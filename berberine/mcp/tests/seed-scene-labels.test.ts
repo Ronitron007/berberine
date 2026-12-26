@@ -44,12 +44,13 @@ afterEach(() => {
 
 const noGpu = () => ({ canvas: document.createElement('canvas'), setSize() {}, renderViewport() {}, clear() {}, dispose() {} })
 
-async function toRest(): Promise<void> {
+async function toRest(afterFrame = () => {}): Promise<void> {
   for (let count = 0; count < FRAMES_TO_REST; count++) {
     await new Promise((resolve) => { setTimeout(resolve, 0) })
     if (frames.length === 0) return
     now += SLOW_FRAME_MS
     for (const run of frames.splice(0)) run(now)
+    afterFrame()
   }
   throw new Error('the drawing does not come to rest')
 }
@@ -85,12 +86,12 @@ function covered(): string[] {
   return all.flatMap((a, at) => all.slice(at + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.text} and ${b.text}`))
 }
 
-async function slideTo(end: 'min' | 'max'): Promise<void> {
+async function slideTo(end: 'min' | 'max', afterFrame?: () => void): Promise<void> {
   for (const slider of document.querySelectorAll<HTMLInputElement>('input[type=range]')) {
     slider.value = slider[end]
     slider.dispatchEvent(new Event('input', { bubbles: true }))
   }
-  await toRest()
+  await toRest(afterFrame)
 }
 
 const tower = `$lift = 1
@@ -110,6 +111,37 @@ const row = (side: string) => `root = Stack([fig])
 fig = Figure("Row", [parts, ${[0, 1, 2, 3, 4, 5].map((at) => `p${String(at)}, l${String(at)}`).join(', ')}])
 parts = Box([0.2, 4, 0.2], [0, 0, 0], "steel")
 ${[0, 1, 2, 3, 4, 5].map((at) => `p${String(at)} = Box([0.2, 0.1, 0.2], [0.3, ${side === 'top' ? String(1.95 - at * 0.05) : String(-1.95 + at * 0.05)}, 0], "steel")\nl${String(at)} = Label(p${String(at)}, "Part ${String(at)}", {side: "right"})`).join('\n')}`
+
+const farApart = (side: string, at: (along: string) => string, bar: string) => `$out = 0
+root = Stack([fig, Slider("out", 0, 6, 0.1, $out, "Out")])
+fig = Figure("Far apart", [bar, one, two, a, b])
+bar = Box(${bar}, [0, 0, 0], "steel")
+one = Box([0.5, 0.5, 0.5], ${at('3.1')}, "steel")
+two = Box([0.5, 0.5, 0.5], ${at('-3.1 - $out')}, "steel")
+a = Label(one, "Front engine", {side: "${side}"})
+b = Label(two, "Rear engine", {side: "${side}"})`
+
+const mast = (side: string) => farApart(side, (along) => `[0, ${along}, 0]`, '[0.6, 6, 0.6]')
+const train = (side: string) => farApart(side, (along) => `[${along}, 0, 0]`, '[6, 0.8, 0.8]')
+
+describe.each([
+  { shape: 'a tall part', program: mast, side: 'left', size: { width: 690, height: 140 } },
+  { shape: 'a tall part', program: mast, side: 'right', size: { width: 690, height: 140 } },
+  { shape: 'a long part', program: train, side: 'above', size: { width: 320, height: 240 } },
+  { shape: 'a long part', program: train, side: 'below', size: { width: 320, height: 240 } },
+])('3D scene: two labels on side $side, one at each end of $shape', ({ program, side, size }) => {
+  it('are inside the picture at the start, and in each frame of a slider jump', async () => {
+    await draw(size, program(side))
+    expect(tags()).toHaveLength(2)
+    expect(cutOff()).toEqual([])
+    for (const end of ['max', 'min'] as const) {
+      const cut = new Set<string>()
+      await slideTo(end, () => { for (const text of cutOff()) cut.add(text) })
+      expect([...cut]).toEqual([])
+      expect(covered()).toEqual([])
+    }
+  })
+})
 
 describe.each([{ width: 690, height: 480 }, { width: 420, height: 213 }])('3D scene: labels in a picture of $width by $height', (size) => {
   it('are inside it at the start, and with the slider at each end', async () => {
