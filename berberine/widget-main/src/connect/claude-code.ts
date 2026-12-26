@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { cliWriter } from './cli-writer.ts'
-import { adapterArgs } from './common.ts'
+import { adapterArgs, saveInFile } from './common.ts'
 import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
@@ -17,5 +17,6 @@ export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
     file: join(env.claudeConfigDir ?? env.home, '.claude.json'),
     parse: (text): unknown => JSON.parse(text),
     servers: 'mcpServers',
+    savePlace: () => saveInFile(env, join(env.claudeConfigDir ?? join(env.home, '.claude'), 'CLAUDE.md')),
   }, env)
 }

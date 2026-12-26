@@ -12,5 +12,6 @@ export function cursorWriter(env: ConnectEnv): ChatAppWriter {
     clis: ['cursor'],
     file: ({ home }) => join(home, '.cursor', 'mcp.json'),
     entry: (adapterPath) => ({ command: adapterPath, args: adapterArgs('cursor') }),
+    savePlace: 'Give me the lines, and I paste them into Customize, Rules.',
   }, env)
 }

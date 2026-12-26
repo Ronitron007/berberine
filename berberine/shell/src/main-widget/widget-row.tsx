@@ -7,6 +7,7 @@ import { dataHeld, eyeAction, isCardStatus, widgetOff } from './grid.ts'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { useCall, useChangeCount } from '@berberine/widget-kit'
 import { ProgramTextSchema, WidgetDetailSchema, type Widget, type WidgetDetail } from './schema.ts'
+import { WidgetMemories } from './widget-memories.tsx'
 
 function Field({ label, children }: { label: string, children: ReactNode }) {
   return (
@@ -375,6 +376,9 @@ export function DetailView({ widget, detail, control, onBack, icon, confirm }: {
       <section className="brnem-detail-section" aria-label="Window">
         <WindowFields widget={widget} control={control} />
       </section>
+      <div className="brnem-detail-section brnem-detail-memories">
+        <WidgetMemories widget={widget} memories={loaded?.memories} onChanged={detail.invalidate} />
+      </div>
       {failure === undefined ? null : <span className="text-xs text-destructive-text" role="alert" data-brne="detail-error">{failure}</span>}
       <details className="brnem-facts" data-brne="facts">
         <summary>

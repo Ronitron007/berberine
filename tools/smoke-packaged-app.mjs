@@ -7,6 +7,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmdirSync,
@@ -16,6 +17,7 @@ import {
 } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -25,6 +27,7 @@ import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
 import { writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 import { readBerberineRelease } from '../apps/desktop/scripts/berberine-release.mjs'
+import { omittedPart } from '../scripts/berberine-omitted-parts.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(ROOT, 'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/berberine.app')
 const APP_PATH = resolve(process.env.BERBERINE_SMOKE_APP ?? DEFAULT_APP)
@@ -584,6 +587,14 @@ try {
   check('retained zod .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, 'zod', 'index.d.ts')))
   check('retained @types/react .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, '@types', 'react', 'index.d.ts')))
   check('typescript is NOT unpacked into app.asar.unpacked', !existsSync(join(unpackedModules, 'typescript')))
+
+  const { readAsar } = createRequire(new URL('../apps/desktop/package.json', import.meta.url))('app-builder-lib/out/asar/asar.js')
+  const sealed = JSON.parse((await (await readAsar(join(resources, 'app.asar'))).readFile('dsh/desktop-runtime.json')).toString('utf8'))
+  const shippedParts = [...new Set(sealed.files.map(({ path }) => omittedPart(path.replace(/^node_modules\//u, ''))).filter(Boolean))]
+  check('no omitted part in the app', shippedParts.length === 0, shippedParts.join(', '))
+  const primary = join(resources, 'runtime', 'primary-runtime')
+  const payload = [primary, join(primary, 'dependencies')].map((folder) => readdirSync(folder).join())
+  check('primary-runtime has only pnpm', payload.join(' > ') === 'dependencies > pnpm', payload.join(' > '))
 
   const fakeOsHome = join(work, 'fake-os-home')
   mkdirSync(fakeOsHome, { recursive: true })

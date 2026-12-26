@@ -27,6 +27,7 @@
     "src/isolation.ts",
     "src/look.ts",
     "src/notes.ts",
+    "src/memories.ts",
     "src/records.ts",
     "src/returns.ts",
     "src/storage-legacy.ts",

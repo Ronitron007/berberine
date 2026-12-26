@@ -13,5 +13,6 @@ export function vscodeWriter(env: ConnectEnv): ChatAppWriter {
     clis: ['code'],
     file: ({ home }) => join(home, '.copilot', 'mcp-config.json'),
     entry: (adapterPath) => ({ type: 'stdio', command: adapterPath, args: adapterArgs('vscode') }),
+    savePlace: 'Save them in your memory, for all my projects.',
   }, env)
 }
