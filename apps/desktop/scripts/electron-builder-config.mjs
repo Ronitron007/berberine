@@ -199,6 +199,8 @@ export function createElectronBuilderConfig(
       ...(resolvedPlatform === 'darwin' ? ['trayTemplate.png', 'trayTemplate@2x.png'].map(name => ({ from: fileURLToPath(new URL(`../resources/${name}`, import.meta.url)), to: name })) : []),
     ],
     mac: {
+      // berberine-trim: packaged_app.unused. The language files hold only the built-in texts of Chromium; added line.
+      electronLanguages: ['en'],
       ...(release && { bundleVersion: String(release.build), bundleShortVersion: release.version }),
       icon: fileURLToPath(new URL('../resources/icon-macos.png', import.meta.url)),
       category: 'public.app-category.developer-tools',
