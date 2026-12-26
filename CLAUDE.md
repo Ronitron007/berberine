@@ -191,7 +191,9 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/smoke-packaged-app.mjs` checks a built `berberine.app` (`packaged_app`): `Info.plist` (`com.rohanmalik.berberine`, `LSUIElement`, `berberine://`), ad-hoc `codesign`, `.d.ts` retention in `app.asar.unpacked`, the default `~/.berberine` home when `DSH_HOME` is unset, live menu-bar boot with no Dock icon, the row of `sample` in the panel, `w-main.widget` and `w-sample.widget`, the window of the seed widget `canvas` at the first start, `loginItem.settable === true`, the 10 physical `core/` links of `kit`, `kitAdd` and `kitRemove` of `date-fns@^4`, all 4 host gates and all 4 page gates with zero warnings, and `.app` relocation symlink re-anchoring.
 
-- `tools/check-desktop-release.mjs --dmg <file> --commit <full SHA>` checks the identity of a built macOS disk image. It mounts the image read-only and compares the version, the build, and the commit with `berberine/release.json` at that commit. It prints one JSON line with the SHA-256 of the image. With `--release`, it also checks a stable candidate. Gatekeeper must accept the app, and the file name must have no `-unsigned` or `-unnotarized` suffix. The checkout must be clean and at the commit, and the tag `berberine-v<version>` must point at the commit.
+- `tools/app-packages.mjs` fails when the app needs a package of its omit list.
+
+- `tools/check-desktop-release.mjs --dmg <file> --commit <full SHA>` checks the identity of a built macOS disk image. It compares the version, the build, and the commit with `berberine/release.json` at that commit. It prints one JSON line with the SHA-256 of the image. With `--release`, Gatekeeper must also accept the app, and the file name must have no `-unsigned` or `-unnotarized` suffix. The checkout must be clean, and it and the tag `berberine-v<version>` must be at the commit.
 
 - `node --test tools/check-desktop-release.test.mjs` checks three `--release` checks of `tools/check-desktop-release.mjs` in a test repository: the clean flag, the release file at the commit, and the tag. It does not check Gatekeeper, the file name, or the state of the checkout.
 

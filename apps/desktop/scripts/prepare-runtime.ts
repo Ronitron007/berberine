@@ -12,8 +12,9 @@ import extractZip from 'extract-zip'
 import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { packagingStep } from './packaging-step.mjs'
 import { preparePrimaryRuntime } from './prepare-primary-runtime.ts'
-import { prepareDesktopCli } from './prepare-cli.ts'
-import { prepareCommandLink } from './prepare-command-link.ts'
+// berberine-trim: packaged_app.unused.
+// import { prepareDesktopCli } from './prepare-cli.ts'
+// import { prepareCommandLink } from './prepare-command-link.ts'
 
 const BUILD_PATHS = resolveDesktopTargetBuildPaths()
 const RUNTIME_ROOT = BUILD_PATHS.runtime
@@ -36,19 +37,22 @@ async function prepareElectron({ platform, arch }: DesktopTarget): Promise<strin
   }).trim()
 }
 
-function prepareCli({ platform, arch }: DesktopTarget): void {
+// berberine-trim: packaged_app.unused.
+// function prepareCli({ platform, arch }: DesktopTarget): void {
+function prepareCli(): void {
   cpSync(join(import.meta.dirname, 'node-bin'), join(RUNTIME_ROOT, 'bin'), { recursive: true })
   chmodSync(join(RUNTIME_ROOT, 'bin', 'node'), 0o755)
-  const cli = join(RUNTIME_ROOT, 'cli')
-  prepareDesktopCli(cli, platform)
-  if (platform === 'darwin') {
-    const minimumVersion = execFileSync('/usr/libexec/PlistBuddy', [
-      '-c', 'Print LSMinimumSystemVersion', join(BUILD_PATHS.electron, 'Electron.app', 'Contents', 'Info.plist'),
-    ], { encoding: 'utf8' }).trim()
-    prepareCommandLink(cli, arch, minimumVersion)
-  }
-  cpSync(join(import.meta.dirname, '..', 'lib', 'command-manager-entry.js'), join(cli, 'command-manager.js'))
-  cpSync(join(import.meta.dirname, 'command-path.ps1'), join(cli, 'command-path.ps1'))
+  // berberine-trim: packaged_app.unused. The app does not install the command `dsh`.
+  // const cli = join(RUNTIME_ROOT, 'cli')
+  // prepareDesktopCli(cli, platform)
+  // if (platform === 'darwin') {
+  //   const minimumVersion = execFileSync('/usr/libexec/PlistBuddy', [
+  //     '-c', 'Print LSMinimumSystemVersion', join(BUILD_PATHS.electron, 'Electron.app', 'Contents', 'Info.plist'),
+  //   ], { encoding: 'utf8' }).trim()
+  //   prepareCommandLink(cli, arch, minimumVersion)
+  // }
+  // cpSync(join(import.meta.dirname, '..', 'lib', 'command-manager-entry.js'), join(cli, 'command-manager.js'))
+  // cpSync(join(import.meta.dirname, 'command-path.ps1'), join(cli, 'command-path.ps1'))
 }
 
 async function main(): Promise<void> {
@@ -78,7 +82,7 @@ async function main(): Promise<void> {
   const manifest = JSON.parse(readFileSync(join(RUNTIME_ROOT, 'primary-runtime', 'dependencies', 'pnpm', 'package.json'), 'utf8')) as { version?: unknown }
   const pnpm = manifest.version
   if (typeof pnpm !== 'string' || !/^\d+\.\d+\.\d+/u.test(pnpm)) throw new Error('desktop runtime: the prepared pnpm package has no valid version')
-  await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:cli', async () => { prepareCli(target) })
+  await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:cli', async () => { prepareCli() })
   writeFileSync(join(RUNTIME_ROOT, 'versions.json'), `${JSON.stringify({
     schemaVersion: 1,
     node: nodeVersion,
