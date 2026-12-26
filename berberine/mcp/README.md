@@ -93,7 +93,7 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | `widget_await` | `interact` | Holds the call until a change after a cursor matches the filters `slugs`, `kinds`, and `actions`, or until `timeoutMs` (default 25000, at most 45000). With `excludeSelf` set to `true`, the changes of the caller do not match. It gives `status` `changed` with each match and a cursor, `timeout` with a cursor and `nextStep` (chain `since` to keep watching), or `reset` with a cursor and `nextStep`. To wait for one action, set `kinds` to `["call"]` and `actions` to its name. Each slug of `slugs` must name a live widget at the start of the call, else the call gives `unknown-widget`, `widget-off` for a widget that is turned off, or `widget-failed` for a widget that does not run. With `slugs`, and with only `call` and `state` in `kinds`, one of the widgets must have a mutation with a name in `actions`. Else the call gives `unknown-action` at once, when no change after `since` matches (`agent_fixes.await`). To wait for a widget that registers later, give no `slugs` and set `kinds` to `["added"]`. When the MCP plugin stops or reloads, each held wait ends with the error `server-stopped`. The spec is `docs/specs/widget-turn-delivery.md`. |
 | `widget_template` | `create` | Gives the six files of a widget: `src/index.ts` first, then the five files of `page/`. The widget sets `catalog` to the id `<slug>@1` of the example child. With Ask first on, it needs a `brief`, and the answer has the matching parts, with the `recipes` of a part that has one. |
 | `widget_install` | `create` | Runs the gates on a widget folder and installs the widget. A second install of one slug replaces the bundle. The state stays. |
-| `widget_reload` | `create` | Runs the gates on the install folder of a widget again and replaces the bundle. |
+| `widget_reload` | `create` | Runs the gates on the source folder of a widget again and replaces the bundle. When that folder is gone, it uses the kept copy (`mcp_readme.source_copy`). |
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
 | `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. `minimised` false on a window that is on screen brings it above the other windows, with no focus (spec `agent_fixes.app`). A value that an agent sets is not an operator choice. |
@@ -109,7 +109,7 @@ Each tool error gives `code`, `message`, and `nextStep`. A creation error also g
 
 - `invalid-args` of an action gives the JSON Schema of its arguments in `args`. A schema over 4,000 characters is left out, and the next step names `widget_describe`.
 
-- `widget-failed` gives `source`, the folder of the widget, when it exists. The next step names `widget_reload` only when the mode `create` is on.
+- `widget-failed` gives `source`, the folder of the widget, or the kept copy when that folder is gone. The next step names `widget_reload`, or `widget_install` for the kept copy, only when the mode `create` is on.
 
 - `timeout` from a tool that takes a slug means that the widget is installed and that its start did not end yet. The next step names `widget_list`. A widget whose start ended and that did not register gives `widget-failed`.
 
@@ -174,9 +174,15 @@ When the mode `memory` is off, `widget_memory` gives `mode-off`, and `widget_des
 
 A note tells the next agent how to use a widget (spec `contract.notes`). It has 1 to 300 characters, and `by` is the ID of the agent that wrote it last. A widget has at most 20 notes. At the limit, an `add` gives `notes-full`. An `id` with no note gives `unknown-note`. The notes stay through a reinstall, a Turn off, and `widget_remove`. Only the Remove of the main widget deletes them.
 
+## Kept source `mcp_readme.source_copy`
+
+An installed bundle keeps the source that it was built from in its hidden folder `.source` (spec `source_copy`, `src/source-copy.ts`). It holds `src/` and `page/`, without `node_modules`. The folder is hidden because the quarantine hash of a bundle skips hidden files. Thus a change of the copy never lifts a quarantine.
+
+`widget_reload` uses the source folder while it has `src/index.ts`. Otherwise it uses the kept copy. Then `widget_describe` gives the kept copy in `source`, and `sourceNote` tells the agent to work in a new folder. The next install deletes the copy.
+
 ## Gates `mcp_readme.gates`
 
-`widget_install` and `widget_reload` copy `src/` of the widget folder into a temporary folder. Then they run these gates in order:
+`widget_install` and `widget_reload` first copy `src/` and `page/` of the widget folder into a work folder of the profile. Each gate reads that copy. Then they run these gates in order:
 
 1. Compile: esbuild bundles `src/index.ts` and zod into one file.
 

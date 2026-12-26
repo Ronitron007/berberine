@@ -61,7 +61,7 @@ function makeHarness(options?: {
   const installerStub: ReturnType<KitDeps['creator']> = {
     install: options?.onInstall ?? (async () => makeOutcome('demo')),
     reload: options?.onReload ?? (async (slug: string) => makeOutcome(slug)),
-    source: async () => widgetDir,
+    sourceFolder: async () => ({ from: 'folder' as const, folder: widgetDir, recorded: widgetDir }),
   }
 
   const lenient = (schema: z.ZodType): StandardSchemaWithJSON => {

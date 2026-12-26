@@ -1,12 +1,13 @@
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, rmdir, stat, symlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, rmdir, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { physicalPath, type GateReport } from './creation.ts'
 import type { PageBuildJob, PageBuildReport } from './page-build-child.ts'
 import { appKitFolder, appShellFolder, recordPageBuild, shellHash } from './shell-hash.ts'
+import { copyPart } from './source-copy.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -110,10 +111,6 @@ function packageRoot(): string {
   return physicalPath(dirname(require.resolve('@berberine/mcp/package.json')))
 }
 
-export async function hasPage(dir: string): Promise<boolean> {
-  return (await stat(join(dir, 'page')).catch(() => undefined))?.isDirectory() === true
-}
-
 export function coreBlock(text: string): string | undefined {
   const begin = text.indexOf(CORE_BEGIN)
   const end = text.indexOf(CORE_END)
@@ -187,7 +184,7 @@ async function stagePage(dir: string, stagingRoot: string, kit: PageKit): Promis
   await mkdir(stagingRoot, { recursive: true })
   const staging = await realpath(await mkdtemp(join(stagingRoot, 'stage-')))
   const page = join(staging, 'page')
-  await cp(join(dir, 'page'), page, { recursive: true, filter: (source) => !relative(dir, source).split(/[\\/]/).includes('node_modules') })
+  await copyPart(dir, 'page', staging)
   for (const [name, target] of Object.entries({ ...kit.extras, ...kit.core })) {
     const link = join(staging, 'node_modules', name)
     await mkdir(dirname(link), { recursive: true })
