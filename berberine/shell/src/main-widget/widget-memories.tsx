@@ -38,10 +38,13 @@ const NOT_DONE = {
 } as const satisfies Record<MemoryChange['op'], string>
 
 const NOT_KNOWN = {
-  add: 'berberine did not answer, so it is not known if this was saved. Look at the list before you save again.',
-  edit: 'berberine did not answer, so it is not known if this was saved. You can save it again.',
-  remove: 'berberine did not answer, so it is not known if this was deleted. If you still see it, delete it again.',
+  add: 'Something went wrong, so it is not known if this was saved. Look at the list before you save again.',
+  edit: 'Something went wrong, so it is not known if this was saved. You can save it again.',
+  remove: 'Something went wrong, so it is not known if this was deleted. If you still see it, delete it again.',
 } as const satisfies Record<MemoryChange['op'], string>
+
+const notKnown = (op: MemoryChange['op'], answer: CallResult): string =>
+  answer.ok ? NOT_KNOWN[op] : `${NOT_KNOWN[op]} Reason: ${answer.message}`
 
 export function WidgetMemories({ widget, memories, onChanged }: { widget: Widget, memories: Memories | undefined, onChanged: () => void }) {
   const call = useCall()
@@ -59,8 +62,9 @@ export function WidgetMemories({ widget, memories, onChanged }: { widget: Widget
   async function change(wanted: MemoryChange): Promise<string | undefined> {
     const { op, ...fields } = wanted
     if (unsure.current) {
-      const now = show(await call('widget', { slug: widget.slug }))
-      if (now === undefined) return NOT_KNOWN[op]
+      const read = await call('widget', { slug: widget.slug })
+      const now = show(read)
+      if (now === undefined) return notKnown(op, read)
       unsure.current = false
       if (wanted.op === 'add' && 'items' in now && now.items.some(({ text }) => text === wanted.text)) return undefined
     }
@@ -72,7 +76,7 @@ export function WidgetMemories({ widget, memories, onChanged }: { widget: Widget
     }
     if (answer.code === undefined) {
       unsure.current = true
-      return NOT_KNOWN[op]
+      return notKnown(op, answer)
     }
     if (op === 'remove' && answer.code === 'unknown-memory') return undefined
     return REFUSED[answer.code] ?? NOT_DONE[op]

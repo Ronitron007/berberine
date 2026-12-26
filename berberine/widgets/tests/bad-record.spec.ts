@@ -275,11 +275,12 @@ it('gives no mark for personal memories that can not be read, over restarts, and
 it('a new personal memory starts a new list with a valid mark, also after its remove and a restart, and the old text stays', async () => {
   await both()
   put('memories', 'alpha', BAD_WISH)
-  const added = await host(({ records }) => wish(records, 'a new wish'))
-  expect(added.memories.items.map((item) => item.text)).toEqual(['a new wish'])
+  const [added, next] = await host(({ records }) => Promise.all([wish(records, 'a new wish'), wish(records, 'one more')]))
+  expect([added.olderLost, next.olderLost]).toEqual([true, undefined])
+  expect(next.memories.items.map((item) => item.text)).toEqual(['a new wish', 'one more'])
   await host(async ({ records }) => {
-    expect(await records.memories('alpha')).toEqual(added.memories)
-    await records.changeMemories('alpha', { op: 'remove', id: added.memory.id }, 'x')
+    expect(await records.memories('alpha')).toEqual(next.memories)
+    for (const { id } of next.memories.items) await records.changeMemories('alpha', { op: 'remove', id }, 'x')
   })
   await host(async ({ records }) => { expect((await records.memories('alpha')).items).toEqual([]) })
   expect(aside()).toEqual([expect.objectContaining({ table: 'memories', key: 'alpha', text: BAD_WISH, released: expect.any(Number) })])

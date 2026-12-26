@@ -30,7 +30,7 @@ describe('contract.notes', () => {
 
   it('an edit takes the agent of the edit and keeps the id and the place', async () => {
     const notes = make()
-    const first = await notes.changeNotes('a', { op: 'add', text: 'one' }, 'x')
+    const { note: first } = await notes.changeNotes('a', { op: 'add', text: 'one' }, 'x')
     await notes.changeNotes('a', { op: 'add', text: 'two' }, 'x')
     await notes.changeNotes('a', { op: 'edit', id: first.id, text: 'ONE' }, 'y')
     expect((await notes.notes('a')).map(({ id, text, by }) => [id === first.id, text, by])).toEqual([[true, 'ONE', 'y'], [false, 'two', 'x']])
@@ -38,9 +38,9 @@ describe('contract.notes', () => {
 
   it('refuses a bad text, an unknown id, and an unknown slug, and changes nothing', async () => {
     const notes = make()
-    const note = await notes.changeNotes('a', { op: 'add', text: 'x'.repeat(300) }, 'x')
+    const { note } = await notes.changeNotes('a', { op: 'add', text: 'x'.repeat(300) }, 'x')
     await expect(notes.changeNotes('a', { op: 'add', text: 'x'.repeat(301) }, 'x')).rejects.toMatchObject({ code: 'bad-request' })
-    await expect(notes.changeNotes('a', { op: 'edit', id: note.id, text: ' ' }, 'x')).rejects.toMatchObject({ code: 'bad-request' })
+    for (const text of ['', ' ', '\u200b', '\u2060 \n', '\ud800']) await expect(notes.changeNotes('a', { op: 'edit', id: note.id, text }, 'x')).rejects.toMatchObject({ code: 'bad-request' })
     await expect(notes.changeNotes('a', { op: 'remove', id: 'no' }, 'x')).rejects.toMatchObject({ code: 'unknown-note' })
     await expect(notes.changeNotes('ghost', { op: 'add', text: 'a' }, 'x')).rejects.toMatchObject({ code: 'unknown-widget' })
     expect(await notes.notes('a')).toEqual([note])

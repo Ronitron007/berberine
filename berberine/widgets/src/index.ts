@@ -388,7 +388,8 @@ export interface RegisteredRows {
   fallback?: string
 }
 
-interface Runtime extends AttentionRuntime, Omit<NotesRuntime, 'forgetNotes'>, MemoriesRuntime {
+interface Runtime extends AttentionRuntime, Pick<NotesRuntime, 'notes'>, MemoriesRuntime {
+  changeNotes(slug: string, change: NoteChange, by: string): Promise<WidgetNote>
   forgetNotes(slug: string, kind: NoteKindName): Promise<void>
   add(registration: Registration, bundle: string | undefined, builtIn: () => boolean): () => Promise<void>
   track(row: string, root: string | undefined, slug: string): void
@@ -1846,7 +1847,7 @@ export function apply(ctx: Context, config: Config): void {
     startMinimised: (slug) => admit(() => startMinimised(slug)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     notes: (slug) => admit(() => notes.notes(slug)),
-    changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
+    changeNotes: (slug, change, by) => admit(async () => (await notes.changeNotes(slug, change, by)).note),
     forgetNotes: (slug, kind) => admit(() => (kind === 'when' ? wishes : notes).forgetNotes(slug)),
     memories: (slug) => admit(() => memories.memories(slug)),
     memoryList: (slug) => admit(() => memories.memoryList(slug)),

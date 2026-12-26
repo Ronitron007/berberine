@@ -9,15 +9,15 @@ import { ConnectAppsView } from './connect.tsx'
 import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
-import { AppearanceView } from './appearance.tsx'
 import { UsageNotice, UsageView } from './usage.tsx'
 import { KitMatchingView } from './kit-matching.tsx'
-import { Loading, AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
+import { Loading, AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, Section, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
 import { TabShownProvider, useTabShown } from './tab-shown.ts'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
 import { DoseMark } from './dose-mark.tsx'
 
+const AppearanceView = lazy(() => import('./appearance.tsx').then((module) => ({ default: module.AppearanceView })))
 const ActivityView = lazy(() => import('./activity.tsx').then((module) => ({ default: module.ActivityView })))
 
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -153,7 +153,12 @@ const McpPort = defineComponent({
 })
 
 function AppearancePart({ skin, refresh }: { skin: unknown, refresh: TriggerPlan | undefined }) {
-  return <AppearanceView skin={skin} refresh={useRefresh(refresh)} />
+  const again = useRefresh(refresh)
+  return (
+    <Suspense fallback={<Section title="Appearance" dw="settings-skin" extra={{ 'data-busy': 'true' }}><Loading /></Section>}>
+      <AppearanceView skin={skin} refresh={again} />
+    </Suspense>
+  )
 }
 
 const Appearance = defineComponent({

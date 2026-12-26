@@ -129,8 +129,8 @@ export async function memoriesDamagedPart({ connect, stop, start, body, check, h
   const wanted = added.body?.memories
   await restart(() => {})
   const record = database(home, (db) => db.prepare('SELECT value FROM u_widgets_aside').all().map((one) => JSON.parse(one.value)).find((one) => one.table === 'memories' && one.key === slug))
-  check('damaged memories: an add starts a new list with a valid mark, also after a restart, and the damaged record stays',
-    !added.isError && wanted?.mark === before?.mark && await markOf(tool, slug) === wanted.mark && same((await partOf(tool, slug))?.memories, wanted) && record?.text === BAD, JSON.stringify({ added: added.body, record }))
+  check('damaged memories: an add starts a new list with a valid mark, says that the older memories are gone, also after a restart, and the damaged record stays',
+    !added.isError && /Tell the user/.test(added.body.olderMemories) && wanted?.mark === before?.mark && await markOf(tool, slug) === wanted.mark && same((await partOf(tool, slug))?.memories, wanted) && record?.text === BAD, JSON.stringify({ added: added.body, record }))
   await tool('widget_remove', { slug })
   await client.close()
 }
