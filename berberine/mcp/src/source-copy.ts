@@ -1,10 +1,11 @@
-import { cp, realpath, stat } from 'node:fs/promises'
+import { cp, realpath, stat, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 
 export const SOURCE_COPY = '.source'
+const LATE_COPY = 'copied-later'
 
 export interface SourceFolder {
-  from: 'folder' | 'copy' | 'none'
+  from: 'folder' | 'copy' | 'late-copy' | 'none'
   folder: string
   recorded: string
 }
@@ -36,8 +37,13 @@ export async function copySource(dir: string, target: string): Promise<void> {
   if (await hasPage(dir)) await copyPart(dir, 'page', target)
 }
 
+export async function markLateCopy(copy: string): Promise<void> {
+  await writeFile(join(copy, LATE_COPY), 'The app made this copy after the install, so it can be newer than the code that runs.\n')
+}
+
 export async function sourceFolder(recorded: string, bundle: string): Promise<SourceFolder> {
   if (await isWidgetSource(recorded)) return { from: 'folder', folder: recorded, recorded }
   const copy = join(bundle, SOURCE_COPY)
-  return await isWidgetSource(copy) ? { from: 'copy', folder: copy, recorded } : { from: 'none', folder: recorded, recorded }
+  if (!await isWidgetSource(copy)) return { from: 'none', folder: recorded, recorded }
+  return { from: await isThere(join(copy, LATE_COPY)) ? 'late-copy' : 'copy', folder: copy, recorded }
 }

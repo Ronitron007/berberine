@@ -18,7 +18,7 @@ import { rowsError } from './reach.ts'
 import { PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord, sourceHash } from './shell-hash.ts'
-import { copyPart, copySource, hasPage, isWidgetSource, SOURCE_COPY, sourceFolder, type SourceFolder } from './source-copy.ts'
+import { copyPart, copySource, hasPage, isWidgetSource, markLateCopy, SOURCE_COPY, sourceFolder, type SourceFolder } from './source-copy.ts'
 import { storedDataWarnings } from './stored-data-check.ts'
 import { testGate } from './test-gate.ts'
 import type { TestRunWidget } from './testrun-child.ts'
@@ -124,6 +124,7 @@ export interface CreationServices {
   readonly widgets: Context['widgets']
   readonly records: Context['widgetRecords']
   readonly events: Pick<EventLog, 'record'>
+  readonly logger: Pick<Context['logger'], 'warn'>
   readonly renderCheck?: RenderCheck | undefined
   readonly onPages?: ((state: PageState) => void) | undefined
   readonly kit?: (() => PageKitSource | undefined) | undefined
@@ -436,7 +437,10 @@ export class WidgetInstaller {
 
   constructor(private readonly services: CreationServices) {
     this.root = join(services.profileDir, 'berberine-widgets')
-    void this.serial(() => this.sweepPages())
+    void this.serial(async () => {
+      await this.sweepPages()
+      await this.copyMissingSources()
+    })
   }
 
   private async sweepPages(): Promise<void> {
@@ -445,6 +449,22 @@ export class WidgetInstaller {
       const folder = join(this.root, slug)
       for (const entry of await readdir(folder).catch((): string[] => [])) {
         if (PAGE_BUILD_TMP.test(entry) || PAGE_LINK_TMP.test(entry) || PAGE_RECORD_TMP.test(entry)) await rm(join(folder, entry), { recursive: true, force: true }).catch(() => undefined)
+      }
+    }
+  }
+
+  private async copyMissingSources(): Promise<void> {
+    for (const entry of await readdir(this.root).catch((): string[] => [])) { // ignore-error: a profile with no agent widget has no such folder
+      const bundle = join(this.root, entry)
+      if (!existsSync(join(bundle, META_FILE)) || existsSync(join(bundle, SOURCE_COPY))) continue
+      try {
+        const { source, sourceHash: installed } = JSON.parse(await readFile(join(bundle, META_FILE), 'utf8')) as WidgetMeta
+        if (!await isWidgetSource(source)) continue
+        const copy = await this.snapshot(source)
+        if (await sourceHash(copy) !== installed) await markLateCopy(copy)
+        await rename(copy, join(bundle, SOURCE_COPY))
+      } catch (error) {
+        this.services.logger.warn(`mcp: the source of the widget in ${bundle} was not copied; the next host start tries again`, error)
       }
     }
   }

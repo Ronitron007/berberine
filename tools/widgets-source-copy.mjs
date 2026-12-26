@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -9,6 +9,8 @@ import { NEXT_LIBRARY, writePageWidget } from './fixtures/page-widget.mjs'
 
 const PLAIN = 'copy-plain'
 const PAGED = 'copy-paged'
+const OLD = { locked: 'copy-a-locked', gone: 'copy-b-gone', same: 'copy-c-same', edited: 'copy-d-edited' }
+const COPY_LIMIT_MS = 10_000
 const OLD_NOTE = '<p className="text-xs" data-brne="note">{props.text}</p>'
 const KIT_LIMIT_MS = 180_000
 
@@ -88,6 +90,32 @@ try {
 
   const removed = await host.call('widget_remove', { slug: PLAIN })
   check('Remove deletes the copy and leaves the source folder', !removed.isError && !existsSync(join(root, PLAIN)) && !existsSync(join(root, `${PLAIN}.b`)) && existsSync(join(work, 'agent', PLAIN, 'src', 'index.ts')), short(removed.body?.error))
+
+  const folders = {}
+  for (const slug of Object.values(OLD)) {
+    folders[slug] = writeWidget(work, slug, legacyTemplateText(slug, slug), program('OLD'))
+    await host.call('widget_install', { dir: folders[slug] })
+  }
+  await host.stop()
+  const keptOf = (slug) => join(bundleOf(slug), '.source')
+  for (const slug of Object.values(OLD)) rmSync(keptOf(slug), { recursive: true, force: true })
+  const locked = join(folders[OLD.locked], 'src', 'locked.ts')
+  writeFileSync(locked, 'export {}\n')
+  chmodSync(locked, 0o000)
+  rmSync(folders[OLD.gone], { recursive: true, force: true })
+  writeFileSync(join(folders[OLD.edited], 'src', 'later.ts'), 'export {}\n')
+  await host.start()
+  const copies = await untilSome(() => [OLD.same, OLD.edited].every((slug) => existsSync(keptOf(slug))) ? true : undefined, COPY_LIMIT_MS)
+  check('a host start copies the source of a widget from before the copy, also after a widget whose copy fails', copies === true && existsSync(join(keptOf(OLD.same), 'src', 'index.ts')))
+  check('a widget whose copy fails gets no half copy, and the host log names it', !existsSync(keptOf(OLD.locked)) && readFileSync(host.log, 'utf8').includes(`${OLD.locked} was not copied`))
+  check('each of these widgets still runs', (await Promise.all(Object.values(OLD).map(count))).every((value) => value === 0))
+  for (const slug of [OLD.same, OLD.edited]) rmSync(folders[slug], { recursive: true, force: true })
+  const [same, edited, lost] = await Promise.all([OLD.same, OLD.edited, OLD.gone].map(describe))
+  check('widget_describe says that a copy can be newer only when the source changed after the install', !String(same?.sourceNote).includes('newer') && String(edited?.sourceNote).includes('newer'), short({ same: same?.sourceNote, edited: edited?.sourceNote }))
+  const reloadLost = await host.call('widget_reload', { slug: OLD.gone })
+  check('a widget whose source was already gone says so, and Reload keeps it as it is', String(lost?.sourceNote).includes('no copy') && code(reloadLost) === 'bad-source' && await count(OLD.gone) === 0, short(reloadLost.body?.error))
+  const late = await host.call('widget_reload', { slug: OLD.edited })
+  check('Reload from a late copy works, and its new copy is no late copy', !late.isError && !String((await describe(OLD.edited))?.sourceNote).includes('newer'), short(late.body?.error))
 } catch (error) {
   check('the check runs to its end', false, error instanceof Error ? error.stack : String(error))
 } finally { await host.stop() }

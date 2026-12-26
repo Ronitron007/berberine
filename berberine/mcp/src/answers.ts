@@ -38,8 +38,9 @@ export function agentAction(action: WidgetActionDescription): Partial<WidgetActi
 export function sourceFields(source: SourceFolder | undefined): { source?: string, sourceNote?: string } {
   if (source === undefined) return {}
   if (source.from === 'folder') return { source: source.folder }
-  const sourceNote = source.from === 'copy'
-    ? `The folder ${source.recorded} is gone. source is the copy that the app keeps. Do not edit it: the next install deletes it. To change the widget, copy it to a new folder, edit the files there, and call widget_install with the new folder. The state stays.`
+  const late = source.from === 'late-copy' ? ' The app made the copy after the install, so it can be newer than the code that runs.' : ''
+  const sourceNote = source.from !== 'none'
+    ? `The folder ${source.recorded} is gone. source is the copy that the app keeps.${late} Do not edit it: the next install deletes it. To change the widget, copy it to a new folder, edit the files there, and call widget_install with the new folder. The state stays.`
     : `The folder ${source.recorded} is gone, and the app has no copy. To change the widget, write it again in a new folder with the same slug, and call widget_install. The state stays.`
   return { source: source.folder, sourceNote }
 }

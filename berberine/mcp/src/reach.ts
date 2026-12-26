@@ -147,7 +147,7 @@ export function createExplain(deps: ExplainDeps): Reach['explain'] {
     const source = await deps.sourceFolder(slug).catch(() => undefined) // ignore-error: a profile that does not read gives no folder, and the message stays
     if (source === undefined || source.from === 'none') return new ReachError('widget-failed', message)
     const { on } = await readSettings(deps.settingsFile)
-    return new ReachError('widget-failed', message, on.create ? source.from === 'copy' ? FIX_COPY_STEP : FIX_STEP : NO_CREATE_STEP, { source: source.folder })
+    return new ReachError('widget-failed', message, on.create ? source.from === 'folder' ? FIX_STEP : FIX_COPY_STEP : NO_CREATE_STEP, { source: source.folder })
   }
 
   return async (slug, error) => {

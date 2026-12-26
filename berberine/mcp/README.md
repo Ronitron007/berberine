@@ -180,6 +180,8 @@ An installed bundle keeps the source that it was built from in its hidden folder
 
 `widget_reload` uses the source folder while it has `src/index.ts`. Otherwise it uses the kept copy. Then `widget_describe` gives the kept copy in `source`, and `sourceNote` tells the agent to work in a new folder. The next install deletes the copy.
 
+At each start, the installer copies the source of each bundle that has no copy yet, when its source folder still exists. The source can be newer than the code that runs. Then `sourceNote` says so. A copy that fails gives a warning in the host log, and the next start tries again.
+
 ## Gates `mcp_readme.gates`
 
 `widget_install` and `widget_reload` first copy `src/` and `page/` of the widget folder into a work folder of the profile. Each gate reads that copy. Then they run these gates in order:
