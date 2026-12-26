@@ -587,7 +587,7 @@ try {
   check('unpacked @berberine/shell/dist/tokens exists', existsSync(join(unpackedModules, '@berberine', 'shell', 'dist', 'tokens', 'base.css')))
   check('retained zod .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, 'zod', 'index.d.ts')))
   check('retained @types/react .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, '@types', 'react', 'index.d.ts')))
-  check('typescript is NOT unpacked into app.asar.unpacked', !existsSync(join(unpackedModules, 'typescript')))
+  check('typescript is unpacked into app.asar.unpacked', existsSync(join(unpackedModules, 'typescript')))
 
   const { readAsar } = createRequire(new URL('../apps/desktop/package.json', import.meta.url))('app-builder-lib/out/asar/asar.js')
   const sealed = JSON.parse((await (await readAsar(join(resources, 'app.asar'))).readFile('dsh/desktop-runtime.json')).toString('utf8'))
@@ -742,6 +742,7 @@ try {
     JSON.stringify(gateNames) === JSON.stringify([
       'compile:true',
       'lint:true',
+      'output:true',
       'test:true',
       'page-files:true',
       'page-types:true',
@@ -781,10 +782,11 @@ try {
     selectInstall = await mcp.callTool('widget_install', { dir: selectDir })
   }
   check(
-    'Select page widget_install passes all 7 gates',
+    'Select page widget_install passes all 8 gates',
     !selectInstall.isError && JSON.stringify((selectInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)) === JSON.stringify([
       'compile:true',
       'lint:true',
+      'output:true',
       'test:true',
       'page-files:true',
       'page-types:true',
@@ -864,8 +866,8 @@ try {
       controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })
     }
     const controlsGates = (controlsInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
-    check(`controls ${kind} widget_install succeeded${kind === 'page' ? ' through all 7 gates' : ''}`,
-      !controlsInstall.isError && controlsInstall.parsed?.slug === slug && controlsGates.every((gate) => gate.endsWith(':true')) && (kind === 'shell' || controlsGates.length === 7),
+    check(`controls ${kind} widget_install succeeded${kind === 'page' ? ' through all 8 gates' : ''}`,
+      !controlsInstall.isError && controlsInstall.parsed?.slug === slug && controlsGates.every((gate) => gate.endsWith(':true')) && (kind === 'shell' || controlsGates.length === 8),
       controlsInstall.text)
     check(`controls ${kind} widget_install has 0 warnings`, (controlsInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(controlsInstall.parsed?.warnings))
     const origin = `dsh-app://w-${slug}.widget/widget/`
@@ -961,7 +963,7 @@ try {
   const movedPageDir = join(work, 'pkg-moved-page')
   writeCustomPageWidget(movedPageDir, 'pkg-moved', false)
   const movedInstall = await movedMcp.callTool('widget_install', { dir: movedPageDir })
-  check('relocated app passes all 7 gates on custom-page widget_install', !movedInstall.isError && movedInstall.parsed?.gates?.length === 7, movedInstall.text)
+  check('relocated app passes all 8 gates on custom-page widget_install', !movedInstall.isError && movedInstall.parsed?.gates?.length === 8, movedInstall.text)
   await movedMcp.callTool('widget_remove', { slug: 'pkg-moved' })
 
   const secondShutdown = await quitPackagedApp(activeApp.child, activeApp.mainInspectPort)
