@@ -254,16 +254,32 @@ describe('the dock window', () => {
     dock.stop()
   })
 
-  it('hides at once when the last item goes, and sends the page no item', () => {
-    const { dock, window, load } = make([entry('sample', START)])
+  it('clears its page when the last item goes, and hides only after the page had time to paint', () => {
+    const { dock, window, load, point } = make([entry('sample', START)])
     load()
     expect(window.visible).toBe(true)
     dock.setItems([])
-    expect(window.visible).toBe(false)
     expect(lastMessage(window)).toEqual({ items: [], hover: false, shown: false })
-    dock.setItems([entry('sample', START + 1)])
+    expect(window.visible).toBe(true)
+    point(AWAY, 200)
+    expect(window.visible).toBe(false)
+    dock.setItems([entry('sample', Date.now())])
     expect(fake.windows).toHaveLength(1)
     expect(window.visible).toBe(true)
+    dock.stop()
+  })
+
+  it('hides with no item left, also under a pointer at the edge and an open menu, and then stops its poll', () => {
+    const { dock, window, load, point, command } = make([entry('sample', OLD)])
+    load()
+    point(edgeAt(1), 300)
+    command({ menu: 'sample' })
+    dock.setItems([])
+    point(edgeAt(1), 200)
+    expect(window.visible).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+    point(edgeAt(1), 1000)
+    expect(window.visible).toBe(false)
     dock.stop()
   })
 

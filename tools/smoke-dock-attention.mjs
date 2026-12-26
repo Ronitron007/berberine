@@ -85,6 +85,10 @@ function jiggleProblems(seen) {
 async function jigglePart(helpers, problems) {
   const { deadline, wmMain, saveWmShot, note } = helpers
   const start = await wmMain(deadline, `return await dockOf().webContents.executeJavaScript(${JSON.stringify(LOG_ANIMATIONS)})`)
+  const rested = await wmMain(deadline, `
+    for (const end = Date.now() + 5000; Date.now() < end && this.dock.reveal.kind !== 'hidden'; await sleep(50)) { /* wait */ }
+    return this.dock.reveal.kind`)
+  if (rested !== 'hidden') problems.push(`the dock did not hide before the attention: ${JSON.stringify(rested)}`)
   const asked = await ask(helpers)
   const seen = await wmMain(deadline, `
     ${READ_HELPER}

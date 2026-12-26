@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { BrowserWindow, ipcMain, Menu, screen, type IpcMainEvent } from 'electron'
 import { DOCK_PAGE_PATH, parseDockCommand, WIDGET_DOCK_IPC, type DockItem, type DockMessage } from './berberine-dock-protocol.ts'
 import { dockLayout, dockOrder, dockPointer } from './berberine-dock-place.ts'
-import { DOCK_HIDDEN, newsPeek, peekReveal, revealView, stepReveal, type DockReveal, type DockTimes } from './berberine-dock-reveal.ts'
+import { clearReveal, DOCK_HIDDEN, newsPeek, peekReveal, revealView, stepReveal, type DockReveal, type DockTimes } from './berberine-dock-reveal.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
 
 const DOCK_POLL_MS = 100
@@ -46,14 +46,19 @@ export class WidgetDock {
     this.announce(docked)
     if (!changed) return
     if (items.length === 0) {
-      this.reveal = DOCK_HIDDEN
-      clearInterval(this.poll)
-      this.poll = undefined
+      this.reveal = clearReveal(this.reveal, Date.now())
+      this.endPoll()
     } else {
       this.open()
       this.poll ??= setInterval(() => { this.tick() }, DOCK_POLL_MS)
     }
     this.render()
+  }
+
+  private endPoll(): void {
+    if (this.items.length > 0 || revealView(this.reveal).inView) return
+    clearInterval(this.poll)
+    this.poll = undefined
   }
 
   stop(): void {
@@ -158,11 +163,13 @@ export class WidgetDock {
 
   private tick(): void {
     if (!this.loaded) return
-    const pointer = dockPointer(this.bounds(), this.cursor())
-    const next = stepReveal(this.reveal, { now: Date.now(), pointer, menu: this.popup !== undefined })
+    const empty = this.items.length === 0
+    const pointer = empty ? 'away' : dockPointer(this.bounds(), this.cursor())
+    const next = stepReveal(this.reveal, { now: Date.now(), pointer, menu: !empty && this.popup !== undefined })
     if (next === this.reveal) return
     this.reveal = next
     this.render()
+    this.endPoll()
   }
 
   private render(): void {

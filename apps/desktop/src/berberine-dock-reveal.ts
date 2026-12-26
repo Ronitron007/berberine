@@ -3,6 +3,7 @@ import type { DockPointer } from './berberine-dock-place.ts'
 export const DOCK_DWELL_MS = 200
 export const DOCK_LEAVE_MS = 300
 export const DOCK_SLIDE_MS = 200
+export const DOCK_CLEAR_MS = 100
 export const DOCK_ITEM_PEEK_MS = 1_500
 export const DOCK_ATTENTION_PEEK_MS = 3_000
 export const DOCK_FRESH_MS = 5_000
@@ -65,6 +66,11 @@ export function peekReveal(state: DockReveal, now: number, ms: number): DockReve
     case 'dwelling':
       return { kind: 'peek', until }
   }
+}
+
+export function clearReveal(state: DockReveal, now: number): DockReveal {
+  const { inView, wide } = revealView(state)
+  return inView ? { kind: 'closing', wide, until: now + DOCK_CLEAR_MS } : DOCK_HIDDEN
 }
 
 export function revealView(state: DockReveal): DockView {
