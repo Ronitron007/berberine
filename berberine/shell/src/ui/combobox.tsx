@@ -58,7 +58,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
           <ComboboxInput
             placeholder={placeholder}
             className={clsx(
-              "h-8 w-full min-w-0 rounded-md border border-input brne-well py-0 pr-8 pl-2.5 text-sm transition-all outline-none",
+              "h-8 w-full min-w-0 rounded-md border border-input brne-well py-0 pr-8 pl-2.5 text-sm transition-all",
               "placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
               "data-disabled:cursor-not-allowed data-disabled:opacity-45 aria-invalid:border-destructive-text",
             )}
@@ -66,7 +66,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
           />
           <ComboboxTrigger
             aria-label={`Open ${label}`}
-            className="absolute right-1 flex size-6 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:opacity-45"
+            className="absolute right-1 flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:opacity-45"
             data-brne="combobox-trigger"
           >
             <ChevronDownIcon className="size-4" aria-hidden="true" />

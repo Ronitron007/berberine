@@ -53,7 +53,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         <SelectLabel className="text-[11px] text-muted-foreground data-disabled:opacity-45">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input brne-well px-2.5 text-sm whitespace-nowrap transition-all outline-none",
+            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input brne-well px-2.5 text-sm whitespace-nowrap transition-all",
             "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
             "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45 aria-invalid:border-destructive-text",
           )}
