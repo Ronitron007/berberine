@@ -30,7 +30,7 @@ function valueText(name, number, what = WHAT) {
   const kind = what[name][2]
   if (kind === 'total') return String(number.value)
   if (number.count === 0) return '-'
-  if (kind === 'failures') return `${String(number.value)} (${String(number.byWidget)} by a widget) in ${String(number.starts)} starts`
+  if (kind === 'failures') return `${String(number.value)} (${String(number.byWidget)} by a widget) in ${String(number.starts)} starts, ${String(number.ended)} ended with no quit`
   if (kind === 'time') return `${time(number.value)} (most ${time(number.highest)}, n=${String(number.count)})`
   if (kind === 'number') return `${round(number.value)} (most ${String(number.highest)}, n=${String(number.count)})`
   if (kind === 'share') return `${String(Math.round(number.value * 100))}% of ${String(number.count)}`

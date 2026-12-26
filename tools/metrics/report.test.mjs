@@ -200,6 +200,7 @@ const THREE = [
   started('two', 0, 4_000), called('two', MINUTE, 'widget_call', { result: 'unknown-widget', durationMs: 1_500 }),
   madeBy('two', 5 * MINUTE, 'handoff'), did('two', DAY, 'failed', 'handoff', 'app', { place: 'host', failure: 'error', cause: 'TypeError', after: 'restart' }),
   did('two', DAY, 'failed', undefined, 'app', { place: 'page', failure: 'script', cause: 'TypeError', part: 'panel' }),
+  did('two', DAY, 'failed', undefined, 'app', { place: 'app', failure: 'ended', cause: 'other' }),
   started('mine', 0, 60_000), madeBy('mine', 5 * MINUTE, 'handoff'),
 ]
 
@@ -224,7 +225,7 @@ test('failed calls, slow calls, start time, and failures come from the lines', (
   assert.deepEqual(numbers['fast.slow_calls'], { count: 2, value: 0.5, installs: 2 })
   assert.deepEqual(numbers['fast.start'], { count: 2, value: 3_000, highest: 4_000, installs: 2 })
   const { kinds, ...failures } = numbers['right.failures']
-  assert.deepEqual(failures, { count: 4, value: 2, byWidget: 1, starts: 2, installs: 2 })
+  assert.deepEqual(failures, { count: 5, value: 2, byWidget: 1, starts: 2, ended: 1, installs: 2 })
   assert.deepEqual(Object.entries(kinds).map(([kind, { count }]) => [kind, count]), [['host error TypeError', 1], ['page panel script TypeError', 1]])
 })
 
@@ -255,7 +256,7 @@ test('the text over all installs says how many installs each number has, and wha
   const text = installsText(reportAll(THREE, { own: 'mine' }))
   assert.match(text, /of 2 installs/u)
   assert.match(text, /left out/u)
-  assert.match(text, /failures of the app +2 \(1 by a widget\) in 2 starts +2 installs/u)
+  assert.match(text, /failures of the app +2 \(1 by a widget\) in 2 starts, 1 ended with no quit +2 installs/u)
   assert.match(text, /page panel script TypeError +1 +in \d/u)
   assert.match(text, /Why calls failed: unknown-widget 1/u)
   assert.match(text, /Not measured/u)

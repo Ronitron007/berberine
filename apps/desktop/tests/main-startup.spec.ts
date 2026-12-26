@@ -3424,6 +3424,21 @@ describe('desktop main startup', () => {
     expect(readFileSync(failureFile('failures.jsonl'), 'utf8')).not.toContain('private')
   })
 
+  it('records a Host start that fails with no process one time, also when its page reports it', async () => {
+    harness.dialog.showMessageBox.mockImplementation(() => new Promise(() => {}))
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    harness.prepared.resolve()
+    await harness.hostStarted.promise
+    const boot = expect(Promise.resolve(invoke(DESKTOP_IPC.boot))).rejects.toThrow()
+    harness.hosts[0]!.ready.reject(new Error('the port is taken'))
+    await harness.hosts[0]!.stopping.promise
+    harness.hosts[0]!.exited.resolve()
+    await boot
+    invoke(DESKTOP_IPC.bootFailed, 'app', 'the boot failed')
+    expect(recordedFailures()).toEqual(['host exit stopped'])
+  })
+
   it('has the mark of the run until the app quits', async () => {
     await readyForUpdate()
     expect(existsSync(failureFile('running.json'))).toBe(true)

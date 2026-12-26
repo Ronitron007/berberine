@@ -103,7 +103,8 @@ function allNumbers({ lines, prepared, firstCalls }) {
   const failed = calls.filter(({ result }) => result !== 'ok')
   const timed = calls.filter(({ tool }) => !BUILD_TOOLS.has(tool))
   const starts = lines.filter(({ kind }) => kind === 'start')
-  const failures = lines.filter(({ event }) => event === 'failed')
+  const ended = lines.filter(({ event, failure }) => event === 'failed' && failure === 'ended')
+  const failures = lines.filter(({ event, failure }) => event === 'failed' && failure !== 'ended')
   const own = Object.entries(numbersOf(prepared, -Infinity, Infinity)).filter(([name]) => !FROM_CHATS.has(name))
   return {
     'fast.first_call': spread(firstCalls.map(({ wait }) => wait)),
@@ -111,7 +112,7 @@ function allNumbers({ lines, prepared, firstCalls }) {
     'fast.start': spread(starts.flatMap(({ allShownMs }) => allShownMs === null ? [] : [allShownMs])),
     ...Object.fromEntries(own),
     'right.failed_calls': { ...share(failed.length, calls.length), codes: codesOf(failed) },
-    'right.failures': { count: starts.length + failures.length, value: failures.length, byWidget: failures.filter(({ widget }) => widget !== undefined).length, starts: starts.length, kinds: failuresByKind(failures) },
+    'right.failures': { count: starts.length + failures.length + ended.length, value: failures.length, byWidget: failures.filter(({ widget }) => widget !== undefined).length, starts: starts.length, ended: ended.length, kinds: failuresByKind(failures) },
   }
 }
 

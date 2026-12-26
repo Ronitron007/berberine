@@ -13,7 +13,7 @@ let folder: string
 let now: number
 let warn: ReturnType<typeof vi.fn<(text: string) => void>>
 
-const logOf = (version = '0.3.17'): FailureLog => new FailureLog({ run: { version, packaged: true }, warn, now: () => now })
+const logOf = (version = '0.3.17'): FailureLog => new FailureLog({ run: { version, packaged: true }, folder: () => folder, warn, now: () => now })
 const lines = (): Record<string, unknown>[] => existsSync(join(folder, 'failures.jsonl'))
   ? readFileSync(join(folder, 'failures.jsonl'), 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>) : []
 
@@ -29,7 +29,7 @@ describe('the failure log (failures.record)', () => {
     const log = logOf()
     log.record(script)
     expect(lines()).toEqual([])
-    log.open(folder)
+    log.open()
     expect(lines()).toEqual([{ time: '2026-12-26T09:00:00.000Z', version: '0.3.17', packaged: true, ...script }])
     log.record({ place: 'host', failure: 'exit', cause: 'SIGKILL', after: 'stopped' })
     expect(lines()).toHaveLength(2)
@@ -37,63 +37,72 @@ describe('the failure log (failures.record)', () => {
 
   it('gives one line in an hour for a page that fails each second, and each failure of the Host', () => {
     const log = logOf()
-    log.open(folder)
+    log.open()
     for (let second = 0; second < 90 * 60; second += 1, now += 1000) log.record(script)
     expect(lines()).toHaveLength(2)
     for (let count = 0; count < 3; count += 1) log.record({ place: 'host', failure: 'exit', cause: 'other', after: 'restart' })
     expect(lines()).toHaveLength(5)
   })
 
+  it('writes a fatal error from before the open, but makes no folder that would stop the migration', () => {
+    logOf().recordFatal(new TypeError(SECRET), 'main')
+    expect(lines()).toMatchObject([{ place: 'app', failure: 'error', cause: 'TypeError' }])
+    const missing = join(folder, 'home')
+    new FailureLog({ run: { version: '0.3.17', packaged: true }, folder: () => join(missing, 'berberine'), warn }).recordFatal(new TypeError(SECRET), 'main')
+    expect(existsSync(missing)).toBe(false)
+  })
+
   it('stops at 200 failures in one start', () => {
     const log = logOf()
-    log.open(folder)
+    log.open()
     for (let count = 0; count < 300; count += 1) log.record({ place: 'host', failure: 'exit', cause: 'other', after: 'restart' })
     expect(lines()).toHaveLength(200)
   })
 
   it('never throws when it cannot write, and warns', () => {
-    const log = logOf()
-    writeFileSync(join(folder, 'file'), '')
-    expect(() => { log.open(join(folder, 'file')); log.record(script) }).not.toThrow()
+    const file = join(folder, 'file')
+    writeFileSync(file, '')
+    const log = new FailureLog({ run: { version: '0.3.17', packaged: true }, folder: () => file, warn })
+    expect(() => { log.open(); log.record(script) }).not.toThrow()
     expect(warn).toHaveBeenCalled()
   })
 })
 
 describe('a run that ended with no quit', () => {
   it('is recorded at the next start with its own version and start time', () => {
-    logOf('0.3.17').open(folder)
+    logOf('0.3.17').open()
     now += 5 * HOUR
-    logOf('0.3.18').open(folder)
+    logOf('0.3.18').open()
     expect(lines()).toEqual([{ time: '2026-12-26T09:00:00.000Z', version: '0.3.17', packaged: true, place: 'app', failure: 'ended', cause: 'other' }])
   })
 
   it('is not recorded after a quit, or after the fatal dialog', () => {
     const quit = logOf()
-    quit.open(folder)
+    quit.open()
     quit.runEnded()
     const fatal = logOf()
-    fatal.open(folder)
+    fatal.open()
     fatal.recordFatal(new TypeError(SECRET), 'main')
-    logOf().open(folder)
+    logOf().open()
     expect(lines().map(({ failure }) => failure)).toEqual(['error'])
   })
 
   it('does not stop the start when its mark is damaged', () => {
     writeFileSync(join(folder, 'running.json'), '{"time":')
-    logOf().open(folder)
+    logOf().open()
     expect(lines()).toEqual([])
   })
 })
 
 describe('the fatal dialog', () => {
   it('gives no second line for a Host or a page that is recorded already', () => {
-    const log = logOf()
-    log.open(folder)
-    log.recordFatal(Object.assign(new Error(SECRET), { hostPid: 7 }), 'main')
-    log.recordFatal(new Error(SECRET), 'host')
-    log.recordFatal(new Error(SECRET), 'renderer')
+    logOf().recordFatal(Object.assign(new Error(SECRET), { hostPid: 7 }), 'main')
+    logOf().recordFatal(new Error(SECRET), 'renderer')
+    const host = logOf()
+    host.recordFatal(new Error(SECRET), 'host')
+    host.recordFatal(new Error(SECRET), 'main')
     expect(lines()).toEqual([])
-    log.recordFatal(Object.assign(new Error(SECRET), { code: 'ENOSPC' }), 'main')
+    logOf().recordFatal(Object.assign(new Error(SECRET), { code: 'ENOSPC' }), 'main')
     expect(lines()).toMatchObject([{ place: 'app', failure: 'error', cause: 'ENOSPC' }])
   })
 })

@@ -35,6 +35,7 @@ export interface FailureRun { readonly version: string, readonly packaged: boole
 
 export interface FailureLogOptions {
   readonly run: FailureRun
+  readonly folder: () => string
   readonly warn: (text: string) => void
   readonly now?: () => number
 }
@@ -44,13 +45,15 @@ export class FailureLog {
   private readonly recordedAt = new Map<string, number>()
   private readonly now: () => number
   private folder: string | undefined
+  private isFatal = false
   private count = 0
 
   constructor(private readonly options: FailureLogOptions) {
     this.now = options.now ?? Date.now
   }
 
-  open(folder: string): void {
+  open(): void {
+    const folder = this.options.folder()
     this.folder = folder
     const last = this.lastRun()
     this.attempt('the mark of the run was not written', () => {
@@ -58,7 +61,7 @@ export class FailureLog {
       writeFileSync(this.mark(folder), JSON.stringify({ time: this.time(), ...this.options.run }), { mode: 0o600 })
     })
     if (last !== undefined) this.write(JSON.stringify({ ...last, place: 'app', failure: 'ended', cause: 'other' } satisfies AppFailure & FailureRun & { time: string }))
-    for (const line of this.waiting.splice(0)) this.write(line)
+    this.writeWaiting(folder)
   }
 
   record(failure: Failure): void {
@@ -69,8 +72,11 @@ export class FailureLog {
 
   recordFatal(error: unknown, source: CrashReportSource): void {
     this.runEnded()
+    if (this.isFatal) return
+    this.isFatal = true
     const isHostError = error instanceof Error && 'hostPid' in error
     if ((source === 'main' || source === 'web-boot') && !isHostError) this.record({ place: 'app', failure: 'error', cause: causeOf(error) })
+    if (this.folder === undefined) this.writeWaiting(this.options.folder())
   }
 
   runEnded(): void {
@@ -103,7 +109,15 @@ export class FailureLog {
   private write(line: string): void {
     const { folder } = this
     if (folder === undefined) this.waiting.push(line)
-    else this.attempt('a failure was not recorded', () => { appendFileSync(join(folder, 'failures.jsonl'), `${line}\n`, { mode: 0o600 }) })
+    else this.append(folder, line)
+  }
+
+  private writeWaiting(folder: string): void {
+    for (const line of this.waiting.splice(0)) this.append(folder, line)
+  }
+
+  private append(folder: string, line: string): void {
+    this.attempt('a failure was not recorded', () => { appendFileSync(join(folder, 'failures.jsonl'), `${line}\n`, { mode: 0o600 }) })
   }
 
   private attempt(problem: string, work: () => void): void {

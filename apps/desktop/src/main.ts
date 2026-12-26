@@ -144,7 +144,11 @@ const startupTimeline = new StartupTimeline({
 })
 // berberine-trim: added lines; failures.record. One log for each failure of the app. Its lines wait in memory until main()
 // opens it after the migration of the data home. The page listeners come before the first window.
-const failureLog = new FailureLog({ run: { version: app.getVersion(), packaged: app.isPackaged }, warn: (text) => { console.warn(text) } })
+const failureLog = new FailureLog({
+  run: { version: app.getVersion(), packaged: app.isPackaged },
+  folder: () => join(resolveDshHome(undefined, process.env), 'berberine'),
+  warn: (text) => { console.warn(text) },
+})
 watchPages(app, (failure) => { failureLog.record(failure) })
 process.on('uncaughtExceptionMonitor', (error) => { failureLog.record({ place: 'app', failure: 'error', cause: causeOf(error) }) })
 // berberine-trim: startup_telemetry.timeline. The windows give their marks to the timeline.
@@ -511,7 +515,7 @@ async function main(): Promise<void> {
   // berberine-trim: added line; startup_telemetry.log_file. After the migration, so the home does not move under the file.
   logFile.open(join(resolveDshHome(undefined, process.env), 'berberine', 'logs'), new Date(performance.timeOrigin), process.pid)
   // berberine-trim: added lines; failures.record. `quit` comes also after `app.exit`, which gives no `will-quit`.
-  failureLog.open(join(resolveDshHome(undefined, process.env), 'berberine'))
+  failureLog.open()
   app.on('quit', () => { failureLog.runEnded() })
   // berberine-trim: added line; skins.switch. The skin setting before the first window, after the migration of the
   // home. Each page reads its skin from prefers-color-scheme, which follows the theme source.

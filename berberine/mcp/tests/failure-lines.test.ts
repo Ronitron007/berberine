@@ -28,8 +28,8 @@ afterEach(() => { rmSync(folder, { recursive: true, force: true }) })
 
 describe('a failure that Electron main writes', () => {
   it('leaves the computer in each form, with a listed cause and a code of an own widget', () => {
-    const log = new FailureLog({ run: { version: '0.3.17', packaged: true }, warn: vi.fn(), now: () => Date.parse('2026-12-26T09:00:00.000Z') })
-    log.open(folder)
+    const log = new FailureLog({ run: { version: '0.3.17', packaged: true }, folder: () => folder, warn: vi.fn(), now: () => Date.parse('2026-12-26T09:00:00.000Z') })
+    log.open()
     for (const failure of EVERY) log.record(failure)
     const sent = readFileSync(join(folder, 'failures.jsonl'), 'utf8').trim().split('\n').map((line) => failureUsageLine(JSON.parse(line), names))
     expect(sent).toEqual(EVERY.map((failure) => ({
