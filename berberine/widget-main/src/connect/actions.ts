@@ -27,6 +27,7 @@ export interface ConnectAppRow extends AfterAdd {
   adapterPath: string
   configFile: string
   preview: string
+  savePlace: string
   missing?: string
   lastRequestAt?: number
   change?: ConnectChange
@@ -61,7 +62,7 @@ export function connectActions(deps: ConnectActionsDeps) {
       const open = running === undefined ? undefined : isOpen(running, writer.programs)
       return {
         id, name: writer.name, found: isFound, ...(open === undefined ? {} : { open }), entry, ...(command === undefined ? {} : { command }), adapterPath: path,
-        configFile: writer.configFile, preview: writer.preview(path), ...afterAddOf(writer), ...(missing === undefined ? {} : { missing }),
+        configFile: writer.configFile, preview: writer.preview(path), savePlace: writer.savePlace(), ...afterAddOf(writer), ...(missing === undefined ? {} : { missing }),
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }
     }))

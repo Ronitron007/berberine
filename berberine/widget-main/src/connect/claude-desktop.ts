@@ -12,5 +12,6 @@ export function claudeDesktopWriter(env: ConnectEnv): ChatAppWriter {
     clis: [],
     file: ({ home }) => join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),
     entry: (adapterPath) => ({ command: adapterPath, args: adapterArgs('claude-desktop') }),
+    savePlace: 'Save them in your memory, as if I said: remember this.',
   }, env)
 }

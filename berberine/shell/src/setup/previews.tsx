@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { StarterId } from './request.ts'
+import type { StarterSlug } from './teach-widgets.ts'
 
 const SPINES = ['#5b6fb5', '#297d75', '#a8663b', '#7a5a96']
 
@@ -65,9 +65,9 @@ function MorningPreview() {
   )
 }
 
-const PREVIEWS: Record<StarterId, () => ReactNode> = { 'handoff': SyncPreview, 'canvas': CanvasPreview, 'scene-slot': ScenePreview, 'morning': MorningPreview }
+const PREVIEWS: Record<StarterSlug, () => ReactNode> = { 'handoff': SyncPreview, 'canvas': CanvasPreview, 'scene-slot': ScenePreview, 'morning': MorningPreview }
 
-export function WidgetPreview({ id }: { id: StarterId }) {
+export function WidgetPreview({ id }: { id: StarterSlug }) {
   const Drawing = PREVIEWS[id]
   return <svg className="brnes-preview" viewBox="0 0 162 82" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><Drawing /></svg>
 }
