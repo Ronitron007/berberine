@@ -268,6 +268,34 @@ body {
 .brnem-section + .brnem-section { margin-top: 8px; }
 .brnem-section-title { margin: 0; font-family: var(--bb-font-brand); font-size: 13px; font-weight: 600; line-height: 18px; color: var(--foreground); }
 .brnem-section-note { margin: 0; font-size: 12px; line-height: 17px; color: var(--muted-foreground); }
+.brnem-usage-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; font-weight: 500; color: var(--foreground); }
+.brnem-usage-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--dsw-radius-md);
+  background: color-mix(in srgb, var(--well) 55%, transparent);
+  font-size: 12px;
+  line-height: 17px;
+}
+.brnem-usage-notice p { margin: 0; color: var(--foreground); }
+.brnem-usage-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brnem-usage-sent { display: flex; flex-direction: column; gap: 6px; }
+.brnem-usage-sent pre {
+  max-height: 220px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-markdown-inline-code, var(--muted));
+  font-family: var(--ds-font-family-code), monospace;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--foreground);
+  user-select: text;
+}
 .brnem-settings-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .brnem-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; padding: 4px 0; }
 .brnem-settings-list .brnem-setting-row + .brnem-setting-row { border-top: 1px solid var(--border); }

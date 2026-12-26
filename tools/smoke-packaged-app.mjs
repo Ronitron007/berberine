@@ -457,6 +457,7 @@ async function launchPackagedApp(appBundlePath, { home, userData, logsDir, logPa
         ...process.env,
         BERBERINE_HOME: home, DSH_HOME: home,
         BERBERINE_MCP_PORT: '0',
+        BERBERINE_USAGE: 'off',
         BERBERINE_LOGS_DIR: logsDir,
       },
       stdio: ['ignore', logFd, logFd],

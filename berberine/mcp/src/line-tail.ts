@@ -24,7 +24,7 @@ export async function readBytes(file: FileHandle, offset: number, bytes: number)
   return buffer.subarray(0, filled)
 }
 
-async function openPart(files: CallFiles, part: string): Promise<FileHandle | undefined> {
+async function openPart(files: Pick<CallFiles, 'folder'>, part: string): Promise<FileHandle | undefined> {
   try {
     return await open(join(files.folder, part), O_RDONLY | O_NOFOLLOW)
   } catch (error) {
@@ -42,7 +42,7 @@ async function wholeLines(file: FileHandle, offset: number): Promise<Buffer> {
   }
 }
 
-export async function readTail(files: CallFiles, from: TailPlace | undefined, visit: (line: Buffer) => 'next' | 'stop'): Promise<{ place: TailPlace | undefined, isAtEnd: boolean }> {
+export async function readTail(files: Pick<CallFiles, 'folder' | 'partNames'>, from: TailPlace | undefined, visit: (line: Buffer) => 'next' | 'stop'): Promise<{ place: TailPlace | undefined, isAtEnd: boolean }> {
   let place = from
   for (const part of await files.partNames()) {
     if (from !== undefined && part < from.part) continue

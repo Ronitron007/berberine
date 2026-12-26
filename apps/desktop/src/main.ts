@@ -728,7 +728,7 @@ async function main(): Promise<void> {
       // berberine-trim: widget_phase2.isolation.supervisor passes safe mode to the Host in its environment.
       // safe_host.port: the MCP row of the Host sends its route to Electron main and takes only forwarded requests.
       // environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() },
-      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion(), BERBERINE_VERSION: desktopBuildIdentity().version, ...supervisor.hostEnvironment(), [MCP_FORWARDED_ENV]: '1' },
+      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion(), BERBERINE_VERSION: desktopBuildIdentity().version, BERBERINE_PACKAGED: app.isPackaged ? '1' : '0', ...supervisor.hostEnvironment(), ...supervisor.crashEnvironment(), [MCP_FORWARDED_ENV]: '1' },
       primaryRuntime,
       packageManager: resources,
       frameReceiverPath: resources.frameReceiverPath,

@@ -5,6 +5,7 @@ import { useCall } from '@berberine/widget-kit'
 import { AgentSearch, agentRows, connectState } from '../main-widget/connect.tsx'
 import { customConnected, customRows } from '../main-widget/custom-agents.tsx'
 import { DoseMark } from '../main-widget/dose-mark.tsx'
+import { WelcomeUsage } from '../main-widget/usage.tsx'
 import type { ConnectApp, CustomAgentsPart } from '../main-widget/schema.ts'
 import { FEATURED, friendlyName, type PickedAgent } from './picked.ts'
 import { StepBody } from './step-body.tsx'
@@ -34,6 +35,7 @@ export function WelcomeStep({ onNext }: { onNext: () => void }) {
         {lines.map((line) => <li key={line}><Check aria-hidden="true" />{line}</li>)}
       </ul>
       <Button size="lg" onClick={onNext} data-brne="setup-start">Get started<ArrowRight /></Button>
+      <WelcomeUsage />
     </section>
   )
 }
