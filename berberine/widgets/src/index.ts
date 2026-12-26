@@ -11,7 +11,7 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
+import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, slugOfRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
 import { argsJsonSchema, ignoredFields } from './action-args.ts'
 import type { WidgetDescription } from './description.ts'
@@ -1778,20 +1778,25 @@ export function apply(ctx: Context, config: Config): void {
     if (by === 'agent' && change.minimised === false) sendEvent({ type: 'front', slug })
     return windowOf(slug)
   }
-  function checkWindowKnown(slug: string): void {
-    if (!windowed(slug) || (!widgets.has(slug) && windowRecord(slug) === undefined)) throw new WindowError('unknown-widget', `this Host start knows no widget window ${JSON.stringify(slug)}`)
+  function hasRow(slug: string): boolean {
+    const loader = ctx.get('loader') as LoaderView | undefined
+    return [...loader?.entries?.() ?? []].some(({ options: { id } }) => typeof id === 'string' && slugOfRow(id) === slug)
+  }
+  function changeKnownWindow(slug: string, change: (current: WindowRecord | undefined) => WindowRecord | undefined): Promise<void> {
+    return changeWindow(slug, (current) => {
+      if (!windowed(slug) || (current === undefined && !widgets.has(slug) && !hasRow(slug))) throw new WindowError('unknown-widget', `this Host start knows no widget window ${JSON.stringify(slug)}`)
+      return change(current)
+    })
   }
   async function setName(slug: string, value: string | null): Promise<WidgetTitles> {
-    checkWindowKnown(slug)
     const name = value === null ? undefined : parseName(value, (message) => { throw new WindowError('bad-request', message) })
-    await changeWindow(slug, (current) => name === undefined ? resetNameRecord(current) : nameRecord(current, name))
+    await changeKnownWindow(slug, (current) => name === undefined ? resetNameRecord(current) : nameRecord(current, name))
     return titles(slug)
   }
   async function setLook(slug: string, value: unknown): Promise<WidgetLook> {
-    checkWindowKnown(slug)
     const reset = typeof value === 'object' && value !== null && 'reset' in value && Object.keys(value).length === 1 && value.reset === true
     const change = reset ? undefined : parseLookChange(value, (message) => { throw new WindowError('bad-request', message) })
-    await changeWindow(slug, (current) => change === undefined ? resetLookRecord(current) : lookRecord(current, change, WINDOW_CHOICES))
+    await changeKnownWindow(slug, (current) => change === undefined ? resetLookRecord(current) : lookRecord(current, change, WINDOW_CHOICES))
     return windowOf(slug).look
   }
 

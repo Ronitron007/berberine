@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { WindowRecord } from '../src/index.ts'
+import type { Context } from '@deepseek-ai/cordis'
+import type { WidgetRecordsService, WindowRecord } from '../src/index.ts'
 import { nameRecord, parseName, resetNameRecord, widgetTitles } from '../src/widget-name.ts'
+import { ctx } from './runtime-fixture.ts'
 
 const refuse = (message: string): never => { throw new Error(message) }
 const record: WindowRecord = { updatedAt: 1, layer: 'top', color: '#ffffff', chosen: ['color'] }
@@ -37,5 +39,37 @@ describe('the name that the operator picks for a widget', () => {
     expect(resetNameRecord(named)).toEqual({ ...record, updatedAt: expect.any(Number) })
     expect(resetNameRecord(record)).toBeUndefined()
     expect(resetNameRecord(undefined)).toBeUndefined()
+  })
+})
+
+describe('a name for a widget that is not live', () => {
+  async function removedWidget(): Promise<WidgetRecordsService> {
+    let records: WidgetRecordsService | undefined
+    const row = ctx.plugin({
+      name: 'sample',
+      inject: ['widgets', 'widgetRecords'],
+      apply(owner: Context) {
+        records = owner.widgetRecords
+        owner.widgets.register({ initialState: null, slug: 'sample', title: 'Sample', program: 'root = Card([])', actions: [] })
+      },
+    })
+    await row.await()
+    if (records === undefined) throw new Error('the fixture has no widgetRecords')
+    const service = ctx.get('widgetRecords')!
+    await service.setWindow('sample', { locked: false })
+    await row.dispose()
+    return service
+  }
+
+  it.each([
+    ['name', (records: WidgetRecordsService) => records.setName('sample', 'Mine')],
+    ['look', (records: WidgetRecordsService) => records.setLook('sample', { color: '#112233' })],
+  ])('is refused right behind a Remove, so a new %s does not write the window record again', async (_kind, change) => {
+    const records = await removedWidget()
+    const removed = records.forgetWindow('sample')
+    const late = change(records)
+    await removed
+    await expect(late).rejects.toMatchObject({ code: 'unknown-widget' })
+    expect(records.titles('sample')).toEqual({ title: 'sample' })
   })
 })
