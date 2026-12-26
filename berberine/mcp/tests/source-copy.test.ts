@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sourceFields } from '../src/answers.ts'
-import { copySource, SOURCE_COPY, sourceFolder } from '../src/source-copy.ts'
+import { copySource, markLateCopy, SOURCE_COPY, sourceFolder } from '../src/source-copy.ts'
+import { packageHash } from '../../widgets/src/records.ts'
 
 let work: string
 let widget: string
@@ -62,8 +63,18 @@ describe('source_copy.reload: the folder that Reload uses', () => {
     expect(await sourceFolder(widget, bundle())).toEqual({ from: 'folder', folder: widget, recorded: widget })
     rmSync(join(widget, 'src/index.ts'))
     expect(await sourceFolder(widget, bundle())).toEqual({ from: 'copy', folder: join(bundle(), SOURCE_COPY), recorded: widget })
+    await markLateCopy(join(bundle(), SOURCE_COPY))
+    expect((await sourceFolder(widget, bundle())).from).toBe('late-copy')
     rmSync(bundle(), { recursive: true })
     expect(await sourceFolder(widget, bundle())).toEqual({ from: 'none', folder: widget, recorded: widget })
+  })
+
+  it('does not change the hash that the quarantine of the bundle compares', async () => {
+    put('bundle/index.js')
+    const before = packageHash(bundle())
+    await copySource(widget, join(bundle(), SOURCE_COPY))
+    await markLateCopy(join(bundle(), SOURCE_COPY))
+    expect(packageHash(bundle())).toBe(before)
   })
 
   it('tells the agent what is gone and what to do, and nothing while the source folder exists', () => {

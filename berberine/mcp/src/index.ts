@@ -833,6 +833,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       widgets: ctx.widgets,
       records: ctx.widgetRecords,
       events,
+      logger: ctx.logger,
       renderCheck: forwarded && process.connected ? mainRenderCheck() : undefined,
       onPages: forwarded && process.connected ? (state) => {
         sendToMain({ type: 'berberine-pages', ...state }).catch((error: unknown) => {
