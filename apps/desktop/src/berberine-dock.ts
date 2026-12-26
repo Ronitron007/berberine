@@ -109,6 +109,7 @@ export class WidgetDock {
       console.warn(`berberine-dock: the renderer of the dock ended (${details.reason}); the dock loads again`)
       this.loaded = false
       this.reveal = DOCK_HIDDEN
+      this.endPoll()
       if (window.isDestroyed()) return
       window.hide()
       void contents.loadURL(DOCK_URL).catch(() => undefined) // ignore-error: the dock stays blank until the next start

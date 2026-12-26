@@ -283,6 +283,18 @@ describe('the dock window', () => {
     dock.stop()
   })
 
+  it('stops its poll when its renderer ends while the dock clears with no item left', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { dock, window, load } = make([entry('sample', START)])
+    load()
+    dock.setItems([])
+    window.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    expect(window.visible).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+    warn.mockRestore()
+    dock.stop()
+  })
+
   it('hides when its renderer ends, and the edge strip opens it after the new load', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { dock, window, load, point } = make([entry('sample', START)])
