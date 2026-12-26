@@ -29,7 +29,7 @@ export const note = key.extend({
 
 export const stage = z.object({ name: text(40), done: z.boolean() }).strict()
 
-export const tags = z.array(z.enum(['discovered', 'decide', 'cleanup'])).max(3)
+export const tags = z.array(z.enum(['discovered', 'decide', 'cleanup'])).max(3).refine((list) => new Set(list).size === list.length, 'each tag one time')
 
 export interface Todo {
   id: string
@@ -58,12 +58,17 @@ export const EMPTY: State = { entries: [], updatedAt: 0 }
 export const action = <const N extends string, A, R>(one: WidgetAction<State, A, R> & { name: N }) => one
 
 const isShown = (todo: Todo) => todo.closedAt === undefined
+const isOpen = (todo: Todo) => !todo.done && isShown(todo)
 const isWaiting = (entry: Entry) => entry.waiting && !entry.done
 const todosOf = (entry: Entry) => entry.todos ?? []
-export const openTodos = (entry: Entry) => todosOf(entry).filter((todo) => !todo.done && isShown(todo))
+export const openTodos = (entry: Entry) => todosOf(entry).filter(isOpen)
 const endedTodos = (entry: Entry) => todosOf(entry).filter((todo) => todo.done || !isShown(todo))
 
 export const isSame = (a: Key, b: Key) => a.source === b.source && a.chatId === b.chatId
+export function checkRoom(list: Todo[]): void {
+  if (list.filter(isOpen).length > MAX_TODOS) throw new Error(`Nothing changed: a chat holds ${String(MAX_TODOS)} open to-dos. Tick the ones that are done, or put small discovered tasks together in one with edit.`)
+}
+
 export const later = (state: State) => Math.max(Date.now(), state.updatedAt + 1)
 
 export function settle(entries: Entry[], updatedAt: number, problem?: string): State {
@@ -85,7 +90,6 @@ export async function changeTodos(w: Scope, chat: Key, change: (list: Todo[]) =>
     }
     const todos = change(todosOf(match))
     const next = { ...match, todos }
-    if (openTodos(next).length > Math.max(MAX_TODOS, openTodos(match).length)) throw new Error(`Nothing changed: a chat holds ${String(MAX_TODOS)} open to-dos. Tick the ones that are done, or put small discovered tasks together in one with edit.`)
     const startsWork = chat.source === APP && openTodos(match).length === 0 && openTodos(next).length > 0
     if (startsWork && state.entries.filter((entry) => entry.source === APP && openTodos(entry).length > 0).length >= MAX_BUSY_CHATS) {
       throw new Error(`Nothing changed: ${String(MAX_BUSY_CHATS)} chats of the Claude app hold open to-dos, and that is the limit. Ask the user which old to-dos to tick or close first.`)

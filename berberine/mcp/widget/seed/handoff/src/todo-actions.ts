@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { action, changeTodos, key, MAX_TODOS, stage, tags, text, type Todo } from './entries'
+import { action, changeTodos, checkRoom, key, MAX_TODOS, stage, tags, text, type Todo } from './entries'
 
 const MAX_STAGES = 12
 const oneTodo = key.extend({ id: text(40) }).strict()
@@ -29,7 +29,9 @@ function changed(list: Todo[], { add = [], edit = [], stages = [], tick = [] }: 
       ...(tick.includes(todo.id) && !todo.done ? { done: true, doneAt: now } : {}),
     }
   })
-  return [...old, ...add.map((one, index) => ({ ...(typeof one === 'string' ? { text: one } : one), id: (now + index).toString(36), done: false, at: now }))]
+  const all = [...old, ...add.map((one, index) => ({ ...(typeof one === 'string' ? { text: one } : one), id: (now + index).toString(36), done: false, at: now }))]
+  if (add.length > 0) checkRoom(all)
+  return all
 }
 
 export const todoActions = [

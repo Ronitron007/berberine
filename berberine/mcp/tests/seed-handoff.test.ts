@@ -99,10 +99,17 @@ describe('Sync: work that an agent discovered', () => {
     expect(todo.args?.safeParse({ ...chat, add: [{ text: 'one', tags: ['later'] }] }).success).toBe(false)
   })
 
-  it('has no place taken by done to-dos, and a full list can still shrink', async () => {
+  it('refuses the same tag two times', () => {
+    expect(todo.args?.safeParse({ ...chat, add: [{ text: 'one', tags: ['discovered', 'discovered'] }] }).success).toBe(false)
+  })
+
+  it('counts only open to-dos toward the limit, and only an add can be refused', async () => {
     const many = (count: number, done: boolean) => Array.from({ length: count }, (_none, index) => ({ ...todoOf(`${String(done)}${String(index)}`), done }))
+    const full = many(MAX_TODOS, false)
     await expect(todo.handler({ ...chat, add: ['one'] }, start(many(MAX_TODOS, true)))).resolves.toBeDefined()
-    await expect(todo.handler({ ...chat, add: ['one'] }, start(many(MAX_TODOS, false)))).rejects.toThrow('open to-dos')
-    await expect(todo.handler({ ...chat, tick: ['false0'] }, start(many(MAX_TODOS + 1, false)))).resolves.toBeDefined()
+    await expect(todo.handler({ ...chat, add: ['one'] }, start(full))).rejects.toThrow('open to-dos')
+    await expect(todo.handler({ ...chat, tick: ['false0'] }, start(many(MAX_TODOS + 2, false)))).resolves.toBeDefined()
+    await expect(named(todoActions, 'tick').handler({ ...chat, id: 'true0', done: false }, start([...full, ...many(1, true)]))).resolves.toBeDefined()
+    await expect(named(todoActions, 'reopen').handler({ ...chat, id: 'shut' }, start([...full, { ...todoOf('shut'), closedAt: 1 }]))).resolves.toBeDefined()
   })
 })
