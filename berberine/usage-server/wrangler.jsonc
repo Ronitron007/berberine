@@ -7,7 +7,7 @@
   "observability": { "enabled": false },
   "triggers": { "crons": ["17 3 * * *"] },
   "d1_databases": [
-    { "binding": "DB", "database_name": "berberine-usage", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "berberine-usage", "database_id": "7d5f8a6e-08f7-4687-8403-67c9e0f1939e" }
   ],
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "4761", "simple": { "limit": 60, "period": 60 } }
