@@ -285,7 +285,9 @@ it.each([false, true])('unpacks platform ripgrep executables with external sourc
   }
 })
 
-it.each([false, true])('keeps the complete Office engine outside ASAR with external source=%s', async (external) => {
+// berberine-trim: packaged_app.omit. The app has no LibreOffice, so the hook unpacks only the berberine gate closure.
+// it.each([false, true])('keeps the complete Office engine outside ASAR with external source=%s'
+it.each([false, true])('unpacks the berberine gate closure and no Office package with external source=%s', async (external) => {
   const input = await fixture(external)
   const engine = join('node_modules', '@deepseek-ai', 'libreoffice-kit-win32-x64')
   const files = ['package.json', 'prebuilds.json', 'bin/dsoffice', 'program/registry/main.xcd']
@@ -309,13 +311,17 @@ it.each([false, true])('keeps the complete Office engine outside ASAR with exter
   //   expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
   // }
   expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
-  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', 'typescript', '@berberine/mcp', '@berberine/widget-kit', '@berberine/shell', 'zod', 'react-is', '@quickdrawjs/core', '@quickdrawjs/react']) {
+  for (const name of ['typescript', '@berberine/mcp', '@berberine/widget-kit', '@berberine/shell', 'zod', 'react-is', '@quickdrawjs/core', '@quickdrawjs/react']) {
     expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
   }
-  for (const file of files) {
-    expect(archive.getFile(join('dsh', engine, file), false).unpacked).toBe(true)
-    expect(await readFile(join(input.resources, 'app.asar.unpacked', 'dsh', engine, file), 'utf8')).toBe('{}')
+  // for (const file of files) {
+  //   expect(archive.getFile(join('dsh', engine, file), false).unpacked).toBe(true)
+  //   expect(await readFile(join(input.resources, 'app.asar.unpacked', 'dsh', engine, file), 'utf8')).toBe('{}')
+  // }
+  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec']) {
+    expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).not.toBe(true)
   }
+  for (const file of files) expect(archive.getFile(join('dsh', engine, file), false).unpacked).not.toBe(true)
 })
 
 async function seal(input: Awaited<ReturnType<typeof fixture>>): Promise<DesktopRuntimeDescriptor> {

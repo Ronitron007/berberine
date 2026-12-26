@@ -40,6 +40,7 @@ export interface ChatAppWriter extends AfterAdd {
   name: string
   configFile: string
   programs: AppPrograms
+  savePlace: () => string
   detect: () => Promise<boolean>
   state: () => Promise<boolean>
   command: () => Promise<string | undefined>
@@ -48,6 +49,8 @@ export interface ChatAppWriter extends AfterAdd {
   remove: () => Promise<ConnectOutcome>
   missing?: () => string | undefined
 }
+
+export const ANY_SAVE_PLACE = 'Save them in the place that each new chat of yours reads.'
 
 export const ENTRY_NAME = 'berberine'
 

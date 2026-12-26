@@ -29,6 +29,7 @@ export type Look = z.infer<typeof LookSchema>
 export const WidgetSchema = z.object({
   slug: z.string(),
   title: z.string().optional(),
+  about: z.string().optional(),
   status: StatusSchema,
   agent: z.boolean(),
   turnedOff: z.literal(true).optional(),
@@ -48,6 +49,13 @@ export const WidgetSchema = z.object({
 })
 export type Widget = z.infer<typeof WidgetSchema>
 
+const MemoryLimits = z.object({ max: z.number(), textMax: z.number() })
+export const MemoriesSchema = z.union([
+  MemoryLimits.extend({ items: z.array(z.object({ id: z.string(), text: z.string(), by: z.string(), at: z.number() })) }),
+  MemoryLimits.extend({ unreadable: z.literal(true) }),
+])
+export type Memories = z.infer<typeof MemoriesSchema>
+
 export const WidgetDetailSchema = z.object({
   slug: z.string(),
   catalog: z.string().optional(),
@@ -57,6 +65,7 @@ export const WidgetDetailSchema = z.object({
   source: z.string().optional(),
   rows: z.array(z.object({ id: z.string(), entryId: z.string(), name: z.string(), enabled: z.boolean() })),
   look: LookSchema.optional(),
+  memories: MemoriesSchema.optional(),
 })
 export type WidgetDetail = z.infer<typeof WidgetDetailSchema>
 
@@ -149,6 +158,7 @@ export const ConnectAppSchema = z.object({
   adapterPath: z.string(),
   configFile: z.string(),
   preview: z.string(),
+  savePlace: z.string(),
   afterAdd: z.string(),
   noRestart: z.literal(true).optional(),
   noCall: z.string().optional(),
@@ -169,6 +179,7 @@ export type CustomAgent = z.infer<typeof CustomAgentSchema>
 
 export const CustomAgentsPartSchema = z.object({
   adapterPath: z.string(),
+  savePlace: z.string(),
   agents: z.array(CustomAgentSchema),
   problem: z.string().optional(),
   check: AdapterCheckSchema.optional(),
