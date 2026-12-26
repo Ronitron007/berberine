@@ -787,7 +787,7 @@ export class WidgetInstaller {
     const how = expected === undefined ? 'install' : 'reload'
     let widget = expected
     try {
-      const outcome = await this.installNow(source, expected, gaps, (slug) => { widget ??= slug }, doer)
+      const outcome = await this.installNow(source, expected, gaps, doer, (slug) => { widget ??= slug })
       this.services.events.record({ event: 'changed', widget: outcome.slug, how, result: 'ok', isNew: !outcome.replaced }, doer)
       return outcome
     } catch (error) {
@@ -812,7 +812,7 @@ export class WidgetInstaller {
     }
   }
 
-  private async installNow(from: SourceFolder, expected: string | undefined, gaps: GapRule, onSlug: (slug: string | undefined) => void, doer: Doer): Promise<InstallOutcome> {
+  private async installNow(from: SourceFolder, expected: string | undefined, gaps: GapRule, doer: Doer, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
     const copy = await this.snapshot(from.folder)
     try {
