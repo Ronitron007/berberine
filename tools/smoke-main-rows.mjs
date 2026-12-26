@@ -238,6 +238,11 @@ async function checkTwelve(h, bundles) {
   return restored?.ok === true ? undefined : `main rows: sample did not open from the dock after list-12.png: ${JSON.stringify(restored?.value ?? restored)}`
 }
 
+async function closedPanel(h, when) {
+  const state = await h.mainPanelState(h.target, Date.now() + 5000)
+  return state.panel?.visible === true ? undefined : `main rows: the panel closed ${when}, and only a click, Escape, or a fault of the app closes it here: ${JSON.stringify(state)}`
+}
+
 async function checkFailed(h) {
   const until = Math.min(h.deadline, Date.now() + 150_000)
   const slug = 'smoke-failing'
@@ -264,16 +269,18 @@ async function checkFailed(h) {
   if (installed.isError || installed.body?.application !== 'applied') return `main rows: widget_install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
   if (await h.waitForSupervisor(start, (event) => event.event === 'host-failed', until) === undefined) return `main rows: the timer of ${slug} did not end the host`
   if (!await h.waitForNewHost(oldPid, until)) return 'main rows: no new host after the crash'
-  const failed = await h.pollPage(h.target, rowsReadExpression(), until, (value) => failing(value)?.group === 'attention' && (failing(value).value ?? '').includes('the timer threw') && failing(value).reload)
+  const closed = await closedPanel(h, 'while the host started again after the crash')
+  if (closed !== undefined) return closed
+  const failed = await pollRows(h, (value) => failing(value)?.group === 'attention' && (failing(value).value ?? '').includes('the timer threw') && failing(value).reload, 30_000)
   h.note(`main rows failed=${JSON.stringify(failing(failed.value) ?? failed.value)}`)
-  if (!failed.ok) return `main rows: after the crash, ${slug} is not in Needs attention with the reason and Reload: ${JSON.stringify(failed.value)}`
+  if (!failed.ok) return `main rows: after the crash, ${slug} is not in Needs attention with the reason and Reload: ${JSON.stringify({ panel: await h.mainPanelState(h.target, Date.now() + 5000), list: failed.value })}`
   await rest(h)
   await h.shootMain('failed.png', h.deadline, ROWS_SHOTS)
   writeFileSync(source, readFileSync(source, 'utf8').replace(throwLine, ''))
   const reloadAt = Date.now()
   if (await h.clickMain(h.target, `[data-brne=widget-row][data-slug="${slug}"] [data-brne=reload]`, h.deadline) !== true) return `main rows: no Reload on the row of ${slug}`
   const live = await h.pollPage(h.target, rowsReadExpression(), until, (value) => failing(value)?.group === 'on-screen')
-  if (!live.ok) return `main rows: Reload did not bring ${slug} back On screen: ${JSON.stringify(live.value)}`
+  if (!live.ok) return `main rows: Reload did not bring ${slug} back On screen: ${JSON.stringify({ panel: await h.mainPanelState(h.target, Date.now() + 5000), list: live.value })}`
   await delay(10_000)
   const again = h.noCrashSince(reloadAt, 'after Reload')
   if (again !== undefined) return `main rows: ${again}`

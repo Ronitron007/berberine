@@ -15,6 +15,8 @@ export const MEMORY_DESCRIPTION = `Save one short text in a widget for each next
 
 export const MEMORY_INVALID_NEXT_STEP = 'Send slug, op, and only the fields of the op: add with text, edit with id and text, or remove with id. A text has 1 to 300 characters: make a longer note shorter. widget_describe gives the id of each note. For a personal memory, send kind "when" too: its text has 1 to 200 characters, and its id is in memories.items.'
 
+const OLDER_LOST = 'The older personal memories of this widget were damaged, so this add started a new list, and the older ones are not in it. Tell the user. Before you replace your own copy, add each line under "What the user wants" of that copy again, if it still holds.'
+
 const FIELDS = { add: ['text'], edit: ['id', 'text'], remove: ['id'] } as const satisfies Record<NoteChange['op'], readonly ('id' | 'text')[]>
 
 export const memoryInput = z.object({
@@ -42,7 +44,8 @@ function noteChange({ op, id = '', text = '' }: MemoryInput): NoteChange {
 export async function memoryAnswer(records: Pick<Context['widgetRecords'], 'changeNotes' | 'changeMemories'>, input: MemoryInput, agentId: string): Promise<Record<string, unknown>> {
   const { slug, op, kind } = input
   if (kind === 'how') return { slug, op, note: await records.changeNotes(slug, noteChange(input), agentId) }
-  return { slug, op, kind, ...await records.changeMemories(slug, noteChange(input), agentId) }
+  const { olderLost, ...changed } = await records.changeMemories(slug, noteChange(input), agentId)
+  return { slug, op, kind, ...(olderLost && { olderMemories: OLDER_LOST }), ...changed }
 }
 
 export async function memoriesOrReason(read: (slug: string) => Promise<PersonalMemories>, slug: string, logger: { warn: (message: string, error: unknown) => void }): Promise<{ memories: PersonalMemories } | { memoriesSkipped: string }> {
