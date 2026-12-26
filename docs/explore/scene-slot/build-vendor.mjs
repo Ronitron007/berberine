@@ -148,6 +148,8 @@ function keepInside(list: { y: number }[], sizes: number[], space: number, end: 
 }
 
 /** Draw one label:`],
+  ['  inst.el.hidden = !show;\n', '  if (!show) inst.el.hidden = true;\n'],
+  ['  if (inst.ctx.figure) layoutLabels(inst.ctx.figure);\n', ''],
   ['  // Above and below: one row', `  const rowWidth = (list: Placed[]) => list.reduce((sum, p) => sum + tagWidth(p.inst) + TAG_GAP_PX, -TAG_GAP_PX);
   const room = w - 2 * EDGE_PX;
   for (const [from, to] of [[sides.above, sides.below], [sides.below, sides.above]] as const) {
