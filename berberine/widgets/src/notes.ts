@@ -49,7 +49,8 @@ export interface DamagedNotes {
 const NEVER_DAMAGED: DamagedNotes = { reason: () => undefined, release: () => Promise.resolve() }
 
 function checkText({ name, textMax }: NoteKind, text: string): string {
-  if (text.trim() === '' || text.length > textMax) throw new NoteError('bad-request', `the text of a ${name} has 1 to ${String(textMax)} characters; this text has ${String(text.length)}`)
+  if (!/[^\s\p{Cc}\p{Cf}]/u.test(text)) throw new NoteError('bad-request', `the text of a ${name} needs a character that shows`)
+  if (text.length > textMax) throw new NoteError('bad-request', `the text of a ${name} has 1 to ${String(textMax)} characters; this text has ${String(text.length)}`)
   return text
 }
 

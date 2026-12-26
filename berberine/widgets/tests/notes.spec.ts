@@ -40,7 +40,7 @@ describe('contract.notes', () => {
     const notes = make()
     const note = await notes.changeNotes('a', { op: 'add', text: 'x'.repeat(300) }, 'x')
     await expect(notes.changeNotes('a', { op: 'add', text: 'x'.repeat(301) }, 'x')).rejects.toMatchObject({ code: 'bad-request' })
-    await expect(notes.changeNotes('a', { op: 'edit', id: note.id, text: ' ' }, 'x')).rejects.toMatchObject({ code: 'bad-request' })
+    for (const text of ['', ' ', '\u200b', '\u2060 \n']) await expect(notes.changeNotes('a', { op: 'edit', id: note.id, text }, 'x')).rejects.toMatchObject({ code: 'bad-request' })
     await expect(notes.changeNotes('a', { op: 'remove', id: 'no' }, 'x')).rejects.toMatchObject({ code: 'unknown-note' })
     await expect(notes.changeNotes('ghost', { op: 'add', text: 'a' }, 'x')).rejects.toMatchObject({ code: 'unknown-widget' })
     expect(await notes.notes('a')).toEqual([note])

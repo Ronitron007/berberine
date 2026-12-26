@@ -58,6 +58,17 @@ describe('agent_memory.describe: widget_describe', () => {
   })
 })
 
+describe('widget_memory after a damaged record', () => {
+  it('tells the agent that the older memories are gone, only when they are', async () => {
+    const add = (olderLost?: true) => memoryAnswer({
+      changeNotes: () => Promise.resolve(note),
+      changeMemories: () => Promise.resolve({ memory, memories, ...(olderLost && { olderLost }) }),
+    }, memoryInput.parse({ slug: 'canvas', op: 'add', kind: 'when', text: 'Use it.' }), 'claude-1')
+    expect(await add(true)).toEqual({ slug: 'canvas', op: 'add', kind: 'when', memory, memories, olderMemories: expect.stringMatching(/damaged.*Tell the user/u) as string })
+    expect(await add()).toEqual({ slug: 'canvas', op: 'add', kind: 'when', memory, memories })
+  })
+})
+
 describe('agent_memory.sync: widget_list', () => {
   const live = (slug: string): WidgetStanding => ({ slug, status: { kind: 'live' }, summary: { slug, title: slug, rev: 1, programRev: 1 }, rows: [], agent: true, turnedOff: false })
   const reachOf = (standings: WidgetStanding[]) => {

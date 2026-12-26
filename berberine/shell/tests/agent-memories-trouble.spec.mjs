@@ -41,7 +41,7 @@ describe('agent_memory.panel: berberine did not answer', () => {
     page.lost.answer = true
     page.lost.reads = true
     await page.press(page.find('memory-save'))
-    expect(page.find('memory-error').textContent).toBe('berberine did not answer, so it is not known if this was saved. Look at the list before you save again.')
+    expect(page.find('memory-error').textContent).toBe('Something went wrong, so it is not known if this was saved. Look at the list before you save again. Reason: fetch failed')
     expect(typed(page.section())).toBe(WISH)
     page.lost.reads = false
     await page.press(page.find('memory-save'))
@@ -70,6 +70,18 @@ describe('agent_memory.panel: berberine did not answer', () => {
     page.refuse.next = { message: 'fetch failed' }
     await page.press(page.find('memory-save'))
     expect(page.find('memory-error').textContent).toContain('it is not known if this was saved')
+    await page.press(page.find('memory-save'))
+    expect(await page.stored()).toEqual([WISH])
+  })
+
+  it('gives the reason when berberine answers with an error, and saves on the second Save', async () => {
+    const page = await openDetail()
+    await page.press(page.find('memory-add'))
+    page.type(WISH)
+    page.refuse.next = { message: 'the disk is full' }
+    await page.press(page.find('memory-save'))
+    expect(page.find('memory-error').textContent).toMatch(/^Something went wrong, .* Reason: the disk is full$/u)
+    expect(typed(page.section())).toBe(WISH)
     await page.press(page.find('memory-save'))
     expect(await page.stored()).toEqual([WISH])
   })

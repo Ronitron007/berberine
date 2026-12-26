@@ -3804,10 +3804,10 @@ async function checkMain(deadline) {
   try {
     page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainActivity({ target, deadline, note, evaluate, pressMainTab, shootMain, mcpClient }) ?? await checkMainRows({ target, deadline, note, evaluate,
       cdpSession, cdpCall, clickMain, pollPage, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
-      installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
+      installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mainPanelState, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
   } finally {
-    await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+    await withMenuBar(Math.max(deadline, Date.now() + 5000), `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
   }
   if (page !== undefined) return page
 
@@ -3989,7 +3989,7 @@ async function checkConnect(deadline) {
   try {
     return await checkConnectPanel(deadline, soon)
   } finally {
-    await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+    await withMenuBar(Math.max(deadline, Date.now() + 5000), `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
   }
 }
 
