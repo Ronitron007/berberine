@@ -230,7 +230,7 @@ async function mainRows() {
   return rows
 }
 
-const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
+const LIST_FIELDS = new Set(['slug', 'title', 'about', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
 const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
 
 const LEGACY_SLUG = 'main-legacy'
@@ -926,6 +926,8 @@ async function hostPart() {
   const extra = [...tiles.values()].flatMap((row) => Object.keys(row).filter((key) => !LIST_FIELDS.has(key)).map((key) => `${row.slug}.${key}`))
   check('main_widget.refresh.tiles: the query widgets gives only the fields of the list, and no state', extra.length === 0 && [...tiles.values()].every((row) => row.state === undefined),
     JSON.stringify({ extra, sample: tiles.get('sample') }))
+  check('agent_memory.setup.pick: the query widgets gives the about of a widget that is on',
+    tiles.get('sample')?.about?.startsWith('A counter that shows one number.') === true, JSON.stringify(tiles.get('sample')?.about))
   const sampleDetail = await detailOf('sample')
   const detailKeys = Object.keys(sampleDetail).filter((key) => key !== 'ok' && key !== 'slug')
   check('main_widget.refresh.tiles: the query widget gives the fields of the detail view of sample',
