@@ -1534,45 +1534,6 @@ importers:
         specifier: 4.0.2
         version: 4.0.2
 
-  berberine/mut-ip:
-    dependencies:
-      '@berberine/mcp':
-        specifier: workspace:*
-        version: link:../mcp
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 5.20261217.1
-        version: 5.20261217.1
-      wrangler:
-        specifier: 4.177.0
-        version: 4.177.0(@types/node@22.20.1)(vitest@4.1.11)
-
-  berberine/mut-store_unknown:
-    dependencies:
-      '@berberine/mcp':
-        specifier: workspace:*
-        version: link:../mcp
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 5.20261217.1
-        version: 5.20261217.1
-      wrangler:
-        specifier: 4.177.0
-        version: 4.177.0(@types/node@22.20.1)(vitest@4.1.11)
-
-  berberine/mut-twice:
-    dependencies:
-      '@berberine/mcp':
-        specifier: workspace:*
-        version: link:../mcp
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 5.20261217.1
-        version: 5.20261217.1
-      wrangler:
-        specifier: 4.177.0
-        version: 4.177.0(@types/node@22.20.1)(vitest@4.1.11)
-
   berberine/probe:
     devDependencies:
       '@deepseek-ai/cordis':
