@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -18,8 +18,12 @@ export async function checkPnpm(resourcesRuntime) {
   const primary = join(resourcesRuntime, 'primary-runtime')
   const pnpm = join(primary, 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')
   const versions = JSON.parse(readFileSync(join(resourcesRuntime, 'versions.json'), 'utf8'))
-  const manifest = JSON.parse(readFileSync(join(primary, 'runtime.json'), 'utf8'))
-  assert.equal(versions.pnpm, manifest.pnpm)
+  // berberine-trim: packaged_app.omit. The payload has only pnpm and no runtime.json.
+  // const manifest = JSON.parse(readFileSync(join(primary, 'runtime.json'), 'utf8'))
+  // assert.equal(versions.pnpm, manifest.pnpm)
+  const manifest = JSON.parse(readFileSync(join(primary, 'dependencies', 'pnpm', 'package.json'), 'utf8'))
+  assert.equal(versions.pnpm, manifest.version)
+  assert.deepEqual(readdirSync(join(primary, 'dependencies')), ['pnpm'])
   const scratch = mkdtempSync(join(tmpdir(), 'desktop-pnpm-smoke-'))
   try {
     mkdirSync(join(scratch, 'dependency'))
