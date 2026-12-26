@@ -7,6 +7,7 @@ import { memoriesOrReason } from './memory-tool.ts'
 import { STALE_PAGE_HINT, useHint } from './interact-guide.ts'
 import { adviseAuthor } from './output-gate.ts'
 import { ReachError } from './reach.ts'
+import type { SourceFolder } from './source-copy.ts'
 import { stalePages } from './shell-hash.ts'
 import { hasSlot, shownAnswer, type ShownDeps } from './shown.ts'
 
@@ -35,14 +36,23 @@ export function agentAction(action: WidgetActionDescription): Partial<WidgetActi
   return description?.startsWith('Only for the page') === true ? { name, kind, description } : action
 }
 
+export function sourceFields(source: SourceFolder | undefined): { source?: string, sourceNote?: string } {
+  if (source === undefined) return {}
+  if (source.from === 'folder') return { source: source.folder }
+  const sourceNote = source.from === 'copy'
+    ? `The folder ${source.recorded} is gone. source is the copy that the app keeps. Do not edit it: the next install deletes it. To change the widget, copy it to a new folder, edit the files there, and call widget_install with the new folder. The state stays.`
+    : `The folder ${source.recorded} is gone, and the app has no copy. To change the widget, write it again in a new folder with the same slug, and call widget_install. The state stays.`
+  return { source: source.folder, sourceNote }
+}
+
 export const describeInput = z.object({ slug: z.string(), part: z.enum(['memories']).optional() })
 
 export async function describeAnswer({ widgets, widgetRecords, logger }: Context, installer: WidgetInstaller | undefined, { slug, part }: z.infer<typeof describeInput>): Promise<Record<string, unknown>> {
   const { rev: _rev, actions, ...description } = widgets.describe(slug)
   if (part === 'memories') return { slug, title: description.title, memories: await widgetRecords.memories(slug) }
-  const source = await installer?.source(slug)
+  const source = sourceFields(await installer?.sourceFolder(slug))
   const notes = await widgetRecords.notes(slug)
-  const located = { ...description, actions: actions.map(agentAction), notes, ...(source === undefined ? {} : { source }) }
+  const located = { ...description, actions: actions.map(agentAction), notes, ...source }
   if (description.off !== undefined) return located
   const memories = await memoriesOrReason((one) => widgetRecords.memories(one), slug, logger)
   const hint = useHint(hasSlot(widgets.get(slug).data))

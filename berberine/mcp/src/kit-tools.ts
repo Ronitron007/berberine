@@ -83,7 +83,7 @@ export interface ToolRegistry<Ctx = ServerContext> {
 interface KitToolDeps<Ctx = ServerContext> {
   tool: <S extends z.ZodType>(schema: S, run: (input: z.infer<S>, signal: AbortSignal) => Record<string, unknown> | Promise<Record<string, unknown>>, options?: { mode?: GatedMode, invalidNextStep?: string }) => (input: unknown, context: Ctx) => Promise<CallToolResult>
   guarded: (run: () => Record<string, unknown> | Promise<Record<string, unknown>>) => Promise<CallToolResult>
-  creator: () => Pick<WidgetInstaller, 'install' | 'reload' | 'source'>
+  creator: () => Pick<WidgetInstaller, 'install' | 'reload' | 'sourceFolder'>
   memories: (slug: string) => Promise<PersonalMemories>
   logFence: (outcome: InstallOutcome) => InstallOutcome
   withNextStep: (outcome: InstallOutcome, nextStep: string) => Record<string, unknown>
@@ -228,7 +228,7 @@ async function installWidget<Ctx>(deps: KitToolDeps<Ctx>, dir: string): Promise<
 function registerReload<Ctx>(mcp: ToolRegistry<Ctx>, deps: KitToolDeps<Ctx>): void {
   const schema = z.object({ slug: z.string().regex(SLUG) })
   mcp.registerTool('widget_reload', {
-    description: 'Run the gates again on the folder that the widget was installed from, and replace the bundle. Use it after you edit the files. The state stays.',
+    description: 'Run the gates again on the folder that the widget was installed from, and replace the bundle. Use it after you edit the files. When that folder is gone, it uses the copy that the app keeps. The state stays.',
     inputSchema: deps.lenient(schema),
   }, deps.tool(schema, ({ slug }) => reloadWidget(deps, slug), { mode: 'create' }))
 }
@@ -248,7 +248,7 @@ async function reloadWidget<Ctx>(deps: KitToolDeps<Ctx>, slug: string): Promise<
 
 async function folderOf<Ctx>(deps: KitToolDeps<Ctx>, slug: string): Promise<string | undefined> {
   try {
-    return await deps.creator().source(slug)
+    return (await deps.creator().sourceFolder(slug))?.folder
   } catch (error) {
     deps.logger.warn('mcp: the widget folder was not read', error)
     return undefined

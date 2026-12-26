@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
 import type { ProgramRecord } from '@berberine/widgets'
@@ -15,9 +15,10 @@ import { endlessLoops } from './loop-check.ts'
 import { outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
 import type { StoredLines } from './list-answer.ts'
 import { rowsError } from './reach.ts'
-import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
+import { PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord, sourceHash } from './shell-hash.ts'
+import { copyPart, copySource, hasPage, isWidgetSource, SOURCE_COPY, sourceFolder, type SourceFolder } from './source-copy.ts'
 import { storedDataWarnings } from './stored-data-check.ts'
 import { testGate } from './test-gate.ts'
 import type { TestRunWidget } from './testrun-child.ts'
@@ -100,8 +101,14 @@ interface WidgetMeta extends StoredLines {
 }
 
 interface BundleSource {
-  dir: string
+  recorded: string
+  copy: string
   hash: string
+}
+
+interface InstalledSource {
+  meta: WidgetMeta
+  bundle: string
 }
 
 export interface CreationServices {
@@ -202,13 +209,15 @@ export function widgetTypesText(): Promise<string> {
   return readFile(tools().widgetTypes, 'utf8')
 }
 
-async function stage(dir: string): Promise<string> {
+async function requireSource(dir: string): Promise<void> {
   if (!isAbsolute(dir)) throw new CreationError('bad-source', `the folder ${JSON.stringify(dir)} is not an absolute path`)
-  const entry = join(dir, 'src', 'index.ts')
-  const found = await stat(entry).catch(() => undefined)
-  if (found?.isFile() !== true) throw new CreationError('bad-source', `the folder ${dir} has no src/index.ts`)
+  if (!await isWidgetSource(dir)) throw new CreationError('bad-source', `the folder ${dir} has no src/index.ts`)
+}
+
+async function stage(dir: string): Promise<string> {
+  await requireSource(dir)
   const staging = await realpath(await mkdtemp(join(tmpdir(), 'berberine-gates-')))
-  await cp(join(dir, 'src'), join(staging, 'src'), { recursive: true, filter: (source) => !relative(dir, source).split(/[\\/]/).includes('node_modules') })
+  await copyPart(dir, 'src', staging)
   return staging
 }
 
@@ -405,8 +414,9 @@ async function writeBundle(folder: string, name: string, widget: TestRunWidget, 
   await writeFile(join(folder, 'index.js'), code)
   await writeFile(join(folder, RETURNS_FILE), JSON.stringify(returns))
   await writeFile(join(folder, 'cordis.patch.yml'), patchText(name, disabled))
-  const meta: WidgetMeta = { slug: widget.slug, source: source.dir, sourceHash: source.hash, installedAt: new Date().toISOString(), title: widget.title, ...(widget.about === null ? {} : { about: widget.about }) }
+  const meta: WidgetMeta = { slug: widget.slug, source: source.recorded, sourceHash: source.hash, installedAt: new Date().toISOString(), title: widget.title, ...(widget.about === null ? {} : { about: widget.about }) }
   await writeFile(join(folder, META_FILE), `${JSON.stringify(meta, null, 2)}\n`)
+  await rename(source.copy, join(folder, SOURCE_COPY))
 }
 
 function resultDiagnostics(result: ChangeResult): string[] {
@@ -599,11 +609,12 @@ export class WidgetInstaller {
     await rmdir(join(this.root, LEGACY_SEEDS_DIR)).catch(() => undefined)
   }
 
-  private async meta(slug: string, names: string[]): Promise<WidgetMeta | undefined> {
+  private async installedSource(slug: string, names: string[]): Promise<InstalledSource | undefined> {
     const first = this.registeredName(slug, names, ['live', 'failed', 'standby'])
     for (const name of first === undefined ? names : [first, ...names]) {
+      const bundle = this.folderOfName(slug, name)
       try {
-        return JSON.parse(await readFile(join(this.folderOfName(slug, name), META_FILE), 'utf8')) as WidgetMeta
+        return { meta: JSON.parse(await readFile(join(bundle, META_FILE), 'utf8')) as WidgetMeta, bundle }
       } catch {
         // No folder or no record for this name.
       }
@@ -705,22 +716,28 @@ export class WidgetInstaller {
   }
 
   install(dir: string, doer: Doer): Promise<InstallOutcome> {
-    return this.serial(() => this.installRecorded(dir, undefined, 'refuse', doer))
+    return this.serial(() => this.installRecorded({ from: 'folder', folder: dir, recorded: dir }, undefined, 'refuse', doer))
   }
 
   reload(slug: string, doer: Doer): Promise<InstallOutcome> {
     return this.serial(async () => {
       const names = await this.installedNames(slug)
-      const meta = await this.meta(slug, names)
-      if (meta === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
-      return this.installRecorded(meta.source, slug, doer.by === 'user' ? 'warn' : 'refuse', doer)
+      const installed = await this.installedSource(slug, names)
+      if (installed === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
+      const source = await sourceFolder(installed.meta.source, installed.bundle)
+      if (source.from === 'none') {
+        throw new CreationError('bad-source', `the source folder ${source.recorded} is gone, and the app has no copy of it; the installed version stays`, {
+          nextStep: `The source of ${slug} is lost. To change the widget, write it again in a new folder with the same slug, and call widget_install. Its state stays.`,
+        })
+      }
+      return this.installRecorded(source, slug, doer.by === 'user' ? 'warn' : 'refuse', doer)
     })
   }
 
   remove(slug: string, doer: Doer): Promise<{ slug: string, application: ChangeResult['application'] }> {
     return this.serial(async () => {
       const installed = await this.installedNames(slug)
-      const names = await this.meta(slug, installed) === undefined ? [] : installed
+      const names = await this.installedSource(slug, installed) === undefined ? [] : installed
       if (names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
       let application: ChangeResult['application'] = 'applied'
       const removed: string[] = []
@@ -768,11 +785,11 @@ export class WidgetInstaller {
     if (this.folderOfName(slug, name) !== this.folderOfName(slug, keep)) await this.clearBundle(slug, name)
   }
 
-  private async installRecorded(dir: string, expected: string | undefined, gaps: GapRule, doer: Doer): Promise<InstallOutcome> {
+  private async installRecorded(source: SourceFolder, expected: string | undefined, gaps: GapRule, doer: Doer): Promise<InstallOutcome> {
     const how = expected === undefined ? 'install' : 'reload'
     let widget = expected
     try {
-      const outcome = await this.installNow(dir, expected, gaps, doer, (slug) => { widget ??= slug })
+      const outcome = await this.installNow(source, expected, gaps, doer, (slug) => { widget ??= slug })
       this.services.events.record({ event: 'changed', widget: outcome.slug, how, result: 'ok', isNew: !outcome.replaced }, doer)
       return outcome
     } catch (error) {
@@ -783,16 +800,35 @@ export class WidgetInstaller {
     }
   }
 
-  private async installNow(dir: string, expected: string | undefined, gaps: GapRule, doer: Doer, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
-    const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
-    const source: BundleSource = { dir, hash: await sourceHash(dir) }
-    const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit, gaps)
-    onSlug(outcome.widget?.slug)
+  private async snapshot(dir: string): Promise<string> {
+    await requireSource(dir)
+    const staging = join(this.root, PAGE_STAGING)
+    await mkdir(staging, { recursive: true })
+    const copy = await mkdtemp(join(staging, 'source-'))
     try {
-      return await this.installGated(source, expected, outcome, doer)
+      await copySource(dir, copy)
+      return copy
     } catch (error) {
-      if (outcome.page !== undefined && !outcome.page.reused && outcome.widget !== undefined) await this.dropBuild(outcome.widget.slug, outcome.page.name)
-      throw error
+      await rm(copy, { recursive: true, force: true })
+      throw new CreationError('install-failed', `the source folder ${dir} was not copied, so nothing was installed: ${errorText(error)}`)
+    }
+  }
+
+  private async installNow(from: SourceFolder, expected: string | undefined, gaps: GapRule, doer: Doer, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
+    const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
+    const copy = await this.snapshot(from.folder)
+    try {
+      const source: BundleSource = { recorded: from.recorded, copy, hash: await sourceHash(copy) }
+      const outcome = await runGates(copy, pages, this.services.renderCheck, this.services.kit, gaps)
+      onSlug(outcome.widget?.slug)
+      try {
+        return await this.installGated(source, expected, outcome, doer)
+      } catch (error) {
+        if (outcome.page !== undefined && !outcome.page.reused && outcome.widget !== undefined) await this.dropBuild(outcome.widget.slug, outcome.page.name)
+        throw error
+      }
+    } finally {
+      await rm(copy, { recursive: true, force: true })
     }
   }
 
@@ -921,30 +957,34 @@ export class WidgetInstaller {
   }
 
   async source(slug: string): Promise<string | undefined> {
-    const names = await this.installedNames(slug, await this.profileDependencies(bundleNamesOf([slug])))
-    if (names.length === 0) return undefined
-    return (await this.meta(slug, names))?.source
+    return (await this.installedSources([slug])).get(slug)?.meta.source
+  }
+
+  async sourceFolder(slug: string): Promise<SourceFolder | undefined> {
+    const installed = (await this.installedSources([slug])).get(slug)
+    return installed === undefined ? undefined : sourceFolder(installed.meta.source, installed.bundle)
   }
 
   async installedHash(slug: string): Promise<string | undefined> {
-    return (await this.metas([slug])).get(slug)?.sourceHash
+    return (await this.installedSources([slug])).get(slug)?.meta.sourceHash
   }
 
   async sources(slugs: readonly string[]): Promise<Map<string, string>> {
-    return new Map([...await this.metas(slugs)].map(([slug, meta]) => [slug, meta.source]))
+    const installed = [...await this.installedSources(slugs)]
+    return new Map(await Promise.all(installed.map(async ([slug, { meta, bundle }]) => [slug, (await sourceFolder(meta.source, bundle)).folder] as const)))
   }
 
-  stored(slugs: readonly string[]): Promise<ReadonlyMap<string, StoredLines>> {
-    return this.metas(slugs)
+  async stored(slugs: readonly string[]): Promise<ReadonlyMap<string, StoredLines>> {
+    return new Map([...await this.installedSources(slugs)].map(([slug, { meta }]) => [slug, meta]))
   }
 
-  private async metas(slugs: readonly string[]): Promise<Map<string, WidgetMeta>> {
+  private async installedSources(slugs: readonly string[]): Promise<Map<string, InstalledSource>> {
     const bundles = await this.profileDependencies(bundleNamesOf(slugs))
-    const out = new Map<string, WidgetMeta>()
+    const out = new Map<string, InstalledSource>()
     for (const slug of slugs) {
       const names = await this.installedNames(slug, bundles)
-      const meta = names.length === 0 ? undefined : await this.meta(slug, names)
-      if (meta !== undefined) out.set(slug, meta)
+      const installed = names.length === 0 ? undefined : await this.installedSource(slug, names)
+      if (installed !== undefined) out.set(slug, installed)
     }
     return out
   }

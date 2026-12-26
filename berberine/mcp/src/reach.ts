@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetRowsError, WidgetStanding } from '@berberine/widgets'
 import type { WidgetInstaller } from './creation.ts'
@@ -6,6 +5,7 @@ import type { Doer } from './event-log.ts'
 import { hold } from './hold.ts'
 import { listRow, onFirst, type ListDeps, type ListRow, type StoredLines } from './list-answer.ts'
 import { readSettings } from './settings-service.ts'
+import type { SourceFolder } from './source-copy.ts'
 
 const LIVE_WAIT_MS = 5_000
 const LIVE_POLL_MS = 100
@@ -18,6 +18,7 @@ export const TURN_OFF_DESCRIPTION = 'Turn off a widget. Do this only when the us
 const TURN_ON_STEP = 'The widget is installed, and it is turned off. When the request of the user needs it, call widget_turn_on with this slug, tell the user that you turned it on, and call this tool again.'
 export const PANEL_STEP = 'The widget is installed, and it is turned off. Tell the user: the berberine panel can turn it on. Do not retry until the user did.'
 const FIX_STEP = 'The widget does not run. Do not retry before a change. Fix the files in the folder source as the message says, then call widget_reload with this slug.'
+const FIX_COPY_STEP = 'The widget does not run. Do not retry before a change. Its own folder is gone, and source is the copy that the app keeps. Copy source to a new folder, fix the files there as the message says, then call widget_install with the new folder. Do not edit source: the next install deletes it.'
 const NO_CREATE_STEP = 'The widget does not run, and the mode create is off, so you can not change the widget. Do not retry. Tell the user the message.'
 const STARTING_STEP = 'The widget is installed: do not make a new one. Its start did not end yet. Call widget_list in a few seconds: with the status on, call this tool again. When it does not get on, tell the user that the widget does not finish its start, with the reason in failed of widget_list.'
 
@@ -148,16 +149,16 @@ function liveRow(slug: string, standing: WidgetStanding | undefined, deps: ListD
 
 export interface ExplainDeps {
   standings(): Promise<WidgetStanding[]>
-  source(slug: string): Promise<string | undefined>
+  sourceFolder(slug: string): Promise<SourceFolder | undefined>
   settingsFile: string
 }
 
 export function createExplain(deps: ExplainDeps): Reach['explain'] {
   async function failed(slug: string, message: string): Promise<ReachError> {
-    const source = await deps.source(slug).catch(() => undefined) // ignore-error: a profile that does not read gives no folder, and the message stays
-    if (source === undefined || !existsSync(source)) return new ReachError('widget-failed', message)
+    const source = await deps.sourceFolder(slug).catch(() => undefined) // ignore-error: a profile that does not read gives no folder, and the message stays
+    if (source === undefined || source.from === 'none') return new ReachError('widget-failed', message)
     const { on } = await readSettings(deps.settingsFile)
-    return new ReachError('widget-failed', message, on.create ? FIX_STEP : NO_CREATE_STEP, { source })
+    return new ReachError('widget-failed', message, on.create ? source.from === 'copy' ? FIX_COPY_STEP : FIX_STEP : NO_CREATE_STEP, { source: source.folder })
   }
 
   return async (slug, error) => {
@@ -285,7 +286,7 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
 
     explain: createExplain({
       standings: () => whileReadable(widgetRows, () => readStandings(widgetRows)),
-      source: async (slug) => ctx.get('widgetInstaller') === undefined ? undefined : installer().source(slug),
+      sourceFolder: async (slug) => ctx.get('widgetInstaller') === undefined ? undefined : installer().sourceFolder(slug),
       settingsFile,
     }),
   }
