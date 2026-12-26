@@ -79,6 +79,8 @@ The operator wants to know how often berberine fails for other people, on which 
 
 - A promise of Electron main that fails with no handler is only in the log file.
 
+- A fatal error before the data folder exists is only in the crash report. The log makes no folder then, because a new folder would stop the migration of an old data home.
+
 - A page that looks wrong but gives no error is not a failure here.
 
 ## Decisions `failures.decisions`
