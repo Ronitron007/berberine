@@ -7,3 +7,8 @@ CREATE TABLE lines (
 ) WITHOUT ROWID;
 
 CREATE INDEX lines_received ON lines (received);
+
+CREATE TABLE days (
+  day INTEGER PRIMARY KEY,
+  lines INTEGER NOT NULL
+);
