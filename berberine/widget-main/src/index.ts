@@ -7,6 +7,7 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { activityActions, callInput, callsInput, traceCallsInput, type ActivityRefusal } from './activity.ts'
+import { usageActions, usageInput, usageNoticeInput, type UsageRefusal } from './usage.ts'
 import { askFront, askMain, askQuit, askSkin } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
 import { connectActions } from './connect/actions.ts'
@@ -25,7 +26,7 @@ export const CATALOG = 'berberine-main@1'
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, activityTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
 activityTab = Tab("Activity", [CallActivity()])
-settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), KitMatching(s.kitMatching, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
+settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), KitMatching(s.kitMatching, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), UsageData(), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, c.custom, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
 s = Query("settings", {}, {modes: null, kitMatching: null, port: null, loginItem: null, kit: null, shortcuts: null, skin: null})
@@ -137,7 +138,7 @@ export interface MainSettings {
 }
 
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'not-held' | 'bad-look' | CreationErrorCode
-  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal | ActivityRefusal | MemoryRefusal
+  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal | ActivityRefusal | MemoryRefusal | UsageRefusal
 
 export interface MainRefusal {
   ok: false
@@ -500,6 +501,7 @@ export function apply(ctx: Context): void {
   })
   const memories = memoryActions({ records, rows: ctx.widgetRows, agentNames: connect.agentNames, asHost: host, refuse, warn: (message) => { ctx.logger.warn(message) } })
   const activity = activityActions({ trace: () => ctx.get('callTrace'), settings: () => ctx.get('mcpSettings'), asHost: host, refuse })
+  const usage = usageActions({ usage: () => ctx.get('usage'), asHost: host, refuse })
   const firstRun = firstRunActions(() => join(resolveDshHome(), 'berberine', FIRST_RUN_RECORD), refuse)
 
   async function setLoginItem(open: boolean): Promise<LoginItemSetting> {
@@ -545,6 +547,10 @@ export function apply(ctx: Context): void {
       { name: 'call', kind: 'query', description: 'Give what the agent sent in one recorded call, and what berberine sent back.', args: callInput, timeoutMs: CALLS_TIMEOUT_MS, handler: ({ id }) => answer(() => activity.contents(id)) },
       { name: 'setTraceCalls', kind: 'mutation', description: 'Turn the recording of tool calls on or off.', args: traceCallsInput, handler: ({ on }) => answer(() => activity.record(on)) },
       { name: 'clearCalls', kind: 'mutation', description: 'Delete each recorded tool call. This can not be undone.', timeoutMs: CALLS_TIMEOUT_MS, handler: () => answer(() => activity.clear()) },
+      { name: 'usage', kind: 'query', description: 'Give if berberine sends usage data, and if the notice about it still waits for the user.', handler: () => usage.view() },
+      { name: 'usageSent', kind: 'query', description: 'Give the last batch of usage data, exactly as it left.', handler: () => usage.sent() },
+      { name: 'setUsage', kind: 'mutation', description: 'Turn the sending of usage data on or off. Off also deletes the data on the server.', args: usageInput, handler: ({ on }) => answer(() => usage.setOn(on)) },
+      { name: 'usageNotice', kind: 'mutation', description: 'Store that the notice about usage data was on the screen, or that the user read it.', args: usageNoticeInput, handler: ({ did }) => answer(() => usage.notice(did)) },
       { name: 'firstRun', kind: 'query', description: 'Give the state of the first setup.', handler: () => firstRun.read() },
       { name: 'finishFirstRun', kind: 'mutation', description: 'Store how the first setup ended, and at which step.', args: firstRunInput, handler: ({ status, step }) => answer(() => firstRun.finish(status, step)) },
       { name: 'addMemory', kind: 'mutation', description: 'Save one more personal memory in a widget: when the user wants agents to use it.', args: addMemoryInput, handler: ({ slug, text }) => answer(() => memories.change(slug, { op: 'add', text })) },

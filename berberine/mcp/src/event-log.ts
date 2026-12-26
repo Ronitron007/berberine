@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetChange, WindowChanged, WindowDid } from '@berberine/widgets'
-import type { CallFilesLimits } from './call-files.ts'
+import type { CallFiles, CallFilesLimits } from './call-files.ts'
 import type { Caller } from './call-record.ts'
 import { LineLog } from './line-log.ts'
 import type { WindowUse } from './window-use.ts'
@@ -18,6 +18,7 @@ export type WidgetEvent =
   | { event: 'turned', widget: string, on: boolean }
   | { event: 'window', widget: string, did: WindowDid }
   | { event: 'shown' | 'used' | 'acted', widget: string }
+  | { event: 'crashed', widget?: undefined, byWidget: boolean }
 
 export interface EventLogOptions {
   folder: string
@@ -42,6 +43,8 @@ export class EventLog {
 
   get folder(): string { return this.log.files.folder }
 
+  get files(): CallFiles { return this.log.files }
+
   record({ event, widget, ...extra }: WidgetEvent, doer: Doer): void {
     const line = `${JSON.stringify({ time: new Date(this.log.now()).toISOString(), version: this.version, event, widget, ...doer, ...extra })}\n`
     void this.log.queue(async () => {
@@ -59,6 +62,8 @@ export class EventLog {
     const doer: Doer = by === 'agent' ? agentDoer({ agent, agentId }) : { by: 'user' }
     for (const one of did) this.record({ event: 'window', widget: slug, did: one }, doer)
   }
+
+  recordCrash(cause: 'widget' | 'other'): void { this.record({ event: 'crashed', byWidget: cause === 'widget' }, { by: 'app' }) }
 
   recordUse({ slug, did }: WindowUse): void {
     if (did === 'shown') this.record({ event: did, widget: slug }, { by: 'app' })

@@ -2,7 +2,7 @@ import { setImmediate as endedCalls } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CallToolRequest, CallToolResult, McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { CALL_FILES_LIMITS } from './call-files.ts'
-import type { CallFilesLimits } from './call-files.ts'
+import type { CallFiles, CallFilesLimits } from './call-files.ts'
 import { endRecord, startRecord } from './call-record.ts'
 import type { ActionType, CallOutcome, Caller, EndRecord, HostIdentity, StartRecord } from './call-record.ts'
 import { LineLog } from './line-log.ts'
@@ -35,6 +35,8 @@ export class CallTrace {
   }
 
   get failed(): boolean { return this.log.failed }
+
+  get files(): CallFiles { return this.log.files }
 
   isEndLost(id: string): boolean { return this.lostEnds.has(id) }
 

@@ -4,6 +4,7 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { HostCrashPolicy } from './berberine-crash-policy.ts'
 
 export const SAFE_MODE_ENV = 'BERBERINE_SAFE_MODE'
+export const LAST_CRASH_ENV = 'BERBERINE_LAST_CRASH'
 
 function log(event: string, detail: Record<string, unknown> = {}): void {
   console.log(`berberine-supervisor ${JSON.stringify({ at: Date.now(), event, ...detail })}`)
@@ -75,6 +76,7 @@ export class DesktopHostSupervisor {
   private timer: ReturnType<typeof setTimeout> | undefined
   private disposed = false
   private recoveringNow = false
+  private lastCrash: 'widget' | 'other' | undefined
 
   constructor(
     private readonly restart: () => Promise<void>,
@@ -89,8 +91,13 @@ export class DesktopHostSupervisor {
     return this.safeMode ? { [SAFE_MODE_ENV]: '1' } : {}
   }
 
+  crashEnvironment(): Record<string, string> {
+    return this.lastCrash === undefined ? {} : { [LAST_CRASH_ENV]: this.lastCrash }
+  }
+
   ready(): void {
     this.armed = true
+    this.lastCrash = undefined
     log('ready', { safeMode: this.safeMode })
   }
 
@@ -115,6 +122,7 @@ export class DesktopHostSupervisor {
       return false
     }
     this.safeMode = decision.safeMode
+    this.lastCrash = decision.blamed === null ? 'other' : 'widget'
     const delay = decision.delayMs
     log('host-failed', { crashes: decision.crashes, blamed: decision.blamed, delay, safeMode: this.safeMode, message: messageOf(failure) })
     this.recoveringNow = true
