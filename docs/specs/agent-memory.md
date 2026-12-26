@@ -144,7 +144,7 @@ The text has this form. The list of widgets and the sentence about the place cha
 
 > I use berberine. It shows small widgets on my desktop, and you can use them.
 >
-> Please save these rules, so that each new chat knows them. Save them in ~/.codex/AGENTS.md.
+> Please save these rules, so that each new chat knows them. Save them in ~/.codex/AGENTS.md, in one part with the heading berberine. If that part is there already, replace it.
 >
 > 1. When an answer to me is longer than a few lines, think first if it can be a small tool that I use. If it can, show it in berberine.
 >
@@ -152,9 +152,11 @@ The text has this form. The list of widgets and the sentence about the place cha
 >
 > 3. When I correct you about when to use a widget, save that in the widget with widget_memory and kind "when". Then tell me in one line.
 >
-> Now get the memories of each of these widgets with widget_describe and part "memories", and save them in the same place: Sync (handoff), 2D canvas (canvas).
+> Now get the memories of each of these widgets with widget_describe and part "memories", and keep them with these rules: handoff ("Sync"), canvas ("2D canvas").
 >
 > When you are done, tell me in a short list what you saved. If you cannot save there, give me the lines to paste, and tell me where.
+
+- The author of a widget writes its title, so a title can hold a hostile sentence. The slug stands first, and the title stands in quotes, on one line, with a limit and with no quotes in it. `about` never goes in the text.
 
 - Rule 2 of the text holds two of the four rules: the copy, and its update.
 
@@ -171,8 +173,8 @@ The text has this form. The list of widgets and the sentence about the place cha
 | App | Sentence in the text | Why |
 |---|---|---|
 | Claude | "Save them in your memory, as if I said: remember this." | Claude saves what the user tells it to remember. |
-| Claude Code | "Save them in ~/.claude/CLAUDE.md." | Its auto memory holds only for one project. |
-| Codex and ChatGPT desktop | "Save them in ~/.codex/AGENTS.md." | Codex memories are off at the start, and Codex writes them later in the background. |
+| Claude Code | "Save them in ~/.claude/CLAUDE.md, in one part with the heading berberine. If that part is there already, replace it." | Its auto memory holds only for one project. |
+| Codex and ChatGPT desktop | "Save them in ~/.codex/AGENTS.md, in one part with the heading berberine. If that part is there already, replace it." | Codex memories are off at the start, and Codex writes them later in the background. |
 | VS Code with Copilot | "Save them in your memory, for all my projects." | Copilot Memory keeps preferences of the user. The older folder `/memories/` goes away in February 2027. |
 | Cursor | "Give me the lines, and I paste them into Customize, Rules." | User Rules are in the settings, and no page says that an agent can write them. |
 | Each other app, and a custom agent | "Save them in the place that each new chat of yours reads." | Not checked. |
