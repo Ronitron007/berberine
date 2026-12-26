@@ -7,7 +7,7 @@ This plan implements `docs/specs/source-copy.md`. Each unit is one PR with a che
 | Unit | Change | Check | Mutant that must fail the check | Needs |
 |---|---|---|---|---|
 | `copy.keep` | `source_copy.snapshot`, `source_copy.keep`, and `source_copy.reload`. A new file `berberine/mcp/src/source-copy.ts`, and changes in `creation.ts`, `answers.ts`, `kit-tools.ts`, and `reach.ts`. | A check on a host: install a widget, delete its source folder, and Reload. The widget runs and its state stays. The kept files equal the source. A change of the source folder during the checks does not reach the build. | Reload uses only the path of the record. | - |
-| `copy.backfill` | `source_copy.backfill`. | A check on a host: an installed widget with no copy has one after a restart. With a changed source, the record says that the copy can be newer. A widget with no source folder does not stop the others. | The step stops at the first widget that fails. | `copy.keep` |
+| `copy.backfill` | `source_copy.backfill`. | A check on a host: an installed widget with no copy has one after a restart. With a changed source, `widget_describe` says that the copy can be newer. A widget with no source folder does not stop the others. | The step stops at the first widget that fails. | `copy.keep` |
 | `copy.page_match` | `source_copy.page_match`. | A check on a host: stop the host between the code switch and the page switch. After the next start, the page link names the build of the code that runs. | The start does not compare the link. | `copy.keep` |
 | `copy.docs` | A docs PR. The state of this spec, and the items of `docs/explore/reviews/change-list.md` and `architecture-patterns.md`. | The STE linter and `node tools/name-check.mjs` pass. | - | `copy.page_match` |
 
