@@ -97,13 +97,15 @@ interface WidgetMeta extends StoredLines {
   slug: string
   source: string
   sourceHash?: string
+  page?: string | null
   installedAt: string
 }
 
-interface BundleSource {
+interface BundleOrigin {
   recorded: string
   copy: string
   hash: string
+  page: string | null
 }
 
 interface InstalledSource {
@@ -400,7 +402,7 @@ async function clearFolder(folder: string, keepPage: boolean): Promise<void> {
   if (!entries.some(isPageEntry)) await rmdir(folder).catch(() => undefined)
 }
 
-async function writeBundle(folder: string, name: string, widget: TestRunWidget, code: string, returns: WidgetReturns, source: BundleSource, keepPage: boolean, disabled: boolean): Promise<void> {
+async function writeBundle(folder: string, name: string, widget: TestRunWidget, code: string, returns: WidgetReturns, origin: BundleOrigin, keepPage: boolean, disabled: boolean): Promise<void> {
   await clearFolder(folder, keepPage)
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'package.json'), `${JSON.stringify({
@@ -415,9 +417,9 @@ async function writeBundle(folder: string, name: string, widget: TestRunWidget, 
   await writeFile(join(folder, 'index.js'), code)
   await writeFile(join(folder, RETURNS_FILE), JSON.stringify(returns))
   await writeFile(join(folder, 'cordis.patch.yml'), patchText(name, disabled))
-  const meta: WidgetMeta = { slug: widget.slug, source: source.recorded, sourceHash: source.hash, installedAt: new Date().toISOString(), title: widget.title, ...(widget.about === null ? {} : { about: widget.about }) }
+  const meta: WidgetMeta = { slug: widget.slug, source: origin.recorded, sourceHash: origin.hash, page: origin.page, installedAt: new Date().toISOString(), title: widget.title, ...(widget.about === null ? {} : { about: widget.about }) }
   await writeFile(join(folder, META_FILE), `${JSON.stringify(meta, null, 2)}\n`)
-  await rename(source.copy, join(folder, SOURCE_COPY))
+  await rename(origin.copy, join(folder, SOURCE_COPY))
 }
 
 function resultDiagnostics(result: ChangeResult): string[] {
@@ -440,6 +442,7 @@ export class WidgetInstaller {
     void this.serial(async () => {
       await this.sweepPages()
       await this.copyMissingSources()
+      await this.matchPages()
     })
   }
 
@@ -467,6 +470,30 @@ export class WidgetInstaller {
         this.services.logger.warn(`mcp: the source of the widget in ${bundle} was not copied; the next host start tries again`, error)
       }
     }
+  }
+
+  private async matchPages(): Promise<void> {
+    for (const slug of await readdir(this.root).catch((): string[] => [])) { // ignore-error: a profile with no agent widget has no such folder
+      if (!SLUG_DIR.test(slug)) continue
+      try {
+        const running = await this.runningName(slug)
+        if (running === undefined) continue
+        const { page } = JSON.parse(await readFile(join(this.folderOfName(slug, running), META_FILE), 'utf8')) as WidgetMeta
+        const linked = await readlink(join(this.folderOf(slug), PAGE_DIR)).catch(() => null) // ignore-error: a widget with no page has no link
+        if (page === undefined || page === linked || (page !== null && !existsSync(join(this.folderOf(slug), page)))) continue
+        await this.linkPage(slug, page ?? undefined)
+      } catch (error) {
+        this.services.logger.warn(`mcp: the page of ${slug} was not matched with its code; the next host start tries again`, error)
+      }
+    }
+  }
+
+  private async runningName(slug: string): Promise<string | undefined> {
+    const names = [bundleName(slug), secondBundleName(slug), legacyBundleName(slug)].filter((name) => existsSync(join(this.folderOfName(slug, name), META_FILE)))
+    const live = (): string | undefined => this.registeredName(slug, names, ['live'])
+    const replaceWasCut = names.includes(secondBundleName(slug)) && names.includes(bundleName(slug))
+    if (replaceWasCut) await this.waitFor(() => live() !== undefined)
+    return live() ?? names.find((name) => name === this.services.records.committed(slug)) ?? (replaceWasCut ? undefined : names[0])
   }
 
   private async notifyPages(): Promise<void> {
@@ -836,11 +863,11 @@ export class WidgetInstaller {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
     const copy = await this.snapshot(from.folder)
     try {
-      const source: BundleSource = { recorded: from.recorded, copy, hash: await sourceHash(copy) }
       const outcome = await runGates(copy, pages, this.services.renderCheck, this.services.kit, gaps)
       onSlug(outcome.widget?.slug)
+      const origin: BundleOrigin = { recorded: from.recorded, copy, hash: await sourceHash(copy), page: outcome.page?.name ?? null }
       try {
-        return await this.installGated(source, expected, outcome, doer)
+        return await this.installGated(origin, expected, outcome, doer)
       } catch (error) {
         if (outcome.page !== undefined && !outcome.page.reused && outcome.widget !== undefined) await this.dropBuild(outcome.widget.slug, outcome.page.name)
         throw error
@@ -850,7 +877,7 @@ export class WidgetInstaller {
     }
   }
 
-  private async installGated(source: BundleSource, expected: string | undefined, outcome: GatesOutcome, doer: Doer): Promise<InstallOutcome> {
+  private async installGated(origin: BundleOrigin, expected: string | undefined, outcome: GatesOutcome, doer: Doer): Promise<InstallOutcome> {
     const failed = outcome.gates.find((gate) => !gate.ok)
     if (failed !== undefined || outcome.widget === undefined || outcome.code === undefined || outcome.returns === undefined) {
       const gate = failed?.gate ?? 'test'
@@ -890,7 +917,7 @@ export class WidgetInstaller {
     const name = old === undefined || old === secondBundleName(slug) ? bundleName(slug) : secondBundleName(slug)
     const folder = this.folderOfName(slug, name)
     const off = (await this.turnedOffSlugs()).has(slug)
-    await writeBundle(folder, name, widget, code, returns, source, folder === this.folderOf(slug), off)
+    await writeBundle(folder, name, widget, code, returns, origin, folder === this.folderOf(slug), off)
 
     const hadData = await this.services.records.stateRecord(slug) !== undefined
     const before = await this.services.records.programRecord(slug)

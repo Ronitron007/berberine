@@ -182,6 +182,8 @@ An installed bundle keeps the source that it was built from in its hidden folder
 
 At each start, the installer copies the source of each bundle that has no copy yet, when its source folder still exists. The source can be newer than the code that runs. Then `sourceNote` says so. A copy that fails gives a warning in the host log, and the next start tries again.
 
+The bundle record `berberine-widget.json` names the page build of its install in `page`, or has `null` for a widget with no page. At each start, the installer compares it with the page link of the version that runs, and repairs the link. A record from before this field keeps its link.
+
 ## Gates `mcp_readme.gates`
 
 `widget_install` and `widget_reload` first copy `src/` and `page/` of the widget folder into a work folder of the profile. Each gate reads that copy. Then they run these gates in order:
