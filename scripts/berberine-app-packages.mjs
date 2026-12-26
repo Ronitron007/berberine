@@ -28,7 +28,7 @@ export function installedPackages(modules) {
       if (!entry.isDirectory() || entry.name.startsWith('.')) continue
       const path = join(folder, entry.name)
       if (entry.name.startsWith('@')) {
-        for (const inner of readdirSync(path, { withFileTypes: true })) if (inner.isDirectory()) add(join(path, inner.name), `${entry.name}/${inner.name}`)
+        for (const inner of readdirSync(path, { withFileTypes: true })) if (inner.isDirectory() && !inner.name.startsWith('.')) add(join(path, inner.name), `${entry.name}/${inner.name}`)
       } else add(path, entry.name)
     }
   }
@@ -103,10 +103,9 @@ export async function traceAppPackages(runtime, target) {
   const { bundles } = PROFILE_TEMPLATES.web
   const installed = installedPackages(modules)
   const dependencies = (name) => {
-    const [folder] = (installed.get(name) ?? []).toSorted((a, b) => a.length - b.length)
-    if (folder === undefined) return { required: [], optional: [] }
-    const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
-    return { required: Object.keys(manifest.dependencies ?? {}), optional: Object.keys(manifest.optionalDependencies ?? {}) }
+    const manifests = (installed.get(name) ?? []).map((folder) => JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')))
+    const names = (field) => manifests.flatMap((manifest) => Object.keys(manifest[field] ?? {}))
+    return { required: names('dependencies'), optional: names('optionalDependencies') }
   }
   const scripts = (name) => {
     const folder = join(modules, name, 'lib')
@@ -115,15 +114,19 @@ export async function traceAppPackages(runtime, target) {
   const isClient = (file) => /^client.*\.js$/u.test(basename(file))
   const rows = rowModules(modules, bundles)
   const clients = rowIds('rows.client.txt')
+  const roots = [HOST, ...bundles, ...rows.map(packageOfImport), ...clients, ...LOADED_BY_NAME]
+  const missing = roots.filter((name) => !installed.has(name))
+  if (missing.length > 0) return { needed: new Set(roots), missing, unused: [] }
+  const clientFiles = clients.map((name) => scripts(name).filter(isClient))
+  const silent = clients.filter((_name, index) => clientFiles[index].length === 0)
+  if (silent.length > 0) throw new Error(`app packages: no client file in ${silent.join(', ')}`)
   const ownFiles = [...installed.keys()].filter((name) => name.startsWith('@berberine/')).flatMap(scripts).filter((file) => !isClient(file))
   const hostFiles = ['index', 'cli'].map((name) => join(modules, HOST, 'lib', `${name}.js`))
   const [host, client, gates] = await Promise.all([
     traceImports(root, [...new Set(rows), ...ownFiles, ...hostFiles], 'node'),
-    traceImports(root, clients.flatMap(scripts).filter(isClient), 'browser'),
+    traceImports(root, clientFiles.flat(), 'browser'),
     berberineTypePackageNames(root, target),
   ])
-  const roots = [HOST, ...bundles, ...rows.map(packageOfImport), ...clients, ...LOADED_BY_NAME]
-  const missing = roots.filter((name) => !installed.has(name))
   const needed = new Set([...host, ...client, ...gates, ...roots])
   const addWithDependencies = (name, seen) => {
     if (seen.has(name)) return

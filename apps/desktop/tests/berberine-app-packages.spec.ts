@@ -50,6 +50,6 @@ it('names the package of a style sheet import', async () => {
 })
 
 it('lists scoped and nested packages, and no loose file', () => {
-  write(runtime, { '@scope/one/package.json': '{}', '@scope/.DS_Store': '', 'two/node_modules/three/package.json': '{}' })
+  write(runtime, { '@scope/one/package.json': '{}', '@scope/.DS_Store': '', '@scope/.cache/data': '', 'two/node_modules/three/package.json': '{}' })
   expect([...installedPackages(join(runtime, 'node_modules')).keys()].sort()).toEqual(['@scope/one', 'three', 'two'])
 })

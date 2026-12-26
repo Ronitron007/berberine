@@ -20,8 +20,9 @@ for (const name of missing) console.log(`MISSING ${name} is not installed`)
 for (const name of neededButListed) console.log(`NEEDED ${name} is in the list, but the app imports it`)
 for (const name of unlisted) console.log(`UNLISTED ${name}: nothing imports it, and it is not in the list`)
 
-if (values.write) {
+if (missing.length > 0) process.exitCode = 1
+else if (values.write) {
   const next = [...new Set([...listed, ...unused])].filter((name) => !needed.has(name)).sort()
   writeFileSync(LIST, `${next.join('\n')}\n`)
   console.log(`wrote ${next.length} packages to ${LIST}`)
-} else if (missing.length > 0 || neededButListed.length > 0) process.exitCode = 1
+} else if (neededButListed.length > 0) process.exitCode = 1
