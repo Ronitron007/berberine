@@ -1,0 +1,132 @@
+import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { DAY_MS, lastWeeks, numbersOf, prepare, share, spread } from './numbers.mjs'
+
+const SERVER = fileURLToPath(new URL('../../berberine/usage-server/', import.meta.url))
+const PAGE_ROWS = 5_000
+const MAX_PAGE_BYTES = 64 * 1024 * 1024
+const WEEKS = 8
+const SLOW_MS = 1_000
+const SAME_TASK_MS = 10 * 60_000
+const SHOWN_LIMIT_MS = 60_000
+const BUILD_TOOLS = new Set(['widget_install', 'widget_reload'])
+const FROM_CHATS = new Set(['fast.existing', 'fast.new', 'right.asks', 'right.own_changes'])
+const run = promisify(execFile)
+
+export async function readRows(place = ['--remote']) {
+  const rows = []
+  for (let after = { install: '', id: '' }; after !== undefined;) {
+    const command = `SELECT install, id, line FROM lines WHERE (install, id) > ('${after.install}', '${after.id}') ORDER BY install, id LIMIT ${String(PAGE_ROWS)}`
+    const { stdout } = await run(join(SERVER, 'node_modules', '.bin', 'wrangler'), ['d1', 'execute', 'berberine-usage', ...place, '--json', '--command', command], { cwd: SERVER, maxBuffer: MAX_PAGE_BYTES })
+    const [{ results }] = JSON.parse(stdout)
+    rows.push(...results)
+    after = results.length === PAGE_ROWS ? results.at(-1) : undefined
+  }
+  return rows
+}
+
+export async function ownInstall(file) {
+  const text = await readFile(file, 'utf8').catch((error) => {
+    if (error.code === 'ENOENT') return '{}'
+    throw error
+  })
+  return JSON.parse(text).install?.id
+}
+
+function linesByInstall(rows) {
+  const installs = new Map()
+  for (const { install, line } of rows) {
+    const { time, ...item } = JSON.parse(line)
+    if (!installs.has(install)) installs.set(install, [])
+    installs.get(install).push({ ...item, at: Date.parse(time) })
+  }
+  return [...installs].map(([install, lines]) => ({ install, lines: lines.sort((a, b) => a.at - b.at) }))
+}
+
+function firstCallOfTask(calls, made) {
+  return calls.filter(({ run: of, at }) => of === made.run && at <= made.at).reduceRight((first, { at }) => first - at <= SAME_TASK_MS ? at : first, made.at)
+}
+
+function firstCallWaits({ lines }, { made }) {
+  const calls = lines.filter(({ kind }) => kind === 'call')
+  return made.flatMap(({ widget, at }) => {
+    const change = lines.find((line) => line.event === 'changed' && line.isNew === true && line.widget === widget && line.at === at)
+    const build = calls.findLast((call) => BUILD_TOOLS.has(call.tool) && call.run === change?.run && (call.widget ?? widget) === widget && call.at <= at)
+    const shown = lines.find((line) => line.event === 'shown' && line.widget === widget && line.at >= build?.at && line.at - at < SHOWN_LIMIT_MS)
+    return shown === undefined ? [] : [{ at, wait: shown.at - firstCallOfTask(calls, change) }]
+  })
+}
+
+function prepareInstall(one, { now, builtIn }) {
+  const facts = one.lines.filter(({ kind }) => kind === 'event')
+  const prepared = prepare({ facts, eventsFrom: one.lines[0].at, chats: [], now, builtIn })
+  const ofInstall = (item) => ({ ...item, widget: `${one.install} ${item.widget}` })
+  return {
+    lines: one.lines,
+    prepared: { ...prepared, screenFrom: one.lines[0].at, kept: prepared.kept.map(ofInstall), made: prepared.made.map(ofInstall) },
+    firstCalls: firstCallWaits(one, prepared),
+  }
+}
+
+function pool(installs, now) {
+  const from = Math.min(...installs.map(({ prepared }) => prepared.eventsFrom))
+  const all = (name) => installs.flatMap(({ prepared }) => prepared[name])
+  return {
+    lines: installs.flatMap(({ lines }) => lines),
+    prepared: { now, eventsFrom: from, screenFrom: from, kept: all('kept'), made: all('made'), waits: [], opens: all('opens') },
+    firstCalls: installs.flatMap(({ firstCalls }) => firstCalls),
+  }
+}
+
+function codesOf(calls) {
+  const codes = {}
+  for (const { result } of calls) codes[result] = (codes[result] ?? 0) + 1
+  return Object.fromEntries(Object.entries(codes).sort(([, a], [, b]) => b - a))
+}
+
+function allNumbers({ lines, prepared, firstCalls }) {
+  const calls = lines.filter(({ kind }) => kind === 'call')
+  const failed = calls.filter(({ result }) => result !== 'ok')
+  const timed = calls.filter(({ tool }) => !BUILD_TOOLS.has(tool))
+  const starts = lines.filter(({ kind }) => kind === 'start')
+  const crashes = lines.filter(({ event }) => event === 'crashed')
+  const own = Object.entries(numbersOf(prepared, -Infinity, Infinity)).filter(([name]) => !FROM_CHATS.has(name))
+  return {
+    'fast.first_call': spread(firstCalls.map(({ wait }) => wait)),
+    'fast.slow_calls': share(timed.filter(({ durationMs }) => durationMs > SLOW_MS).length, timed.length),
+    'fast.start': spread(starts.flatMap(({ allShownMs }) => allShownMs === null ? [] : [allShownMs])),
+    ...Object.fromEntries(own),
+    'right.failed_calls': { ...share(failed.length, calls.length), codes: codesOf(failed) },
+    'right.crashes': { count: starts.length + crashes.length, value: crashes.length, byWidget: crashes.filter(({ byWidget }) => byWidget).length, starts: starts.length },
+  }
+}
+
+const isUse = ({ kind, by }) => kind === 'call' || (kind === 'event' && by !== 'app')
+
+function weeksOf(installs, now) {
+  const weeks = lastWeeks(now, WEEKS).map(({ from, to }) => ({ from, to, inUse: new Set(installs.flatMap(({ lines }, at) => lines.some((line) => isUse(line) && line.at >= from && line.at < to) ? [at] : [])) }))
+  return weeks.map(({ from, to, inUse }, at) => {
+    const before = weeks[at - 1]?.inUse ?? new Set()
+    return { from, to, inUse: inUse.size, before: before.size, back: [...before].filter((install) => inUse.has(install)).length }
+  })
+}
+
+export function installsReport({ rows, own, withMe = false, now = Date.now(), builtIn }) {
+  const found = linesByInstall(rows)
+  const kept = found.filter(({ install }) => withMe || install !== own)
+  const installs = kept.map((one) => prepareInstall(one, { now, builtIn }))
+  const each = installs.map(allNumbers)
+  const numbers = installs.length === 0 ? {} : allNumbers(pool(installs, now))
+  return {
+    madeAt: now,
+    installs: installs.length,
+    lines: installs.reduce((sum, { lines }) => sum + lines.length, 0),
+    days: installs.length === 0 ? 0 : (now - Math.min(...installs.map(({ prepared }) => prepared.eventsFrom))) / DAY_MS,
+    ownInstall: own === undefined ? 'unknown' : withMe ? 'counted' : found.length > kept.length ? 'left out' : 'sent nothing',
+    numbers: Object.fromEntries(Object.entries(numbers).map(([name, number]) => [name, { ...number, installs: each.filter((one) => one[name].count > 0).length }])),
+    weeks: weeksOf(installs, now),
+  }
+}

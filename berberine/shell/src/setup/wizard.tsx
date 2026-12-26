@@ -135,6 +135,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   const [picked, setPicked] = useState<PickedAgent | undefined>(undefined)
   const [unheard, setUnheard] = useState(false)
   const [unpickedBy, setUnpickedBy] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
+  const call = useCall()
   const { skip, refused } = useFirstRunRecord(step, sendAtHide, close)
 
   const { data: connected, refresh: readApps } = useMainQuery('connectApps', changes)
@@ -172,7 +173,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   const back = (): void => { go(STEPS[Math.max(0, STEPS.indexOf(step) - 1)] ?? 'welcome') }
 
   let body
-  if (step === 'welcome') body = <WelcomeStep onNext={() => { setStep('pick') }} />
+  if (step === 'welcome') body = <WelcomeStep onNext={() => { void call('usageNotice', { did: 'read' }); setStep('pick') }} />
   else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={refresh} onLater={() => { void skip() }} />
   else if (step === 'connect') {
     body = <ConnectStep key={app} picked={picked} data={data} now={now} refresh={refresh} heard={() => heardFrom(picked, readApps)}

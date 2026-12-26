@@ -10,6 +10,15 @@ const WHAT = {
   'sticks.weeks': ['Sticks?', 'widgets changed in 2 weeks or more', 'share'],
   'sticks.again': ['Sticks?', 'used again after 7 days', 'share'],
 }
+const WHAT_ALL = {
+  'fast.first_call': ['Fast?', 'first call of the agent to screen, new widget', 'time'],
+  'fast.slow_calls': ['Fast?', 'calls over 1 s, without installs', 'share'],
+  'fast.start': ['Fast?', 'start of the app to all windows', 'time'],
+  ...Object.fromEntries(['right.hour', 'right.closed_soon', 'right.header'].map((name) => [name, WHAT[name]])),
+  'right.failed_calls': ['Right?', 'calls that failed', 'share'],
+  'right.crashes': ['Right?', 'crashes', 'crashes'],
+  ...Object.fromEntries(['sticks.made', 'sticks.weeks', 'sticks.again'].map((name) => [name, WHAT[name]])),
+}
 const NEEDS_EVENTS = new Set(['right.closed_soon', 'right.header', 'sticks.again'])
 const COLUMNS = [46, 24, 24]
 
@@ -17,10 +26,11 @@ const day = (at) => new Date(at).toLocaleDateString('en-CA')
 const time = (ms) => ms < 90_000 ? `${String(Math.round(ms / 1000))} s` : `${(ms / 60_000).toFixed(1)} min`
 const round = (value) => Number.isInteger(value) ? String(value) : value.toFixed(1)
 
-function valueText(name, number) {
-  const kind = WHAT[name][2]
+function valueText(name, number, what = WHAT) {
+  const kind = what[name][2]
   if (kind === 'total') return String(number.value)
   if (number.count === 0) return '-'
+  if (kind === 'crashes') return `${String(number.value)} (${String(number.byWidget)} by a widget) in ${String(number.starts)} starts`
   if (kind === 'time') return `${time(number.value)} (most ${time(number.highest)}, n=${String(number.count)})`
   if (kind === 'number') return `${round(number.value)} (most ${String(number.highest)}, n=${String(number.count)})`
   if (kind === 'share') return `${String(Math.round(number.value * 100))}% of ${String(number.count)}`
@@ -30,10 +40,10 @@ function valueText(name, number) {
 const sum = (kinds, who) => Object.values(kinds).reduce((total, kind) => total + kind[who], 0)
 const row = (...cells) => cells.map((cell, at) => cell.padEnd(COLUMNS[at] ?? 0)).join('  ').trimEnd()
 
-function sections(names, rowOf) {
+function sections(names, rowOf, what = WHAT) {
   let last
   return names.flatMap((name) => {
-    const [group, label] = WHAT[name]
+    const [group, label] = what[name]
     const head = group === last ? [] : ['', group]
     last = group
     return [...head, rowOf(name, `  ${label}`)]
@@ -75,5 +85,26 @@ export function compareText({ compared, ...report }) {
       const { before, after, direction } = byName.get(name)
       return row(label, valueText(name, before), valueText(name, after), direction ?? '')
     }),
+  ].join('\n')
+}
+
+const OWN_INSTALL = {
+  unknown: 'This computer sends nothing, so no install is left out as yours.',
+  counted: 'Your own install is in these numbers.',
+  'left out': 'Your own install is left out. Use --with-me to count it.',
+  'sent nothing': 'Your own install sent nothing yet.',
+}
+
+export function installsText({ installs, lines, days, ownInstall, numbers, weeks }) {
+  if (installs === 0) return `The server has no data of other people yet. ${OWN_INSTALL[ownInstall]}`
+  const codes = Object.entries(numbers['right.failed_calls'].codes).slice(0, 5).map(([code, count]) => `${code} ${String(count)}`)
+  return [
+    `Read ${String(lines)} lines of ${String(installs)} installs, from the last ${String(Math.ceil(days))} days. ${OWN_INSTALL[ownInstall]}`,
+    ...sections(Object.keys(WHAT_ALL), (name, label) => row(label, valueText(name, numbers[name], WHAT_ALL), `${String(numbers[name].installs)} installs`), WHAT_ALL),
+    '',
+    ...(codes.length === 0 ? [] : [`Why calls failed: ${codes.join(', ')}`]),
+    row('Week from', 'installs in use', 'back from the week before'),
+    ...weeks.map(({ from, inUse, before, back }) => row(day(from), String(inUse), before === 0 ? '-' : `${String(back)} of ${String(before)}`)),
+    'Not measured: if the user got what they wanted, the wait from the ask, and widgets that the user only looks at.',
   ].join('\n')
 }

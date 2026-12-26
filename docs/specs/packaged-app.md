@@ -76,11 +76,11 @@ On 2026-12-26 the operator decided on a second cut. After `packaged_app.omit`, t
 
 - **The package list**: `scripts/berberine-omitted-packages.txt` names each package that the app leaves out. The omit list of `packaged_app.omit` reads it. The app keeps a package that is not in the list. Thus a new package of an upstream sync stays in the app until a person adds it to the list.
 
-- **The trace**: `tools/app-packages.mjs` makes the list from an installed runtime. It starts at the rows of `berberine/trim/rows.host.txt` and `rows.client.txt` and at the entries of the host. It follows each `import`, `require`, and `import()` with `esbuild`.
+- **The trace**: `tools/app-packages.mjs` makes the list from an installed runtime. It starts at the rows of `berberine/trim/rows.host.txt` and `rows.client.txt`, at the entries of the host, and at each script of the `@berberine/*` packages. It follows each `import`, `require`, and `import()` with `esbuild`.
 
 - **Packages that load by name**: a trace does not see a package name in a variable. The trace script names these packages and keeps their dependencies too. They are `open`, `@deepseek-ai/dsh-web-frontend`, `node-addon-require-builtin`, and `@sentry/node-native-stacktrace`. The trace also keeps the native package of each kept package.
 
-- **The check of each build**: `prepare-dsh.ts` runs the trace on the reduced runtime. The build stops when a kept file imports a package that the app does not have.
+- **The check of each build**: `prepare-dsh.ts` runs the trace on the full install, before it leaves out a package. The full install is in the temp folder of the system. Thus the trace cannot find a package in the repository. A package is needed when a shipped file imports it. The build stops when a needed package is in the list.
 
 - **The payload smoke**: it no longer checks `sharp`, the HTML converter, the terminal, and the text search, because the app does not have these packages. The other checks stay.
 

@@ -18,7 +18,7 @@ The operator wants to know how often berberine fails for other people, on which 
 
 - Electron main is the right place, because it stays alive when the Host or a page dies. The file stays when Electron main dies too. The next start then sends it.
 
-- The function takes only the fields of `failures.fields`. It takes no text and no error object that it stores as it is.
+- The function takes only the fields of `failures.fields`. It takes no message and no stack.
 
 - It never throws and never delays a restart. When it cannot write, it logs one warning.
 
@@ -28,7 +28,7 @@ The operator wants to know how often berberine fails for other people, on which 
 
 ## What it records `failures.kinds`
 
-| Place | Kind | When | Source |
+| `place` | `failure` | When | Source |
 |---|---|---|---|
 | `host` | `error` | An error that nobody caught ended the Host | The crash record of the Host |
 | `host` | `stall` | The Host did not answer, and the watchdog stopped it | The crash record of the Host |
@@ -36,13 +36,13 @@ The operator wants to know how often berberine fails for other people, on which 
 | `page` | `gone` | The process of a page ended by itself | The event `render-process-gone` of the app |
 | `page` | `load` | A page did not load. A load that another load replaced, and a load of a frame in the page, do not count. | The event `did-fail-load` of each page |
 | `page` | `script` | A script error in a page that nobody caught | The event `console-message` of each page, only an error that starts with "Uncaught" |
-| `app` | `error` | An error of Electron main itself that opens the fatal dialog | The error handler of Electron main |
+| `app` | `error` | An error of Electron main itself that nobody caught, or that opens the fatal dialog | The error handlers of Electron main |
 | `app` | `ended` | The last run of the app ended with no quit | A mark that the start writes and the quit removes |
 | `update` | `download` or `install` | An update failed in this step | The state of the updater |
 
 - Electron main adds the page listeners in one place, at the event `web-contents-created` of the app. Thus a window that a later feature adds is covered with no work.
 
-- One failure gives one line. When the Host or a page opens the fatal dialog, there is no second line for `app`. When `app` with `error` stops berberine, it also removes the mark, so the next start records no `ended`.
+- One failure gives one line. When the Host or a page opens the fatal dialog, there is no second line for `app`. When `app` with `error` stops berberine, it also removes the mark, so the next start records no `ended`. The mark is the file `berberine/running.json` in the data home.
 
 - A crash record counts only when it has the process ID of the Host that ended. An old record thus never gives the kind of a later failure.
 
@@ -59,15 +59,15 @@ The operator wants to know how often berberine fails for other people, on which 
 | Field | Value |
 |---|---|
 | `time`, `version` | The time and the version of berberine |
-| `place`, `kind` | From the table above |
+| `place`, `failure` | From the table above |
 | `cause` | One value of a fixed list: the class of the error, such as `TypeError`, a system code, such as `ENOSPC`, a signal, such as `SIGKILL`, `exit-code` for a Host that ended with a code and no record, or the reason that Electron gives, such as `oom`. Each other value is `other`. |
 | `widget` | The widget that caused it, or the widget of the page. It leaves the computer as in `usage_data.sent`: a shipped widget by name, an own widget as a code. |
 | `part` | For a page: `widget`, `header`, `panel`, `dock`, `switcher`, `setup`, or `other` |
 | `after` | For the Host: `restart`, `safe-mode`, or `stopped`. `stopped` means that the fatal dialog opened. |
 
-- The class of an error that a widget author made can hold private words. Thus only the fixed list goes into the file, also on the computer.
+- The class of an error that a widget author made can hold private words. Thus a cause that is not in the fixed list leaves the computer as `other`. The list is in `berberine/mcp/src/usage-line.ts` only.
 
-- The same failure of one page is recorded at most one time in an hour. A timer that fails each second thus gives one line for each hour. A start records at most 200 failures.
+- The same failure of one page or of an update is recorded at most one time in an hour. A timer that fails each second thus gives one line for each hour. A start records at most 200 failures.
 
 ## What this cannot tell `failures.limits`
 
@@ -76,6 +76,8 @@ The operator wants to know how often berberine fails for other people, on which 
 - A Host that never starts again on a computer sends nothing, because the Host sends the data.
 
 - A native crash of Electron main shows only as `ended`.
+
+- A promise of Electron main that fails with no handler is only in the log file.
 
 - A page that looks wrong but gives no error is not a failure here.
 

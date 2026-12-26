@@ -42,6 +42,19 @@ describe('DesktopHostSupervisor blame (widget_phase2.isolation.blame)', () => {
     expect(await fail(104)).toBe(false)
   })
 
+  it('tells the next Host if a widget caused the crash, until that Host is ready', async () => {
+    const { supervisor, setRecord, fail } = fixture()
+    expect(supervisor.crashEnvironment()).toEqual({})
+    supervisor.ready()
+    setRecord({ row: 'berberine-widget-blame-timer', pid: 150, at: Date.now(), applied: false })
+    await fail(150)
+    expect(supervisor.crashEnvironment()).toEqual({ BERBERINE_LAST_CRASH: 'widget' })
+    await fail(151)
+    expect(supervisor.crashEnvironment()).toEqual({ BERBERINE_LAST_CRASH: 'other' })
+    supervisor.ready()
+    expect(supervisor.crashEnvironment()).toEqual({})
+  })
+
   it('counts a blamed crash toward neither safe mode nor the give-up', async () => {
     const { supervisor, setRecord, fail } = fixture()
     supervisor.ready()

@@ -7,8 +7,9 @@ import { parseArgs } from 'node:util'
 import { loadChats } from './chats.mjs'
 import { compare, splitTime } from './compare.mjs'
 import { loadFacts } from './facts.mjs'
+import { installsReport, ownInstall, readRows } from './installs.mjs'
 import { lastWeeks, numbersOf, prepare } from './numbers.mjs'
-import { compareText, reportText } from './text.mjs'
+import { compareText, installsText, reportText } from './text.mjs'
 
 const WEEKS = 8
 const SEED_FOLDER = fileURLToPath(new URL('../../berberine/mcp/widget/seed/', import.meta.url))
@@ -39,9 +40,16 @@ export async function makeReport({ home, chatsRoot, split, now = Date.now(), bui
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { json: { type: 'boolean', default: false }, split: { type: 'string' }, home: { type: 'string' }, chats: { type: 'string' } } })
+  const { values } = parseArgs({ options: { json: { type: 'boolean', default: false }, split: { type: 'string' }, all: { type: 'boolean', default: false }, 'with-me': { type: 'boolean', default: false }, home: { type: 'string' }, chats: { type: 'string' } } })
+  const home = resolve(values.home ?? process.env.BERBERINE_HOME ?? process.env.DSH_HOME ?? join(homedir(), '.berberine'))
+  if (values.all) {
+    if (values.split !== undefined) throw new Error('--split works for this computer only, not with --all')
+    const all = installsReport({ rows: await readRows(), own: await ownInstall(join(home, 'berberine', 'usage.json')), withMe: values['with-me'], builtIn: builtInWidgets() })
+    console.log(values.json ? JSON.stringify(all) : installsText(all))
+    return
+  }
   const report = await makeReport({
-    home: resolve(values.home ?? process.env.BERBERINE_HOME ?? process.env.DSH_HOME ?? join(homedir(), '.berberine')),
+    home,
     chatsRoot: resolve(values.chats ?? join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects')),
     split: values.split,
   })

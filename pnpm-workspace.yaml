@@ -24,6 +24,9 @@ overrides:
   'undici@^6': '6.29.1'
   'undici@^7': '7.30.2'
   'undici@^8': '8.12.4'
+  # berberine: usage_data.server. Only the tests of the server pull these packages. The app keeps its copies.
+  '@poppinss/dumper>supports-color': '9.4.0'
+  'miniflare>ws': '8.21.3'
   '@deepseek-ai/cosmokit': 'link:vendor/cosmokit'
   '@deepseek-ai/schemastery': 'link:vendor/schemastery'
 
@@ -73,6 +76,8 @@ allowBuilds:
   # berberine: widget_phase2.isolation.watchdog. The install script only builds from source when no prebuilt
   # binary loads. The package ships Node prebuilds; an Electron build is a separate step.
   '@sentry/node-native-stacktrace': false
+  # berberine: usage_data.server. The install script only checks the prebuilt binary, which comes as a package of its own.
+  workerd: false
 
 minimumReleaseAgeExclude:
   # Native Codex and Claude tests qualify this exact release with its local patches.

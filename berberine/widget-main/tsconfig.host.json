@@ -32,7 +32,8 @@
     "src/connect/lm-studio.ts",
     "src/connect/actions.ts",
     "src/connect/check.ts",
-    "src/connect/custom.ts"
+    "src/connect/custom.ts",
+    "src/usage.ts"
   ],
   "references": [
     {
