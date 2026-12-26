@@ -28,10 +28,11 @@ function recordOf(line: Buffer): unknown {
   }
 }
 
-export async function makeBatch({ id, key, progress }: UsageInstall, { sources, since, now, macos }: { sources: UsageSources, since: number, now: number, macos: number }): Promise<UsageOutbox> {
+export async function makeBatch({ id, key, progress }: UsageInstall, { sources, since, macos }: { sources: UsageSources, since: number, macos: number }): Promise<UsageOutbox> {
   const names = new UsageNames(key)
   const calls = new UsageCalls(names, structuredClone(progress.open))
   const lines: UsageLine[] = []
+  let lastStart = 0
   const isFull = (): boolean => lines.length >= USAGE_BATCH_LINES
   const isNew = (time: string): boolean => Date.parse(time) >= since
 
@@ -51,12 +52,14 @@ export async function makeBatch({ id, key, progress }: UsageInstall, { sources, 
 
   function callLine(text: Buffer): UsageLine | undefined {
     const head = parsedHead(text)?.head
-    return head === undefined || (head.event === 'start' && !isNew(head.time)) ? undefined : calls.add(head)
+    if (head === undefined || (head.event === 'start' && !isNew(head.time))) return undefined
+    if (head.event === 'start') lastStart = Date.parse(head.time)
+    return calls.add(head)
   }
 
   const starts = await take(sources.starts, progress.places.starts, (text) => newLine(startupUsageLine(recordOf(text), macos)))
   const events = await take(sources.events, progress.places.events, (text) => newLine(eventUsageLine(recordOf(text), names)))
   const called = await take(sources.calls, progress.places.calls, callLine)
-  calls.dropOlder(now)
+  calls.dropOlder(lastStart)
   return { batch: { install: id, lines }, next: { places: { starts, events, calls: called }, open: calls.open } }
 }

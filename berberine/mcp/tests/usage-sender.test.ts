@@ -74,6 +74,17 @@ afterEach(async () => {
 })
 
 describe('the notice', () => {
+  it('sends each call of an older day, also when a full batch ends between its start and its end', async () => {
+    sender = await open()
+    await noticed()
+    const [first, second] = [call('a'), call('b')]
+    write('events', ...Array.from({ length: USAGE_BATCH_LINES - 1 }, () => used('canvas')))
+    write('calls', first[0]!, second[0]!, first[1]!, second[1]!)
+    now += 26 * 60 * MINUTE_MS
+    await sender.run()
+    expect(posts().flatMap(({ lines }) => lines).filter(({ kind }) => kind === 'call')).toHaveLength(2)
+  })
+
   it('comes before each send', async () => {
     write('events', used('canvas'))
     now += 60 * MINUTE_MS
