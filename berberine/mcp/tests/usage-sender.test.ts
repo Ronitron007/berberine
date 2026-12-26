@@ -113,6 +113,11 @@ describe('the notice', () => {
     expect(posts().flatMap(({ lines }) => lines)).toMatchObject([{ event: 'used', widget: 'morning' }])
   })
 
+  it('is read only after it was on the screen', async () => {
+    await sender.noticeRead()
+    expect(sender.view().needsNotice).toBe(true)
+  })
+
   it('stays until the user read it', async () => {
     await sender.noticeShown()
     expect(sender.view().needsNotice).toBe(true)
