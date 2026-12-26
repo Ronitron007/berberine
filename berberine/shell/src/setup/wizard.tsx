@@ -7,36 +7,47 @@ import { useClock, usePoll } from '../main-widget/connect.tsx'
 import { DoseMark } from '../main-widget/dose-mark.tsx'
 import { ConnectAppSchema, CustomAgentsPartSchema } from '../main-widget/schema.ts'
 import { CallError } from '../main-widget/settings.tsx'
-import { AskStep, WidgetsStep } from './ask-steps.tsx'
+import { AskStep, TeachStep, type WidgetList } from './ask-steps.tsx'
 import { ConnectStep } from './connect-step.tsx'
-import { otherConnected, pickedApp, pickedConnected, pickedName, type ConnectData, type PickedAgent } from './picked.ts'
-import { STARTER_WIDGETS, type StarterId } from './request.ts'
+import { pickedApp, pickedConnected, pickedName, savePlace, type ConnectData, type PickedAgent } from './picked.ts'
+import { requestText } from './request.ts'
 import { DoneStep, PickStep, WelcomeStep } from './steps.tsx'
+import { isStarter, teachWidgets } from './teach-widgets.ts'
 
 export const STEPS = ['welcome', 'pick', 'connect', 'widgets', 'ask', 'done'] as const
 export type StepName = typeof STEPS[number]
 
-const STEP_TITLES: Record<StepName, string> = { welcome: 'Welcome', pick: 'Choose your chat app', connect: 'Connect', widgets: 'Pick widgets', ask: 'Ask your chat app', done: 'Done' }
-
-const WidgetsSchema = z.object({ widgets: z.array(z.object({ slug: z.string() })) })
+const STEP_TITLES: Record<StepName, string> = { welcome: 'Welcome', pick: 'Choose your chat app', connect: 'Connect', widgets: 'Teach your agent', ask: 'Ask your chat app', done: 'Done' }
 
 const HEARD_TRIES = 4
 const HEARD_WAIT_MS = 1_000
+const LIST_WAIT_MS = 8_000
 
-function useMainQuery(name: string, changes: number): { data: unknown, refresh: () => Promise<unknown> } {
+function useMainQuery(name: string, changes: number): { data: unknown, failed: boolean, refresh: () => Promise<unknown>, startOver: () => void } {
   const call = useCall()
   const [data, setData] = useState<unknown>(null)
-  const latest = useRef(0)
+  const [failed, setFailed] = useState(false)
+  const sent = useRef(0)
+  const shown = useRef(0)
   const refresh = useCallback(async () => {
-    latest.current += 1
-    const ticket = latest.current
+    sent.current += 1
+    const ticket = sent.current
     const answer = await call(name, {})
-    if (!answer.ok) return undefined
-    if (ticket === latest.current) setData(answer.result)
-    return answer.result
+    if (ticket > shown.current) {
+      shown.current = ticket
+      setFailed(!answer.ok)
+      if (answer.ok) setData(answer.result)
+    }
+    return answer.ok ? answer.result : undefined
   }, [call, name])
   useEffect(() => { void refresh() }, [refresh, changes])
-  return { data, refresh }
+  const startOver = useCallback(() => {
+    shown.current = sent.current
+    setData(null)
+    setFailed(false)
+    void refresh()
+  }, [refresh])
+  return { data, failed, refresh, startOver }
 }
 
 function connectData(answer: unknown): ConnectData {
@@ -46,11 +57,31 @@ function connectData(answer: unknown): ConnectData {
   return { apps: parsedApps.success ? parsedApps.data : undefined, custom: parsedCustom.success ? parsedCustom.data : undefined, base: { apps, custom } }
 }
 
-function StepDots({ step, steps }: { step: StepName, steps: readonly StepName[] }) {
-  const index = steps.indexOf(step)
+function useLate(waiting: boolean, afterMs: number): boolean {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    setLate(false)
+    if (!waiting) return
+    const timer = setTimeout(() => { setLate(true) }, afterMs)
+    return () => { clearTimeout(timer) }
+  }, [waiting, afterMs])
+  return late
+}
+
+const NONE_UNPICKED: ReadonlySet<string> = new Set()
+const pickKey = ({ kind, id }: PickedAgent): string => `${kind}:${id ?? ''}`
+
+function widgetList(data: unknown): WidgetList {
+  if (data === null) return { state: 'loading' }
+  const widgets = teachWidgets(data)
+  return widgets === undefined ? { state: 'failed' } : { state: 'ready', widgets }
+}
+
+function StepDots({ step }: { step: StepName }) {
+  const index = STEPS.indexOf(step)
   return (
-    <ol className="brnes-dots" aria-label={`Step ${String(index + 1)} of ${String(steps.length)}: ${STEP_TITLES[step]}`} data-brne="setup-dots">
-      {steps.map((name, at) => <li key={name} className="brnes-dot" data-state={at === index ? 'current' : at < index ? 'done' : 'todo'} title={STEP_TITLES[name]} />)}
+    <ol className="brnes-dots" aria-label={`Step ${String(index + 1)} of ${String(STEPS.length)}: ${STEP_TITLES[step]}`} data-brne="setup-dots">
+      {STEPS.map((name, at) => <li key={name} className="brnes-dot" data-state={at === index ? 'current' : at < index ? 'done' : 'todo'} title={STEP_TITLES[name]} />)}
     </ol>
   )
 }
@@ -102,47 +133,62 @@ async function heardFrom(picked: PickedAgent, refresh: () => Promise<unknown>): 
 export function SetupWizard({ changes, sendAtHide, close }: { changes: number, sendAtHide: (name: string, args: Record<string, unknown>) => void, close: () => void }) {
   const [step, setStep] = useState<StepName>('welcome')
   const [picked, setPicked] = useState<PickedAgent | undefined>(undefined)
-  const [first, setFirst] = useState(true)
   const [unheard, setUnheard] = useState(false)
-  const [picks, setPicks] = useState<ReadonlySet<StarterId>>(new Set())
+  const [unpickedBy, setUnpickedBy] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
   const { skip, refused } = useFirstRunRecord(step, sendAtHide, close)
 
   const { data: connected, refresh: readApps } = useMainQuery('connectApps', changes)
-  const widgets = useMainQuery('widgets', changes)
+  const widgetsQuery = useMainQuery('widgets', changes)
+  const { refresh: readWidgets, startOver: readNewList } = widgetsQuery
   const refresh = useCallback(() => { void readApps() }, [readApps])
+  const readList = useCallback(() => { void readWidgets() }, [readWidgets])
   usePoll(step === 'pick' || step === 'connect' || step === 'ask', refresh)
+  const teaching = step === 'widgets' || step === 'ask'
+  const read = widgetList(widgetsQuery.data)
+  const late = useLate(teaching && read.state === 'loading', LIST_WAIT_MS)
+  const list: WidgetList = late && read.state === 'loading' ? { state: 'failed' } : read
+  usePoll(teaching && (widgetsQuery.failed || list.state === 'failed'), readList)
   const now = useClock(1_000)
   const data = connectData(connected)
-  const installed = WidgetsSchema.safeParse(widgets.data).data?.widgets.map((item) => item.slug) ?? []
+  const app = picked === undefined ? '' : pickKey(picked)
+  const unpicked = unpickedBy.get(app) ?? NONE_UNPICKED
+  const picks = list.state === 'ready' ? list.widgets.filter((widget) => !unpicked.has(widget.slug)) : []
 
   const pickAgent = (agent: PickedAgent): void => {
-    setFirst(!otherConnected(agent, data))
     setUnheard(false)
     setPicked(agent)
     setStep('connect')
   }
-  const toggle = (id: StarterId): void => { setPicks((old) => new Set(STARTER_WIDGETS.map((widget) => widget.id).filter((item) => old.has(item) !== (item === id)))) }
-  const steps = STEPS.filter((name) => first || name !== 'widgets')
-  const back = (): void => { setStep(steps[Math.max(0, steps.indexOf(step) - 1)] ?? 'welcome') }
+  const toggle = (slug: string): void => {
+    setUnpickedBy((all) => {
+      const old = all.get(app) ?? NONE_UNPICKED
+      return new Map(all).set(app, old.has(slug) ? new Set([...old].filter((item) => item !== slug)) : new Set([...old, slug]))
+    })
+  }
+  const go = (next: StepName): void => {
+    if (next === 'widgets') readNewList()
+    setStep(next)
+  }
+  const back = (): void => { go(STEPS[Math.max(0, STEPS.indexOf(step) - 1)] ?? 'welcome') }
 
   let body
   if (step === 'welcome') body = <WelcomeStep onNext={() => { setStep('pick') }} />
   else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={refresh} onLater={() => { void skip() }} />
   else if (step === 'connect') {
-    body = <ConnectStep key={`${picked.kind}:${picked.id ?? ''}`} picked={picked} data={data} now={now} refresh={refresh} heard={() => heardFrom(picked, readApps)}
-      onKept={(id) => { setPicked({ kind: 'custom', id }) }} onNext={(silent) => { setUnheard(silent); setStep(first ? 'widgets' : 'ask') }} onRepick={() => { setStep('pick') }} />
-  } else if (step === 'widgets') body = <WidgetsStep picks={picks} onToggle={toggle} onNext={() => { setStep('ask') }} />
+    body = <ConnectStep key={app} picked={picked} data={data} now={now} refresh={refresh} heard={() => heardFrom(picked, readApps)}
+      onKept={(id) => { setPicked({ kind: 'custom', id }) }} onNext={(silent) => { setUnheard(silent); go('widgets') }} onRepick={() => { setStep('pick') }} />
+  } else if (step === 'widgets') body = <TeachStep name={pickedName(picked, data)} list={list} picks={picks} unpicked={unpicked} onToggle={toggle} onNext={() => { setStep('ask') }} />
   else if (step === 'ask') {
-    const app = pickedApp(picked, data)
+    const row = pickedApp(picked, data)
     const connected = pickedConnected(picked, data)
-    body = <AskStep name={pickedName(picked, data)} picks={picks} unheard={unheard && !connected} hint={app?.noCall ?? ''} tip={app?.noRestart === true && !connected ? app.noCall : undefined} closed={app?.open === false} onNext={() => { setStep('done') }} />
-  } else body = <DoneStep widgets={STARTER_WIDGETS.filter((widget) => picks.has(widget.id) && installed.includes(widget.id)).map(({ id, name }) => ({ slug: id, name }))} onFinish={close} />
+    body = <AskStep name={pickedName(picked, data)} text={requestText(savePlace(picked, data), picks)} unlisted={list.state !== 'ready'} unheard={unheard && !connected} hint={row?.noCall ?? ''} tip={row?.noRestart === true && !connected ? row.noCall : undefined} closed={row?.open === false} onNext={() => { setStep('done') }} />
+  } else body = <DoneStep widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={close} />
 
   return (
     <div className="brnes-page" data-brne="setup" data-step={step}>
       <header className="brnes-head">
         <span className="brnes-brand"><DoseMark className="size-5" /><strong className="font-brand">berberine</strong><span className="brnes-brand-sub">Setup</span></span>
-        <StepDots step={step} steps={steps} />
+        <StepDots step={step} />
       </header>
       <main className="brnes-card">{body}</main>
       <footer className="brnes-foot">

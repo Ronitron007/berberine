@@ -19,14 +19,20 @@ export function unmount() {
 afterEach(unmount)
 
 export const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
-export const app = (id, name, found) => ({ id, name, found, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id} with ${FIXED}`, open: true, afterAdd: `Quit ${name}, then open it again.`, noCall: `Look for berberine in ${name}.` })
+export const app = (id, name, found) => ({ id, name, found, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id} with ${FIXED}`, savePlace: `Save them in the place of ${name}.`, open: true, afterAdd: `Quit ${name}, then open it again.`, noCall: `Look for berberine in ${name}.` })
+
+export const look = (icon, color = '#2563EB') => ({ icon: { lucide: icon }, color, foreground: '#FFFFFF' })
+export const widget = (slug, title, more = {}) => ({ slug, title, about: `${title} shows one thing. Use it when the user asks for it.`, status: { kind: 'live' }, agent: true, look: look('box'), ...more })
+export const shipped = () => [widget('canvas', 'Canvas'), widget('handoff', 'Sync'), widget('morning', 'Morning'), widget('scene-slot', '3D scene')]
 
 export function stubMain() {
   const state = {
     apps: [app('claude-desktop', 'Claude Desktop', false), app('cursor', 'Cursor', true), app('hermes', 'Hermes', true)],
-    custom: { adapterPath: FIXED, agents: [] },
+    custom: { adapterPath: FIXED, savePlace: 'Save them in the place of each other agent.', agents: [] },
     widgets: [{ slug: 'sample', title: 'Sample', status: { kind: 'live' }, agent: false }],
     calls: [],
+    fail: new Set(),
+    hold: new Map(),
   }
   const answer = (name, args) => {
     if (name === 'connectApps') return { apps: structuredClone(state.apps), custom: structuredClone(state.custom) }
@@ -48,9 +54,11 @@ export function stubMain() {
     return { ok: true, written: true }
   }
   const tools = {
-    callTool: ({ name, arguments: args }) => {
+    callTool: async ({ name, arguments: args }) => {
       state.calls.push({ name, args })
-      return Promise.resolve({ content: [], structuredContent: answer(name, args) })
+      await state.hold.get(name)
+      if (state.fail.has(name)) return { isError: true, content: [{ type: 'text', text: 'the host did not answer' }] }
+      return { content: [], structuredContent: answer(name, args) }
     },
   }
   return { state, tools, writes: () => state.calls.filter((call) => call.name === 'finishFirstRun').map((call) => call.args) }

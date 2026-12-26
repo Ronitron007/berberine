@@ -4,14 +4,14 @@ import { CallProvider } from '@berberine/widget-kit'
 import { describe, expect, it, vi } from 'vitest'
 import { ConnectAppsView } from '../src/main-widget/connect.tsx'
 import { requestText } from '../src/setup/request.ts'
-import { FIXED, added, app, askText, click, goOn, pick, render, restart, stepOf, stubMain, tried, unmount } from './setup-fixture.mjs'
+import { FIXED, added, app, askText, click, goOn, pick, render, restart, shipped, stepOf, stubMain, tried, unmount, widget } from './setup-fixture.mjs'
 
 vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
 describe('first_run.wizard.steps: the walk with a stub of main', () => {
-  it('goes Welcome, Pick, Connect, Pick widgets, Ask, Done, and moves on only at a press', async () => {
+  it('goes Welcome, Pick, Connect, Teach, Ask, Done, and moves on only at a press', async () => {
     const main = stubMain()
-    main.state.widgets.push({ slug: 'handoff', title: 'Sync', status: { kind: 'live' }, agent: true })
+    main.state.widgets.push(...shipped())
     const { node, close, frame } = await render(main)
     expect(stepOf(node)).toBe('welcome')
     expect(node.querySelectorAll('.brnes-dot')).toHaveLength(6)
@@ -44,24 +44,24 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
     await click(goOn(node))
 
     expect(stepOf(node)).toBe('widgets')
-    expect(node.querySelector('.brnes-title').textContent).toBe('What widgets would you like to try?')
+    expect(node.querySelector('.brnes-title').textContent).toBe('Teach my agent to use these widgets')
     const cards = [...node.querySelectorAll('[data-brne=setup-widget]')]
-    expect(cards.map((card) => [card.dataset.widget, card.dataset.picked])).toEqual([['handoff', 'false'], ['canvas', 'false'], ['scene-slot', 'false'], ['morning', 'false']])
-    await click(cards[3])
-    await click(cards[0])
+    expect(cards.map((card) => [card.dataset.widget, card.dataset.picked])).toEqual([['handoff', 'true'], ['canvas', 'true'], ['scene-slot', 'true'], ['morning', 'true']])
+    await click(cards[1])
+    await click(cards[2])
     await click(node.querySelector('[data-brne=setup-widgets-next]'))
 
     expect(stepOf(node)).toBe('ask')
-    expect(askText(node)).toBe(requestText(new Set(['handoff', 'morning'])))
+    expect(askText(node)).toBe(requestText('Save them in the place of Cursor.', [{ slug: 'handoff', name: 'Sync' }, { slug: 'morning', name: 'Morning' }]))
     expect(node.querySelector('[data-brne=setup-unheard]')).toBeNull()
-    main.state.widgets.push({ slug: 'pomodoro', title: 'Pomodoro', status: { kind: 'live' }, agent: true })
+    main.state.widgets.push(widget('pomodoro', 'Pomodoro'))
     await frame()
     expect(stepOf(node)).toBe('ask')
     await click(node.querySelector('[data-brne=setup-asked]'))
 
     expect(stepOf(node)).toBe('done')
     const open = [...node.querySelectorAll('[data-brne=setup-open-widget]')]
-    expect(open.map((item) => item.textContent)).toEqual(['Open Sync'])
+    expect(open.map((item) => item.textContent)).toEqual(['Open Sync', 'Open Morning'])
     await click(open[0])
     expect(main.state.calls.some((call) => call.name === 'open' && call.args.slug === 'handoff' && call.args.front === true)).toBe(true)
     expect(main.writes()).toEqual([{ status: 'done', step: 'done' }])
@@ -86,22 +86,21 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
     expect(node.querySelector('[data-brne=setup-other]').open).toBe(true)
   })
 
-  it('with another app connected, goes from Connect to Ask with the general text, and Back returns to Connect', async () => {
+  it('with another app connected, still teaches this one, with each dot, and Back returns to Connect', async () => {
     const main = stubMain()
     Object.assign(main.state.apps.find((item) => item.id === 'hermes'), { entry: true, command: FIXED, lastRequestAt: Date.now() })
     const { node } = await added(main)
-    expect(node.querySelectorAll('.brnes-dot')).toHaveLength(5)
+    expect(node.querySelectorAll('.brnes-dot')).toHaveLength(6)
     main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
     await tried(goOn(node))
-    expect(stepOf(node)).toBe('ask')
-    expect(askText(node)).toBe(requestText(new Set()))
+    expect(stepOf(node)).toBe('widgets')
     await click(node.querySelector('[data-brne=setup-back]'))
     expect(stepOf(node)).toBe('connect')
     await click(node.querySelector('[data-brne=setup-repick]'))
     expect(stepOf(node)).toBe('pick')
   })
 
-  it('an app that is connected already counts as the first one when it is the picked one', async () => {
+  it('an app that is connected already gets the step Teach again', async () => {
     const main = stubMain()
     Object.assign(main.state.apps.find((item) => item.id === 'hermes'), { entry: true, command: FIXED, lastRequestAt: Date.now() })
     const { node } = await render(main)
@@ -191,7 +190,7 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     const node = document.createElement('div')
     document.body.append(node)
     const root = createRoot(node)
-    const custom = { adapterPath: FIXED, agents: [{ id: 'goose', name: 'Goose', addedAt: Date.now() - 61_000 }], check: { state: 'done', startedAt: 1, endedAt: 2, result: { ok: false, code: 'no-answer', message: 'no answer' } } }
+    const custom = { adapterPath: FIXED, savePlace: 'Save them.', agents: [{ id: 'goose', name: 'Goose', addedAt: Date.now() - 61_000 }], check: { state: 'done', startedAt: 1, endedAt: 2, result: { ok: false, code: 'no-answer', message: 'no answer' } } }
     act(() => { root.render(h(CallProvider, { tools: stubMain().tools }, h(ConnectAppsView, { apps: [], custom, refresh: () => {} }))) })
     const row = node.querySelector('[data-brne=custom-agent][data-app=goose]')
     expect(row.querySelector('[data-brne=check-adapter]')).not.toBeNull()

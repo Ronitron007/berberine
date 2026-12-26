@@ -44,6 +44,7 @@ export interface MainWidgetRow {
 export interface MainWidget {
   slug: string
   title?: string
+  about?: string
   status: WidgetStatus
   agent: boolean
   turnedOff?: true
@@ -248,7 +249,21 @@ export function apply(ctx: Context): void {
   }
 
   let folders: { key: string, value: Promise<Map<string, string>> } | undefined
-  const forget = (): void => { folders = undefined }
+  const abouts = new Map<string, string | undefined>()
+  const forget = (): void => { folders = undefined; abouts.clear() }
+
+  function aboutOf(slug: string): string | undefined {
+    if (abouts.has(slug)) return abouts.get(slug)
+    let about: string | undefined
+    try {
+      about = ctx.widgets.describe(slug).about ?? undefined
+    } catch (error) {
+      ctx.logger.warn(`widget-main: the list gives no about for ${slug}, because its description failed`, error)
+    }
+    abouts.set(slug, about)
+    return about
+  }
+
   ctx.on('plugin-manager/changed', forget)
   ctx.on('internal/status', forget)
 
@@ -272,9 +287,11 @@ export function apply(ctx: Context): void {
     const installer = ctx.get('widgetInstaller')
     const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...sources.keys()]))
     return standings.map(({ slug, status, summary, agent, turnedOff }): MainWidget => {
+      const about = status.kind === 'live' ? aboutOf(slug) : undefined
       return {
         slug,
         ...(summary === undefined ? {} : { title: summary.title }),
+        ...(about === undefined ? {} : { about }),
         status,
         agent: agent || sources.has(slug),
         ...(turnedOff ? { turnedOff: true as const } : {}),

@@ -29,6 +29,7 @@ export type Look = z.infer<typeof LookSchema>
 export const WidgetSchema = z.object({
   slug: z.string(),
   title: z.string().optional(),
+  about: z.string().optional(),
   status: StatusSchema,
   agent: z.boolean(),
   turnedOff: z.literal(true).optional(),
@@ -149,6 +150,7 @@ export const ConnectAppSchema = z.object({
   adapterPath: z.string(),
   configFile: z.string(),
   preview: z.string(),
+  savePlace: z.string(),
   afterAdd: z.string(),
   noRestart: z.literal(true).optional(),
   noCall: z.string().optional(),
@@ -169,6 +171,7 @@ export type CustomAgent = z.infer<typeof CustomAgentSchema>
 
 export const CustomAgentsPartSchema = z.object({
   adapterPath: z.string(),
+  savePlace: z.string(),
   agents: z.array(CustomAgentSchema),
   problem: z.string().optional(),
   check: AdapterCheckSchema.optional(),
