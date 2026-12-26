@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { Columns3, List } from '@berberine/shell/ui/icons.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
+import { ringOutside } from './focus-ring.ts'
 
 const options = [{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }, { value: 'done', label: 'Done' }]
 export default { title: 'Choose/SegmentedControl', component: SegmentedControl, args: { label: 'Show', options, value: 'all', onValueChange: fn() } } satisfies Meta<typeof SegmentedControl>
@@ -28,6 +29,7 @@ export const Keyboard: Story = { render: Live, play: async ({ canvas, args }) =>
   await userEvent.keyboard('{ArrowRight}')
   await expect(args.onValueChange).toHaveBeenLastCalledWith('open')
   await expect(canvas.getByRole('radio', { name: 'Open' })).toBeChecked()
+  await expect(ringOutside(canvas.getByText('Open').closest('[data-brne=segmented-control-item]')!)).toBeLessThanOrEqual(0)
   await userEvent.click(canvas.getByText('Done'))
   await expect(args.onValueChange).toHaveBeenLastCalledWith('done')
   await expect(canvas.getByRole('radiogroup', { name: 'Show' })).toBeVisible()
