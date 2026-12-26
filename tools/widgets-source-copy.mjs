@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { agentDeps, checks, Host, program, short, writeWidget } from '../.agents/skills/widget-state-models/widget_install/replay/lib.mjs'
 import { legacyTemplateText } from './fixtures/legacy-widget-template.mjs'
 import { NEXT_LIBRARY, writePageWidget } from './fixtures/page-widget.mjs'
+import { code, filesOf, whenKitReady } from './fixtures/installed-widget.mjs'
 
 const PLAIN = 'copy-plain'
 const PAGED = 'copy-paged'
 const OLD = { locked: 'copy-a-locked', gone: 'copy-b-gone', same: 'copy-c-same', edited: 'copy-d-edited' }
 const COPY_LIMIT_MS = 10_000
 const OLD_NOTE = '<p className="text-xs" data-brne="note">{props.text}</p>'
-const KIT_LIMIT_MS = 180_000
 
 const work = mkdtempSync(join(tmpdir(), 'berberine-source-copy-'))
 const host = new Host(work)
@@ -21,12 +21,6 @@ const root = join(host.home, 'profiles/web/berberine-widgets')
 const bundleOf = (slug) => join(root, agentDeps(host.home, slug)[0]?.endsWith('.b') ? `${slug}.b` : slug)
 const describe = async (slug) => (await host.call('widget_describe', { slug })).body
 const count = async (slug) => (await host.call('widget_call', { slug, action: 'get' })).body?.result?.count
-const code = (answer) => answer.body?.error?.code
-
-function filesOf(dir) {
-  const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
-  return Object.fromEntries(files.map((entry) => join(entry.parentPath, entry.name)).sort().map((file) => [relative(dir, file), readFileSync(file, 'utf8')]))
-}
 
 async function untilSome(find, limit) {
   for (const until = Date.now() + limit; Date.now() < until; await sleep(10)) {
@@ -40,14 +34,6 @@ function snapshot() {
   const staging = join(root, '.page-staging')
   const name = existsSync(staging) ? readdirSync(staging).find((entry) => entry.startsWith('source-')) : undefined
   return name !== undefined && existsSync(join(staging, name, 'page', 'library.tsx')) ? name : undefined
-}
-
-async function installPaged(during) {
-  for (const until = Date.now() + KIT_LIMIT_MS; ; await sleep(1_000)) {
-    const dir = writePageWidget(join(work, 'agent', PAGED), PAGED)
-    const [answer] = await Promise.all([host.call('widget_install', { dir }), during(dir)])
-    if (code(answer) !== 'kit-unavailable' || Date.now() > until) return answer
-  }
 }
 
 try {
@@ -78,9 +64,12 @@ try {
   check('a refused Reload keeps the copy of the version that runs', bundleOf(PLAIN) === live && existsSync(join(live, '.source')) && JSON.stringify(filesOf(join(live, '.source'))) === JSON.stringify(written) && await count(PLAIN) === 5)
 
   let seen
-  const installed = await installPaged(async (paged) => {
+  const installed = await whenKitReady(async () => {
+    const dir = writePageWidget(join(work, 'agent', PAGED), PAGED)
+    const answer = host.call('widget_install', { dir })
     seen = await untilSome(snapshot, 5_000)
-    writeFileSync(join(paged, 'page', 'library.tsx'), NEXT_LIBRARY)
+    writeFileSync(join(dir, 'page', 'library.tsx'), NEXT_LIBRARY)
+    return answer
   })
   const copied = join(bundleOf(PAGED), '.source', 'page', 'library.tsx')
   const built = join(root, PAGED, 'page')
