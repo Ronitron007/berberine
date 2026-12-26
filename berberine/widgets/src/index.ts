@@ -22,7 +22,7 @@ import { asideOf, asideSchema, dropOldRequests, heldReason, releaseAside } from 
 import { changedRecord, chipOfState, windowDataOf, windowDids } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
-import { createMemories, type MemoriesRuntime, type MemoryChanged, type PersonalMemories } from './memories.ts'
+import { createMemories, type MemoriesRuntime, type MemoryChanged, type MemoryList, type PersonalMemories } from './memories.ts'
 import { createNotes, NOTE_KINDS, notesSchema, type NoteChange, type NoteKindName, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
@@ -692,6 +692,10 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).memories(slug))
   }
 
+  memoryList(slug: string): Promise<MemoryList> {
+    return guard(() => runtimeOf(this).memoryList(slug))
+  }
+
   changeMemories(slug: string, change: NoteChange, by: string): Promise<MemoryChanged> {
     return guard(() => runtimeOf(this).changeMemories(slug, change, by))
   }
@@ -992,6 +996,10 @@ export function apply(ctx: Context, config: Config): void {
       if (!widgets.has(change.key) || !windowed(change.key)) return
       const window = windowData(change.key, change.operation === 'put' ? currentRecord(change.value as StoredWindowRecord, WINDOW_CHOICES) : undefined)
       sendEvent({ type: 'window', slug: change.key, window, chip: chipOf(change.key) })
+      signalMain()
+      return
+    }
+    if (change.table === 'memories') {
       signalMain()
       return
     }
@@ -1835,6 +1843,7 @@ export function apply(ctx: Context, config: Config): void {
     changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
     forgetNotes: (slug, kind) => admit(() => (kind === 'when' ? wishes : notes).forgetNotes(slug)),
     memories: (slug) => admit(() => memories.memories(slug)),
+    memoryList: (slug) => admit(() => memories.memoryList(slug)),
     changeMemories: (slug, change, by) => admit(() => memories.changeMemories(slug, change, by)),
     changes, cursor, listen,
     listening: () => listeners.size,
