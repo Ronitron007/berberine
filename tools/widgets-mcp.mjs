@@ -12,11 +12,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
-import { memoriesKeptPart, memoriesPart } from './widgets-mcp-memories.mjs'
+import { memoriesDamagedPart, memoriesKeptPart, memoriesPart } from './widgets-mcp-memories.mjs'
 import { notesKeptPart, notesPart } from './widgets-mcp-notes.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { answersPart } from './widgets-mcp-answers.mjs'
-import { newClient, reachCrashPart, reachOffPart, reachStartPart } from './widgets-mcp-reach.mjs'
+import { exitOf, newClient, reachCrashPart, reachOffPart, reachStartPart } from './widgets-mcp-reach.mjs'
 import { returnsPart } from './widgets-mcp-returns.mjs'
 import { tracePart } from './widgets-mcp-trace.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
@@ -465,7 +465,7 @@ async function main() {
     `first ${String(oldest.status)}, second ${String(keptOldest.status)}, last ${String(newest.status)}, rows ${String(rows)}`)
 
   await mcpOffPart(base)
-  await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') }).then(() => startHost(port)).then(() => tracePart({ home, base, challenge, Client, StreamableHTTPClientTransport, check, openInspector: () => connectInspector(inspectPort), host: () => child, start: () => startHost(port) }))
+  await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') }).then(() => startHost(port)).then(() => memoriesDamagedPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), stop: () => { child.kill('SIGKILL'); return exitOf(child) }, start: () => startHost(port), body, check, home, dir: join(work, RESIZABLE_SLUG), slug: RESIZABLE_SLUG })).then(() => tracePart({ home, base, challenge, Client, StreamableHTTPClientTransport, check, openInspector: () => connectInspector(inspectPort), host: () => child, start: () => startHost(port) }))
 }
 
 async function windowPart(client, base, settingsFile) {

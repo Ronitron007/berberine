@@ -33,6 +33,7 @@ describe('agent_memory.describe in the answers of install and reload', () => {
       const answer = await h.call(ABSENT, name, args)
       expect(answer).toMatchObject({ slug: 'demo', application: 'applied', memoriesSkipped: expect.stringContaining('widget_describe') as string })
       expect(answer).not.toHaveProperty('memories')
+      expect(answer.nextStep).not.toContain('older copy')
     }
   })
 })

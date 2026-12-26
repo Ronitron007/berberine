@@ -178,13 +178,15 @@ A personal memory says when, or for what, the user wants a widget used (spec `ag
 
 `memories` has three fields:
 
-- `save` is the text that an agent copies into its own memory. It has the title, the slug, `about`, each personal memory, and the mark.
+- `save` is the text that an agent copies into its own memory. It has the slug with the title, `about`, each personal memory, and the mark, and no text can start a new line. The host takes control characters and hidden characters out of each text.
 
 - `mark` is the first 6 hex characters of the SHA-256 hash of `save` without its last line. `widget_list`, `widget_describe`, `widget_install`, `widget_reload`, and `widget_memory` give the same mark.
 
 - `items` has `id`, `text`, `by`, and `at` for each personal memory.
 
-`widget_install` and `widget_reload` give `memories` for a widget that is on. When the host cannot read them, the install still counts, and `memoriesSkipped` says so. In safe mode, the host does not load an agent widget, so the runtime does not have its title and `about`. `widget_describe` then gives no `memories`, and `part: "memories"` gives `safe-mode`.
+`widget_install` and `widget_reload` give `memories` for a widget that is on.
+
+When a stored record of personal memories is damaged, the host start keeps it in the table `aside`. Until a new list starts, `widget_list` gives no `mark`. `widget_describe`, `widget_install`, and `widget_reload` give `memoriesSkipped` in place of `memories`. The part `memories`, an `edit`, and a `remove` give `memories-unreadable`. An `add` starts a new list, and the mark is valid again. The damaged record stays in `aside`. In safe mode, the host does not load an agent widget, so the runtime does not have its title and `about`. `widget_describe` then gives no `memories`, and `part: "memories"` gives `safe-mode`.
 
 ## Gates `mcp_readme.gates`
 

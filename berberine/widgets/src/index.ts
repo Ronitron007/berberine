@@ -1785,7 +1785,10 @@ export function apply(ctx: Context, config: Config): void {
 
   const noted = (slug: string): boolean => windowed(slug) && (widgets.has(slug) || off.has(slug))
   const notes = createNotes(NOTE_KINDS.how, async () => (await ready).table('notes'), noted)
-  const wishes = createNotes(NOTE_KINDS.when, async () => (await ready).table('memories'), noted)
+  const wishes = createNotes(NOTE_KINDS.when, async () => (await ready).table('memories'), noted, {
+    reason: (slug) => domain === undefined ? undefined : asideOf(domain.table('aside'), 'memories', slug)?.reason,
+    release: async (slug) => { await releaseAside((await ready).table('aside'), 'memories', slug, Date.now()) },
+  })
   const memories = createMemories(wishes, (slug) => liveEntry(slug).registration)
 
   const runtime: Runtime = {
