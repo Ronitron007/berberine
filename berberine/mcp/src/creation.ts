@@ -930,10 +930,6 @@ export class WidgetInstaller {
     return (await this.metas([slug])).get(slug)?.sourceHash
   }
 
-  async sources(slugs: readonly string[]): Promise<Map<string, string>> {
-    return new Map([...await this.metas(slugs)].map(([slug, meta]) => [slug, meta.source]))
-  }
-
   stored(slugs: readonly string[]): Promise<ReadonlyMap<string, StoredLines>> {
     return this.metas(slugs)
   }

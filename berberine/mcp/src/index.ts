@@ -436,8 +436,8 @@ export class WidgetInstallerService extends Service {
     return this.installer.source(slug)
   }
 
-  sources(slugs: readonly string[]): Promise<Map<string, string>> {
-    return this.installer.sources(slugs)
+  stored(slugs: readonly string[]): ReturnType<WidgetInstaller['stored']> {
+    return this.installer.stored(slugs)
   }
 
   remove(slug: string): ReturnType<WidgetInstaller['remove']> {

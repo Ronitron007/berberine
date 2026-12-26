@@ -33,6 +33,8 @@ s = Query("settings", {}, {modes: null, kitMatching: null, port: null, loginItem
 c = Query("connectApps", {}, {apps: null, custom: null})
 `
 
+type InstalledLines = Awaited<ReturnType<Context['widgetInstaller']['stored']>>
+
 const CHANGE_TIMEOUT_MS = 60_000
 const CALLS_TIMEOUT_MS = 20_000
 
@@ -252,9 +254,9 @@ export function apply(ctx: Context): void {
     }
   }
 
-  let folders: { key: string, value: Promise<Map<string, string>> } | undefined
+  let installedLines: { key: string, value: Promise<InstalledLines> } | undefined
   const abouts = new Map<string, string | undefined>()
-  const forget = (): void => { folders = undefined; abouts.clear() }
+  const forget = (): void => { installedLines = undefined; abouts.clear() }
 
   function aboutOf(slug: string): string | undefined {
     if (abouts.has(slug)) return abouts.get(slug)
@@ -271,34 +273,38 @@ export function apply(ctx: Context): void {
   ctx.on('plugin-manager/changed', forget)
   ctx.on('internal/status', forget)
 
-  function sourcesOf(slugs: readonly string[]): Promise<Map<string, string>> {
+  function installedOf(slugs: readonly string[]): Promise<InstalledLines> {
     const key = slugs.join('\n')
-    if (folders?.key === key) return folders.value
+    if (installedLines?.key === key) return installedLines.value
     const installer = ctx.get('widgetInstaller')
-    const entry = { key, value: installer === undefined ? Promise.resolve(new Map<string, string>()) : host(() => installer.sources(slugs)) }
-    folders = entry
-    entry.value.catch(() => { if (folders === entry) folders = undefined })
+    const entry = { key, value: installer === undefined ? Promise.resolve<InstalledLines>(new Map()) : host(() => installer.stored(slugs)) }
+    installedLines = entry
+    entry.value.catch(() => { if (installedLines === entry) installedLines = undefined })
     return entry.value
   }
 
-  async function tabWidgets(): Promise<{ standings: WidgetStanding[], sources: Map<string, string> }> {
+  async function tabWidgets(): Promise<{ standings: WidgetStanding[], installed: InstalledLines }> {
     const standings = await host(() => ctx.widgetRows.standings())
-    return { standings, sources: await sourcesOf(standings.map((standing) => standing.slug)) }
+    return { standings, installed: await installedOf(standings.map((standing) => standing.slug)) }
   }
 
+  const installedTitle = ({ slug, status }: WidgetStanding, installed: InstalledLines): string | undefined => status.kind === 'live' ? undefined : installed.get(slug)?.title
+
   async function describeAll(): Promise<MainWidget[]> {
-    const { standings, sources } = await tabWidgets()
+    const { standings, installed } = await tabWidgets()
     const installer = ctx.get('widgetInstaller')
-    const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...sources.keys()]))
-    return standings.map(({ slug, status, summary, agent, turnedOff }): MainWidget => {
-      const names = host(() => records.titles(slug))
+    const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...installed.keys()]))
+    return standings.map((standing): MainWidget => {
+      const { slug, status, summary, agent, turnedOff } = standing
+      const codeTitle = installedTitle(standing, installed)
+      const names = host(() => records.titles(slug, codeTitle))
       const about = status.kind === 'live' ? aboutOf(slug) : undefined
       return {
         slug,
-        ...(summary === undefined && names.codeTitle === undefined ? {} : names),
+        ...(summary === undefined && codeTitle === undefined && names.codeTitle === undefined ? {} : names),
         ...(about === undefined ? {} : { about }),
         status,
-        agent: agent || sources.has(slug),
+        agent: agent || installed.has(slug),
         ...(turnedOff ? { turnedOff: true as const } : {}),
         ...windowFields(host(() => records.windowData(slug)), summary !== undefined && summary.off === undefined, host(() => records.windowChip(slug)).value),
         ...(stale.has(slug) ? { stalePage: true as const } : {}),
@@ -307,11 +313,11 @@ export function apply(ctx: Context): void {
   }
 
   async function describeOne(slug: string): Promise<MainWidgetDetail> {
-    const { standings, sources } = await tabWidgets()
+    const { standings, installed } = await tabWidgets()
     const standing = standings.find((item) => item.slug === slug)
     if (standing === undefined) return refuse('unknown-widget', `the Widgets tab lists no widget ${JSON.stringify(slug)}`)
     const live = standing.status.kind === 'live' ? describeLive(slug) : undefined
-    const source = sources.get(slug)
+    const source = installed.get(slug)?.source
     const [state, program, wanted] = await host(() => Promise.all([records.stateRecord(slug), records.programRecord(slug), memories.list(slug)]))
     return {
       slug,
@@ -376,7 +382,10 @@ export function apply(ctx: Context): void {
   }
 
   async function changeName(slug: string, name: string | null): Promise<{ slug: string } & WidgetTitles> {
-    return { slug, ...await storeChoice(slug, 'the main widget keeps its name', 'bad-name', () => host(() => records.setName(slug, name))) }
+    await storeChoice(slug, 'the main widget keeps its name', 'bad-name', () => host(() => records.setName(slug, name)))
+    const { standings, installed } = await tabWidgets()
+    const standing = standings.find((item) => item.slug === slug)
+    return { slug, ...host(() => records.titles(slug, standing && installedTitle(standing, installed))) }
   }
 
   async function changeWindow(slug: string, change: WindowChange): Promise<{ slug: string, windowData: WindowData }> {

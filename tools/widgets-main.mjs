@@ -269,7 +269,7 @@ async function profileDependenciesMatch() {
         writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: packageName, version: '0.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
         const listed = (await manager.listBundles()).filter((bundle) => names.has(bundle.name)).map(fields).sort(byName)
         const read = (await service.installer.profileDependencies(names)).map(fields).sort(byName)
-        out.cases[packageName] = { listed, read, agent: (await service.sources([arg])).has(arg) }
+        out.cases[packageName] = { listed, read, agent: (await service.stored([arg])).has(arg) }
       }
     } finally {
       writeFileSync(manifestPath, original)
@@ -293,11 +293,11 @@ async function profileDependenciesMatch() {
 async function refreshReads() {
   const wrap = await inHost(`
     const ctx = loader.ctx
-    const targets = { meta: ctx.get('pluginPackages'), plugins: ctx.get('pluginManager'), bundles: ctx.get('pluginManager'), sources: ctx.get('widgetInstaller') }
-    const methods = { meta: 'metaOf', plugins: 'listPlugins', bundles: 'listBundles', sources: 'sources' }
+    const targets = { meta: ctx.get('pluginPackages'), plugins: ctx.get('pluginManager'), bundles: ctx.get('pluginManager'), stored: ctx.get('widgetInstaller') }
+    const methods = { meta: 'metaOf', plugins: 'listPlugins', bundles: 'listBundles', stored: 'stored' }
     const missing = Object.keys(targets).filter((key) => targets[key] === undefined)
     if (missing.length > 0) return { missing }
-    const counts = { meta: 0, plugins: 0, bundles: 0, sources: 0 }
+    const counts = { meta: 0, plugins: 0, bundles: 0, stored: 0 }
     const restore = []
     for (const key of Object.keys(methods)) {
       const proto = Object.getPrototypeOf(targets[key])
@@ -325,7 +325,7 @@ async function refreshReads() {
     widgetRows = await inHost("return [...loader.entries()].filter((entry) => !entry.options.group && /^berberine-(?:agent|widget)-/.test(entry.id.slice(entry.id.lastIndexOf(':') + 1))).length")
     console.log(`INFO the first query widgets after a plugin change took ${String(ms)} ms: ${JSON.stringify(counted)}, ${String(widgetRows)} widget rows`)
     check('main_widget.refresh.rows: the first query widgets after a plugin change is a new read with the Turn off',
-      off.body?.result?.ok === true && row?.status?.kind === 'turned-off' && counted.sources >= 1, JSON.stringify({ off: off.body?.result, row, counted }))
+      off.body?.result?.ok === true && row?.status?.kind === 'turned-off' && counted.stored >= 1, JSON.stringify({ off: off.body?.result, row, counted }))
     check('main_widget.refresh.rows: it reads the package metadata of at most the widget rows, and no plugin list or bundle list',
       counted.meta <= widgetRows && counted.plugins === 0 && counted.bundles === 0, JSON.stringify({ counted, widgetRows }))
   } finally {
@@ -361,7 +361,7 @@ function liveFields(row, { title, agent, rowId, packageName, source }) {
   return problems
 }
 
-async function offAndOn(slug, rowId) {
+async function offAndOn(slug, rowId, installedTitle) {
   const before = (await mainRows()).get(slug)
   const off = await route('main', 'turnOff', { slug })
   const offRows = await waitRows((rows) => rows.get(slug)?.status?.kind === 'turned-off')
@@ -371,8 +371,8 @@ async function offAndOn(slug, rowId) {
     off.body?.ok === true && off.body.result?.ok === true && offRow?.status?.kind === 'turned-off' && offRow.turnedOff === true && JSON.stringify(offRow.state) === JSON.stringify(before?.state)
       && offRow.rows?.length === 1 && offRow.rows[0].id === rowId && offRow.rows[0].enabled === false && !listed.includes(slug),
     JSON.stringify({ off: off.body, row: offRow, before: before?.state, listed }))
-  check(`${slug}: a widget that is turned off has no title, catalog, actions, or window`,
-    offRow !== undefined && offRow.title === undefined && offRow.catalog === undefined && offRow.actions === undefined && offRow.window === undefined && offRow.program?.rev === before?.program?.rev,
+  check(`${slug}: a widget that is turned off has the title of its installed code, and no catalog, actions, or window`,
+    offRow !== undefined && offRow.title === installedTitle && offRow.catalog === undefined && offRow.actions === undefined && offRow.window === undefined && offRow.program?.rev === before?.program?.rev,
     JSON.stringify(offRow))
   const on = await route('main', 'turnOn', { slug })
   const onRows = await waitRows((rows) => rows.get(slug)?.status?.kind === 'live')
@@ -952,7 +952,7 @@ async function hostPart() {
   await offAndOn('sample', 'berberine-widget-sample')
   await refreshReads()
   await profileDependenciesMatch()
-  await offAndOn(SLUG, `berberine-agent-${SLUG}`)
+  await offAndOn(SLUG, `berberine-agent-${SLUG}`, 'Main Check')
   await reloadKeepsTurnOff(call)
   await turnedOffReloadRunsNoCode(call)
   await refusedTurnOffStoresNothing()

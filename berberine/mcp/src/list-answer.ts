@@ -4,6 +4,7 @@ import { hasSlot } from './shown.ts'
 export interface StoredLines {
   title?: string
   about?: string
+  source?: string
 }
 
 export interface ListDeps {

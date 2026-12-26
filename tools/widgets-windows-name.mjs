@@ -88,8 +88,8 @@ async function keepPart({ call, route, restart, check }, { write, install, statu
   await route('main', 'turnOn', { slug: NAME_SLUG })
   await status('live')
   const on = await seen()
-  check('the name shows for a turned-off widget in the panel and in widget_list, and stays through Turn off and Turn on',
-    off.panel?.[0] === PICKED && JSON.stringify(off.list) === JSON.stringify([PICKED, CODE]) && everywhere(on, PICKED, CODE), JSON.stringify({ off, on }))
+  check('the name shows for a turned-off widget in the panel and in widget_list with the title of the code, and stays through Turn off and Turn on',
+    [off.panel, off.list].every((pair) => JSON.stringify(pair) === JSON.stringify([PICKED, CODE])) && everywhere(on, PICKED, CODE), JSON.stringify({ off, on }))
 
   const removed = await call('widget_remove', { slug: NAME_SLUG })
   const back = await install(CODE)
@@ -102,19 +102,38 @@ async function keepPart({ call, route, restart, check }, { write, install, statu
   check('the name stays through a host start', everywhere(restarted, PICKED, CODE), JSON.stringify(restarted))
 }
 
+async function offPart({ route, inHost, check }, { status, seen }) {
+  await route('main', 'turnOff', { slug: NAME_SLUG })
+  await status('turned-off')
+  const reset = await route('main', 'resetName', { slug: NAME_SLUG })
+  const plain = await seen()
+  check('resetName of a turned-off widget gives the title of the code', [names(result(reset)), plain.panel, plain.list].every((pair) => JSON.stringify(pair) === JSON.stringify([CODE, null])), JSON.stringify({ reset: reset.body, plain }))
+  await inHost("await loader.ctx.get('widgetRecords').forgetWindow(arg); return true", NAME_SLUG)
+  const set = await route('main', 'setName', { slug: NAME_SLUG, name: PICKED })
+  const look = await route('main', 'setLook', { slug: NAME_SLUG, color: '#112233' })
+  const named = await seen()
+  check('setName and setLook work for a turned-off widget that has no window record',
+    [names(result(set)), named.panel, named.list].every((pair) => JSON.stringify(pair) === JSON.stringify([PICKED, CODE])) && result(look)?.ok === true, JSON.stringify({ set: set.body, look: look.body, named }))
+  await route('main', 'turnOn', { slug: NAME_SLUG })
+  await status('live')
+  const on = await seen()
+  check('that name stays through its Turn on', everywhere(on, PICKED, CODE), JSON.stringify(on))
+}
+
 async function clearPart({ route, check }, { install, status, seen }) {
   const reset = await route('main', 'resetName', { slug: NAME_SLUG })
   const plain = await seen()
   check('resetName gives the title of the code again', JSON.stringify(names(result(reset))) === JSON.stringify([CODE, null]) && everywhere(plain, CODE, null), JSON.stringify({ reset: reset.body, plain }))
   await route('main', 'setName', { slug: NAME_SLUG, name: PICKED })
   const gone = await route('main', 'remove', { slug: NAME_SLUG })
+  const late = result(await route('main', 'setName', { slug: NAME_SLUG, name: PICKED }))?.code
   await install(CODE)
   await status('live')
   const fresh = await seen()
-  check('the Remove of main clears the name', result(gone)?.ok === true && everywhere(fresh, CODE, null), JSON.stringify({ gone: gone.body, fresh }))
+  check('the Remove of main clears the name, and setName then refuses the slug', result(gone)?.ok === true && late === 'unknown-widget' && everywhere(fresh, CODE, null), JSON.stringify({ gone: gone.body, late, fresh }))
 }
 
 export async function namePart(host) {
   const widget = widgetOf(host)
-  for (const part of [setPart, refusePart, keepPart, clearPart]) await part(host, widget)
+  for (const part of [setPart, refusePart, keepPart, offPart, clearPart]) await part(host, widget)
 }
