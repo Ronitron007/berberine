@@ -108,8 +108,7 @@ const evaluateTree = (text) => swap(text, [
 
 /**
  * A tag stays inside the picture: a left or right tag moves in by its width, and a row above or below that is too wide
- * gives tags to the other row. Each tag keeps room for its height, and its place starts at the dot as it is drawn, so it
- * holds when the frames stop before the dot comes to rest. The last label of the drawing goes first, whatever the angle, so no tag jumps when the view turns. While the whole drawing turns, the dot stays on the middle of its part: the box around a
+ * gives tags to the other row. The last label of the drawing goes first, whatever the angle, so no tag jumps when the view turns. While the whole drawing turns, the dot stays on the middle of its part: the box around a
  * turning part grows and shrinks, so its faces are off the part.
  * The tag of a part with mirrored copies points at the first copy: the middle of all copies is often empty air.
  */
