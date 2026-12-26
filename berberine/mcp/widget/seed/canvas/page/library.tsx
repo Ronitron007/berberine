@@ -48,17 +48,20 @@ function useAgentView(editor: Editor | null, view: View | undefined): void {
     if (editor === null) return
     const press = (event: PointerEvent): void => { if (event.button === 0) isPressed.current = true }
     const release = (): void => { isPressed.current = false; showLatest() }
+    const move = (event: PointerEvent): void => { if (isPressed.current && event.buttons === 0) release() }
     editor.container.addEventListener('pointerdown', press, true)
-    window.addEventListener('pointerup', release)
-    window.addEventListener('pointercancel', release)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    window.addEventListener('pointermove', move, true)
     window.addEventListener('blur', release)
     const resized = new ResizeObserver(showLatest)
     resized.observe(editor.container)
     return () => {
       resized.disconnect()
       editor.container.removeEventListener('pointerdown', press, true)
-      window.removeEventListener('pointerup', release)
-      window.removeEventListener('pointercancel', release)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('pointermove', move, true)
       window.removeEventListener('blur', release)
     }
   }, [editor, showLatest])
