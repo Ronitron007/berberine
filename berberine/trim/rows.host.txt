@@ -6,6 +6,8 @@ berberine-widget-sample   # sample widget (widget.runtime_core)
 berberine-widget-main   # main widget (main_widget.widget)
 berberine-kit   # widget kit (kit.service)
 berberine-mcp   # MCP server for widgets (widget.mcp)
+berberine-data-providers   # composio data providers spike (composio_dp_spike)
+
 mcp-resources pending tools   # tools: row tools, off
 settings   # start keep set
 config-editor   # start keep set
