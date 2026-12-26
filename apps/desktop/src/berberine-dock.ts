@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { BrowserWindow, ipcMain, Menu, screen, type IpcMainEvent } from 'electron'
 import { DOCK_PAGE_PATH, parseDockCommand, WIDGET_DOCK_IPC, type DockItem, type DockMessage } from './berberine-dock-protocol.ts'
-import { dockLayout, dockOrder } from './berberine-dock-place.ts'
+import { dockLayout, dockOrder, dockPointer } from './berberine-dock-place.ts'
+import { clearReveal, DOCK_HIDDEN, newsPeek, peekReveal, revealView, stepReveal, type DockReveal, type DockTimes } from './berberine-dock-reveal.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
 
 const DOCK_POLL_MS = 100
@@ -19,14 +20,12 @@ export interface WidgetDockOwner {
   turnOff(slug: string): void
 }
 
-function inRect(rect: ScreenRect, point: ScreenPoint): boolean {
-  return point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
-}
-
 export class WidgetDock {
   private window: BrowserWindow | undefined
   private items: readonly DockItem[] = []
-  private hover = false
+  private entries: readonly WidgetDockEntry[] = []
+  private readonly known = new Map<string, DockTimes>()
+  private reveal: DockReveal = DOCK_HIDDEN
   private loaded = false
   private poll: ReturnType<typeof setInterval> | undefined
   private listening = false
@@ -39,26 +38,33 @@ export class WidgetDock {
   ) {}
 
   setItems(entries: readonly WidgetDockEntry[]): void {
+    const docked = new Set(this.items.map(item => item.slug))
     const items = dockOrder(entries).map(({ slug, title, value, look, attentionAt }) => ({ slug, title, value, look, attentionAt }))
-    if (JSON.stringify(items) === JSON.stringify(this.items)) return
+    const changed = JSON.stringify(items) !== JSON.stringify(this.items)
+    this.entries = entries
     this.items = items
+    this.announce(docked)
+    if (!changed) return
     if (items.length === 0) {
-      this.setHover(false)
-      clearInterval(this.poll)
-      this.poll = undefined
-      if (this.window !== undefined && !this.window.isDestroyed()) this.window.hide()
-      return
+      this.reveal = clearReveal(this.reveal, Date.now())
+      this.endPoll()
+    } else {
+      this.open()
+      this.poll ??= setInterval(() => { this.tick() }, DOCK_POLL_MS)
     }
-    const window = this.open()
-    this.place()
-    this.send()
-    if (this.loaded && !window.isVisible()) window.showInactive()
-    this.poll ??= setInterval(() => { this.tick() }, DOCK_POLL_MS)
+    this.render()
+  }
+
+  private endPoll(): void {
+    if (this.items.length > 0 || revealView(this.reveal).inView) return
+    clearInterval(this.poll)
+    this.poll = undefined
   }
 
   stop(): void {
     clearInterval(this.poll)
     this.poll = undefined
+    this.reveal = DOCK_HIDDEN
     if (this.window !== undefined && !this.window.isDestroyed()) this.window.destroy()
     this.window = undefined
   }
@@ -66,11 +72,11 @@ export class WidgetDock {
   private open(): BrowserWindow {
     if (this.window !== undefined && !this.window.isDestroyed()) return this.window
     this.listen()
-    const { bounds } = dockLayout(screen.getPrimaryDisplay().workArea, this.items.length, false)
     const window = new BrowserWindow({
-      ...bounds,
+      ...this.bounds(),
       frame: false,
       transparent: true,
+      roundedCorners: false,
       hasShadow: false,
       resizable: false,
       movable: false,
@@ -86,6 +92,7 @@ export class WidgetDock {
     })
     this.window = window
     this.loaded = false
+    this.reveal = DOCK_HIDDEN
     window.setAlwaysOnTop(true)
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
     window.once('closed', () => { if (this.window === window) this.window = undefined })
@@ -95,13 +102,16 @@ export class WidgetDock {
     contents.on('did-finish-load', () => {
       if (this.window !== window) return
       this.loaded = true
-      this.send()
-      if (this.items.length > 0 && !window.isVisible()) window.showInactive()
+      this.announce(new Set())
+      this.render()
     })
     contents.on('render-process-gone', (_event, details) => {
       console.warn(`berberine-dock: the renderer of the dock ended (${details.reason}); the dock loads again`)
       this.loaded = false
+      this.reveal = DOCK_HIDDEN
+      this.endPoll()
       if (window.isDestroyed()) return
+      window.hide()
       void contents.loadURL(DOCK_URL).catch(() => undefined) // ignore-error: the dock stays blank until the next start
     })
     void contents.loadURL(DOCK_URL).catch((error: unknown) => { console.warn('berberine-dock: the dock page did not load', error) })
@@ -146,28 +156,46 @@ export class WidgetDock {
     menu.popup({ window, callback: () => { if (this.popup === menu) this.popup = undefined } })
   }
 
-  private place(): void {
-    const window = this.window
-    if (window === undefined || window.isDestroyed() || this.items.length === 0) return
-    window.setBounds(dockLayout(screen.getPrimaryDisplay().workArea, this.items.length, this.hover).bounds)
+  private announce(docked: ReadonlySet<string>): void {
+    if (!this.loaded) return
+    const now = Date.now()
+    this.reveal = peekReveal(this.reveal, now, newsPeek(this.entries, docked, this.known, now))
   }
 
   private tick(): void {
-    const window = this.window
-    if (window === undefined || window.isDestroyed() || !window.isVisible()) return
-    this.setHover(this.popup !== undefined || inRect(window.getBounds(), this.cursor()))
+    if (!this.loaded) return
+    const empty = this.items.length === 0
+    const pointer = empty ? 'away' : dockPointer(this.bounds(), this.cursor())
+    const next = stepReveal(this.reveal, { now: Date.now(), pointer, menu: !empty && this.popup !== undefined })
+    if (next === this.reveal) return
+    this.reveal = next
+    this.render()
+    this.endPoll()
   }
 
-  private setHover(hover: boolean): void {
-    if (this.hover === hover) return
-    this.hover = hover
+  private render(): void {
+    const window = this.window
+    if (window === undefined || window.isDestroyed()) return
+    const { inView } = revealView(this.reveal)
+    if (!inView && window.isVisible()) window.hide()
     this.place()
     this.send()
+    if (inView && !window.isVisible()) window.showInactive()
+  }
+
+  private bounds(): ScreenRect {
+    return dockLayout(screen.getPrimaryDisplay().workArea, this.items.length, revealView(this.reveal).wide).bounds
+  }
+
+  private place(): void {
+    if (this.window === undefined || this.window.isDestroyed() || this.items.length === 0) return
+    this.window.setBounds(this.bounds())
   }
 
   private send(): void {
     const contents = this.window?.webContents
-    const message: DockMessage = { items: this.items, hover: this.hover }
+    const { shown, wide } = revealView(this.reveal)
+    const message: DockMessage = { items: this.items, hover: wide, shown }
     if (contents !== undefined && !contents.isDestroyed() && this.loaded) contents.send(WIDGET_DOCK_IPC.state, message)
   }
 }

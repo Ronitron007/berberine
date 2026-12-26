@@ -10,6 +10,7 @@ import './dock.css'
 const MessageSchema = z.object({
   items: z.array(z.object({ slug: z.string(), title: z.string(), value: z.string(), look: LookSchema.optional(), attentionAt: z.number().optional() })),
   hover: z.boolean(),
+  shown: z.boolean(),
 })
 type DockMessage = z.infer<typeof MessageSchema>
 type DockItem = DockMessage['items'][number]
@@ -44,7 +45,7 @@ function DockIcon({ item, jiggle, settle }: { item: DockItem, jiggle: boolean, s
 }
 
 function Dock() {
-  const [state, setState] = useState<DockState>({ items: [], hover: false, jiggles: new Set() })
+  const [state, setState] = useState<DockState>({ items: [], hover: false, shown: false, jiggles: new Set() })
   const seen = useRef(new Map<string, number>())
   const column = useRef<HTMLElement>(null)
   const known = useRef(new Set<string>())
@@ -56,15 +57,16 @@ function Dock() {
   useEffect(() => window.berberineDock?.onState((value) => {
     const parsed = MessageSchema.safeParse(value)
     if (!parsed.success) return
-    const { items } = parsed.data
-    const fresh = freshAttention(items, seen.current, Date.now(), window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    setState((current) => ({ ...parsed.data, jiggles: jiggleMarks(current.jiggles, items, fresh) }))
+    const { items, shown } = parsed.data
+    const fresh = freshAttention(items, seen.current, Date.now(), !shown || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    setState((current) => ({ ...parsed.data, jiggles: shown ? jiggleMarks(current.jiggles, items, fresh) : new Set() }))
   }), [])
   const settle = (slug: string): void => {
     setState((current) => ({ ...current, jiggles: new Set([...current.jiggles].filter((mark) => mark !== slug)) }))
   }
+  if (state.items.length === 0) return null
   return (
-    <nav ref={column} className="brnd-dock" data-brnd="dock" data-hover={String(state.hover)} aria-label="Minimised widgets">
+    <nav ref={column} className="brnd-dock" data-brnd="dock" data-hover={String(state.hover)} data-shown={String(state.shown)} aria-label="Minimised widgets">
       {state.items.map((item) => (
         <button key={item.slug} type="button" className="brnd-item" data-brnd="item" data-slug={item.slug}
           aria-label={item.attentionAt === undefined ? `Open ${item.title}` : `Open ${item.title}, it asks for your attention`}

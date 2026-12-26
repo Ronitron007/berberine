@@ -9,6 +9,7 @@ import { ConnectAppsView } from './connect.tsx'
 import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
+import { UsageNotice, UsageView } from './usage.tsx'
 import { KitMatchingView } from './kit-matching.tsx'
 import { Loading, AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, Section, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
@@ -214,6 +215,13 @@ const CallActivity = defineComponent({
   component: () => <CallActivityPart />,
 })
 
+const UsageData = defineComponent({
+  name: 'UsageData',
+  description: 'The section Usage data of the Settings tab: what berberine sends, the switch, and the last batch that left. It reads the queries usage and usageSent itself.',
+  props: z.object({}),
+  component: () => <UsageView />,
+})
+
 const Advanced = defineComponent({
   name: 'Advanced',
   description: 'The widget kit and the approved agents of the Settings tab, under one closed line, Advanced.',
@@ -228,7 +236,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, CallActivity.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, CallActivity.ref, UsageData.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -275,6 +283,7 @@ export function PanelTabs({ title, tabs, render }: { title: string, tabs: { valu
           </Button>
         </div>
         {appQuit.error === undefined ? null : <p className="brnem-quit-error" role="alert" data-brne="control-error">{appQuit.error}</p>}
+        <UsageNotice />
       </div>
       {tabs.map((tab) => <TabsContent key={tab.value} value={tab.value} forceMount className="brnem-tab-panel" data-brne="tab-panel"><TabShownProvider value={tab.value === active}>{render(tab.children)}</TabShownProvider></TabsContent>)}
     </Tabs>
@@ -296,5 +305,5 @@ const Panel = defineComponent({
 
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, CallActivity, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, CallActivity, UsageData, Advanced, QuitApp],
 })

@@ -28,6 +28,8 @@ import { agentDoer, EventLog } from './event-log.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
 import { listenWindowUse } from './window-use.ts'
+import { UsageSender, usageServer } from './usage-sender.ts'
+import { macosVersion, takeLastCrash, UsageService } from './usage-service.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
@@ -54,6 +56,8 @@ import { traceSwitch } from './trace-setting.ts'
 export { McpSettingsService } from './settings-service.ts'
 export type { SetTraceCallsResult, TraceCallsResult } from './trace-setting.ts'
 export type { CallTraceService } from './call-service.ts'
+export type { UsageService } from './usage-service.ts'
+export type { SetUsageResult, UsageView } from './usage-sender.ts'
 export type { CallContents, CallFilter, CallList, CallRow } from './recorded-calls.ts'
 export type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 export type { ModeSetting, ModeSettings, PortFile, PortSetting, RefuseBuildsResult, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal, SetRefuseBuildsResult } from './settings-service.ts'
@@ -63,6 +67,7 @@ declare module '@deepseek-ai/cordis' {
     widgetInstaller: WidgetInstallerService
     mcpSettings: McpSettingsService
     callTrace: CallTraceService
+    usage: UsageService
   }
 }
 
@@ -79,6 +84,7 @@ const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
 const CHALLENGE = /^[A-Za-z0-9_-]{22,256}$/
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
 const MAIN_SLUG = 'main'
+const ACTION_TYPE = { query: 'fetch', mutation: 'mutate', unknown: undefined } as const
 
 function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
   const error = Object.assign(new Error(`no widget ${JSON.stringify(slug)}`), { code: 'unknown-widget' as const })
@@ -516,10 +522,18 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const callsFolder = dshHomePath('berberine', 'calls')
   const thisHost = { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) }
   const isRecordingOn = traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger)
-  const trace = new CallTrace({ folder: callsFolder, host: thisHost, isOn: isRecordingOn, logger: ctx.logger })
+  const trace = new CallTrace({ folder: callsFolder, host: thisHost, isOn: isRecordingOn, logger: ctx.logger, typeOf: (slug, action) => ACTION_TYPE[ctx.widgets.actionKind(slug, action) ?? 'unknown'] })
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
   const events = new EventLog({ folder: dshHomePath('berberine', 'events'), version: thisHost.version, isOn: isRecordingOn, logger: ctx.logger })
   ctx.effect(() => () => events.stop(), 'mcp: the last lines of the widget events')
+  const lastCrash = takeLastCrash(process.env)
+  if (lastCrash !== undefined) events.recordCrash(lastCrash)
+  const testFirstSendMs = Number(process.env.BERBERINE_TEST_FIRST_SEND_MS)
+  new UsageService(ctx, await UsageSender.open({
+    file: dshHomePath('berberine', 'usage.json'), server: usageServer(process.env), macos: await macosVersion(ctx.logger), logger: ctx.logger,
+    sources: { starts: { folder: dshHomePath('berberine'), partNames: () => Promise.resolve(['startup.jsonl']) }, events: events.files, calls: trace.files },
+    ...(testFirstSendMs > 0 && { firstSendMs: testFirstSendMs }),
+  }))
   new CallTraceService(ctx, callsFolder, thisHost, trace, events.folder)
   ctx.widgets.listen((change) => { events.recordCall(change, (agentId) => [...tokens.values()].find((row) => row.agentId === agentId)?.agent) })
   ctx.on('widgets/window-changed', (change) => { events.recordWindow(change) })
