@@ -148,7 +148,7 @@ export class UsageSender {
     const install: UsageInstall = state.install ?? { id: randomUUID(), key: randomBytes(32).toString('hex'), progress: firstProgress(state.since) }
     if (state.install === undefined) await this.save({ ...state, install })
     const { sources, macos } = this.options
-    const outbox = install.outbox ?? await makeBatch(install, { sources, macos, since: state.since, now: this.now() })
+    const outbox = install.outbox ?? await makeBatch(install, { sources, macos, since: state.since })
     if (outbox.batch.lines.length === 0) {
       await this.saveInstall({ ...install, progress: outbox.next })
       return false

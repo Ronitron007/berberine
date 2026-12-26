@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { getPlatformProxy } from 'wrangler'
 import type { PlatformProxy } from 'wrangler'
 import { USAGE_BATCH_BYTES, USAGE_BATCH_LINES } from '@berberine/mcp/usage-line'
+import { DAY_LINES } from '../src/limits.ts'
 import worker from '../src/worker.ts'
 import type { Env } from '../src/worker.ts'
 
@@ -15,10 +16,11 @@ const DAY_MS = 24 * 60 * 60 * 1000
 let platform: PlatformProxy<Env & Record<string, unknown>>
 let env: Env
 let isAllowed: boolean
+let networks: string[]
 
 beforeAll(async () => {
   platform = await getPlatformProxy({ configPath: join(ROOT, 'wrangler.jsonc'), persist: false })
-  env = { DB: platform.env.DB, LIMITER: { limit: () => Promise.resolve({ success: isAllowed }) } }
+  env = { DB: platform.env.DB, LIMITER: { limit: ({ key }) => { networks.push(key); return Promise.resolve({ success: isAllowed }) } } }
   const statements = readdirSync(join(ROOT, 'migrations')).sort().flatMap((name) => readFileSync(join(ROOT, 'migrations', name), 'utf8').split(';')).map((text) => text.trim()).filter((text) => text !== '')
   for (const statement of statements) await env.DB.prepare(statement).run()
 }, 60_000)
@@ -27,13 +29,14 @@ afterAll(() => platform.dispose())
 
 beforeEach(async () => {
   isAllowed = true
-  await env.DB.prepare('DELETE FROM lines').run()
+  networks = []
+  await env.DB.batch([env.DB.prepare('DELETE FROM lines'), env.DB.prepare('DELETE FROM days')])
 })
 
 const line = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id: randomUUID(), time: '2026-12-26T09:41:07.123Z', version: '0.3.17', kind: 'event', event: 'used', widget: 'canvas', by: 'user', ...extra })
 
-async function send(body: unknown, method = 'POST', path = '/v1/lines'): Promise<number> {
-  const init = { method, headers: { 'cf-connecting-ip': ADDRESS, 'user-agent': 'secret agent' }, ...(body !== undefined && { body: typeof body === 'string' ? body : JSON.stringify(body) }) }
+async function send(body: unknown, method = 'POST', path = '/v1/lines', address = ADDRESS): Promise<number> {
+  const init = { method, headers: { 'cf-connecting-ip': address, 'user-agent': 'secret agent' }, ...(body !== undefined && { body: typeof body === 'string' ? body : JSON.stringify(body) }) }
   return (await worker.fetch(new Request(`https://stats.test${path}`, init), env)).status
 }
 
@@ -102,6 +105,26 @@ describe('the server', () => {
     isAllowed = false
     expect(await send({ install: randomUUID(), lines: [line()] })).toBe(429)
     expect(await rows()).toEqual([])
+  })
+
+  it.each([
+    ['one IPv6 network', ['2001:db8:1:2::1', '2001:db8:1:2:aaaa:bbbb:cccc:dddd'], 1],
+    ['two IPv6 networks', ['2001:db8:1:2::1', '2001:db8:1:3::1', '2001:db8::1'], 3],
+    ['two IPv4 addresses', ['203.0.113.77', '203.0.113.78'], 2],
+  ])('counts the requests of %s together', async (_name, addresses, count) => {
+    for (const address of addresses) await send({ install: randomUUID(), lines: [line()] }, 'POST', '/v1/lines', address)
+    expect(new Set(networks).size).toBe(count)
+  })
+
+  it('stores no more lines on a day than its limit, and takes lines again on the next day', async () => {
+    const batch = () => ({ install: randomUUID(), lines: [line(), line()] })
+    await send(batch())
+    await env.DB.prepare('UPDATE days SET lines = ?1').bind(DAY_LINES - 2).run()
+    expect([await send(batch()), await send(batch())]).toEqual([204, 503])
+    expect(await rows()).toHaveLength(4)
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + DAY_MS)
+    expect(await send(batch())).toBe(204)
+    vi.restoreAllMocks()
   })
 
   it('deletes a row after 400 days', async () => {
