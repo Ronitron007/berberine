@@ -30,7 +30,12 @@ vi.mock('electron', async () => {
     }
     isDestroyed() { return this.destroyed }
     isVisible() { return this.visible }
-    showInactive() { this.visible = true }
+    shownWith: unknown = undefined
+    showInactive() {
+      const message = this.webContents.send.mock.lastCall?.[1] as { hover: boolean; shown: boolean } | undefined
+      this.shownWith = { bounds: this.bounds, message: message && { hover: message.hover, shown: message.shown } }
+      this.visible = true
+    }
     hide() { this.visible = false }
     getBounds() { return this.bounds }
     setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
@@ -76,7 +81,7 @@ describe('the place of the dock', () => {
     expect(right(bounds)).toBe(area.x + area.width - 8)
   })
 
-  it('grows to the left on hover, and its right edge does not move', () => {
+  it('grows to the left when it opens, and its right edge does not move', () => {
     const rest = dockLayout(area, 3, false).bounds
     const hover = dockLayout(area, 3, true).bounds
     expect(hover.width).toBe(DOCK_HOVER_WIDTH)
@@ -117,12 +122,13 @@ describe('the dock channel', () => {
     expect(parseDockLook({ ...look, icon: { glyph: 'Q' } })).toEqual({ ...look, icon: { glyph: 'Q' } })
     for (const bad of [undefined, { ...look, color: 'yellow' }, { ...look, icon: {} }, { ...look, foreground: 1 }]) expect(parseDockLook(bad)).toBeUndefined()
     const item = { slug: 'sample', title: 'Sample', value: '7', look }
-    expect(parseDockMessage({ items: [item], hover: true })).toEqual({ items: [item], hover: true })
-    expect(parseDockMessage({ items: [{ ...item, look: 'x' }], hover: false })).toEqual({ items: [{ ...item, look: undefined }], hover: false })
-    expect(parseDockMessage({ items: [{ ...item, value: 7 }], hover: false })).toBeUndefined()
-    expect(parseDockMessage({ items: [], hover: 'yes' })).toBeUndefined()
-    expect(parseDockMessage({ items: [{ ...item, attentionAt: 1800 }], hover: false })?.items[0]?.attentionAt).toBe(1800)
-    for (const bad of [1.5, '1800', null]) expect(parseDockMessage({ items: [{ ...item, attentionAt: bad }], hover: false })?.items[0]?.attentionAt).toBeUndefined()
+    expect(parseDockMessage({ items: [item], hover: true, shown: true })).toEqual({ items: [item], hover: true, shown: true })
+    expect(parseDockMessage({ items: [{ ...item, look: 'x' }], hover: false, shown: false })).toEqual({ items: [{ ...item, look: undefined }], hover: false, shown: false })
+    expect(parseDockMessage({ items: [{ ...item, value: 7 }], hover: false, shown: false })).toBeUndefined()
+    expect(parseDockMessage({ items: [], hover: 'yes', shown: true })).toBeUndefined()
+    expect(parseDockMessage({ items: [], hover: true })).toBeUndefined()
+    expect(parseDockMessage({ items: [{ ...item, attentionAt: 1800 }], hover: false, shown: true })?.items[0]?.attentionAt).toBe(1800)
+    for (const bad of [1.5, '1800', null]) expect(parseDockMessage({ items: [{ ...item, attentionAt: bad }], hover: false, shown: true })?.items[0]?.attentionAt).toBeUndefined()
     expect(parseDockCommand({ open: 'sample' })).toEqual({ open: 'sample' })
     expect(parseDockCommand({ menu: 'sample' })).toEqual({ menu: 'sample' })
     for (const bad of [undefined, 'sample', { open: '' }, { open: 3 }, { menu: '' }, { menu: ['sample'] }]) expect(parseDockCommand(bad)).toBeUndefined()
@@ -132,6 +138,7 @@ describe('the dock channel', () => {
 type Window = {
   options: Record<string, unknown> & { webPreferences: Record<string, unknown> }
   visible: boolean
+  shownWith: unknown
   bounds: { x: number; y: number; width: number; height: number }
   top: boolean
   allSpaces: unknown[]
@@ -145,105 +152,164 @@ describe('the dock window', () => {
     fake.menus.length = 0
   })
   const entry = (slug: string, minimisedAt: number, attentionAt?: number) => ({ slug, title: slug, value: '', look: undefined, minimisedAt, attentionAt })
-  const make = () => {
+  const START = 1_000_000
+  const AWAY = { x: 0, y: 0 }
+  const area = fake.area
+  const edgeAt = (count: number) => ({ x: area.x + area.width - 1, y: dockLayout(area, count, false).bounds.y + 4 })
+  const make = (entries: ReturnType<typeof entry>[], settings?: (slug: string) => void) => {
+    vi.useFakeTimers({ now: START })
     const open = vi.fn()
-    let cursor = { x: -1, y: -1 }
-    const dock = new WidgetDock({ open, turnOff: vi.fn() }, () => cursor, 'bar-preload.cjs')
-    return { dock, open, setCursor: (point: { x: number; y: number }) => { cursor = point } }
-  }
-
-  it('opens at its place on the first item with the flags of the chip, shows when its page loads, and hides with no item', async () => {
-    const { dock } = make()
-    dock.setItems([entry('sample', 2), entry('canvas', 1)])
+    const turnOff = vi.fn()
+    let cursor = AWAY
+    const dock = new WidgetDock({ open, turnOff, settings }, () => cursor, 'bar-preload.cjs')
+    dock.setItems(entries)
     const window = fake.windows.at(-1) as Window
+    const point = (at: { x: number; y: number }, ms: number) => { cursor = at; vi.advanceTimersByTime(ms) }
+    const sender = window.webContents
+    const command = (value: unknown, from: { sender: unknown; senderFrame: unknown } = { sender, senderFrame: sender.mainFrame }) => {
+      fake.listeners.get(WIDGET_DOCK_IPC.command)?.(from, value)
+    }
+    return { dock, open, turnOff, window, point, command, load: () => { sender.emit('did-finish-load') } }
+  }
+  const OLD = START - 60_000
+  const lastMessage = (window: Window) => window.webContents.send.mock.lastCall?.[1] as { items: { slug: string }[]; hover: boolean; shown: boolean } | undefined
+
+  it('opens on the first item with the flags of the chip and square window corners, and is hidden at rest', () => {
+    const { dock, window, load, point } = make([entry('sample', OLD + 2), entry('canvas', OLD + 1)])
     expect(window.options).toMatchObject({
-      frame: false, transparent: true, acceptFirstMouse: true, alwaysOnTop: true, skipTaskbar: true, show: false, movable: false,
+      frame: false, transparent: true, roundedCorners: false, acceptFirstMouse: true, alwaysOnTop: true, skipTaskbar: true, show: false, movable: false,
     })
     expect(window.options.webPreferences).toMatchObject({ preload: 'bar-preload.cjs', sandbox: true, contextIsolation: true, nodeIntegration: false })
     expect(window.top).toBe(true)
     expect(window.allSpaces).toEqual([true, { visibleOnFullScreen: true, skipTransformProcessType: true }])
     expect(window.webContents.loadURL).toHaveBeenCalledWith(DOCK_URL)
-    expect(window.bounds).toEqual(dockLayout(fake.area, 2, false).bounds)
-    window.webContents.emit('did-finish-load')
+    expect(window.bounds).toEqual(dockLayout(area, 2, false).bounds)
+    load()
+    point(AWAY, 2000)
+    expect(window.visible).toBe(false)
+    expect(window.webContents.send).toHaveBeenLastCalledWith(WIDGET_DOCK_IPC.state, {
+      items: [entry('canvas', 1), entry('sample', 2)].map(({ minimisedAt: _at, ...item }) => item), hover: false, shown: false,
+    })
+    dock.stop()
+  })
+
+  it('opens wide for a pointer in the edge strip, but not above the dock, and hides after the pointer leaves (dock.hide)', () => {
+    const { dock, window, load, point } = make([entry('sample', OLD)])
+    load()
+    const edge = edgeAt(1)
+    point({ x: edge.x, y: dockLayout(area, 1, false).bounds.y - 1 }, 3000)
+    expect(window.visible).toBe(false)
+    point(edge, 200)
+    expect(window.visible).toBe(false)
+    point(edge, 100)
+    expect(window.visible).toBe(true)
+    expect(window.shownWith).toEqual({ bounds: dockLayout(area, 1, true).bounds, message: { hover: true, shown: true } })
+    point({ x: edge.x - 4, y: edge.y }, 3000)
+    expect(window.visible).toBe(true)
+    point(AWAY, 300)
+    expect(lastMessage(window)).toMatchObject({ hover: true, shown: true })
+    point(AWAY, 100)
+    expect(lastMessage(window)).toMatchObject({ hover: true, shown: false })
+    expect(window.visible).toBe(true)
+    expect(window.bounds).toEqual(dockLayout(area, 1, true).bounds)
+    point(AWAY, 200)
+    expect(window.visible).toBe(false)
+    dock.stop()
+  })
+
+  it('peeks narrow for a widget that becomes minimised, counted from the load of its page (dock.hide.peek)', () => {
+    const { dock, window, load, point } = make([entry('sample', START)])
+    point(AWAY, 1000)
+    expect(window.visible).toBe(false)
+    load()
+    expect(window.visible).toBe(true)
+    expect(window.shownWith).toEqual({ bounds: dockLayout(area, 1, false).bounds, message: { hover: false, shown: true } })
+    point(AWAY, 1400)
+    expect(lastMessage(window)).toMatchObject({ shown: true })
+    point(AWAY, 100)
+    expect(lastMessage(window)).toMatchObject({ hover: false, shown: false })
+    point(AWAY, 200)
+    expect(window.visible).toBe(false)
+    dock.setItems([entry('sample', START), entry('canvas', Date.now())])
+    expect(window.visible).toBe(true)
+    expect(window.bounds).toEqual(dockLayout(area, 2, false).bounds)
+    dock.stop()
+  })
+
+  it('peeks longer for a new attention, and sends the attention with the shown state (dock.attention)', () => {
+    const { dock, window, load, point } = make([entry('sample', OLD)])
+    load()
+    dock.setItems([entry('sample', OLD, START)])
     expect(window.visible).toBe(true)
     expect(window.webContents.send).toHaveBeenLastCalledWith(WIDGET_DOCK_IPC.state, {
-      items: [entry('canvas', 1), entry('sample', 2)].map(({ minimisedAt: _at, ...item }) => item), hover: false,
+      items: [{ slug: 'sample', title: 'sample', value: '', look: undefined, attentionAt: START }], hover: false, shown: true,
     })
+    window.webContents.send.mockClear()
+    dock.setItems([entry('sample', OLD, START)])
+    expect(window.webContents.send).not.toHaveBeenCalled()
+    point(AWAY, 2900)
+    expect(lastMessage(window)?.shown ?? true).toBe(true)
+    point(AWAY, 300)
+    expect(window.visible).toBe(false)
+    dock.stop()
+  })
+
+  it('hides at once when the last item goes, and sends the page no item', () => {
+    const { dock, window, load } = make([entry('sample', START)])
+    load()
+    expect(window.visible).toBe(true)
     dock.setItems([])
     expect(window.visible).toBe(false)
-    dock.setItems([entry('sample', 3)])
+    expect(lastMessage(window)).toEqual({ items: [], hover: false, shown: false })
+    dock.setItems([entry('sample', START + 1)])
     expect(fake.windows).toHaveLength(1)
     expect(window.visible).toBe(true)
     dock.stop()
   })
 
-  it('sends the attentionAt of an item to its page, and a new attentionAt alone sends a new state (dock.attention)', () => {
-    const { dock } = make()
-    dock.setItems([entry('sample', 1)])
-    const window = fake.windows.at(-1) as Window
-    window.webContents.emit('did-finish-load')
-    window.webContents.send.mockClear()
-    dock.setItems([entry('sample', 1, 1800)])
-    expect(window.webContents.send).toHaveBeenLastCalledWith(WIDGET_DOCK_IPC.state, {
-      items: [{ slug: 'sample', title: 'sample', value: '', look: undefined, attentionAt: 1800 }], hover: false,
-    })
-    window.webContents.send.mockClear()
-    dock.setItems([entry('sample', 1, 1800)])
-    expect(window.webContents.send).not.toHaveBeenCalled()
+  it('hides when its renderer ends, and the edge strip opens it after the new load', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { dock, window, load, point } = make([entry('sample', START)])
+    load()
+    window.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    expect(window.visible).toBe(false)
+    point(edgeAt(1), 1000)
+    expect(window.visible).toBe(false)
+    load()
+    point(edgeAt(1), 300)
+    expect(window.visible).toBe(true)
+    warn.mockRestore()
     dock.stop()
   })
 
-  it('grows on hover from the mouse point of Electron main, and opens only the item of a click from its own page', () => {
-    vi.useFakeTimers()
-    const { dock, open, setCursor } = make()
-    dock.setItems([entry('sample', 1)])
-    const window = fake.windows.at(-1) as Window
-    window.webContents.emit('did-finish-load')
-    const rest = window.bounds
-    setCursor({ x: rest.x + 4, y: rest.y + 4 })
-    vi.advanceTimersByTime(100)
-    expect(window.bounds).toEqual(dockLayout(fake.area, 1, true).bounds)
-    expect(window.webContents.send).toHaveBeenLastCalledWith(WIDGET_DOCK_IPC.state, expect.objectContaining({ hover: true }))
-    setCursor({ x: 0, y: 0 })
-    vi.advanceTimersByTime(100)
-    expect(window.bounds).toEqual(rest)
+  it('opens only the item of a click from its own page', () => {
+    const { dock, open, command, load, window } = make([entry('sample', START)])
+    load()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const receive = fake.listeners.get(WIDGET_DOCK_IPC.command)
-    const sender = window.webContents
-    receive?.({ sender, senderFrame: sender.mainFrame }, { open: 'sample' })
-    receive?.({ sender, senderFrame: sender.mainFrame }, { open: 'canvas' })
-    receive?.({ sender, senderFrame: { name: 'child' } }, { open: 'sample' })
-    receive?.({ sender: new EventEmitter(), senderFrame: undefined }, { open: 'sample' })
+    command({ open: 'sample' })
+    command({ open: 'canvas' })
+    command({ open: 'sample' }, { sender: window.webContents, senderFrame: { name: 'child' } })
+    command({ open: 'sample' }, { sender: new EventEmitter(), senderFrame: undefined })
     expect(open.mock.calls).toEqual([['sample']])
     expect(warn).toHaveBeenCalledTimes(3)
     warn.mockRestore()
     dock.stop()
   })
 
-  it('shows the menu of an item for a right click from its own page, with Open, Settings…, and Close (dock.window.menu)', () => {
-    vi.useFakeTimers()
-    const open = vi.fn()
+  const labels = (menu: (typeof fake.menus)[number] | undefined) => menu?.template.map(item => item.label ?? item.type)
+
+  it('shows the menu of an item with Open, Settings…, and Close, and stays open while the menu is open (dock.window.menu)', () => {
     const settings = vi.fn()
-    const turnOff = vi.fn()
-    const owner: ConstructorParameters<typeof WidgetDock>[0] = { open, turnOff }
-    let cursor = { x: -1, y: -1 }
-    const dock = new WidgetDock(owner, () => cursor, 'bar-preload.cjs')
-    dock.setItems([entry('sample', 1), entry('canvas', 2)])
-    const window = fake.windows.at(-1) as Window
-    window.webContents.emit('did-finish-load')
-    const receive = fake.listeners.get(WIDGET_DOCK_IPC.command)
-    const sender = window.webContents
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const labels = (menu: (typeof fake.menus)[number] | undefined) => menu?.template.map(item => item.label ?? item.type)
-    receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'sample' })
-    expect(fake.menus.map(labels)).toEqual([['Open', 'separator', 'Close']])
-    owner.settings = settings
-    receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'canvas' })
+    const { dock, open, turnOff, window, load, point, command } = make([entry('sample', OLD), entry('canvas', OLD + 1)], settings)
+    load()
+    point(edgeAt(2), 300)
+    command({ menu: 'canvas' })
     const menu = fake.menus.at(-1)
     expect(labels(menu)).toEqual(['Open', 'Settings…', 'separator', 'Close'])
     expect(menu?.popup?.window).toBe(window)
-    vi.advanceTimersByTime(100)
-    expect(window.bounds).toEqual(dockLayout(fake.area, 2, true).bounds)
+    point(AWAY, 10_000)
+    expect(window.visible).toBe(true)
+    expect(window.bounds).toEqual(dockLayout(area, 2, true).bounds)
     menu?.template[1]?.click?.()
     expect(settings.mock.calls).toEqual([['canvas']])
     expect(open).not.toHaveBeenCalled()
@@ -254,15 +320,23 @@ describe('the dock window', () => {
     expect(turnOff.mock.calls).toEqual([['canvas']])
     expect(open).toHaveBeenCalledTimes(1)
     menu?.popup?.callback()
-    vi.advanceTimersByTime(100)
-    expect(window.bounds).toEqual(dockLayout(fake.area, 2, false).bounds)
-    receive?.({ sender, senderFrame: { name: 'child' } }, { menu: 'sample' })
-    receive?.({ sender: new EventEmitter(), senderFrame: undefined }, { menu: 'sample' })
-    receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'other' })
-    expect(fake.menus).toHaveLength(2)
+    point(AWAY, 600)
+    expect(window.visible).toBe(false)
+    dock.stop()
+  })
+
+  it('shows no Settings… with no panel, and no menu for another sender or an unknown slug (dock.window.menu)', () => {
+    const { dock, window, load, command } = make([entry('sample', OLD)])
+    load()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    command({ menu: 'sample' })
+    expect(fake.menus.map(labels)).toEqual([['Open', 'separator', 'Close']])
+    command({ menu: 'sample' }, { sender: window.webContents, senderFrame: { name: 'child' } })
+    command({ menu: 'sample' }, { sender: new EventEmitter(), senderFrame: undefined })
+    command({ menu: 'other' })
+    expect(fake.menus).toHaveLength(1)
     expect(warn).toHaveBeenCalledTimes(3)
     warn.mockRestore()
-    cursor = { x: 0, y: 0 }
     dock.stop()
   })
 })
