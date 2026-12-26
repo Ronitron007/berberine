@@ -95,16 +95,29 @@ const OWN_INSTALL = {
   'sent nothing': 'Your own install sent nothing yet.',
 }
 
-export function installsText({ installs, lines, days, ownInstall, numbers, weeks }) {
+const EACH_COLUMNS = [10, 12, 12, 11, 9, 9, 9, 10, 10]
+const eachRow = (...cells) => cells.map((cell, at) => cell.padEnd(EACH_COLUMNS[at] ?? 0)).join('').trimEnd()
+
+function eachText(each) {
+  return [
+    'Each install (add --install and the start of its ID to see one alone):',
+    eachRow('ID', 'first', 'last', 'days used', 'widgets', 'calls', 'failed', 'failures', 'version', 'agents'),
+    ...each.map(({ install, first, last, daysInUse, widgets, calls, failedCalls, failures, version, agents }) => eachRow(install.slice(0, 8), day(first), day(last), ...[daysInUse, widgets, calls, failedCalls, failures].map(String), version, agents.join(', '))),
+    '',
+  ]
+}
+
+export function installsText({ installs, lines, days, ownInstall, only, each, numbers, weeks }) {
   if (installs === 0) return `The server has no data of other people yet. ${OWN_INSTALL[ownInstall]}`
   const codes = Object.entries(numbers['right.failed_calls'].codes).slice(0, 5).map(([code, count]) => `${code} ${String(count)}`)
   const kinds = Object.entries(numbers['right.failures'].kinds).slice(0, 10).map(([kind, { count, versions }]) => row(`  ${kind}`, String(count), `in ${versions.join(', ')}`))
   return [
-    `Read ${String(lines)} lines of ${String(installs)} installs, from the last ${String(Math.ceil(days))} days. ${OWN_INSTALL[ownInstall]}`,
+    `Read ${String(lines)} lines of ${String(installs)} installs, from the last ${String(Math.ceil(days))} days. ${only === undefined ? OWN_INSTALL[ownInstall] : `Only the install ${only}.`}`,
     ...sections(Object.keys(WHAT_ALL), (name, label) => row(label, valueText(name, numbers[name], WHAT_ALL), `${String(numbers[name].installs)} installs`), WHAT_ALL),
     '',
     ...(codes.length === 0 ? [] : [`Why calls failed: ${codes.join(', ')}`]),
     ...(kinds.length === 0 ? [] : ['What failed in the app ("app ended" is also a power loss or a Force Quit):', ...kinds, '']),
+    ...eachText(each),
     row('Week from', 'installs in use', 'back from the week before'),
     ...weeks.map(({ from, inUse, before, back }) => row(day(from), String(inUse), before === 0 ? '-' : `${String(back)} of ${String(before)}`)),
     'Not measured: if the user got what they wanted, the wait from the ask, and widgets that the user only looks at.',

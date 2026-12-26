@@ -262,3 +262,21 @@ test('the text over all installs says how many installs each number has, and wha
   assert.match(text, /Not measured/u)
   assert.match(installsText(reportAll([])), /no data of other people/u)
 })
+
+test('each install has a row of its own, the newest first, so two people are never mixed', () => {
+  const { each } = reportAll(THREE, { own: 'mine' })
+  assert.deepEqual(each.map(({ install, agents, widgets, calls, failedCalls, failures, daysInUse }) => ({ install, agents, widgets, calls, failedCalls, failures, daysInUse })), [
+    { install: 'one', agents: ['claude-code'], widgets: 1, calls: 2, failedCalls: 0, failures: 0, daysInUse: 2 },
+    { install: 'two', agents: ['claude-code'], widgets: 1, calls: 1, failedCalls: 1, failures: 3, daysInUse: 1 },
+  ])
+  assert.match(installsText(reportAll(THREE, { own: 'mine' })), /two .+claude-code/u)
+})
+
+test('one install alone gives only its numbers, also the install of the operator, and an unclear ID is refused', () => {
+  const one = reportAll(THREE, { own: 'mine', only: 'tw' })
+  assert.deepEqual([one.installs, one.only, one.numbers['fast.start'].value], [1, 'two', 4_000])
+  assert.match(installsText(one), /Only the install two/u)
+  assert.equal(reportAll(THREE, { own: 'mine', only: 'mi' }).only, 'mine')
+  assert.throws(() => reportAll(THREE, { only: 'x' }), /no install starts with x/u)
+  assert.throws(() => reportAll([...THREE, started('twig', 0, 1)], { only: 'tw' }), /2 installs start with tw/u)
+})

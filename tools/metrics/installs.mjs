@@ -126,9 +126,32 @@ function weeksOf(installs, now) {
   })
 }
 
-export function installsReport({ rows, own, withMe = false, now = Date.now(), builtIn }) {
+function summaryOf({ install, lines }) {
+  const uses = lines.filter(isUse)
+  const calls = lines.filter(({ kind }) => kind === 'call')
+  return {
+    install,
+    first: lines[0].at,
+    last: lines.at(-1).at,
+    version: lines.at(-1).version,
+    daysInUse: new Set(uses.map(({ at }) => Math.floor(at / DAY_MS))).size,
+    agents: [...new Set(lines.flatMap(({ agent }) => agent === undefined ? [] : [agent]))].sort(),
+    widgets: new Set(uses.flatMap(({ widget }) => widget === undefined ? [] : [widget])).size,
+    calls: calls.length,
+    failedCalls: calls.filter(({ result }) => result !== 'ok').length,
+    failures: lines.filter(({ event }) => event === 'failed').length,
+  }
+}
+
+function oneInstall(found, start) {
+  const matches = found.filter(({ install }) => install.startsWith(start))
+  if (matches.length === 1) return matches
+  throw new Error(matches.length === 0 ? `no install starts with ${start}` : `${String(matches.length)} installs start with ${start}, so give more of the ID`)
+}
+
+export function installsReport({ rows, own, only, withMe = false, now = Date.now(), builtIn }) {
   const found = linesByInstall(rows)
-  const kept = found.filter(({ install }) => withMe || install !== own)
+  const kept = only === undefined ? found.filter(({ install }) => withMe || install !== own) : oneInstall(found, only)
   const installs = kept.map((one) => prepareInstall(one, { now, builtIn }))
   const each = installs.map(allNumbers)
   const numbers = installs.length === 0 ? {} : allNumbers(pool(installs, now))
@@ -137,6 +160,8 @@ export function installsReport({ rows, own, withMe = false, now = Date.now(), bu
     installs: installs.length,
     lines: installs.reduce((sum, { lines }) => sum + lines.length, 0),
     days: installs.length === 0 ? 0 : (now - Math.min(...installs.map(({ prepared }) => prepared.eventsFrom))) / DAY_MS,
+    ...(only !== undefined && { only: kept[0].install }),
+    each: kept.map(summaryOf).sort((a, b) => b.last - a.last),
     ownInstall: own === undefined ? 'unknown' : withMe ? 'counted' : found.length > kept.length ? 'left out' : 'sent nothing',
     numbers: Object.fromEntries(Object.entries(numbers).map(([name, number]) => [name, { ...number, installs: each.filter((one) => one[name].count > 0).length }])),
     weeks: weeksOf(installs, now),
