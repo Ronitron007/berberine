@@ -30,7 +30,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, execFile: Object.assign(vi.fn(), { [promisify.custom]: invoke }) }
 })
 
-afterEach(() => { external.shell = null; external.cancelAuthorization = false; external.elevations = 0 })
+afterEach(() => { vi.unstubAllEnvs(); external.shell = null; external.cancelAuthorization = false; external.elevations = 0 })
 
 async function fixture(options: {
   failure?: string
@@ -39,7 +39,9 @@ async function fixture(options: {
   elevate?: boolean
   messages?: DesktopMessages
 } = {}) {
-  const root = await mkdtemp(join(tmpdir(), 'dsh-command-dialog-'))
+  vi.stubEnv('ELECTRON_RUN_AS_NODE', undefined)
+  // An `=` in the path must not become an environment assignment of the elevated command.
+  const root = await mkdtemp(join(tmpdir(), 'dsh-command=dialog-'))
   onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const resources = join(root, 'resources')
   const bin = join(root, 'bin')

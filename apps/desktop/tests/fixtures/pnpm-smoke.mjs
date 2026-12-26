@@ -23,6 +23,7 @@ export async function checkPnpm(resourcesRuntime) {
   // assert.equal(versions.pnpm, manifest.pnpm)
   const manifest = JSON.parse(readFileSync(join(primary, 'dependencies', 'pnpm', 'package.json'), 'utf8'))
   assert.equal(versions.pnpm, manifest.version)
+  assert.deepEqual(readdirSync(primary), ['dependencies'])
   assert.deepEqual(readdirSync(join(primary, 'dependencies')), ['pnpm'])
   const scratch = mkdtempSync(join(tmpdir(), 'desktop-pnpm-smoke-'))
   try {

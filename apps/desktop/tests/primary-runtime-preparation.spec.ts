@@ -25,6 +25,7 @@ it('prepares pnpm with no Python and no second Node', () => {
   expect(readdirSync(root)).toEqual(['dependencies'])
   expect(readdirSync(join(root, 'dependencies'))).toEqual(['pnpm'])
   expect(existsSync(join(root, 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'))).toBe(true)
+  expect(readdirSync(join(root, 'dependencies', 'pnpm', 'dist', 'node_modules', '@reflink')).sort()).toEqual(['reflink', 'reflink-darwin-arm64'])
 })
 
 it('refuses a pnpm that reports another version than its package', () => {

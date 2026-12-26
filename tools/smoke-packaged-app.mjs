@@ -592,8 +592,9 @@ try {
   const sealed = JSON.parse((await (await readAsar(join(resources, 'app.asar'))).readFile('dsh/desktop-runtime.json')).toString('utf8'))
   const shippedParts = [...new Set(sealed.files.map(({ path }) => omittedPart(path.replace(/^node_modules\//u, ''))).filter(Boolean))]
   check('no omitted part in the app', shippedParts.length === 0, shippedParts.join(', '))
-  const payload = readdirSync(join(resources, 'runtime', 'primary-runtime', 'dependencies'))
-  check('primary-runtime has only pnpm', payload.join() === 'pnpm', payload.join(', '))
+  const primary = join(resources, 'runtime', 'primary-runtime')
+  const payload = [...readdirSync(primary), ...readdirSync(join(primary, 'dependencies'))]
+  check('primary-runtime has only pnpm', payload.join() === 'dependencies,pnpm', payload.join(', '))
 
   const fakeOsHome = join(work, 'fake-os-home')
   mkdirSync(fakeOsHome, { recursive: true })

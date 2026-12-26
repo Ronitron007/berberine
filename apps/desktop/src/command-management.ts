@@ -145,12 +145,12 @@ export class DesktopCommandManager {
     let stdout: string
     try {
       if (elevated) {
-        const appleScript = 'on run argv\nset cmd to "/usr/bin/env -i ELECTRON_RUN_AS_NODE=1 " & quoted form of (item 1 of argv) & " " & quoted form of (item 2 of argv) & " " & quoted form of (item 3 of argv) & " " & quoted form of (item 4 of argv)\ndo shell script cmd with administrator privileges\nend run'
+        const appleScript = 'on run argv\nset cmd to "/usr/bin/env -i ELECTRON_RUN_AS_NODE=1 /bin/sh -c \'exec \\"$@\\"\' sh " & quoted form of (item 1 of argv) & " " & quoted form of (item 2 of argv) & " " & quoted form of (item 3 of argv) & " " & quoted form of (item 4 of argv)\ndo shell script cmd with administrator privileges\nend run'
         stdout = (await promisify(execFile)('/usr/bin/osascript', ['-e', appleScript, node, entry, operation, expected ?? ''],
           { maxBuffer: 65536 })).stdout
       } else {
         const env = Object.fromEntries(Object.entries(process.env)
-          .filter(([name]) => !/KEY|SECRET|TOKEN|PASSWORD|^NODE_OPTIONS$|^NODE_PATH$/iu.test(name)))
+          .filter(([name]) => !/KEY|SECRET|TOKEN|PASSWORD|^NODE_OPTIONS$|^NODE_PATH$|^ELECTRON_RUN_AS_NODE$/iu.test(name)))
         stdout = (await promisify(execFile)(node, [entry, operation, ...expected === undefined ? [] : [expected]],
           { timeout: 30000, maxBuffer: 65536, windowsHide: true, env: { ...env, ELECTRON_RUN_AS_NODE: '1' } })).stdout
       }
