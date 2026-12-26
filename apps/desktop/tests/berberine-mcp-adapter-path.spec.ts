@@ -1,9 +1,9 @@
-import { execFile, execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
-import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mcpAdapterPath, writeMcpAdapterScript } from '../src/berberine-mcp-adapter-path.ts'
 
@@ -16,7 +16,7 @@ async function temp(): Promise<string> {
 }
 
 async function appThatSays(path: string, word: string): Promise<void> {
-  await writeFile(path, `#!/bin/sh\necho "${word} $*"\n`)
+  await writeFile(path, `#!/bin/sh\nprintf '${word}'\nprintf ' [%s]' "$@"\n`)
   await chmod(path, 0o755)
 }
 
@@ -32,7 +32,7 @@ describe.skipIf(process.platform === 'win32')('connect.path', () => {
     const bin = join(home, 'berberine')
     await appThatSays(bin, 'old')
     const start = await startFile(home, bin)
-    expect(execFileSync(start, ['--app', 'cursor'], { encoding: 'utf8' })).toBe('old adapter.js --app cursor\n')
+    expect(execFileSync(start, ['--app', 'cursor'], { encoding: 'utf8' })).toBe('old [adapter.js] [--app] [cursor]')
 
     await rename(bin, join(home, 'the old app'))
     await appThatSays(bin, 'half copied')
@@ -42,7 +42,24 @@ describe.skipIf(process.platform === 'win32')('connect.path', () => {
     expect(run.stderr).toContain('Open berberine one time')
   })
 
-  it('waits while the app is replaced, and starts the new one after its first start', async () => {
+  it.each(['60', '99'])('gives up when it waited %s seconds', async (waited) => {
+    const home = await temp()
+    const bin = join(home, 'berberine')
+    await appThatSays(bin, 'old')
+    const start = await startFile(home, bin)
+    await rm(bin)
+    expect(spawnSync(start, [], { env: { ...process.env, BERBERINE_ADAPTER_WAITED: waited } }).status).toBe(1)
+  })
+
+  it('runs an app behind a link', async () => {
+    const home = await temp()
+    const bin = join(home, 'berberine')
+    await appThatSays(join(home, 'real'), 'linked')
+    await symlink(join(home, 'real'), bin)
+    expect(execFileSync(await startFile(home, bin), { encoding: 'utf8', timeout: 5000 })).toBe('linked [adapter.js]')
+  })
+
+  it.each(['', 'a[$(touch ran)]'])('waits while the app is replaced, then starts the new one with its input (counter %j)', async (counter) => {
     const home = await temp()
     const bin = join(home, 'berberine')
     await appThatSays(bin, 'old')
@@ -50,11 +67,21 @@ describe.skipIf(process.platform === 'win32')('connect.path', () => {
     await rename(bin, join(home, 'the old app'))
     await appThatSays(bin, 'half copied')
 
-    const waiting = promisify(execFile)(start, ['--app', "it's cursor"], { encoding: 'utf8' })
-    await rm(bin)
-    await appThatSays(bin, 'new')
+    const child = spawn(start, ['--app', "it's cursor"], { cwd: home, env: { ...process.env, BERBERINE_ADAPTER_WAITED: counter } })
+    let out = ''
+    child.stdout.on('data', (chunk: Buffer) => { out += chunk.toString() })
+    const ended = new Promise<number | null>((done) => { child.once('close', done) })
+    child.stdin.end('first line')
+    await delay(1500)
+    expect([child.exitCode, out]).toEqual([null, ''])
+
+    await writeFile(join(home, 'new app'), '#!/bin/sh\nprintf \'new\'\nprintf \' [%s]\' "$@"\ncat\n')
+    await chmod(join(home, 'new app'), 0o755)
+    await rename(join(home, 'new app'), bin)
     await startFile(home, bin)
-    expect((await waiting).stdout).toBe("new adapter.js --app it's cursor\n")
+    expect(await ended).toBe(0)
+    expect(out).toBe("new [adapter.js] [--app] [it's cursor]first line")
+    expect(await readdir(home)).not.toContain('ran')
   })
 
   it('quotes paths with spaces and quotes, run through sh with a stub binary', async () => {

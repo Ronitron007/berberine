@@ -20,8 +20,11 @@ export interface McpAdapterTarget {
 
 export function mcpAdapterScript({ home, execPath, execInode, adapterPath }: McpAdapterTarget): string {
   return `#!/bin/sh
-waited=\${BERBERINE_ADAPTER_WAITED:-0}
-case "$(/bin/ls -di ${quote(execPath)} 2>/dev/null)" in
+case "\${BERBERINE_ADAPTER_WAITED:-}" in
+  [1-9]|[1-9][0-9]) waited=$BERBERINE_ADAPTER_WAITED ;;
+  *) waited=0 ;;
+esac
+case "$(/bin/ls -diL ${quote(execPath)} 2>/dev/null)" in
   '${execInode} '*) ;;
   *)
     if [ "$waited" -ge ${String(WAIT_SECONDS)} ]; then
