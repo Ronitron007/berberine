@@ -14,6 +14,7 @@ import { connectActions } from './connect/actions.ts'
 import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD, runningPrograms } from './connect/index.ts'
 import { CUSTOM_AGENTS_RECORD, CUSTOM_NAME_MAX, type CustomAgentRefusal } from './connect/custom.ts'
 import { FIRST_RUN_RECORD, firstRunActions, firstRunInput, type FirstRunRefusal } from './first-run.ts'
+import { addMemoryInput, editMemoryInput, memoryActions, removeMemoryInput, type MainMemories, type MemoryRefusal } from './memories.ts'
 
 export const name = 'berberine-widget-main'
 export const inject = ['widgets', 'widgetRecords', 'widgetRows']
@@ -45,6 +46,7 @@ export interface MainWidgetRow {
 export interface MainWidget {
   slug: string
   title?: string
+  about?: string
   status: WidgetStatus
   agent: boolean
   turnedOff?: true
@@ -65,6 +67,7 @@ export interface MainWidgetDetail {
   source?: string
   rows: MainWidgetRow[]
   look: WidgetLook
+  memories: MainMemories
 }
 
 const slugInput = z.object({ slug: z.string() })
@@ -86,6 +89,7 @@ export type { AdapterCheck, ConnectAppRow, ConnectChange, ConnectKind, ConnectRe
 export type { CustomAgentRow, CustomAgentsPart } from './connect/custom.ts'
 export type { AdapterCheckCode, AdapterCheckResult } from './connect/check.ts'
 export type { FirstRunAnswer, FirstRunRecord } from './first-run.ts'
+export type { MainMemories } from './memories.ts'
 
 export type LoginItemStatus = 'enabled' | 'requires-approval' | 'not-registered' | 'not-found'
 
@@ -134,7 +138,7 @@ export interface MainSettings {
 }
 
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'not-held' | 'bad-look' | CreationErrorCode
-  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal | ActivityRefusal | UsageRefusal
+  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal | ActivityRefusal | MemoryRefusal | UsageRefusal
 
 export interface MainRefusal {
   ok: false
@@ -249,7 +253,21 @@ export function apply(ctx: Context): void {
   }
 
   let folders: { key: string, value: Promise<Map<string, string>> } | undefined
-  const forget = (): void => { folders = undefined }
+  const abouts = new Map<string, string | undefined>()
+  const forget = (): void => { folders = undefined; abouts.clear() }
+
+  function aboutOf(slug: string): string | undefined {
+    if (abouts.has(slug)) return abouts.get(slug)
+    let about: string | undefined
+    try {
+      about = ctx.widgets.describe(slug).about ?? undefined
+    } catch (error) {
+      ctx.logger.warn(`widget-main: the list gives no about for ${slug}, because its description failed`, error)
+    }
+    abouts.set(slug, about)
+    return about
+  }
+
   ctx.on('plugin-manager/changed', forget)
   ctx.on('internal/status', forget)
 
@@ -273,9 +291,11 @@ export function apply(ctx: Context): void {
     const installer = ctx.get('widgetInstaller')
     const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...sources.keys()]))
     return standings.map(({ slug, status, summary, agent, turnedOff }): MainWidget => {
+      const about = status.kind === 'live' ? aboutOf(slug) : undefined
       return {
         slug,
         ...(summary === undefined ? {} : { title: summary.title }),
+        ...(about === undefined ? {} : { about }),
         status,
         agent: agent || sources.has(slug),
         ...(turnedOff ? { turnedOff: true as const } : {}),
@@ -291,7 +311,7 @@ export function apply(ctx: Context): void {
     if (standing === undefined) return refuse('unknown-widget', `the Widgets tab lists no widget ${JSON.stringify(slug)}`)
     const live = standing.status.kind === 'live' ? describeLive(slug) : undefined
     const source = sources.get(slug)
-    const [state, program] = await host(() => Promise.all([records.stateRecord(slug), records.programRecord(slug)]))
+    const [state, program, wanted] = await host(() => Promise.all([records.stateRecord(slug), records.programRecord(slug), memories.list(slug)]))
     return {
       slug,
       ...(live?.catalog === undefined ? {} : { catalog: live.catalog }),
@@ -301,6 +321,7 @@ export function apply(ctx: Context): void {
       ...(source === undefined ? {} : { source }),
       rows: standing.rows.map(rowOf),
       look: host(() => records.windowData(slug)).look,
+      memories: wanted,
     }
   }
 
@@ -478,6 +499,7 @@ export function apply(ctx: Context): void {
     running: () => runningPrograms(connectEnv.run),
     lastRequests: () => { const mcp = ctx.get('mcpSettings'); return mcp === undefined ? {} : host(() => mcp.lastRequests()) },
   })
+  const memories = memoryActions({ records, rows: ctx.widgetRows, agentNames: connect.agentNames, asHost: host, refuse, warn: (message) => { ctx.logger.warn(message) } })
   const activity = activityActions({ trace: () => ctx.get('callTrace'), settings: () => ctx.get('mcpSettings'), asHost: host, refuse })
   const usage = usageActions({ usage: () => ctx.get('usage'), asHost: host, refuse })
   const firstRun = firstRunActions(() => join(resolveDshHome(), 'berberine', FIRST_RUN_RECORD), refuse)
@@ -505,7 +527,7 @@ export function apply(ctx: Context): void {
           return { widgets: await describeAll() }
         },
       },
-      { name: 'widget', kind: 'query', description: 'Give the details of one widget: its state, actions, window, and look.', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
+      { name: 'widget', kind: 'query', description: 'Give the details of one widget: its state, actions, look, and personal memories.', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
       { name: 'settings', kind: 'query', description: 'Give what the Settings tab shows: the MCP modes, the port, the skin, the login item, and the widget kit.', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
       { name: 'setMode', kind: 'mutation', description: 'Turn one MCP mode on or off.', args: modeInput, handler: ({ mode, on }) => answer(() => setMode(mode, on)) },
       { name: 'setKitMatching', kind: 'mutation', description: 'Change the settings of the kit matching.', args: kitMatchingInput, handler: (change) => answer(() => setKitMatching(change)) },
@@ -531,6 +553,9 @@ export function apply(ctx: Context): void {
       { name: 'usageNotice', kind: 'mutation', description: 'Store that the notice about usage data was on the screen, or that the user read it.', args: usageNoticeInput, handler: ({ did }) => answer(() => usage.notice(did)) },
       { name: 'firstRun', kind: 'query', description: 'Give the state of the first setup.', handler: () => firstRun.read() },
       { name: 'finishFirstRun', kind: 'mutation', description: 'Store how the first setup ended, and at which step.', args: firstRunInput, handler: ({ status, step }) => answer(() => firstRun.finish(status, step)) },
+      { name: 'addMemory', kind: 'mutation', description: 'Save one more personal memory in a widget: when the user wants agents to use it.', args: addMemoryInput, handler: ({ slug, text }) => answer(() => memories.change(slug, { op: 'add', text })) },
+      { name: 'editMemory', kind: 'mutation', description: 'Change the text of a personal memory of a widget.', args: editMemoryInput, handler: ({ slug, id, text }) => answer(() => memories.change(slug, { op: 'edit', id, text })) },
+      { name: 'removeMemory', kind: 'mutation', description: 'Delete a personal memory of a widget. This can not be undone.', args: removeMemoryInput, handler: ({ slug, id }) => answer(() => memories.change(slug, { op: 'remove', id })) },
       {
         name: 'program',
         kind: 'query',

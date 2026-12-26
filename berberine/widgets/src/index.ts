@@ -22,7 +22,8 @@ import { asideOf, asideSchema, dropOldRequests, heldReason, releaseAside } from 
 import { changedRecord, chipOfState, windowDataOf, windowDids } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
-import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
+import { createMemories, type MemoriesRuntime, type MemoryChanged, type MemoryList, type PersonalMemories } from './memories.ts'
+import { createNotes, NOTE_KINDS, notesSchema, type NoteChange, type NoteKindName, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
 import { serviceObject } from './service-object.ts'
@@ -348,6 +349,7 @@ export const widgetsDomain = defineDomain({
     requests: domainTable(requestSchema),
     windows: domainTable(storedWindowSchema),
     notes: domainTable(notesSchema),
+    memories: domainTable(notesSchema),
     aside: domainTable(asideSchema),
   },
 })
@@ -386,7 +388,8 @@ export interface RegisteredRows {
   fallback?: string
 }
 
-interface Runtime extends AttentionRuntime, NotesRuntime {
+interface Runtime extends AttentionRuntime, Omit<NotesRuntime, 'forgetNotes'>, MemoriesRuntime {
+  forgetNotes(slug: string, kind: NoteKindName): Promise<void>
   add(registration: Registration, bundle: string | undefined, builtIn: () => boolean): () => Promise<void>
   track(row: string, root: string | undefined, slug: string): void
   list(): WidgetSummary[]
@@ -690,6 +693,18 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).ignoredArgs(slug, action, args))
   }
 
+  memories(slug: string): Promise<PersonalMemories> {
+    return guard(() => runtimeOf(this).memories(slug))
+  }
+
+  memoryList(slug: string): Promise<MemoryList> {
+    return guard(() => runtimeOf(this).memoryList(slug))
+  }
+
+  changeMemories(slug: string, change: NoteChange, by: string): Promise<MemoryChanged> {
+    return guard(() => runtimeOf(this).changeMemories(slug, change, by))
+  }
+
   notes(slug: string): Promise<WidgetNote[]> {
     return guard(() => runtimeOf(this).notes(slug))
   }
@@ -698,8 +713,8 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).changeNotes(slug, change, by))
   }
 
-  forgetNotes(slug: string): Promise<void> {
-    return guard(() => runtimeOf(this).forgetNotes(slug))
+  forgetNotes(slug: string, kind: NoteKindName = 'how'): Promise<void> {
+    return guard(() => runtimeOf(this).forgetNotes(slug, kind))
   }
 
   commit(slug: string, name: string | undefined): void {
@@ -986,6 +1001,10 @@ export function apply(ctx: Context, config: Config): void {
       if (!widgets.has(change.key) || !windowed(change.key)) return
       const window = windowData(change.key, change.operation === 'put' ? currentRecord(change.value as StoredWindowRecord, WINDOW_CHOICES) : undefined)
       sendEvent({ type: 'window', slug: change.key, window, chip: chipOf(change.key) })
+      signalMain()
+      return
+    }
+    if (change.table === 'memories') {
       signalMain()
       return
     }
@@ -1777,7 +1796,13 @@ export function apply(ctx: Context, config: Config): void {
     },
   })
 
-  const notes = createNotes(async () => (await ready).table('notes'), (slug) => windowed(slug) && (widgets.has(slug) || off.has(slug)))
+  const noted = (slug: string): boolean => windowed(slug) && (widgets.has(slug) || off.has(slug))
+  const notes = createNotes(NOTE_KINDS.how, async () => (await ready).table('notes'), noted)
+  const wishes = createNotes(NOTE_KINDS.when, async () => (await ready).table('memories'), noted, {
+    reason: (slug) => domain === undefined ? undefined : asideOf(domain.table('aside'), 'memories', slug)?.reason,
+    release: async (slug) => { await releaseAside((await ready).table('aside'), 'memories', slug, Date.now()) },
+  })
+  const memories = createMemories(wishes, (slug) => liveEntry(slug).registration)
 
   const runtime: Runtime = {
     add: (registration, bundle, builtIn) => add(registration, bundle, builtIn),
@@ -1822,7 +1847,10 @@ export function apply(ctx: Context, config: Config): void {
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     notes: (slug) => admit(() => notes.notes(slug)),
     changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
-    forgetNotes: (slug) => admit(() => notes.forgetNotes(slug)),
+    forgetNotes: (slug, kind) => admit(() => (kind === 'when' ? wishes : notes).forgetNotes(slug)),
+    memories: (slug) => admit(() => memories.memories(slug)),
+    memoryList: (slug) => admit(() => memories.memoryList(slug)),
+    changeMemories: (slug, change, by) => admit(() => memories.changeMemories(slug, change, by)),
     changes, cursor, listen,
     listening: () => listeners.size,
   }
@@ -1833,5 +1861,6 @@ export function apply(ctx: Context, config: Config): void {
 export * from './storage-migrate.ts'
 export * from './look.ts'
 export * from './notes.ts'
+export * from './memories.ts'
 export * from './window-error.ts'
 export * from './widget-rows.ts'
