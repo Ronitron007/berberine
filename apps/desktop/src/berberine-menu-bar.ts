@@ -17,7 +17,7 @@ export interface DesktopMenuBarOptions {
   readonly checkForUpdates?: () => void
   readonly iconPath: string
   readonly quit: () => void
-  readonly failed: (error: Error) => void
+  readonly failed: (error: Error, source: 'main' | 'renderer') => void
   readonly attention: () => void
   readonly setupGuide: () => void
   readonly panelLoaded?: () => void
@@ -68,7 +68,7 @@ export class DesktopMenuBar {
       },
     })
     this.startDeadline = setTimeout(() => {
-      options.failed(new Error(`berberine-menu-bar: the menu bar did not start in ${String(START_DEADLINE_MS / 1000)} s; the icon has no panel, or no click and no menu`))
+      options.failed(new Error(`berberine-menu-bar: the menu bar did not start in ${String(START_DEADLINE_MS / 1000)} s; the icon has no panel, or no click and no menu`), 'main')
     }, START_DEADLINE_MS)
     this.menubar.once('before-load', () => {
       clearTimeout(this.startDeadline)
@@ -101,7 +101,7 @@ export class DesktopMenuBar {
         const now = Date.now()
         this.crashes = [...this.crashes.filter(at => now - at < PANEL_CRASH_WINDOW_MS), now]
         if (this.crashes.length >= 2) {
-          options.failed(new Error(`berberine-menu-bar: the renderer of the panel ended two times in ${String(PANEL_CRASH_WINDOW_MS / 1000)} s (${details.reason})`))
+          options.failed(new Error(`berberine-menu-bar: the renderer of the panel ended two times in ${String(PANEL_CRASH_WINDOW_MS / 1000)} s (${details.reason})`), 'renderer')
           return
         }
         console.warn(`berberine-menu-bar: the renderer of the panel ended (${details.reason}); the panel loads its page again`)

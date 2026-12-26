@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { HostFailure } from '../src/berberine-failures.ts'
 import { DesktopHostSupervisor } from '../src/berberine-supervisor.ts'
 
 const exitOf = (pid: number): Error => Object.assign(new Error('dsh desktop host exited with 1'), { hostPid: pid })
@@ -40,19 +41,6 @@ describe('DesktopHostSupervisor blame (widget_phase2.isolation.blame)', () => {
     expect(supervisor.hostEnvironment()).toEqual({ BERBERINE_SAFE_MODE: '1' })
     expect(await fail(103)).toBe(true)
     expect(await fail(104)).toBe(false)
-  })
-
-  it('tells the next Host if a widget caused the crash, until that Host is ready', async () => {
-    const { supervisor, setRecord, fail } = fixture()
-    expect(supervisor.crashEnvironment()).toEqual({})
-    supervisor.ready()
-    setRecord({ row: 'berberine-widget-blame-timer', pid: 150, at: Date.now(), applied: false })
-    await fail(150)
-    expect(supervisor.crashEnvironment()).toEqual({ BERBERINE_LAST_CRASH: 'widget' })
-    await fail(151)
-    expect(supervisor.crashEnvironment()).toEqual({ BERBERINE_LAST_CRASH: 'other' })
-    supervisor.ready()
-    expect(supervisor.crashEnvironment()).toEqual({})
   })
 
   it('counts a blamed crash toward neither safe mode nor the give-up', async () => {
@@ -187,5 +175,60 @@ describe('DesktopHostSupervisor provisional record (widget_phase2.isolation.watc
     expect(await fail(endOf(501, 'SIGABRT'))).toBe(true)
     expect(supervisor.hostEnvironment()).toEqual({ BERBERINE_SAFE_MODE: '1' })
     expect(discarded).toEqual([])
+  })
+})
+
+describe('DesktopHostSupervisor record of a Host failure (failures.kinds)', () => {
+  const crash = (pid: number, extra: object = {}): object => ({ row: 'berberine-widget-notes', slugs: ['notes'], pid, applied: false, event: 'uncaughtException', error: { name: 'TypeError', message: 'secret' }, ...extra })
+  const died = (pid: number, extra: object = {}): Error => Object.assign(new Error('secret'), { hostPid: pid, ...extra })
+
+  function recorded(steps: (supervisor: DesktopHostSupervisor, set: (records: { crash?: object, provisional?: object }) => void) => void): HostFailure[] {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    let records: { crash?: object, provisional?: object } = {}
+    const failures: HostFailure[] = []
+    const supervisor = new DesktopHostSupervisor(() => Promise.resolve(), () => records.crash, () => records.provisional, () => {}, (failure) => { failures.push(failure) })
+    steps(supervisor, (next) => { records = next })
+    supervisor.dispose()
+    vi.restoreAllMocks()
+    expect(JSON.stringify(failures)).not.toContain('secret')
+    return failures
+  }
+
+  it('has the kind, the cause, and the widget of the crash record', () => {
+    expect(recorded((supervisor, set) => { supervisor.ready(); set({ crash: crash(1) }); supervisor.failed(died(1), false) }))
+      .toEqual([{ place: 'host', failure: 'error', cause: 'TypeError', widget: 'notes', after: 'restart' }])
+    expect(recorded((supervisor, set) => { supervisor.ready(); set({ crash: crash(1, { event: 'stall', row: null }) }); supervisor.failed(died(1), false) }))
+      .toEqual([{ place: 'host', failure: 'stall', cause: 'other', after: 'restart' }])
+  })
+
+  it('does not take the kind from the record of an older Host', () => {
+    expect(recorded((supervisor, set) => { supervisor.ready(); set({ crash: crash(1) }); supervisor.failed(died(2, { hostCode: null, hostSignal: 'SIGKILL' }), false) }))
+      .toEqual([{ place: 'host', failure: 'exit', cause: 'SIGKILL', after: 'restart' }])
+  })
+
+  it('names the widget whose call ended in an abort', () => {
+    expect(recorded((supervisor, set) => { supervisor.ready(); set({ provisional: crash(1) }); supervisor.failed(died(1, { hostSignal: 'SIGABRT' }), false) }))
+      .toEqual([{ place: 'host', failure: 'exit', cause: 'SIGABRT', widget: 'notes', after: 'restart' }])
+  })
+
+  it('records a Host that was never ready, and nothing at a quit', () => {
+    expect(recorded((supervisor) => { supervisor.failed(died(1, { hostCode: 1 }), false) })).toEqual([{ place: 'host', failure: 'exit', cause: 'exit-code', after: 'stopped' }])
+    expect(recorded((supervisor) => { supervisor.ready(); supervisor.failed(died(1, { hostCode: 1 }), true) })).toEqual([])
+  })
+
+  it('says what berberine did after each crash, up to the give-up', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const failures: HostFailure[] = []
+    const supervisor = new DesktopHostSupervisor(() => Promise.resolve(), () => undefined, () => undefined, () => {}, (failure) => { failures.push(failure) })
+    supervisor.ready()
+    for (let pid = 1; pid <= 4; pid += 1) {
+      supervisor.failed(died(pid), false)
+      supervisor.failed(died(pid), false)
+      await vi.runOnlyPendingTimersAsync()
+    }
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    expect(failures.map(({ after }) => after)).toEqual(['restart', 'safe-mode', 'safe-mode', 'stopped'])
   })
 })

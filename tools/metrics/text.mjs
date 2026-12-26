@@ -16,7 +16,7 @@ const WHAT_ALL = {
   'fast.start': ['Fast?', 'start of the app to all windows', 'time'],
   ...Object.fromEntries(['right.hour', 'right.closed_soon', 'right.header'].map((name) => [name, WHAT[name]])),
   'right.failed_calls': ['Right?', 'calls that failed', 'share'],
-  'right.crashes': ['Right?', 'crashes', 'crashes'],
+  'right.failures': ['Right?', 'failures of the app', 'failures'],
   ...Object.fromEntries(['sticks.made', 'sticks.weeks', 'sticks.again'].map((name) => [name, WHAT[name]])),
 }
 const NEEDS_EVENTS = new Set(['right.closed_soon', 'right.header', 'sticks.again'])
@@ -30,7 +30,7 @@ function valueText(name, number, what = WHAT) {
   const kind = what[name][2]
   if (kind === 'total') return String(number.value)
   if (number.count === 0) return '-'
-  if (kind === 'crashes') return `${String(number.value)} (${String(number.byWidget)} by a widget) in ${String(number.starts)} starts`
+  if (kind === 'failures') return `${String(number.value)} (${String(number.byWidget)} by a widget) in ${String(number.starts)} starts, ${String(number.ended)} ended with no quit`
   if (kind === 'time') return `${time(number.value)} (most ${time(number.highest)}, n=${String(number.count)})`
   if (kind === 'number') return `${round(number.value)} (most ${String(number.highest)}, n=${String(number.count)})`
   if (kind === 'share') return `${String(Math.round(number.value * 100))}% of ${String(number.count)}`
@@ -98,11 +98,13 @@ const OWN_INSTALL = {
 export function installsText({ installs, lines, days, ownInstall, numbers, weeks }) {
   if (installs === 0) return `The server has no data of other people yet. ${OWN_INSTALL[ownInstall]}`
   const codes = Object.entries(numbers['right.failed_calls'].codes).slice(0, 5).map(([code, count]) => `${code} ${String(count)}`)
+  const kinds = Object.entries(numbers['right.failures'].kinds).slice(0, 10).map(([kind, { count, versions }]) => row(`  ${kind}`, String(count), `in ${versions.join(', ')}`))
   return [
     `Read ${String(lines)} lines of ${String(installs)} installs, from the last ${String(Math.ceil(days))} days. ${OWN_INSTALL[ownInstall]}`,
     ...sections(Object.keys(WHAT_ALL), (name, label) => row(label, valueText(name, numbers[name], WHAT_ALL), `${String(numbers[name].installs)} installs`), WHAT_ALL),
     '',
     ...(codes.length === 0 ? [] : [`Why calls failed: ${codes.join(', ')}`]),
+    ...(kinds.length === 0 ? [] : ['What failed in the app ("app ended" is also a power loss or a Force Quit):', ...kinds, '']),
     row('Week from', 'installs in use', 'back from the week before'),
     ...weeks.map(({ from, inUse, before, back }) => row(day(from), String(inUse), before === 0 ? '-' : `${String(back)} of ${String(before)}`)),
     'Not measured: if the user got what they wanted, the wait from the ask, and widgets that the user only looks at.',

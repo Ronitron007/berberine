@@ -7,7 +7,7 @@ import { parsedHead } from '../src/call-index.ts'
 import { endRecord, startRecord } from '../src/call-record.ts'
 import { KNOWN_AGENTS, QUIET_TOOLS, RESULT_CODES, SHIPPED_WIDGETS, SINGLE_TOOLS, usageLine } from '../src/usage-line.ts'
 import type { UsageLine } from '../src/usage-line.ts'
-import { eventUsageLine, startupUsageLine, UsageCalls, UsageNames } from '../src/usage-lines.ts'
+import { eventUsageLine, failureUsageLine, startupUsageLine, UsageCalls, UsageNames } from '../src/usage-lines.ts'
 
 const SECRET = 'Divorce of Ann'
 const TIME = '2026-12-26T09:41:07.123Z'
@@ -106,6 +106,25 @@ describe('a start of the app', () => {
     const record = { start: TIME, pid: 7, version: '0.3.17', packaged: true, firstShownMs: 1200, allShownMs: 3400, expected: ['divorce'], marks: [{ name: 'widget-start', slug: 'divorce' }] }
     expect(startupUsageLine(record, 27)).toEqual({ id: expect.any(String), ...about, kind: 'start', firstShownMs: 1200, allShownMs: 3400, macos: 27 })
     expect(startupUsageLine({ ...record, packaged: false }, 27)).toBeUndefined()
+  })
+})
+
+describe('a failure of the app', () => {
+  const failure = { ...about, packaged: true, place: 'page', failure: 'script', cause: 'TypeError', part: 'widget', widget: 'divorce' }
+
+  it('has its place, kind, and cause, and a code of an own widget', () => {
+    const { packaged: _packaged, ...sent } = failure
+    expect(failureUsageLine(failure, names)).toEqual({ ...sent, id: expect.any(String), kind: 'event', event: 'failed', by: 'app', widget: names.widget('divorce') })
+  })
+
+  it('never has the text of an error', () => {
+    expect(failureUsageLine({ ...failure, cause: SECRET, message: SECRET, stack: SECRET }, names)).toMatchObject({ cause: 'other' })
+    expect(JSON.stringify(failureUsageLine({ ...failure, cause: SECRET, message: SECRET, stack: SECRET }, names))).not.toContain('Divorce')
+    for (const field of ['place', 'failure', 'part']) expect(failureUsageLine({ ...failure, [field]: SECRET }, names)).toBeUndefined()
+  })
+
+  it('of a dev run stays on the computer', () => {
+    expect(failureUsageLine({ ...failure, packaged: false }, names)).toBeUndefined()
   })
 })
 

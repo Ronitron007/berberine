@@ -18,7 +18,6 @@ export type WidgetEvent =
   | { event: 'turned', widget: string, on: boolean }
   | { event: 'window', widget: string, did: WindowDid }
   | { event: 'shown' | 'used' | 'acted', widget: string }
-  | { event: 'crashed', widget?: undefined, byWidget: boolean }
 
 export interface EventLogOptions {
   folder: string
@@ -62,8 +61,6 @@ export class EventLog {
     const doer: Doer = by === 'agent' ? agentDoer({ agent, agentId }) : { by: 'user' }
     for (const one of did) this.record({ event: 'window', widget: slug, did: one }, doer)
   }
-
-  recordCrash(cause: 'widget' | 'other'): void { this.record({ event: 'crashed', byWidget: cause === 'widget' }, { by: 'app' }) }
 
   recordUse({ slug, did }: WindowUse): void {
     if (did === 'shown') this.record({ event: did, widget: slug }, { by: 'app' })

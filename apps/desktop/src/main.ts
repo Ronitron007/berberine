@@ -114,6 +114,9 @@ import { OLD_APP_TEXT, settleOldApp } from './berberine-old-app.ts'
 import { BerberineLogFile, copyConsole } from './berberine-log-file.ts'
 // berberine-trim: added import; startup_telemetry.timeline.
 import { StartupTimeline } from './berberine-startup.ts'
+// berberine-trim: added imports; failures.record.
+import { causeOf, FailureLog, updateFailure } from './berberine-failures.ts'
+import { watchPages } from './berberine-page-failures.ts'
 // berberine-trim: added import; skins.switch.
 import { readSkinMode, settingsFile } from './berberine-skin-setting.ts'
 
@@ -140,6 +143,15 @@ const startupTimeline = new StartupTimeline({
   warn: (text) => { console.warn(text) },
   recordFile: () => join(resolveDshHome(undefined, process.env), 'berberine', 'startup.jsonl'),
 })
+// berberine-trim: added lines; failures.record. One log for each failure of the app. Its lines wait in memory until main()
+// opens it after the migration of the data home. The page listeners come before the first window.
+const failureLog = new FailureLog({
+  run: { version: app.getVersion(), packaged: app.isPackaged },
+  folder: () => join(resolveDshHome(undefined, process.env), 'berberine'),
+  warn: (text) => { console.warn(text) },
+})
+watchPages(app, (failure) => { failureLog.record(failure) })
+process.on('uncaughtExceptionMonitor', (error) => { failureLog.record({ place: 'app', failure: 'error', cause: causeOf(error) }) })
 // berberine-trim: startup_telemetry.timeline. The windows give their marks to the timeline.
 // const widgetWindows = new DesktopWidgetWindows()
 let tellHost: ReportWindowUse = () => {}
@@ -270,6 +282,8 @@ function reportFatal(error: unknown, source: CrashReportSource): void {
     void persistCrashReport(error, source)
     return
   }
+  // berberine-trim: added line; failures.record.
+  failureLog.recordFatal(error, source)
   void recovery.report(error, source).catch(async (failure: unknown) => {
     console.error(failure)
     shuttingDown = true
@@ -501,6 +515,9 @@ async function main(): Promise<void> {
   for (const line of migrateDataHome(homedir(), process.env, resolveDshHome(undefined, process.env)).lines) console.info(`berberine-migration: ${line}`)
   // berberine-trim: added line; startup_telemetry.log_file. After the migration, so the home does not move under the file.
   logFile.open(join(resolveDshHome(undefined, process.env), 'berberine', 'logs'), new Date(performance.timeOrigin), process.pid)
+  // berberine-trim: added lines; failures.record. `quit` comes also after `app.exit`, which gives no `will-quit`.
+  failureLog.open()
+  app.on('quit', () => { failureLog.runEnded() })
   // berberine-trim: added line; skins.switch. The skin setting before the first window, after the migration of the
   // home. Each page reads its skin from prefers-color-scheme, which follows the theme source.
   nativeTheme.themeSource = readSkinMode(settingsFile(resolveDshHome(undefined, process.env)))
@@ -716,7 +733,7 @@ async function main(): Promise<void> {
     () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' ? 'win32' : 'darwin',
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   // berberine-trim: widget_phase2.isolation.supervisor. `restartHost` is set below, after the backend exists.
-  const supervisor = new DesktopHostSupervisor(() => restartHost())
+  const supervisor = new DesktopHostSupervisor(() => restartHost(), undefined, undefined, undefined, (failure) => { failureLog.record(failure) })
   // berberine-trim: added line; startup_telemetry.timeline. The count of Host starts of this app start.
   let hostAttempts = 0
   // berberine-trim: safe_host.port. The first Host start opens the port; a taken port fails that start loudly.
@@ -732,7 +749,7 @@ async function main(): Promise<void> {
       // berberine-trim: widget_phase2.isolation.supervisor passes safe mode to the Host in its environment.
       // safe_host.port: the MCP row of the Host sends its route to Electron main and takes only forwarded requests.
       // environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() },
-      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion(), BERBERINE_VERSION: desktopBuildIdentity().version, BERBERINE_PACKAGED: app.isPackaged ? '1' : '0', ...supervisor.hostEnvironment(), ...supervisor.crashEnvironment(), [MCP_FORWARDED_ENV]: '1' },
+      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion(), BERBERINE_VERSION: desktopBuildIdentity().version, BERBERINE_PACKAGED: app.isPackaged ? '1' : '0', ...supervisor.hostEnvironment(), [MCP_FORWARDED_ENV]: '1' },
       primaryRuntime,
       packageManager: resources,
       frameReceiverPath: resources.frameReceiverPath,
@@ -890,6 +907,9 @@ async function main(): Promise<void> {
   }
   const publishUpdate = (state: DesktopUpdateState): DesktopUpdateState => {
     updateJournal?.state(state)
+    // berberine-trim: added lines; failures.record.
+    const failure = state === updateState ? undefined : updateFailure(state)
+    if (failure !== undefined) failureLog.record(failure)
     updateState = state
     mandatoryUI?.sync()
     // berberine-trim: packaged_app.release_build. Surface available/ready updates in the macOS menu bar menu.
@@ -1670,7 +1690,7 @@ async function main(): Promise<void> {
       // berberine-trim: main_widget.panel. The quit function is shared with Quit in the panel.
       // quit: () => { app.quit() },
       quit: requestQuit,
-      failed: (error) => { reportFatal(error, 'main') },
+      failed: (error, source) => { reportFatal(error, source) },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },
       // berberine-trim: first_run.wizard.first_start. The first start opens the setup window, not the panel on its

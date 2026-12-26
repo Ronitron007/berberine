@@ -87,12 +87,24 @@ function codesOf(calls) {
   return Object.fromEntries(Object.entries(codes).sort(([, a], [, b]) => b - a))
 }
 
+function failuresByKind(failures) {
+  const kinds = {}
+  for (const { place, part, failure, cause, version } of failures) {
+    const name = [place, part, failure, cause].filter((word) => word !== undefined).join(' ')
+    kinds[name] ??= { count: 0, versions: [] }
+    kinds[name].count += 1
+    if (!kinds[name].versions.includes(version)) kinds[name].versions.push(version)
+  }
+  return Object.fromEntries(Object.entries(kinds).sort(([, a], [, b]) => b.count - a.count))
+}
+
 function allNumbers({ lines, prepared, firstCalls }) {
   const calls = lines.filter(({ kind }) => kind === 'call')
   const failed = calls.filter(({ result }) => result !== 'ok')
   const timed = calls.filter(({ tool }) => !BUILD_TOOLS.has(tool))
   const starts = lines.filter(({ kind }) => kind === 'start')
-  const crashes = lines.filter(({ event }) => event === 'crashed')
+  const ended = lines.filter(({ event, failure }) => event === 'failed' && failure === 'ended')
+  const failures = lines.filter(({ event, failure }) => event === 'failed' && failure !== 'ended')
   const own = Object.entries(numbersOf(prepared, -Infinity, Infinity)).filter(([name]) => !FROM_CHATS.has(name))
   return {
     'fast.first_call': spread(firstCalls.map(({ wait }) => wait)),
@@ -100,7 +112,7 @@ function allNumbers({ lines, prepared, firstCalls }) {
     'fast.start': spread(starts.flatMap(({ allShownMs }) => allShownMs === null ? [] : [allShownMs])),
     ...Object.fromEntries(own),
     'right.failed_calls': { ...share(failed.length, calls.length), codes: codesOf(failed) },
-    'right.crashes': { count: starts.length + crashes.length, value: crashes.length, byWidget: crashes.filter(({ byWidget }) => byWidget).length, starts: starts.length },
+    'right.failures': { count: starts.length + failures.length + ended.length, value: failures.length, byWidget: failures.filter(({ widget }) => widget !== undefined).length, starts: starts.length, ended: ended.length, kinds: failuresByKind(failures) },
   }
 }
 

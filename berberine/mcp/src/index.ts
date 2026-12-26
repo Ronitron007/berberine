@@ -28,8 +28,9 @@ import { agentDoer, EventLog } from './event-log.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import { appShellHash, stalePages } from './shell-hash.ts'
 import { listenWindowUse } from './window-use.ts'
+import type { LineSource } from './usage-batch.ts'
 import { UsageSender, usageServer } from './usage-sender.ts'
-import { macosVersion, takeLastCrash, UsageService } from './usage-service.ts'
+import { macosVersion, UsageService } from './usage-service.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
@@ -526,12 +527,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
   const events = new EventLog({ folder: dshHomePath('berberine', 'events'), version: thisHost.version, isOn: isRecordingOn, logger: ctx.logger })
   ctx.effect(() => () => events.stop(), 'mcp: the last lines of the widget events')
-  const lastCrash = takeLastCrash(process.env)
-  if (lastCrash !== undefined) events.recordCrash(lastCrash)
+  const appFile = (name: string): LineSource => ({ folder: dshHomePath('berberine'), partNames: () => Promise.resolve([name]) })
   const testFirstSendMs = Number(process.env.BERBERINE_TEST_FIRST_SEND_MS)
   new UsageService(ctx, await UsageSender.open({
     file: dshHomePath('berberine', 'usage.json'), server: usageServer(process.env), macos: await macosVersion(ctx.logger), logger: ctx.logger,
-    sources: { starts: { folder: dshHomePath('berberine'), partNames: () => Promise.resolve(['startup.jsonl']) }, events: events.files, calls: trace.files },
+    sources: { starts: appFile('startup.jsonl'), failures: appFile('failures.jsonl'), events: events.files, calls: trace.files },
     ...(testFirstSendMs > 0 && { firstSendMs: testFirstSendMs }),
   }))
   new CallTraceService(ctx, callsFolder, thisHost, trace, events.folder)

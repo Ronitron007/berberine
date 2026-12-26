@@ -31,9 +31,3 @@ export async function macosVersion(logger: Pick<Context['logger'], 'warn'>): Pro
     return 0
   }
 }
-
-export function takeLastCrash(env: NodeJS.ProcessEnv): 'widget' | 'other' | undefined {
-  const { BERBERINE_LAST_CRASH: crash } = env
-  Reflect.deleteProperty(env, 'BERBERINE_LAST_CRASH')
-  return crash === 'widget' || crash === 'other' ? crash : undefined
-}

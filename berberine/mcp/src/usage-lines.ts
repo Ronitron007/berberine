@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { CallHead } from './call-index.ts'
-import { KNOWN_AGENTS, OTHER, QUIET_TOOLS, RESULT_CODES, SHIPPED_WIDGETS, SINGLE_TOOLS, usageLine } from './usage-line.ts'
+import { FAILURE_CAUSES, KNOWN_AGENTS, OTHER, QUIET_TOOLS, RESULT_CODES, SHIPPED_WIDGETS, SINGLE_TOOLS, usageLine } from './usage-line.ts'
 import type { UsageLine } from './usage-line.ts'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -16,10 +16,13 @@ export type OpenCalls = z.output<typeof openCallsSchema>
 
 const eventRecord = z.object({
   time: z.iso.datetime(), version: z.string(), event: z.string(), by: z.string(), widget: z.string().optional(), agent: z.string().optional(), agentId: z.string().optional(),
-  how: z.string().optional(), result: z.string().optional(), isNew: z.boolean().optional(), did: z.string().optional(), on: z.boolean().optional(), byWidget: z.boolean().optional(),
+  how: z.string().optional(), result: z.string().optional(), isNew: z.boolean().optional(), did: z.string().optional(), on: z.boolean().optional(),
+  place: z.string().optional(), failure: z.string().optional(), cause: z.string().optional(), part: z.string().optional(), after: z.string().optional(),
 })
 
 const startupRecord = z.object({ start: z.iso.datetime(), version: z.string(), packaged: z.literal(true), firstShownMs: z.number().nullable(), allShownMs: z.number().nullable() })
+
+const packagedRecord = z.looseObject({ packaged: z.literal(true) })
 
 const known = (names: readonly string[], name: string): string => names.includes(name) ? name : OTHER
 
@@ -43,7 +46,7 @@ function permitted(line: Record<string, unknown>): UsageLine | undefined {
 export function eventUsageLine(record: unknown, names: UsageNames): UsageLine | undefined {
   const read = eventRecord.safeParse(record)
   if (!read.success) return undefined
-  const { widget, agent, agentId, result, ...plain } = read.data
+  const { widget, agent, agentId, result, cause, ...plain } = read.data
   return permitted({
     ...plain,
     kind: 'event',
@@ -51,6 +54,7 @@ export function eventUsageLine(record: unknown, names: UsageNames): UsageLine | 
     ...(agent !== undefined && { agent: known(KNOWN_AGENTS, agent) }),
     ...(agentId !== undefined && { run: names.run(agentId) }),
     ...(result !== undefined && { result: known(RESULT_CODES, result) }),
+    ...(cause !== undefined && { cause: known(FAILURE_CAUSES, cause) }),
   })
 }
 
@@ -59,6 +63,11 @@ export function startupUsageLine(record: unknown, macos: number): UsageLine | un
   if (!read.success) return undefined
   const { start, version, firstShownMs, allShownMs } = read.data
   return permitted({ kind: 'start', time: start, version, firstShownMs, allShownMs, macos })
+}
+
+export function failureUsageLine(record: unknown, names: UsageNames): UsageLine | undefined {
+  const read = packagedRecord.safeParse(record)
+  return read.success ? eventUsageLine({ ...read.data, event: 'failed', by: 'app' }, names) : undefined
 }
 
 export class UsageCalls {
