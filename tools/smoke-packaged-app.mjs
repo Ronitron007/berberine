@@ -590,7 +590,9 @@ try {
 
   const resources = join(APP_PATH, 'Contents', 'Resources')
   for (const file of ['trayTemplate.png', 'trayTemplate@2x.png']) check(`${file} shipped`, existsSync(join(resources, file)))
-  check('no app-update.yml in standalone/unsigned build', !existsSync(join(resources, 'app-update.yml')))
+  const signature = await capture('/usr/bin/codesign', ['-dvv', APP_PATH])
+  const signed = signature.stderr.includes('Authority=Developer ID Application')
+  check(`app-update.yml is ${signed ? 'in the signed' : 'not in the unsigned'} build`, existsSync(join(resources, 'app-update.yml')) === signed)
 
   const unpackedModules = join(resources, 'app.asar.unpacked', 'dsh', 'node_modules')
   check('unpacked @berberine/mcp exists', existsSync(join(unpackedModules, '@berberine', 'mcp', 'package.json')))
