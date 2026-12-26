@@ -12,7 +12,7 @@ export const SINGLE_TOOLS = [
 ] as const
 export const RESULT_CODES = [
   'ok', 'bad-request', 'bad-source', 'busy', 'cancelled', 'conflict', 'creation-unavailable', 'data-held', 'gate-failed', 'handler-error',
-  'idempotency-conflict', 'install-failed', 'internal-error', 'invalid-args', 'kit-unavailable', 'mode-off', 'no-window', 'not-installed',
+  'idempotency-conflict', 'install-failed', 'internal-error', 'invalid-args', 'kit-unavailable', 'memories-unreadable', 'mode-off', 'no-window', 'not-installed',
   'not-resizable', 'notes-full', 'safe-mode', 'screenshot-unavailable', 'server-stopped', 'slug-changed', 'slug-taken', 'timeout',
   'timeout-after-write', 'unknown-action', 'unknown-note', 'unknown-widget', 'widget-failed', 'widget-off', 'window-loading', 'window-locked',
 ] as const
