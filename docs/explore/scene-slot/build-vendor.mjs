@@ -124,8 +124,11 @@ const label = (text) => swap(text, [
   ['    const tagX =\n', '    const widest = Math.max(0, ...list.map((p) => tagWidth(p.inst)));\n    const tagX =\n'],
   ['Math.max(EDGE_PX, minX - SIDE_MARGIN_PX)', 'Math.max(EDGE_PX + widest, minX - SIDE_MARGIN_PX)'],
   ['Math.min(w - EDGE_PX, maxX + SIDE_MARGIN_PX)', 'Math.min(w - EDGE_PX - widest, maxX + SIDE_MARGIN_PX)'],
-  ['const { anchor, ax, ay } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);', `const { anchor } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);
-    const { x: ax, y: ay } = toScreen(anchor, camera, w, h);`],
+  ['const { anchor, ax, ay } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);', `const from = inst.smoothAnchor?.clone();
+    const { anchor } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);
+    const { x: ax, y: ay } = toScreen(anchor, camera, w, h);
+    const arrived = Math.hypot(ax - rawScreen.x, ay - rawScreen.y) <= ARRIVED_PX;
+    if (!arrived && !from?.equals(anchor)) inst.ctx.loop.invalidate();`],
   ['    const overflow = list.length ? list[list.length - 1]!.y - (h - EDGE_PX) : 0;\n    if (overflow > 0) for (const p of list) p.y = Math.max(EDGE_PX, p.y - overflow);\n', `    const height = tallest(list);
     keepInside(list, list.map(() => height), gap - height, h);
 `],
@@ -138,7 +141,9 @@ const label = (text) => swap(text, [
 `, '    keepInside(list, widths, TAG_GAP_PX, w);\n'],
   ['Math.max(EDGE_PX + FONT_PX, minY - SIDE_MARGIN_PX)', 'Math.max(EDGE_PX + tallest(list), minY - SIDE_MARGIN_PX)'],
   ['Math.min(h - EDGE_PX - FONT_PX, maxY + SIDE_MARGIN_PX)', 'Math.min(h - EDGE_PX - tallest(list), maxY + SIDE_MARGIN_PX)'],
-  ['/** Draw one label:', `const tallest = (list: { inst: LabelInstance }[]) => Math.max(0, ...list.map((p) => p.inst.tag.offsetHeight || FONT_PX * 1.75));
+  ['/** Draw one label:', `const ARRIVED_PX = 0.5;
+
+const tallest = (list: { inst: LabelInstance }[]) => Math.max(0, ...list.map((p) => p.inst.tag.offsetHeight || FONT_PX * 1.75));
 
 function keepInside(list: { y: number }[], sizes: number[], space: number, end: number): void {
   const apart = (i: number) => (sizes[i - 1]! + sizes[i]!) / 2 + space;
