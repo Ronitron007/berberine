@@ -17,6 +17,7 @@ export interface ListRow {
   title: string
   status: 'on' | 'off' | 'failed' | 'safe-mode'
   about?: string
+  mark?: string
   rev?: number
   programRev?: number
   failed?: string

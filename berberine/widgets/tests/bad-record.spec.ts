@@ -84,6 +84,7 @@ it.each([
   ['program', '{"rev":1}'],
   ['windows', '{"updatedAt":1,"shown":true,"tint":"x"}'],
   ['notes', '{"notes":[{"id":"a","text":"written by a person"}]}'],
+  ['memories', '{"notes":[{"id":"a","text":"wanted by the user"}]}'],
   ['requests', '{"hash":"a"}'],
 ])('a bad row of %s, %s, stops no other widget, and its text stays', async (table, text) => {
   await both()
@@ -248,4 +249,48 @@ it('does not run a call again when its result has no JSON form, or when its stor
   sql(`UPDATE u_widgets_requests SET value = '{"hash":'`)
   expect(await host(({ widgets }) => act(widgets, 'alpha', 'send', 'r1'))).toMatchObject({ result: null, replayed: true, resultLost: true })
   expect(sent).toBe(1)
+})
+
+const wish = (records: WidgetRecordsService, text: string) => records.changeMemories('alpha', { op: 'add', text }, 'claude-1')
+const BAD_WISH = '{"notes":[{"id":"a1","text":"wanted by the user"}]}'
+const unreadable = { code: 'memories-unreadable', message: expect.stringContaining('the data is kept') }
+
+it('gives no mark for personal memories that can not be read, over restarts, and refuses an edit and a remove', async () => {
+  const mark = await host(async ({ records }) => (await wish(records, 'wanted by the user')).memories.mark)
+  put('memories', 'alpha', BAD_WISH)
+  for (let start = 0; start < 2; start += 1) {
+    await host(async ({ records }) => {
+      await expect(records.memories('alpha')).rejects.toMatchObject(unreadable)
+      await expect(records.changeMemories('alpha', { op: 'edit', id: 'a1', text: 'x' }, 'x')).rejects.toMatchObject(unreadable)
+      await expect(records.changeMemories('alpha', { op: 'remove', id: 'a1' }, 'x')).rejects.toMatchObject(unreadable)
+      expect((await records.memories('beta')).items).toEqual([])
+      expect(await records.notes('alpha')).toEqual([])
+    })
+  }
+  const [row] = sql('SELECT key, value FROM u_widgets_aside')
+  put('aside', String(row!.key), JSON.stringify({ ...JSON.parse(String(row!.value)) as object, text: '{"notes":[{"id":"a1","text":"wanted by the user","by":"claude-1","at":1}]}' }))
+  expect((await host(({ records }) => records.memories('alpha'))).mark).toBe(mark)
+})
+
+it('a new personal memory starts a new list with a valid mark, also after its remove and a restart, and the old text stays', async () => {
+  await both()
+  put('memories', 'alpha', BAD_WISH)
+  const added = await host(({ records }) => wish(records, 'a new wish'))
+  expect(added.memories.items.map((item) => item.text)).toEqual(['a new wish'])
+  await host(async ({ records }) => {
+    expect(await records.memories('alpha')).toEqual(added.memories)
+    await records.changeMemories('alpha', { op: 'remove', id: added.memory.id }, 'x')
+  })
+  await host(async ({ records }) => { expect((await records.memories('alpha')).items).toEqual([]) })
+  expect(aside()).toEqual([expect.objectContaining({ table: 'memories', key: 'alpha', text: BAD_WISH, released: expect.any(Number) })])
+})
+
+it('a forget of the personal memories starts fresh too, and keeps the old text', async () => {
+  await both()
+  put('memories', 'alpha', BAD_WISH)
+  await host(async ({ records }) => {
+    await records.forgetNotes('alpha', 'when')
+    expect((await records.memories('alpha')).items).toEqual([])
+  })
+  expect(aside()).toEqual([expect.objectContaining({ text: BAD_WISH, released: expect.any(Number) })])
 })

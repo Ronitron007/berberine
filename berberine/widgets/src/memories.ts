@@ -1,0 +1,49 @@
+import { createHash } from 'node:crypto'
+import type { NoteChange, NotesRuntime, WidgetNote } from './notes.ts'
+
+export interface PersonalMemories {
+  save: string
+  mark: string
+  items: WidgetNote[]
+}
+
+export interface MemoryChanged {
+  memory: WidgetNote
+  memories: PersonalMemories
+}
+
+export interface MemoriesRuntime {
+  memories(slug: string): Promise<PersonalMemories>
+  changeMemories(slug: string, change: NoteChange, by: string): Promise<MemoryChanged>
+}
+
+export interface WidgetPurpose {
+  readonly slug: string
+  readonly title: string
+  readonly about: string | null
+}
+
+const MARK_LENGTH = 6
+
+const oneLine = (text: string): string => text.replace(/(?![\u200c\u200d])\p{Cf}/gu, '').replace(/[\s\p{Cc}\p{Cs}]+/gu, ' ').trim()
+
+export function personalMemories({ slug, title, about }: WidgetPurpose, items: WidgetNote[]): PersonalMemories {
+  const block = [
+    `${slug} ("${oneLine(title.replaceAll('"', ''))}"), a berberine widget`,
+    ...(about === null ? [] : [`What it is for: ${oneLine(about)}`]),
+    ...(items.length === 0 ? [] : ['What the user wants:', ...items.map((item) => `- ${oneLine(item.text)}`)]),
+  ].join('\n')
+  const mark = createHash('sha256').update(block).digest('hex').slice(0, MARK_LENGTH)
+  return { save: `${block}\nMark: ${mark}`, mark, items }
+}
+
+export function createMemories(store: Pick<NotesRuntime, 'notes' | 'changeNotes'>, purposeOf: (slug: string) => WidgetPurpose): MemoriesRuntime {
+  return {
+    memories: async (slug) => personalMemories(purposeOf(slug), await store.notes(slug)),
+    async changeMemories(slug, change, by) {
+      const purpose = purposeOf(slug)
+      const memory = await store.changeNotes(slug, change, by)
+      return { memory, memories: personalMemories(purpose, await store.notes(slug)) }
+    },
+  }
+}
