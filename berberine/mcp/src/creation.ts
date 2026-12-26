@@ -756,15 +756,17 @@ export class WidgetInstaller {
       this.services.records.commit(slug, undefined)
       this.services.events.record({ event: 'removed', widget: slug }, doer)
       const operator = doer.by === 'user'
-      const [turnOn, forget, forgetNotes] = await Promise.allSettled([
+      const [turnOn, forget, forgetNotes, forgetMemories] = await Promise.allSettled([
         operator ? this.writeTurnedOff(slug, false) : Promise.resolve(),
         operator ? this.services.records.forgetWindow(slug) : Promise.resolve(),
         operator ? this.services.records.forgetNotes(slug) : Promise.resolve(),
+        operator ? this.services.records.forgetNotes(slug, 'when') : Promise.resolve(),
       ])
       const kept = [
         ...(turnOn.status === 'rejected' ? [`its Turn off stays (${errorText(turnOn.reason)})`] : []),
         ...(forget.status === 'rejected' ? [`the window data of its window stays: the minimised state, the layer, the lock, the position, and the size (${errorText(forget.reason)})`] : []),
         ...(forgetNotes.status === 'rejected' ? [`its notes stay (${errorText(forgetNotes.reason)})`] : []),
+        ...(forgetMemories.status === 'rejected' ? [`its personal memories stay (${errorText(forgetMemories.reason)})`] : []),
       ]
       if (kept.length > 0) {
         throw new CreationError('install-failed', `the bundles of ${slug} were removed, but ${kept.join(', and ')}`, {

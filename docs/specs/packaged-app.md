@@ -44,6 +44,26 @@ External OS binaries (`esbuild`, `tsgolint`) and external `pnpm` symlinks in `$D
 
 - **ASAR unpacking (`beforePack`)**: `apps/desktop/scripts/electron-builder-config.mjs` appends `deepwidgetsPackageDirectories(buildPaths.dsh, target)` patterns to `context.packager.config.asarUnpack` alongside `officePackageDirectories`. On signed macOS builds, `signMacOSRuntime` (`apps/desktop/scripts/macos-runtime.ts`) automatically signs every Mach-O binary in `dsh/` (`bin/esbuild`, `bin/tsgolint`, and native `.node` addons) before `electron-builder` packages the bundle.
 
+## Parts that the app does not ship `packaged_app.omit`
+
+On 2026-12-26 the operator decided that the app ships no part that berberine does not use. The installed app `0.3.16` has a size of about 1.4 GB. The trim turns off the row of a plugin and keeps its package. Thus the packager still copied these parts into the app.
+
+| Part | Size | Why the app had it | Why berberine does not need it |
+|---|---|---|---|
+| Python with `numpy`, `pandas`, and `lxml` | 182 MB | DSH gives it to its agents for scripts | The row `workspace-dependencies` is off |
+| LibreOffice | 174 MB | DSH shows and converts Office files with it | The rows `office-kit` and `skill-office` are off |
+| A second Node binary | 122 MB | DSH starts its command manager with it | Electron runs as Node, and each other process of berberine uses that |
+| The local speech engine | 34 MB | An optional DSH bundle writes speech as text | No profile of berberine has this bundle |
+| The folder `docs/` | 25 MB | The npm package of the DSH command line has it | No code reads it, and it has internal notes and brand files |
+
+- **The omit list**: `scripts/berberine-omitted-parts.mjs` names each part that `node_modules` must not have in the app. `prepare-dsh.ts` reads the list when it copies the packages, before it seals `desktop-runtime.json`. `tools/smoke-packaged-app.mjs` reads the same list and fails when the built app has one of the parts.
+
+- **The folder `primary-runtime`**: the build puts only pnpm in `runtime/primary-runtime/dependencies/pnpm`. The path of pnpm does not change, because the widget kit uses it. The build downloads no Python and no Node.
+
+- **The command manager**: the menu item that installs the command `dsh` runs its worker with the executable of the app and `ELECTRON_RUN_AS_NODE=1`.
+
+- **The packages stay in the repository**: this part changes only the packaged app. To bring back a part, remove its line from the omit list and turn on its row.
+
 ## Physical path re-anchoring and app relocation `packaged_app.paths`
 
 Inside the Host (`ELECTRON_RUN_AS_NODE=1`), `require.resolve(...)` returns virtual paths under `.../Contents/Resources/app.asar/dsh/node_modules/...`.

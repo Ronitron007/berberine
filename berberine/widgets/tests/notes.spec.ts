@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createNotes, NOTES_MAX, type NotesTable, type WidgetNote } from '../src/notes.ts'
+import { createNotes, NOTE_KINDS, type NotesTable, type WidgetNote } from '../src/notes.ts'
+
+const NOTES_MAX = NOTE_KINDS.how.max
 
 function fakeTable(): NotesTable {
   const records = new Map<string, { notes: WidgetNote[] }>()
@@ -13,7 +15,7 @@ function fakeTable(): NotesTable {
 
 const make = () => {
   const table = fakeTable()
-  return createNotes(() => Promise.resolve(table), (slug) => slug !== 'ghost')
+  return createNotes(NOTE_KINDS.how, () => Promise.resolve(table), (slug) => slug !== 'ghost')
 }
 
 describe('contract.notes', () => {

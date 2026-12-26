@@ -15,6 +15,10 @@
       "types": "./lib/types/gate.d.ts",
       "default": "./lib/gate.js"
     },
+    "./notes": {
+      "types": "./lib/types/notes.d.ts",
+      "default": "./lib/notes.js"
+    },
     "./storage-sqlite": {
       "types": "./lib/types/storage-sqlite.d.ts",
       "default": "./lib/storage-sqlite.js"

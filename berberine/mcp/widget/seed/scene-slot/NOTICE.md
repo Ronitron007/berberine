@@ -6,13 +6,13 @@ The folders `page/vendor/` and `src/vendor/` hold bundled code of other projects
 |---|---|
 | `page/vendor/scene.js` | `@openuidev/threejs-lang` 0.0.0 with `@openuidev/lang-core` 1.3.0, three.js r187, and zod 4.6.6 |
 | `src/vendor/lang.js` | the parser of `@openuidev/lang-core` 1.3.0, with zod 4.6.6 |
-| `src/vendor/catalog.js` | the component schema and the drawing guide that `@openuidev/threejs-lang` 0.0.0 writes |
+| `src/vendor/catalog.js` | the component schema that `@openuidev/threejs-lang` 0.0.0 writes, and its drawing guide with the changes below |
 
 The `.d.ts` files beside them are berberine code.
 
 ## Source and changes
 
-The two OpenUI packages come from https://github.com/jaibhasin/openui, a fork of https://github.com/thesysdev/openui, at the commit `02a8fbee4b4bf4d439063a078f184744d78f8c97`. `docs/explore/scene-slot/build-vendor.mjs` in the berberine repository makes the bundles. It changes the source in five places:
+The two OpenUI packages come from https://github.com/jaibhasin/openui, a fork of https://github.com/thesysdev/openui, at the commit `02a8fbee4b4bf4d439063a078f184744d78f8c97`. `docs/explore/scene-slot/build-vendor.mjs` in the berberine repository makes the bundles. It changes the source in six places:
 
 - The usage events of the parser are removed.
 
@@ -23,6 +23,8 @@ The two OpenUI packages come from https://github.com/jaibhasin/openui, a fork of
 - A formula that a drawing uses in many places is worked out one time in each pass, and an inner `@Each` keeps its own loop variable.
 
 - The tag of a `Label` stays inside the picture, and its dot stays on its part while the drawing turns.
+
+- The drawing guide leaves out what this widget refuses or does not teach, and names the shared options of the parts one time.
 
 ## OpenUI
 

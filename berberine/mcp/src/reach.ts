@@ -103,6 +103,17 @@ async function storedLines(ctx: Context, installer: () => WidgetInstaller, slugs
   }
 }
 
+async function marked({ widgetRecords, logger }: Context, row: ListRow): Promise<ListRow> {
+  if (row.status !== 'on') return row
+  try {
+    const { mark } = await widgetRecords.memories(row.slug)
+    return { ...row, mark }
+  } catch (error) {
+    logger.warn(`mcp: the row of ${row.slug} has no mark, because its memories could not be read`, error)
+    return row
+  }
+}
+
 type WidgetRows = Context['widgetRows']
 
 async function readStandings(widgetRows: WidgetRows): Promise<WidgetStanding[]> {
@@ -239,7 +250,7 @@ function createSwitch(ctx: Context, installer: () => WidgetInstaller, deps: List
   return {
     turnOn: (slug, doer) => limited(
       stop,
-      () => whileReadable(widgetRows, () => inOrder(slug, true, () => start(slug, doer))),
+      () => whileReadable(widgetRows, () => inOrder(slug, true, async () => marked(ctx, await start(slug, doer)))),
       `the Turn on of ${slug} did not end in ${String(TURN_LIMIT_MS)} ms: the start of the widget, or a change of a widget before it, still runs`,
       STILL_STARTING_STEP,
     ),
@@ -267,7 +278,8 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
       const standings = await readStandings(widgetRows)
       const silent = standings.filter((standing) => standing.status.kind !== 'live').map((standing) => standing.slug)
       const stored = await storedLines(ctx, installer, silent)
-      return { cursor, widgets: onFirst(standings.map((standing) => listRow(standing, stored.get(standing.slug), deps))) }
+      const rows = await Promise.all(standings.map((standing) => marked(ctx, listRow(standing, stored.get(standing.slug), deps))))
+      return { cursor, widgets: onFirst(rows) }
     }),
 
     ...createSwitch(ctx, installer, deps, stop),
