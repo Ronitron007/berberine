@@ -19,6 +19,24 @@ This plan implements `docs/specs/usage-data.md`. Each unit is one PR. A fresh re
 
 - The deploy of the Worker is a change of a live system. It needs a yes of the operator of its own.
 
+## Deploy the server `usage_data.plan.deploy`
+
+Each step changes the Cloudflare account of the operator. Do these steps only after the word of the operator, in the folder `berberine/usage-server`.
+
+1. Make the database with `node_modules/.bin/wrangler d1 create berberine-usage`.
+
+2. Put the ID that the command prints in `database_id` of `wrangler.jsonc`.
+
+3. Make the table with `node_modules/.bin/wrangler d1 migrations apply berberine-usage --remote`.
+
+4. Deploy the Worker with `node_modules/.bin/wrangler deploy --domain stats.berberine.app`.
+
+5. Send one test line and delete it with the delete request. The database must have no row after it.
+
+6. Send more than 60 requests in one minute. The server must answer 429.
+
+7. Run `node tools/metrics/report.mjs --all`.
+
 ## Before the first release with it `usage_data.plan.release`
 
 - The site has a page that lists each field of `usage_data.sent`, the time that the data stays, and how to delete it.
