@@ -3,6 +3,7 @@ import type { CallOutcome, WidgetActionDescription } from '@berberine/widgets'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import type { WidgetInstaller } from './creation.ts'
+import { memoriesOrReason } from './memory-tool.ts'
 import { STALE_PAGE_HINT, useHint } from './interact-guide.ts'
 import { adviseAuthor } from './output-gate.ts'
 import { ReachError } from './reach.ts'
@@ -36,17 +37,17 @@ export function agentAction(action: WidgetActionDescription): Partial<WidgetActi
 
 export const describeInput = z.object({ slug: z.string(), part: z.enum(['memories']).optional() })
 
-export async function describeAnswer({ widgets, widgetRecords }: Context, installer: WidgetInstaller | undefined, { slug, part }: z.infer<typeof describeInput>): Promise<Record<string, unknown>> {
+export async function describeAnswer({ widgets, widgetRecords, logger }: Context, installer: WidgetInstaller | undefined, { slug, part }: z.infer<typeof describeInput>): Promise<Record<string, unknown>> {
   const { rev: _rev, actions, ...description } = widgets.describe(slug)
   if (part === 'memories') return { slug, title: description.title, memories: await widgetRecords.memories(slug) }
   const source = await installer?.source(slug)
   const notes = await widgetRecords.notes(slug)
   const located = { ...description, actions: actions.map(agentAction), notes, ...(source === undefined ? {} : { source }) }
   if (description.off !== undefined) return located
-  const memories = await widgetRecords.memories(slug)
+  const memories = await memoriesOrReason((one) => widgetRecords.memories(one), slug, logger)
   const hint = useHint(hasSlot(widgets.get(slug).data))
-  if (installer === undefined || !(await stalePages(installer.root, [slug])).has(slug)) return { ...located, memories, hint }
-  return { ...located, memories, stalePage: true, hint: `${STALE_PAGE_HINT} ${hint}` }
+  if (installer === undefined || !(await stalePages(installer.root, [slug])).has(slug)) return { ...located, ...memories, hint }
+  return { ...located, ...memories, stalePage: true, hint: `${STALE_PAGE_HINT} ${hint}` }
 }
 
 export function argsError(error: unknown, readSchema: () => unknown): unknown {
