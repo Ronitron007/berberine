@@ -54,10 +54,10 @@ function minimise({ deadline, wmMain }) {
   return wmMain(deadline, `
     ${READ_HELPER}
     this.minimiseChosen(${S}, true)
-    hover({ x: -100000, y: -100000 })
+    hover(AWAY)
     let ready = false
     for (const end = Date.now() + 5000; Date.now() < end && !ready; await sleep(100)) {
-      ready = this.dock.items.some((item) => item.slug === ${S}) && dockOf()?.isVisible() === true && !dockOf().webContents.isLoading() && this.host.get(${S})?.minimised === true
+      ready = this.dock.items.some((item) => item.slug === ${S}) && dockOf()?.webContents.isLoading() === false && this.host.get(${S})?.minimised === true
     }
     await sleep(300)
     return { ready, item: ready ? await readItem() : null }`)
@@ -90,9 +90,12 @@ async function jigglePart(helpers, problems) {
     ${READ_HELPER}
     ${WAIT_DOT}
     const { item, after } = await waitDot(3000)
-    return { item, after, host: this.host.get(${S}) ?? null, shot: await captureDock() }`)
+    const view = this.dock.reveal.kind
+    const opened = await openDock()
+    return { item, after, view, host: this.host.get(${S}) ?? null, shot: typeof opened === 'string' ? null : await captureDock() }`)
   note(`wm attention: ${JSON.stringify({ start, asked, ...seen, shot: seen?.shot ? 'taken' : null })}`)
   if (start !== false) problems.push(`the dock page has reduced motion before the step of reduced motion: ${JSON.stringify(start)}`)
+  if (seen?.view !== 'peek') problems.push(`the attention did not give a peek of the hidden dock: ${JSON.stringify(seen?.view)}`)
   if (asked !== 'asked') problems.push(`the action ask did not answer: ${JSON.stringify(asked)}`)
   problems.push(...jiggleProblems(seen))
   if (seen?.shot) await saveWmShot('attention.png', seen.shot, WM_DOCK_SHOTS)
@@ -106,7 +109,7 @@ async function openPart(helpers, problems) {
     if (typeof clicked === 'string') return { failed: clicked }
     const opened = this.windows.get(${S})
     for (const end = Date.now() + 5000; Date.now() < end && !(opened?.window.isVisible() === true && this.host.get(${S})?.minimised === false); await sleep(50)) { /* wait */ }
-    hover({ x: -100000, y: -100000 })
+    hover(AWAY)
     return { visible: opened?.window.isVisible() === true, host: this.host.get(${S}) ?? null }`)
   const again = await minimise(helpers)
   note(`wm attention open: ${JSON.stringify({ opened, again })}`)
@@ -156,7 +159,7 @@ export async function checkWmAttention(helpers) {
   } finally {
     await wmMain(deadline, `
       if (this.dock.items.some((item) => item.slug === ${S})) await clickItem(${S})
-      hover({ x: -100000, y: -100000 })
+      hover(AWAY)
       return true`)
     await widget.remove().catch(() => undefined) // ignore-error: the next run starts from a new profile
   }
