@@ -82,7 +82,9 @@ Each agent calls `widget_list` first (`SERVER_INSTRUCTIONS`). Thus the list is t
 
 - This also helps a widget that the agent does not use now. Example: Codex shows a bridge in the 3D scene, and the user says "use the 2D canvas". The memory goes to `canvas`. Claude later opens berberine for another reason, sees the new mark of `canvas`, and updates that copy.
 
-- A chat app can rewrite what it saved. Thus the agent keeps a copy as it is only when the mark is the same and each memory is still in the text. Else it deletes the old copy and saves the new one.
+- A chat app can rewrite what it saved. With the same mark, the agent leaves the copy, unless the copy looks cut or mixed with other text. Then it reads the memories again, deletes the old copy, and saves the new one.
+
+- When the host cannot read the stored memories of a widget, the row has no mark, and `widget_describe` gives no memories. An agent keeps its copy then. A damaged record must never look like a widget with no memories, because each agent would then delete a good copy.
 
 - For a widget with no copy, the agent saves one when it uses the widget. The user can have left it out on purpose.
 
@@ -96,7 +98,7 @@ Each agent calls `widget_list` first (`SERVER_INSTRUCTIONS`). Thus the list is t
 
 - A personal memory has 1 to 200 characters. A widget has at most 5. The limits are small, because each new chat of the user reads all copies.
 
-- At the limit, an `add` gives the new code `memories-full`. An unknown id gives `unknown-memory`. Each code has its own next step, which points to `memories.items`. The next steps of the notes do not change.
+- At the limit, an `add` gives the new code `memories-full`. An unknown id gives `unknown-memory`. Each code has its own next step, which points to `memories.items`. The next steps of the notes do not change, with one exception: the one of `unknown-note` also says to send kind "when" for an id of `memories.items`.
 
 - The answer gives the new `memories`, so the agent updates its own copy in the same step.
 
