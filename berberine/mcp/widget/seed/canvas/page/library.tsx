@@ -47,7 +47,12 @@ function useAgentView(editor: Editor | null, view: View | undefined): void {
   useEffect(() => {
     if (editor === null) return
     const press = (event: PointerEvent): void => { if (event.button === 0) isPressed.current = true }
-    const release = (): void => { isPressed.current = false; showLatest() }
+    let afterRelease: ReturnType<typeof setTimeout> | undefined
+    const release = (): void => {
+      isPressed.current = false
+      clearTimeout(afterRelease)
+      afterRelease = setTimeout(showLatest, 0)
+    }
     const move = (event: PointerEvent): void => { if (isPressed.current && event.buttons === 0) release() }
     editor.container.addEventListener('pointerdown', press, true)
     window.addEventListener('pointerup', release, true)
@@ -57,6 +62,7 @@ function useAgentView(editor: Editor | null, view: View | undefined): void {
     const resized = new ResizeObserver(showLatest)
     resized.observe(editor.container)
     return () => {
+      clearTimeout(afterRelease)
       resized.disconnect()
       editor.container.removeEventListener('pointerdown', press, true)
       window.removeEventListener('pointerup', release, true)
