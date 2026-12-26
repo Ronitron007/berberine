@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
@@ -21,6 +21,13 @@ const spoil = (home) => database(home, (db) => {
 })
 
 const asideOf = (home, slug) => database(home, (db) => db.prepare('SELECT value FROM u_widgets_aside').all().map((row) => JSON.parse(row.value)).filter((record) => record.key === slug))
+
+const writesOf = (home) => ['cordis.patch.yml', 'package.json'].map((name) => statSync(join(home, 'profiles', 'web', name)).mtimeMs)
+
+const turnsOf = (home, slug) => readdirSync(join(home, 'berberine', 'events'))
+  .filter((name) => name.endsWith('.jsonl'))
+  .flatMap((name) => readFileSync(join(home, 'berberine', 'events', name), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)))
+  .filter((line) => line.event === 'turned' && line.widget === slug).length
 
 function writeSource(work, slug, title) {
   const dir = join(work, 'agent', slug)
@@ -66,12 +73,23 @@ export async function heldPart({ connect, stop, start, route, waitRows, body, ch
   const reload = await main('reload', HELD)
   check('start_fresh: Reload of a held widget gives the same reason', reload?.code === 'data-held', JSON.stringify(reload))
 
+  await main('turnOff', HELD)
+  const off = await main('startFresh', HELD)
+  const untouched = asideOf(home, HELD)
+  await main('turnOn', HELD)
+  const still = await statusOf(HELD, 'failed')
+  check('start_fresh: a held widget that is turned off gives no-row, and Turn on shows it held as before',
+    off?.code === 'no-row' && untouched[0]?.released === undefined && still?.dataHeld === true, JSON.stringify({ off, untouched, still }))
+
+  const before = { writes: writesOf(home), turns: turnsOf(home, HELD) }
   const fresh = await main('startFresh', HELD)
   const live = (await waitRows((rows) => rows.get(HELD)?.status?.kind === 'live')).get(HELD)
   const first = await state(HELD)
   const added = await add(HELD, `${HELD}-2`)
   check('start_fresh: Start fresh gives a working widget with its initial state and no host start',
     fresh?.ok === true && live?.status.kind === 'live' && live.title === HELD && first?.rev === 0 && added?.error === undefined, JSON.stringify({ fresh, live, first, added }))
+  check('start_fresh: Start fresh writes no profile file, so a stop of the host can not leave the widget off, and it records no Turn on',
+    before.turns === 2 && JSON.stringify(before) === JSON.stringify({ writes: writesOf(home), turns: turnsOf(home, HELD) }), JSON.stringify({ before, after: { writes: writesOf(home), turns: turnsOf(home, HELD) } }))
   const kept = asideOf(home, HELD)
   check('start_fresh: the old text stays, with the time of the release', kept.length === 1 && kept[0].text === BAD && typeof kept[0].released === 'number', JSON.stringify(kept))
 

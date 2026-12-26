@@ -8,7 +8,7 @@ Each claim has a label: "ran", "read", or "inferred". The section `one_bad_recor
 
 The units `record.aside` ([Ronitron007/berberine#582](https://github.com/Ronitron007/berberine/pull/582)) and `record.start_fresh` ([Ronitron007/berberine#585](https://github.com/Ronitron007/berberine/pull/585)) are on `main`. They came with version 0.3.16. The code is in `berberine/widgets/src/storage-aside.ts` and `berberine/widgets/src/aside.ts`.
 
-Two faults of "Start fresh" are in 0.3.16. The pull request [Ronitron007/berberine#587](https://github.com/Ronitron007/berberine/pull/587) repairs them. It is not on `main` yet.
+Version 0.3.16 has two faults of "Start fresh". The pull request [Ronitron007/berberine#587](https://github.com/Ronitron007/berberine/pull/587) repaired them on `main` after that release. The next version has the repair.
 
 - "Start fresh" on a held widget that is turned off answers `no-row`. But it already released the record, so the next Turn on starts the widget empty. The old data stays in `aside`.
 

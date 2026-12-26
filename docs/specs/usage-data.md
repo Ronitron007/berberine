@@ -99,6 +99,12 @@ The code builds each line from a list of permitted fields. A new field in a reco
 
 - A send never delays a window, an action, or the quit of the app. A failed send shows nothing to the user and logs one warning.
 
+- The count of `widget_await` and `widget_changes` for one hour can be in two batches. The report adds the counts.
+
+- The crash that makes berberine stop is not recorded, because no Host starts after it.
+
+- The state of the sender is in `berberine/usage.json` in the data home. When berberine cannot read that file, it sends nothing.
+
 ## Where the operator sees the numbers `usage_data.report`
 
 `tools/metrics/report.mjs --all` reads the rows of the server and uses the same formulas as for one computer. It shows the number of installs next to each number. It leaves out the install of the operator, unless `--with-me` is set.
@@ -107,9 +113,9 @@ The code builds each line from a list of permitted fields. A new field in a reco
 |---|---|
 | Right: installs in the first hour, header use, closed soon | Yes |
 | Sticks: new widgets, weeks with a change, used again after 7 days | Yes |
-| Installs that come back each week | Yes, new |
-| Failed calls, slow calls, start time, crashes | Yes, new |
-| Fast, from the ask | No. The ask is in the chat. In its place, the report shows the time from the first call of an agent to the widget on screen. |
+| Installs that come back each week | Yes, new. An install is in use in a week when a person or an agent did something. A start alone does not count. |
+| Failed calls, slow calls, start time, crashes | Yes, new. A slow call takes more than 1 second. `widget_install` and `widget_reload` do not count, because they build a page. |
+| Fast, from the ask | No. The ask is in the chat. In its place, the report shows the time from the first call of an agent to the widget on screen. A break of more than 10 minutes between two calls starts a new task. |
 | Asks until done | No. It needs the chat. |
 
 ## Risks that the operator accepts `usage_data.risks`

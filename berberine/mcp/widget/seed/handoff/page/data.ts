@@ -1,7 +1,9 @@
 import { z } from 'zod'
 
 const stage = z.object({ name: z.string(), done: z.boolean() })
-const todo = z.object({ id: z.string(), text: z.string(), done: z.boolean(), closedAt: z.number().optional(), stages: z.array(stage).optional() })
+export const TAG_LABELS = { discovered: 'Discovered', decide: 'You decide', cleanup: 'Cleanup' }
+const tag = z.enum(['discovered', 'decide', 'cleanup'])
+const todo = z.object({ id: z.string(), text: z.string(), done: z.boolean(), closedAt: z.number().optional(), stages: z.array(stage).optional(), tags: z.array(tag).optional() })
 const chat = z.object({
   chatId: z.string(),
   source: z.string(),

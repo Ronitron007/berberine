@@ -305,21 +305,21 @@ export function apply(ctx: Context): void {
 
   async function setEnabled(slug: string, enabled: boolean): Promise<{ slug: string, rows: WidgetRowChange[] }> {
     if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget can not turn itself off or on')
-    return changeRows(slug, enabled, () => ctx.widgetRows.setEnabled(slug, enabled))
+    const change = (): Promise<WidgetRowChange[]> => ctx.widgetRows.setEnabled(slug, enabled)
+    return changeRows(slug, () => ctx.get('widgetInstaller')?.turn(slug, !enabled, change) ?? change())
   }
 
   async function startFresh(slug: string): Promise<{ slug: string, rows: WidgetRowChange[] }> {
     if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget saves no data of its own')
-    return changeRows(slug, true, async () => {
+    const change = (): Promise<WidgetRowChange[]> => ctx.widgetRows.restart(slug, async () => {
       if (!await records.releaseHeld(slug)) refuse('not-held', `the saved data of ${slug} can be read, so there is nothing to start fresh`)
-      return ctx.widgetRows.restart(slug)
     })
+    return changeRows(slug, () => ctx.get('widgetInstaller')?.alone(change) ?? change())
   }
 
-  async function changeRows(slug: string, enabled: boolean, change: () => Promise<WidgetRowChange[]>): Promise<{ slug: string, rows: WidgetRowChange[] }> {
-    const installer = ctx.get('widgetInstaller')
+  async function changeRows(slug: string, change: () => Promise<WidgetRowChange[]>): Promise<{ slug: string, rows: WidgetRowChange[] }> {
     try {
-      return { slug, rows: await host(() => installer === undefined ? change() : installer.turn(slug, !enabled, change)) }
+      return { slug, rows: await host(change) }
     } catch (error) {
       if (!(error instanceof Error) || error.name !== 'WidgetRowsError') throw error
       const { code, message, diagnostics } = error as WidgetRowsError

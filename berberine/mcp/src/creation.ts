@@ -457,7 +457,7 @@ export class WidgetInstaller {
     this.services.onPages(state)
   }
 
-  private serial<T>(work: () => Promise<T>): Promise<T> {
+  serial<T>(work: () => Promise<T>): Promise<T> {
     const job = async (): Promise<T> => {
       try {
         return await work()
