@@ -790,6 +790,11 @@ async function withMenuBar(deadline, declaration) {
   return withMainInstance('DesktopMenuBar', 'open', deadline, declaration)
 }
 
+async function restoreHideOnBlur(value, deadline) {
+  await withMenuBar(Math.max(deadline, Date.now() + 5000), `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(value)} ?? undefined); return true }`)
+    .catch((error) => { note(`main panel: hideOnBlur was not put back: ${error instanceof Error ? error.message : String(error)}`) })
+}
+
 async function withMainInstance(className, method, deadline, declaration) {
   const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
   if (!Array.isArray(targets) || typeof targets[0]?.webSocketDebuggerUrl !== 'string') throw new Error('main /json/list: no target')
@@ -3807,7 +3812,7 @@ async function checkMain(deadline) {
       installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mainPanelState, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
   } finally {
-    await withMenuBar(Math.max(deadline, Date.now() + 5000), `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+    await restoreHideOnBlur(hideOnBlur, deadline)
   }
   if (page !== undefined) return page
 
@@ -3989,7 +3994,7 @@ async function checkConnect(deadline) {
   try {
     return await checkConnectPanel(deadline, soon)
   } finally {
-    await withMenuBar(Math.max(deadline, Date.now() + 5000), `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+    await restoreHideOnBlur(hideOnBlur, deadline)
   }
 }
 

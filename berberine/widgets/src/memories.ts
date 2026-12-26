@@ -55,9 +55,8 @@ export function createMemories(store: Pick<NotesRuntime, 'notes' | 'changeNotes'
     memoryList,
     async changeMemories(slug, change, by) {
       const purpose = purposeOf(slug)
-      const isNewList = change.op === 'add' && 'unreadable' in await memoryList(slug)
-      const memory = await store.changeNotes(slug, change, by)
-      return { memory, ...(isNewList && { olderLost: true }), memories: personalMemories(purpose, await store.notes(slug)) }
+      const { note: memory, olderLost } = await store.changeNotes(slug, change, by)
+      return { memory, ...(olderLost && { olderLost }), memories: personalMemories(purpose, await store.notes(slug)) }
     },
   }
 }

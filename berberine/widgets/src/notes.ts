@@ -35,9 +35,14 @@ export class NoteError extends Error {
 
 export type NotesTable = Pick<KvTable<string, NotesRecord>, 'get' | 'put' | 'delete'>
 
+export interface NoteChanged {
+  note: WidgetNote
+  olderLost: boolean
+}
+
 export interface NotesRuntime {
   notes(slug: string): Promise<WidgetNote[]>
-  changeNotes(slug: string, change: NoteChange, by: string): Promise<WidgetNote>
+  changeNotes(slug: string, change: NoteChange, by: string): Promise<NoteChanged>
   forgetNotes(slug: string): Promise<void>
 }
 
@@ -49,7 +54,7 @@ export interface DamagedNotes {
 const NEVER_DAMAGED: DamagedNotes = { reason: () => undefined, release: () => Promise.resolve() }
 
 function checkText({ name, textMax }: NoteKind, text: string): string {
-  if (!/[^\s\p{Cc}\p{Cf}]/u.test(text)) throw new NoteError('bad-request', `the text of a ${name} needs a character that shows`)
+  if (!/[^\s\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) throw new NoteError('bad-request', `the text of a ${name} needs a character that shows`)
   if (text.length > textMax) throw new NoteError('bad-request', `the text of a ${name} has 1 to ${String(textMax)} characters; this text has ${String(text.length)}`)
   return text
 }
@@ -83,6 +88,7 @@ export function createNotes(kind: NoteKind, open: () => Promise<NotesTable>, kno
     tail = job.catch(() => undefined) // ignore-error: the caller of the job gets the error
     return job
   }
+  const isDamaged = (table: NotesTable, slug: string): boolean => table.get(slug) === undefined && damaged.reason(slug) !== undefined
   function read(table: NotesTable, slug: string): WidgetNote[] {
     const record = table.get(slug)
     const reason = record === undefined ? damaged.reason(slug) : undefined
@@ -97,10 +103,11 @@ export function createNotes(kind: NoteKind, open: () => Promise<NotesTable>, kno
     notes: async (slug) => structuredClone(read(await open(), slug)),
     changeNotes: (slug, change, by) => inTurn(async (table) => {
       if (!known(slug)) throw new NoteError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
+      const olderLost = change.op === 'add' && isDamaged(table, slug)
       const next = applied(kind, slug, change.op === 'add' ? table.get(slug)?.notes ?? [] : read(table, slug), change, by)
       if (next.notes.length === 0) await drop(table, slug)
       else await table.put(slug, { notes: next.notes })
-      return next.note
+      return { note: next.note, olderLost }
     }),
     forgetNotes: (slug) => inTurn((table) => drop(table, slug)),
   }
