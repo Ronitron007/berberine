@@ -231,7 +231,7 @@ async function mainRows() {
   return rows
 }
 
-const LIST_FIELDS = new Set(['slug', 'title', 'about', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
+const LIST_FIELDS = new Set(['slug', 'title', 'codeTitle', 'about', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
 const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look', 'memories'])
 
 const LEGACY_SLUG = 'main-legacy'

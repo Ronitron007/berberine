@@ -1,4 +1,4 @@
-import type { WidgetStanding } from '@berberine/widgets'
+import type { WidgetStanding, WidgetTitles } from '@berberine/widgets'
 import { hasSlot } from './shown.ts'
 
 export interface StoredLines {
@@ -10,11 +10,11 @@ export interface ListDeps {
   describe(slug: string): { about?: string | null, actions: readonly { name: string, shared?: true }[], subscriptions?: readonly { source: string, query: string, mutation: string }[] }
   state(slug: string): unknown
   minimised(slug: string): boolean
+  titles(slug: string, codeTitle: string): WidgetTitles
 }
 
-export interface ListRow {
+export interface ListRow extends WidgetTitles {
   slug: string
-  title: string
   status: 'on' | 'off' | 'failed' | 'safe-mode'
   about?: string
   mark?: string
@@ -47,10 +47,11 @@ function liveFields(slug: string, deps: ListDeps): Partial<ListRow> {
 
 export function listRow({ slug, status, summary }: WidgetStanding, stored: StoredLines | undefined, deps: ListDeps): ListRow {
   if (status.kind === 'live') return { slug, title: slug, ...summary, status: 'on', ...liveFields(slug, deps) }
+  const { title = slug, codeTitle = title, ...rest } = summary ?? {}
   return {
-    ...summary,
+    ...rest,
     slug,
-    title: stored?.title ?? summary?.title ?? slug,
+    ...deps.titles(slug, stored?.title ?? codeTitle),
     status: status.kind === 'turned-off' ? 'off' : status.kind,
     ...(stored?.about === undefined ? {} : { about: stored.about }),
     ...(status.kind === 'failed' ? { failed: status.reason } : {}),

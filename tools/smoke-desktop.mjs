@@ -3809,7 +3809,7 @@ async function checkMain(deadline) {
   let page
   try {
     page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainActivity({ target, deadline, note, evaluate, pressMainTab, shootMain, mcpClient }) ?? await checkMainRows({ target, deadline, note, evaluate,
-      cdpSession, cdpCall, clickMain, pollPage, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
+      cdpSession, cdpCall, clickMain, pollPage, pollUntil, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
       installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mainPanelState, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
   } finally {

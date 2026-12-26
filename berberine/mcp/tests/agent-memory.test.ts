@@ -28,6 +28,7 @@ beforeEach(() => {
     changeNotes: (...args: unknown[]) => { changed.push(['how', ...args]); return Promise.resolve(note) },
     changeMemories: (...args: unknown[]) => { changed.push(['when', ...args]); return Promise.resolve({ memory, memories }) },
     windowData: () => ({ minimised: false }),
+    titles: (_slug: string, title: string) => ({ title }),
   } as never)
 })
 afterEach(() => ctx.fiber.dispose())

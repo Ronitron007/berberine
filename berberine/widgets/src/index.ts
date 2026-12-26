@@ -17,6 +17,7 @@ import { argsJsonSchema, ignoredFields } from './action-args.ts'
 import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
+import { NAME_RECORD_FIELDS, nameRecord, parseName, resetNameRecord, widgetTitles, type WidgetTitles } from './widget-name.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
 import { asideOf, asideSchema, dropOldRequests, heldReason, releaseAside } from './aside.ts'
 import { changedRecord, chipOfState, windowDataOf, windowDids } from './window-data.ts'
@@ -267,9 +268,8 @@ export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]>
 
 export type { WidgetActionDescription, WidgetDescription } from './description.ts'
 
-export interface WidgetSummary {
+export interface WidgetSummary extends WidgetTitles {
   slug: string
-  title: string
   rev: number
   programRev: number
   off?: { reason: 'safe-mode', message: string }
@@ -325,7 +325,7 @@ const windowSchema = z.object({
   minimised: z.boolean().optional(),
   minimisedAt: z.number().optional(),
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
-  ...LOOK_RECORD_FIELDS, ...ATTENTION_RECORD_FIELDS,
+  ...LOOK_RECORD_FIELDS, ...ATTENTION_RECORD_FIELDS, ...NAME_RECORD_FIELDS,
 }).strict()
 const storedWindowSchema = windowSchema.extend({
   ...LEGACY_WINDOW_FIELDS,
@@ -419,6 +419,8 @@ interface Runtime extends AttentionRuntime, Pick<NotesRuntime, 'notes'>, Memorie
   windowKnown(slug: string): boolean
   setWindow(slug: string, change: unknown, author: WindowAuthor): Promise<WindowData>
   setLook(slug: string, change: unknown): Promise<WidgetLook>
+  titles(slug: string, codeTitle?: string): WidgetTitles
+  setName(slug: string, name: string | null): Promise<WidgetTitles>
   startMinimised(slug: string): Promise<void>
   forgetWindow(slug: string): Promise<void>
   commit(slug: string, name: string | undefined): void
@@ -680,6 +682,14 @@ export class WidgetRecordsService extends Service {
 
   setLook(slug: string, change: Readonly<Record<string, unknown>>): Promise<WidgetLook> {
     return guard(() => runtimeOf(this).setLook(slug, change))
+  }
+
+  titles(slug: string, codeTitle?: string): WidgetTitles {
+    return guard(() => runtimeOf(this).titles(slug, codeTitle))
+  }
+
+  setName(slug: string, name: string | null): Promise<WidgetTitles> {
+    return guard(() => runtimeOf(this).setName(slug, name))
   }
 
   startMinimised(slug: string): Promise<void> {
@@ -968,14 +978,15 @@ export function apply(ctx: Context, config: Config): void {
       return undefined
     }
   }
+  const codeTitleOf = (slug: string): string => widgets.get(slug)?.registration.title ?? off.get(slug)?.title ?? slug
+  const titles = (slug: string, codeTitle = codeTitleOf(slug)): WidgetTitles => widgetTitles(windowRecord(slug), codeTitle)
   function windowData(slug: string, record: WindowRecord | undefined): WindowData {
-    const registration = widgets.get(slug)?.registration
-    return windowDataOf(slug, record, registration?.window ?? WINDOW_DEFAULTS, registration?.title ?? slug)
+    return windowDataOf(slug, record, widgets.get(slug)?.registration.window ?? WINDOW_DEFAULTS, widgetTitles(record, codeTitleOf(slug)).title)
   }
   const windowOf = (slug: string): WindowData => windowData(slug, windowRecord(slug))
   function chipOf(slug: string): WindowChip {
     const registration = widgets.get(slug)?.registration
-    return chipOfState(registration?.title ?? slug, held(slug) === undefined ? registration?.window.chip : undefined, () => stateOf(slug)?.data ?? registration?.initialState)
+    return chipOfState(titles(slug).title, held(slug) === undefined ? registration?.window.chip : undefined, () => stateOf(slug)?.data ?? registration?.initialState)
   }
 
   function sendEvent(message: unknown): void {
@@ -1656,7 +1667,7 @@ export function apply(ctx: Context, config: Config): void {
     const failed = dataHeld ?? entry.failure
     return {
       slug: entry.slug,
-      title: entry.registration.title,
+      ...titles(entry.slug),
       rev: stateOf(entry.slug)?.rev ?? 0,
       programRev: domain?.table('program').get(entry.slug)?.rev ?? 0,
       ...(failed === undefined ? {} : { failed }),
@@ -1666,7 +1677,7 @@ export function apply(ctx: Context, config: Config): void {
   function offSummary(slug: string, item: { title: string, message: string }): WidgetSummary {
     return {
       slug,
-      title: item.title,
+      ...titles(slug, item.title),
       rev: stateOf(slug)?.rev ?? 0,
       programRev: domain?.table('program').get(slug)?.rev ?? 0,
       off: { reason: 'safe-mode', message: item.message },
@@ -1767,8 +1778,17 @@ export function apply(ctx: Context, config: Config): void {
     if (by === 'agent' && change.minimised === false) sendEvent({ type: 'front', slug })
     return windowOf(slug)
   }
-  async function setLook(slug: string, value: unknown): Promise<WidgetLook> {
+  function checkWindowKnown(slug: string): void {
     if (!windowed(slug) || (!widgets.has(slug) && windowRecord(slug) === undefined)) throw new WindowError('unknown-widget', `this Host start knows no widget window ${JSON.stringify(slug)}`)
+  }
+  async function setName(slug: string, value: string | null): Promise<WidgetTitles> {
+    checkWindowKnown(slug)
+    const name = value === null ? undefined : parseName(value, (message) => { throw new WindowError('bad-request', message) })
+    await changeWindow(slug, (current) => name === undefined ? resetNameRecord(current) : nameRecord(current, name))
+    return titles(slug)
+  }
+  async function setLook(slug: string, value: unknown): Promise<WidgetLook> {
+    checkWindowKnown(slug)
     const reset = typeof value === 'object' && value !== null && 'reset' in value && Object.keys(value).length === 1 && value.reset === true
     const change = reset ? undefined : parseLookChange(value, (message) => { throw new WindowError('bad-request', message) })
     await changeWindow(slug, (current) => change === undefined ? resetLookRecord(current) : lookRecord(current, change, WINDOW_CHOICES))
@@ -1803,7 +1823,7 @@ export function apply(ctx: Context, config: Config): void {
     reason: (slug) => domain === undefined ? undefined : asideOf(domain.table('aside'), 'memories', slug)?.reason,
     release: async (slug) => { await releaseAside((await ready).table('aside'), 'memories', slug, Date.now()) },
   })
-  const memories = createMemories(wishes, (slug) => liveEntry(slug).registration)
+  const memories = createMemories(wishes, (slug) => ({ slug, title: titles(slug).title, about: liveEntry(slug).registration.about }))
 
   const runtime: Runtime = {
     add: (registration, bundle, builtIn) => add(registration, bundle, builtIn),
@@ -1844,6 +1864,8 @@ export function apply(ctx: Context, config: Config): void {
     windowKnown: (slug) => windowRoutes.has(slug),
     setWindow: (slug, change, author) => admit(async () => setWindow(slug, parseWindowChange(change), author)),
     setLook: (slug, change) => admit(() => setLook(slug, change)),
+    titles,
+    setName: (slug, name) => admit(() => setName(slug, name)),
     startMinimised: (slug) => admit(() => startMinimised(slug)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     notes: (slug) => admit(() => notes.notes(slug)),
@@ -1861,6 +1883,7 @@ export function apply(ctx: Context, config: Config): void {
 }
 export * from './storage-migrate.ts'
 export * from './look.ts'
+export * from './widget-name.ts'
 export * from './notes.ts'
 export * from './memories.ts'
 export * from './window-error.ts'
