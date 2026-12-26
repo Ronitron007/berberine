@@ -19,7 +19,8 @@ const stable = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x 
 
 function show(editor: Editor, box: Bounds): void {
   const { w, h } = editor.viewSize()
-  const zoom = Math.min(1, Math.max(1, w - TOOLBAR_PX * 2) / box.w, Math.max(1, h - TOOLBAR_PX * 2) / box.h)
+  const free = (size: number): number => Math.max(size - TOOLBAR_PX * 2, size / 2)
+  const zoom = Math.min(1, free(w) / box.w, free(h) / box.h)
   const frame = { w: w / zoom, h: h / zoom }
   const isStill = document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches
   editor.followBounds({ x: box.x + (box.w - frame.w) / 2, y: box.y + (box.h - frame.h) / 2, ...frame }, { animate: isStill ? 0 : VIEW_MS })
@@ -32,6 +33,8 @@ function useAgentView(editor: Editor | null, view: View | undefined): void {
   const showLatest = useCallback(() => {
     const next = latest.current
     if (editor === null || next?.box === undefined || next.count === done.current || isPressed.current) return
+    const { w, h } = editor.viewSize()
+    if (w <= 1 || h <= 1) return
     done.current = next.count
     show(editor, next.box)
   }, [editor])
@@ -43,15 +46,20 @@ function useAgentView(editor: Editor | null, view: View | undefined): void {
 
   useEffect(() => {
     if (editor === null) return
-    const press = (): void => { isPressed.current = true }
+    const press = (event: PointerEvent): void => { if (event.button === 0) isPressed.current = true }
     const release = (): void => { isPressed.current = false; showLatest() }
     editor.container.addEventListener('pointerdown', press, true)
     window.addEventListener('pointerup', release)
     window.addEventListener('pointercancel', release)
+    window.addEventListener('blur', release)
+    const resized = new ResizeObserver(showLatest)
+    resized.observe(editor.container)
     return () => {
+      resized.disconnect()
       editor.container.removeEventListener('pointerdown', press, true)
       window.removeEventListener('pointerup', release)
       window.removeEventListener('pointercancel', release)
+      window.removeEventListener('blur', release)
     }
   }, [editor, showLatest])
 }
