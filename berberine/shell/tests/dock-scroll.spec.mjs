@@ -16,7 +16,7 @@ beforeEach(() => { scrolled = [] })
 const all = Array.from({ length: 31 }, (_, index) => `w${String(index)}`)
 const show = (slugs) => {
   scrolled = []
-  act(() => { send({ items: slugs.map((slug) => ({ slug, title: slug, value: '' })), hover: false }) })
+  act(() => { send({ items: slugs.map((slug) => ({ slug, title: slug, value: '' })), hover: false, shown: true }) })
   return scrolled
 }
 
