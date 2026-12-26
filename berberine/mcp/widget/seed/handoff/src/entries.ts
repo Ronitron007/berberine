@@ -29,6 +29,8 @@ export const note = key.extend({
 
 export const stage = z.object({ name: text(40), done: z.boolean() }).strict()
 
+export const tags = z.array(z.enum(['discovered', 'decide', 'cleanup'])).max(3)
+
 export interface Todo {
   id: string
   text: string
@@ -37,6 +39,7 @@ export interface Todo {
   doneAt?: number
   closedAt?: number
   stages?: z.infer<typeof stage>[]
+  tags?: z.infer<typeof tags>
 }
 
 export type Entry = z.infer<typeof note> & { place?: string, updatedAt: number, done: boolean, gone?: true, todos?: Todo[] }
@@ -81,8 +84,8 @@ export async function changeTodos(w: Scope, chat: Key, change: (list: Todo[]) =>
         : 'No such chat here. Save it with record first.')
     }
     const todos = change(todosOf(match))
-    if (todos.filter(isShown).length > MAX_TODOS) throw new Error(`A chat holds ${String(MAX_TODOS)} to-dos. Take away done ones first.`)
     const next = { ...match, todos }
+    if (openTodos(next).length > Math.max(MAX_TODOS, openTodos(match).length)) throw new Error(`Nothing changed: a chat holds ${String(MAX_TODOS)} open to-dos. Tick the ones that are done, or put small discovered tasks together in one with edit.`)
     const startsWork = chat.source === APP && openTodos(match).length === 0 && openTodos(next).length > 0
     if (startsWork && state.entries.filter((entry) => entry.source === APP && openTodos(entry).length > 0).length >= MAX_BUSY_CHATS) {
       throw new Error(`Nothing changed: ${String(MAX_BUSY_CHATS)} chats of the Claude app hold open to-dos, and that is the limit. Ask the user which old to-dos to tick or close first.`)
