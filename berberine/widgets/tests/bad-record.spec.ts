@@ -84,6 +84,7 @@ it.each([
   ['program', '{"rev":1}'],
   ['windows', '{"updatedAt":1,"shown":true,"tint":"x"}'],
   ['notes', '{"notes":[{"id":"a","text":"written by a person"}]}'],
+  ['memories', '{"notes":[{"id":"a","text":"wanted by the user"}]}'],
   ['requests', '{"hash":"a"}'],
 ])('a bad row of %s, %s, stops no other widget, and its text stays', async (table, text) => {
   await both()
