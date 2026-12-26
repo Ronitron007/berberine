@@ -650,6 +650,8 @@ async function main(): Promise<void> {
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
   const commandManager = new DesktopCommandManager({
+    // berberine-trim: packaged_app.omit; added line.
+    node: process.execPath,
     resources: process.resourcesPath,
     isPackaged: app.isPackaged,
     isInstalledLocation: () => process.platform !== 'darwin' || app.isInApplicationsFolder(),

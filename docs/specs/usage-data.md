@@ -89,7 +89,7 @@ The code builds each line from a list of permitted fields. A new field in a reco
 
 - Only the operator can read the data. The app has no key that reads.
 
-- The address is public, so a person can send false lines. The Worker limits the size and the number of the batches. The numbers are for product decisions and not for money, so this is enough.
+- The address is public, so a person can send false lines. The Worker limits the size and the number of the batches. It counts one IPv6 network as one sender. It takes at most 300,000 lines on a day from all senders together, so a flood cannot cost much. Above the limit it answers 503, and the app sends the same batch again later. The numbers are for product decisions and not for money, so this is enough.
 
 ## The sender `usage_data.sender`
 

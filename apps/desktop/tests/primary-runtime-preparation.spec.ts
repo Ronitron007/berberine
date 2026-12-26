@@ -1,18 +1,35 @@
-/** Desktop carriers keep a complete interpreter payload even when SDK carriers choose Python-only. */
+/** The packaged payload outside the application archive has pnpm and nothing else. */
 
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, it } from 'vitest'
-import { smokePrimaryRuntime } from '../scripts/prepare-primary-runtime.ts'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
-it('rejects a Python-only native Desktop payload before executing interpreters', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'desktop-python-only-'))
-  try {
-    await writeFile(join(root, 'runtime.json'), JSON.stringify({
-      desktopVersion: '1.0.0', platform: process.platform, arch: process.arch,
-      python: '3.12.14', pythonPackages: { numpy: '2.3.5', pandas: '3.0.1' },
-    }))
-    expect(() => { smokePrimaryRuntime(root) }).toThrow('Desktop payload must declare node and pnpm')
-  } finally { await rm(root, { recursive: true, force: true }) }
+const state = vi.hoisted(() => ({ root: '' }))
+vi.mock('../scripts/desktop-build-paths.mjs', async importOriginal => ({
+  ...await importOriginal<typeof import('../scripts/desktop-build-paths.mjs')>(),
+  resolveDesktopBuildTarget: () => 'mac-arm64',
+  resolveDesktopTargetBuildPaths: () => ({ runtime: state.root }),
+}))
+const { preparePrimaryRuntime, smokePrimaryRuntime } = await import('../scripts/prepare-primary-runtime.ts')
+
+beforeAll(async () => {
+  state.root = await mkdtemp(join(tmpdir(), 'desktop-primary-runtime-'))
+  await preparePrimaryRuntime()
+})
+afterAll(() => rm(state.root, { recursive: true, force: true }))
+
+it('prepares pnpm with no Python and no second Node', () => {
+  const root = join(state.root, 'primary-runtime')
+  expect(readdirSync(root)).toEqual(['dependencies'])
+  expect(readdirSync(join(root, 'dependencies'))).toEqual(['pnpm'])
+  expect(existsSync(join(root, 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'))).toBe(true)
+  expect(readdirSync(join(root, 'dependencies', 'pnpm', 'dist', 'node_modules', '@reflink')).sort()).toEqual(['reflink', 'reflink-darwin-arm64'])
+})
+
+it('refuses a pnpm that reports another version than its package', () => {
+  const root = join(state.root, 'primary-runtime')
+  writeFileSync(join(root, 'dependencies', 'pnpm', 'bin', 'pnpm.mjs'), "console.log('0.0.0')\n")
+  expect(() => { smokePrimaryRuntime(root) }).toThrow('pnpm reports 0.0.0')
 })

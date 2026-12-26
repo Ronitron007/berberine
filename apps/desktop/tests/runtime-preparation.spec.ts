@@ -62,11 +62,7 @@ beforeEach(() => {
     const pnpm = join(root, 'dependencies', 'pnpm', 'bin')
     mkdirSync(pnpm, { recursive: true })
     writeFileSync(join(pnpm, 'pnpm.mjs'), '')
-    writeFileSync(join(root, 'runtime.json'), JSON.stringify({
-      desktopVersion: '1.0.0', platform: state.target === 'win-x64' ? 'win32' : 'darwin',
-      arch: state.target === 'mac-arm64' ? 'arm64' : 'x64',
-      python: '3.12.14', node: '24.17.0', pnpm: state.pnpm, pythonPackages: { numpy: '2.3.5' },
-    }))
+    writeFileSync(join(root, 'dependencies', 'pnpm', 'package.json'), JSON.stringify({ name: 'pnpm', version: state.pnpm }))
   })
 })
 
@@ -111,8 +107,8 @@ it.each([
 })
 
 it.each([
-  ['not-a-version', 'primary runtime: invalid metadata'],
-  [undefined, 'primary-runtime manifest has no pnpm version'],
+  ['not-a-version', 'the prepared pnpm package has no valid version'],
+  [undefined, 'the prepared pnpm package has no valid version'],
 ])('rejects pnpm metadata %s even when Windows smoke is deferred', async (pnpm, error) => {
   state.target = 'win-x64'
   process.argv.push('--defer-primary-runtime-smoke')

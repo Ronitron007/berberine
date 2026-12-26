@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { heldPart } from './widgets-main-held.mjs'
+import { damagedMemoriesPart, keepForSafeMode, memoriesPart, safeModeMemories } from './widgets-main-memories.mjs'
 import { oldSourcePart } from './widgets-main-old-source.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -230,8 +231,8 @@ async function mainRows() {
   return rows
 }
 
-const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
-const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
+const LIST_FIELDS = new Set(['slug', 'title', 'about', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
+const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look', 'memories'])
 
 const LEGACY_SLUG = 'main-legacy'
 
@@ -926,6 +927,8 @@ async function hostPart() {
   const extra = [...tiles.values()].flatMap((row) => Object.keys(row).filter((key) => !LIST_FIELDS.has(key)).map((key) => `${row.slug}.${key}`))
   check('main_widget.refresh.tiles: the query widgets gives only the fields of the list, and no state', extra.length === 0 && [...tiles.values()].every((row) => row.state === undefined),
     JSON.stringify({ extra, sample: tiles.get('sample') }))
+  check('agent_memory.setup.pick: the query widgets gives the about of a widget that is on',
+    tiles.get('sample')?.about?.startsWith('A counter that shows one number.') === true, JSON.stringify(tiles.get('sample')?.about))
   const sampleDetail = await detailOf('sample')
   const detailKeys = Object.keys(sampleDetail).filter((key) => key !== 'ok' && key !== 'slug')
   check('main_widget.refresh.tiles: the query widget gives the fields of the detail view of sample',
@@ -957,6 +960,8 @@ async function hostPart() {
   const offMain = await route('main', 'turnOff', { slug: 'main' })
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir).then(() => import('./widgets-main-notes.mjs')).then(({ notesPart }) => notesPart({ call, route, waitRows, check, slug: SLUG, dir, settingsFile: join(home, 'berberine', 'settings.json') }))
+  await memoriesPart({ call, route, waitRows, check, slug: SLUG })
+  await keepForSafeMode({ route, check, slug: SAFE_SLUG })
   await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ openMinimisePart }) => openMinimisePart({ inHost, openEvents, route, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
 
   const before = (await mainRows()).get(SLUG)?.state
@@ -1002,6 +1007,7 @@ async function hostPart() {
   check('the host log has no refusal of the install records', !log.includes('can not use the install records') && !log.includes('can not run host code'), '')
   await client.close().catch(() => undefined).then(() => import('./widgets-main-reach.mjs')).then(({ reachPart }) => reachPart({ connect, restart: (env) => stopHost().then(() => startHost(port, env)), inHost, route, waitRows, body, check, home, work }))
   await heldPart({ connect, stop: stopHost, start: () => startHost(port), route, waitRows, body, check, home, work })
+  await damagedMemoriesPart({ stop: stopHost, start: () => startHost(port), route, waitRows, check, home, slug: SAFE_SLUG })
   await safeModePart(port)
   await silentParentPart(port).then(() => import('./widgets-main-rows.mjs')).then(({ frontAskPart }) => frontAskPart({ child, route, check }))
   await kitLockPart(port)
@@ -1158,6 +1164,7 @@ async function safeModePart(port) {
   await windowKeptPart().then(() => import('./widgets-main-rows.mjs')).then(({ chipFrontPart }) => chipFrontPart({ inHost, route, check }))
   const first = await waitRows((rows) => rows.get(SAFE_SLUG)?.status?.kind === 'safe-mode')
   check('safe mode: the agent widget has the status safe-mode and no turnedOff', first.get(SAFE_SLUG)?.status?.kind === 'safe-mode' && first.get(SAFE_SLUG)?.turnedOff === undefined, JSON.stringify(first.get(SAFE_SLUG)))
+  await safeModeMemories({ route, check, slug: SAFE_SLUG })
   const off = await route('main', 'turnOff', { slug: SAFE_SLUG })
   const offRow = (await waitRows((rows) => rows.get(SAFE_SLUG)?.turnedOff === true)).get(SAFE_SLUG)
   check('safe mode: Turn off keeps the status safe-mode and sets turnedOff', off.body?.result?.ok === true && offRow?.status?.kind === 'safe-mode' && offRow.turnedOff === true && offRow.rows?.every((row) => row.enabled === false),

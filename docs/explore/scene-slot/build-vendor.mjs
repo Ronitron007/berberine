@@ -124,6 +124,37 @@ const label = (text) => swap(text, [
   ['    const tagX =\n', '    const widest = Math.max(0, ...list.map((p) => tagWidth(p.inst)));\n    const tagX =\n'],
   ['Math.max(EDGE_PX, minX - SIDE_MARGIN_PX)', 'Math.max(EDGE_PX + widest, minX - SIDE_MARGIN_PX)'],
   ['Math.min(w - EDGE_PX, maxX + SIDE_MARGIN_PX)', 'Math.min(w - EDGE_PX - widest, maxX + SIDE_MARGIN_PX)'],
+  ['const { anchor, ax, ay } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);', `const from = inst.smoothAnchor?.clone();
+    const { anchor } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);
+    const { x: ax, y: ay } = toScreen(anchor, camera, w, h);
+    const arrived = Math.hypot(ax - rawScreen.x, ay - rawScreen.y) <= ARRIVED_PX;
+    if (!arrived && !from?.equals(anchor)) inst.ctx.loop.invalidate();`],
+  ['    const overflow = list.length ? list[list.length - 1]!.y - (h - EDGE_PX) : 0;\n    if (overflow > 0) for (const p of list) p.y = Math.max(EDGE_PX, p.y - overflow);\n', `    const height = tallest(list);
+    keepInside(list, list.map(() => height), gap - height, h);
+`],
+  [`    if (list.length) {
+      const right = list.at(-1)!.y + widths.at(-1)! / 2 - (w - EDGE_PX);
+      if (right > 0) for (const p of list) p.y -= right;
+      const left = EDGE_PX - (list[0]!.y - widths[0]! / 2);
+      if (left > 0) for (const p of list) p.y += left;
+    }
+`, '    keepInside(list, widths, TAG_GAP_PX, w);\n'],
+  ['Math.max(EDGE_PX + FONT_PX, minY - SIDE_MARGIN_PX)', 'Math.max(EDGE_PX + tallest(list), minY - SIDE_MARGIN_PX)'],
+  ['Math.min(h - EDGE_PX - FONT_PX, maxY + SIDE_MARGIN_PX)', 'Math.min(h - EDGE_PX - tallest(list), maxY + SIDE_MARGIN_PX)'],
+  ['/** Draw one label:', `const ARRIVED_PX = 0.5;
+
+const tallest = (list: { inst: LabelInstance }[]) => Math.max(0, ...list.map((p) => p.inst.tag.offsetHeight || FONT_PX * 1.75));
+
+function keepInside(list: { y: number }[], sizes: number[], space: number, end: number): void {
+  const apart = (i: number) => (sizes[i - 1]! + sizes[i]!) / 2 + space;
+  const last = list.length - 1;
+  for (let i = last; i >= 0; i--) list[i]!.y = Math.min(list[i]!.y, i === last ? end - EDGE_PX - sizes[i]! / 2 : list[i + 1]!.y - apart(i + 1));
+  for (let i = 0; i <= last; i++) list[i]!.y = Math.max(list[i]!.y, i === 0 ? EDGE_PX + sizes[i]! / 2 : list[i - 1]!.y + apart(i));
+}
+
+/** Draw one label:`],
+  ['  inst.el.hidden = !show;\n', '  if (!show) inst.el.hidden = true;\n'],
+  ['  if (inst.ctx.figure) layoutLabels(inst.ctx.figure);\n', ''],
   ['  // Above and below: one row', `  const rowWidth = (list: Placed[]) => list.reduce((sum, p) => sum + tagWidth(p.inst) + TAG_GAP_PX, -TAG_GAP_PX);
   const room = w - 2 * EDGE_PX;
   for (const [from, to] of [[sides.above, sides.below], [sides.below, sides.above]] as const) {

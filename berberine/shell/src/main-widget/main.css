@@ -136,6 +136,7 @@ body {
 .brnem-look-pop { gap: 10px; }
 .brnem-look-pop .brnem-icon-grid { max-height: 176px; overflow-y: auto; }
 .brnem-detail-section { padding-top: 4px; border-top: 1px solid var(--border); font-size: 12px; line-height: 17px; }
+.brnem-detail-memories { padding-top: 10px; }
 .brnem-window .brnem-setting-row + .brnem-setting-row { border-top: 1px solid var(--border); }
 .brnem-facts { border-top: 1px solid var(--border); }
 .brnem-facts summary {

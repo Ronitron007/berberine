@@ -30,6 +30,7 @@ export interface CliWriterSpec extends AfterAdd {
   file: string
   parse: (text: string) => unknown
   servers: string
+  savePlace: () => string
 }
 
 async function readEntry(spec: CliWriterSpec, name: string): Promise<EntryRead> {
@@ -60,6 +61,7 @@ export function cliWriter(spec: CliWriterSpec, env: ConnectEnv): ChatAppWriter {
     ...afterAddOf(spec),
     configFile: homeText(env, spec.file),
     programs: { bundles: spec.bundles, clis: [spec.cli] },
+    savePlace: spec.savePlace,
     detect: () => Promise.resolve(found(env, spec.bundles, [spec.cli])),
     missing: () => findOnPath(spec.cli, env.path) === undefined ? spec.cli : undefined,
     state: async () => {
