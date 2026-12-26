@@ -12,11 +12,7 @@ export interface MemoryChanged {
   memories: PersonalMemories
 }
 
-export interface MemoryList {
-  items: WidgetNote[]
-  max: number
-  textMax: number
-}
+export type MemoryList = { max: number, textMax: number } & ({ items: WidgetNote[] } | { unreadable: string })
 
 export interface MemoriesRuntime {
   memories(slug: string): Promise<PersonalMemories>
@@ -49,7 +45,11 @@ export function createMemories(store: Pick<NotesRuntime, 'notes' | 'changeNotes'
     memories: async (slug) => personalMemories(purposeOf(slug), await store.notes(slug)),
     async memoryList(slug) {
       const { max, textMax } = NOTE_KINDS.when
-      return { items: await store.notes(slug), max, textMax }
+      try {
+        return { items: await store.notes(slug), max, textMax }
+      } catch (error) {
+        return { unreadable: error instanceof Error ? error.message : String(error), max, textMax }
+      }
     },
     async changeMemories(slug, change, by) {
       const purpose = purposeOf(slug)

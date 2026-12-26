@@ -8,11 +8,7 @@ export const removeMemoryInput = z.object({ slug: z.string(), id: z.string() })
 
 export type MemoryRefusal = NoteErrorCode | 'widget-off' | 'widget-failed' | 'data-held' | 'safe-mode'
 
-export interface MainMemories {
-  items: WidgetNote[]
-  max: number
-  textMax: number
-}
+export type MainMemories = { max: number, textMax: number } & ({ items: WidgetNote[] } | { unreadable: true })
 
 export interface MemoryHost {
   records: Pick<WidgetRecordsService, 'memoryList' | 'changeMemories'>
@@ -20,6 +16,7 @@ export interface MemoryHost {
   agentNames: () => Promise<ReadonlyMap<string, string>>
   asHost: <Result>(run: () => Result) => Result
   refuse: (code: MemoryRefusal, message: string) => never
+  warn: (message: string) => void
 }
 
 export interface MemoryActions {
@@ -51,10 +48,19 @@ function isNoteError(error: unknown): error is Error & { code: NoteErrorCode } {
   return error instanceof Error && error.name === 'NoteError' && 'code' in error
 }
 
-export function memoryActions({ records, rows, agentNames, asHost, refuse }: MemoryHost): MemoryActions {
+export function memoryActions({ records, rows, agentNames, asHost, refuse, warn }: MemoryHost): MemoryActions {
+  const warned = new Map<string, string>()
+
   async function list(slug: string): Promise<MainMemories> {
-    const [{ items, max, textMax }, names] = await Promise.all([asHost(() => records.memoryList(slug)), agentNames()])
-    return { items: items.map((item) => ({ ...item, by: authorName(item.by, names) })), max, textMax }
+    const [read, names] = await Promise.all([asHost(() => records.memoryList(slug)), agentNames()])
+    const { max, textMax } = read
+    if ('unreadable' in read) {
+      if (warned.get(slug) !== read.unreadable) warn(`widget-main: the detail of ${slug} shows no personal memories: ${read.unreadable}`)
+      warned.set(slug, read.unreadable)
+      return { unreadable: true, max, textMax }
+    }
+    warned.delete(slug)
+    return { items: read.items.map((item) => ({ ...item, by: authorName(item.by, names) })), max, textMax }
   }
 
   return {

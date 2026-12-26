@@ -285,6 +285,16 @@ it('a new personal memory starts a new list with a valid mark, also after its re
   expect(aside()).toEqual([expect.objectContaining({ table: 'memories', key: 'alpha', text: BAD_WISH, released: expect.any(Number) })])
 })
 
+it('gives the panel the reason and the limits in place of a list, and the new list after an add', async () => {
+  await both()
+  put('memories', 'alpha', BAD_WISH)
+  await host(async ({ records }) => {
+    expect(await records.memoryList('alpha')).toEqual({ unreadable: expect.stringContaining('the data is kept'), max: 5, textMax: 200 })
+    const { memory } = await wish(records, 'a new wish')
+    expect(await records.memoryList('alpha')).toEqual({ items: [memory], max: 5, textMax: 200 })
+  })
+})
+
 it('a forget of the personal memories starts fresh too, and keeps the old text', async () => {
   await both()
   put('memories', 'alpha', BAD_WISH)

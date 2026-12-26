@@ -1,5 +1,5 @@
 import type { WidgetNote, WidgetStanding, WidgetStatus } from '@berberine/widgets'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { memoryActions, type MemoryActions } from '../../widget-main/src/memories.ts'
 import { createMemories } from '../../widgets/src/memories.ts'
 import { createNotes, NOTE_KINDS } from '../../widgets/src/notes.ts'
@@ -13,25 +13,37 @@ const STATUSES: Record<string, WidgetStatus> = {
 }
 const standings = Object.entries(STATUSES).map(([slug, status]): WidgetStanding => ({ slug, status, rows: [], agent: true, turnedOff: false }))
 
-function panel(stored: Record<string, WidgetNote[]> = {}): MemoryActions {
+function panel(stored: Record<string, WidgetNote[]> = {}, damaged: { reason?: string } = {}, warn: (message: string) => void = () => undefined): MemoryActions {
   const table = new Map(Object.entries(stored).map(([slug, notes]) => [slug, { notes }]))
   const store = createNotes(NOTE_KINDS.when, () => Promise.resolve({
     get: (slug) => table.get(slug),
     put: (slug, record) => { table.set(slug, record); return Promise.resolve() },
     delete: (slug) => Promise.resolve(table.delete(slug)),
-  }), () => true)
+  }), () => true, { reason: () => damaged.reason, release: () => Promise.resolve() })
   return memoryActions({
     records: createMemories(store, (slug) => ({ slug, title: slug, about: null })),
     rows: { standings: () => Promise.resolve(standings) },
     agentNames: () => Promise.resolve(new Map([['claude-code', 'Claude Code'], ['my-bot', 'My Bot']])),
     asHost: (run) => run(),
     refuse: (code) => { throw new Error(code) },
+    warn,
   })
 }
 
 const memory = (id: string, by: string): WidgetNote => ({ id, text: `text ${id}`, by, at: 1 })
 
 describe('agent_memory.panel: the actions of main', () => {
+  it('gives a marker and the limits for a list that can not be read, logs the reason once, and an add starts a new list', async () => {
+    const warn = vi.fn()
+    const { list, change } = panel({}, { reason: 'line 1 is cut' }, warn)
+    expect(await list('canvas')).toEqual({ unreadable: true, max: 5, textMax: 200 })
+    await list('canvas')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('line 1 is cut'))
+    await expect(change('canvas', { op: 'remove', id: 'a' })).rejects.toThrow('memories-unreadable')
+    expect((await change('canvas', { op: 'add', text: 'Use it for plans.' })).memories).toMatchObject({ items: [{ text: 'Use it for plans.', by: 'you' }] })
+  })
+
   it('adds, changes, and deletes a personal memory, with the author you', async () => {
     const { change, list } = panel()
     const added = await change('canvas', { op: 'add', text: 'Use it for plans.' })

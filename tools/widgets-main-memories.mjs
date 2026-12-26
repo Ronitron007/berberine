@@ -1,3 +1,5 @@
+import { database } from './widgets-main-held.mjs'
+
 const WISH = 'Use this when I ask how a machine works.'
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -60,4 +62,29 @@ export async function safeModeMemories({ route, check, slug }) {
   const refused = await change('addMemory', { text: WISH })
   check('agent_memory.panel: in safe mode the panel shows the memories of an agent widget, and a change gives safe-mode',
     memories?.items.length === 1 && memories.items[0].text === WISH && refused?.code === 'safe-mode', JSON.stringify({ memories, refused }))
+}
+
+const BAD = '{"notes":[{"id":"a1","text":"wanted by the user"}]}'
+
+export async function damagedMemoriesPart({ stop, start, route, waitRows, check, home, slug }) {
+  const { shown, change } = panelOf(route, slug)
+  const live = () => waitRows((rows) => rows.get(slug)?.status?.kind === 'live')
+  const before = await change('addMemory', { text: WISH })
+  await stop()
+  const spoiled = database(home, (db) => db.prepare('UPDATE u_widgets_memories SET value = ? WHERE key = ?').run(BAD, slug)).changes
+  await start()
+  await live()
+  const read = (await route('main', 'widget', { slug })).body
+  check('agent_memory.panel: with a damaged record, the query widget still gives the rest of the detail, and says that the memories can not be read',
+    before?.ok === true && Number(spoiled) === 1 && read?.ok === true && Array.isArray(read.result?.actions) && same(read.result.memories, { unreadable: true, max: 5, textMax: 200 }), JSON.stringify({ spoiled: Number(spoiled), read: read?.result?.memories ?? read }))
+  const refused = await change('removeMemory', { id: before?.memories?.items?.[0]?.id })
+  check('agent_memory.panel: with a damaged record, a delete gives memories-unreadable', refused?.code === 'memories-unreadable', JSON.stringify(refused))
+  const added = await change('addMemory', { text: WISH })
+  await stop()
+  await start()
+  await live()
+  const kept = await shown()
+  const aside = database(home, (db) => db.prepare('SELECT value FROM u_widgets_aside').all().map((row) => JSON.parse(row.value)).find((record) => record.table === 'memories' && record.key === slug))
+  check('agent_memory.panel: with a damaged record, an add in the panel starts a new list, also after a restart, and the damaged record stays',
+    added?.ok === true && added.memories.items.length === 1 && added.memories.items[0].by === 'you' && same(kept, added.memories) && aside?.text === BAD, JSON.stringify({ added, kept, aside }))
 }

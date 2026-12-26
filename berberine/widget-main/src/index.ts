@@ -498,7 +498,7 @@ export function apply(ctx: Context): void {
     running: () => runningPrograms(connectEnv.run),
     lastRequests: () => { const mcp = ctx.get('mcpSettings'); return mcp === undefined ? {} : host(() => mcp.lastRequests()) },
   })
-  const memories = memoryActions({ records, rows: ctx.widgetRows, agentNames: connect.agentNames, asHost: host, refuse })
+  const memories = memoryActions({ records, rows: ctx.widgetRows, agentNames: connect.agentNames, asHost: host, refuse, warn: (message) => { ctx.logger.warn(message) } })
   const activity = activityActions({ trace: () => ctx.get('callTrace'), settings: () => ctx.get('mcpSettings'), asHost: host, refuse })
   const firstRun = firstRunActions(() => join(resolveDshHome(), 'berberine', FIRST_RUN_RECORD), refuse)
 
