@@ -391,6 +391,7 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   track(row: string, root: string | undefined, slug: string): void
   list(): WidgetSummary[]
   describe(slug: string): WidgetDescription
+  actionKind(slug: string, action: string): 'query' | 'mutation' | undefined
   get(slug: string): { rev: number, data: unknown }
   call(slug: string, action: string, args: unknown, options: CallOptions): Promise<CallOutcome>
   ignoredArgs(slug: string, action: string, args: unknown): string[]
@@ -548,6 +549,10 @@ export class WidgetsService extends Service {
 
   describe(slug: string): WidgetDescription {
     return runtimeOf(this).describe(slug)
+  }
+
+  actionKind(slug: string, action: string): 'query' | 'mutation' | undefined {
+    return runtimeOf(this).actionKind(slug, action)
   }
 
   get(slug: string): { rev: number, data: unknown } {
@@ -1779,6 +1784,7 @@ export function apply(ctx: Context, config: Config): void {
     track: (row, root, slug) => { isolation.track(row, root, slug) },
     list,
     describe,
+    actionKind: (slug, action) => widgets.get(slug)?.registration.actions.get(action)?.kind,
     get: (slug) => {
       liveEntry(slug)
       const state = stateOf(slug)

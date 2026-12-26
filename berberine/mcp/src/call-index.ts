@@ -6,6 +6,7 @@ import { setImmediate as othersRun } from 'node:timers/promises'
 import { z } from 'zod'
 import { isMissing } from './call-files.ts'
 import type { CallFiles } from './call-files.ts'
+import { readBytes } from './line-tail.ts'
 
 const NEWLINE = 0x0a
 const CLOSING_BRACES = '}}'
@@ -18,7 +19,9 @@ const startHead = z.object({
   event: z.literal('start'),
   time: z.iso.datetime(),
   agent: z.string(),
+  agentId: z.string(),
   tool: z.string(),
+  type: z.enum(['mutate', 'fetch']).optional(),
   widget: z.string().optional(),
   action: z.string().optional(),
   version: z.string(),
@@ -33,7 +36,7 @@ const endHead = z.object({
   numbers: z.object({ durationMs: z.number(), answerBytes: z.number() }),
 })
 const lineHead = z.discriminatedUnion('event', [startHead, endHead])
-type LineHead = z.infer<typeof lineHead>
+export type CallHead = z.infer<typeof lineHead>
 
 interface LinePlace {
   part: string
@@ -52,7 +55,7 @@ interface PartRead {
   offset: number
 }
 
-function parsedHead(line: Buffer): { head: LineHead, hasContents: boolean } | undefined {
+export function parsedHead(line: Buffer): { head: CallHead, hasContents: boolean } | undefined {
   const contentsAt = line.indexOf(CONTENTS_KEY)
   const hasContents = contentsAt !== -1
   if (hasContents && !line.subarray(-CLOSING_BRACES.length).equals(Buffer.from(CLOSING_BRACES))) return undefined
@@ -62,17 +65,6 @@ function parsedHead(line: Buffer): { head: LineHead, hasContents: boolean } | un
   } catch {
     return undefined
   }
-}
-
-async function readBytes(file: FileHandle, offset: number, bytes: number): Promise<Buffer> {
-  const buffer = Buffer.allocUnsafe(bytes)
-  let filled = 0
-  while (filled < bytes) {
-    const { bytesRead } = await file.read(buffer, filled, bytes - filled, offset + filled)
-    if (bytesRead === 0) break
-    filled += bytesRead
-  }
-  return buffer.subarray(0, filled)
 }
 
 export class CallIndex {
@@ -149,7 +141,7 @@ export class CallIndex {
     return lineStart
   }
 
-  private add(head: LineHead, hasContents: boolean, at: LinePlace): void {
+  private add(head: CallHead, hasContents: boolean, at: LinePlace): void {
     const known = this.byId.get(head.id)
     if (head.event === 'end') {
       if (known !== undefined) known.end = { head, at, hasContents }

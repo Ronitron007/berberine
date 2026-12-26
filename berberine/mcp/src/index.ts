@@ -79,6 +79,7 @@ const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
 const CHALLENGE = /^[A-Za-z0-9_-]{22,256}$/
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
 const MAIN_SLUG = 'main'
+const ACTION_TYPE = { query: 'fetch', mutation: 'mutate', unknown: undefined } as const
 
 function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
   const error = Object.assign(new Error(`no widget ${JSON.stringify(slug)}`), { code: 'unknown-widget' as const })
@@ -513,7 +514,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const callsFolder = dshHomePath('berberine', 'calls')
   const thisHost = { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) }
   const isRecordingOn = traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger)
-  const trace = new CallTrace({ folder: callsFolder, host: thisHost, isOn: isRecordingOn, logger: ctx.logger })
+  const trace = new CallTrace({ folder: callsFolder, host: thisHost, isOn: isRecordingOn, logger: ctx.logger, typeOf: (slug, action) => ACTION_TYPE[ctx.widgets.actionKind(slug, action) ?? 'unknown'] })
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
   const events = new EventLog({ folder: dshHomePath('berberine', 'events'), version: thisHost.version, isOn: isRecordingOn, logger: ctx.logger })
   ctx.effect(() => () => events.stop(), 'mcp: the last lines of the widget events')
