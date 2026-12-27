@@ -43,6 +43,7 @@
 .scene-box .oui3-stack--row:has(> .oui3-slider-field) { flex-wrap: wrap; }
 .scene-box .oui3-stack--row > .oui3-slider-field { flex: 1 1 128px; min-width: 0; }
 .scene-box .oui3-stack--row > :is(.oui3-toggle, .oui3-button, .oui3-button-group) { flex: 0 1 auto; min-width: 0; }
+.scene-box .oui3-stack--row:has(> :is(.oui3-toggle, .oui3-button, .oui3-button-group)) > :not(.oui3-toggle, .oui3-button, .oui3-button-group) { flex: 1 1 128px; }
 .scene-box .oui3-slider { min-width: 0; accent-color: var(--primary); }
 .scene-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
 .scene-foot:empty { display: none; }
