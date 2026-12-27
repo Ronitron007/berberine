@@ -406,12 +406,14 @@ vi.mock('../src/berberine-menu-bar.ts', () => ({ PANEL_URL: 'dsh-app://w-main.wi
 } }))
 // berberine windows: the real windows read `/api/widgets/events` with global `fetch`, so they would take the
 // `fetch` stubs of these tests.
+const dockHides = vi.hoisted(() => vi.fn())
 vi.mock('../src/berberine-windows.ts', () => ({ DesktopWidgetWindows: class {
   setPages() {}
   handle() { return Promise.resolve(new Response(null, { status: 404 })) }
   hostReady() {}
   hostGone() {}
   setDockSettings() {}
+  readonly dock = { setHides: dockHides }
   // switcher.keys: main wires the keys of the widget switcher to it.
   readonly switcher = { setKeyHold() {}, prepare() {}, press() {} }
   stop() {}
@@ -1474,6 +1476,22 @@ describe('desktop main startup', () => {
       options.onSkin!(mode)
       expect(harness.nativeTheme.themeSource).toBe(mode)
     }
+  })
+
+  it.each([
+    [undefined, false],
+    ['{ broken', false],
+    ['{"dock":{"hide":true}}', true],
+  ] as const)('gives the dock the setting dock.hide of the file %s before the Host starts', async (text, hides) => {
+    if (text !== undefined) {
+      const home = process.env.BERBERINE_HOME!
+      mkdirSync(join(home, 'berberine'), { recursive: true })
+      writeFileSync(join(home, 'berberine', 'settings.json'), text)
+    }
+    dockHides.mockClear()
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    expect(dockHides.mock.calls).toEqual([[hides]])
   })
 
   it('serves packaged shell documents instead of rejecting the shell origin', async () => {

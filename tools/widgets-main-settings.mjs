@@ -21,13 +21,31 @@ export async function skinPart(settingsFile, route, check) {
   writeFileSync(settingsFile, JSON.stringify({ modes: { create: true } }))
 }
 
+export async function dockHidePart(settingsFile, route, check) {
+  writeFileSync(settingsFile, JSON.stringify({ note: 'kept', skin: { mode: 'dark' } }))
+  const none = (await route('main', 'settings')).body?.result?.dock
+  check('with no key dock, the query settings gives a dock that does not hide', none?.ok === true && none.hide === false, JSON.stringify(none))
+  for (const hide of [true, false]) {
+    const set = await route('main', 'setDockHide', { hide })
+    const written = JSON.parse(readFileSync(settingsFile, 'utf8'))
+    const read = (await route('main', 'settings')).body?.result?.dock
+    check(`setDockHide ${String(hide)} writes dock.hide, keeps each other key, and the query settings gives it`,
+      set.body?.result?.ok === true && set.body.result.hide === hide && set.body.result.applied === false
+        && JSON.stringify(written) === JSON.stringify({ note: 'kept', skin: { mode: 'dark' }, dock: { hide } }) && read?.ok === true && read.hide === hide,
+      JSON.stringify({ set: set.body, written, read }))
+  }
+  writeFileSync(settingsFile, JSON.stringify({ modes: { create: true } }))
+}
+
 export async function brokenFilePart(settingsFile, route, check) {
   const broken = '{ "modes": { "create": false '
   writeFileSync(settingsFile, broken)
   const brokenRead = (await route('main', 'settings')).body?.result?.modes
   const brokenSet = await route('main', 'setMode', { mode: 'create', on: true })
-  check('a settings file that does not parse shows its parse error, and setMode refuses with settings-unreadable and keeps the file',
+  const brokenDock = await route('main', 'setDockHide', { hide: true })
+  check('a settings file that does not parse shows its parse error, and setMode and setDockHide refuse with settings-unreadable and keep the file',
     typeof brokenRead?.error === 'string' && brokenRead.error.includes('not JSON') && brokenSet.body?.result?.ok === false && brokenSet.body.result.code === 'settings-unreadable'
+      && brokenDock.body?.result?.code === 'settings-unreadable'
       && readFileSync(settingsFile, 'utf8') === broken,
     JSON.stringify({ brokenRead, brokenSet: brokenSet.body?.result, file: readFileSync(settingsFile, 'utf8') }))
 }

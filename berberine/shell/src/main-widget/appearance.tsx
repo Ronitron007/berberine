@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { z } from 'zod'
 import { SegmentedControl } from '../ui/segmented-control.tsx'
+import { DockHideRow } from './dock-hide.tsx'
 import { SKIN_MODES, SkinAnswerSchema } from './schema.ts'
 import { CallError, Loading, Section, SectionProblem, useAnswerUntilRefresh, useSwitchCall } from './settings.tsx'
 
@@ -10,7 +11,7 @@ const SKIN_CHOICES = [
   { value: 'dark', label: 'Dark' },
 ] as const
 
-export function AppearanceView({ skin, refresh }: { skin: unknown, refresh: () => void }) {
+export function AppearanceView({ skin, dock, refresh }: { skin: unknown, dock: unknown, refresh: () => void }) {
   const control = useSwitchCall()
   const [pending, setPending] = useState<(typeof SKIN_MODES)[number] | undefined>(undefined)
   const [answered, keep] = useAnswerUntilRefresh<{ mode: (typeof SKIN_MODES)[number], applied: boolean }>(skin)
@@ -34,6 +35,7 @@ export function AppearanceView({ skin, refresh }: { skin: unknown, refresh: () =
         ? <p className="brnem-section-note" data-brne="skin-note">Saved. The open windows did not change, so the skin shows at the next start.</p>
         : null}
       <CallError message={control.error} />
+      <DockHideRow dock={dock} refresh={refresh} />
     </Section>
   )
 }

@@ -1,14 +1,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ChangeResult } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berberine/kit'
-import type { CreationErrorCode, KitMatchingSetting, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
+import type { CreationErrorCode, KitMatchingSetting, McpSettingsService, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
 import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetPluginRow, WidgetRowChange, WidgetRowsError, WidgetStanding, WidgetStatus, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { activityActions, callInput, callsInput, traceCallsInput, type ActivityRefusal } from './activity.ts'
 import { usageActions, usageInput, usageNoticeInput, type UsageRefusal } from './usage.ts'
-import { askFront, askMain, askQuit, askSkin } from './ask-main.ts'
+import { askDockHide, askFront, askMain, askQuit, askSkin } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
 import { connectActions } from './connect/actions.ts'
 import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD, runningPrograms } from './connect/index.ts'
@@ -26,10 +26,10 @@ export const CATALOG = 'berberine-main@1'
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, activityTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
 activityTab = Tab("Activity", [CallActivity()])
-settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), KitMatching(s.kitMatching, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), UsageData(), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
+settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)]), s.dock), ModeSwitches(s.modes, Action([@Run(s)])), KitMatching(s.kitMatching, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), UsageData(), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, c.custom, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
-s = Query("settings", {}, {modes: null, kitMatching: null, port: null, loginItem: null, kit: null, shortcuts: null, skin: null})
+s = Query("settings", {}, {modes: null, kitMatching: null, port: null, loginItem: null, kit: null, shortcuts: null, skin: null, dock: null})
 c = Query("connectApps", {}, {apps: null, custom: null})
 `
 
@@ -82,6 +82,7 @@ const refuseBuildsInput = z.object({ names: z.array(z.string()) })
 const kitMatchingInput = z.object({ askFirst: z.boolean().optional(), scanAtInstall: z.boolean().optional() })
   .refine((change) => change.askFirst !== undefined || change.scanAtInstall !== undefined, { message: 'give askFirst, scanAtInstall, or both' })
 const skinInput = z.object({ mode: z.string() })
+const dockHideInput = z.object({ hide: z.boolean() })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
 const customAddInput = z.object({ name: z.string().max(CUSTOM_NAME_MAX) })
 
@@ -135,6 +136,7 @@ export interface MainSettings {
   loginItem: MainAnswer<LoginItemSetting>
   shortcuts: MainAnswer<ShortcutsState>
   skin: MainAnswer<{ mode: string }>
+  dock: MainAnswer<{ hide: boolean }>
 }
 
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'not-held' | 'bad-look' | CreationErrorCode
@@ -383,6 +385,7 @@ export function apply(ctx: Context): void {
   const quitCalls = { id: 1 }
   const shortcutCalls = { id: 1 }
   const skinCalls = { id: 1 }
+  const dockCalls = { id: 1 }
   const frontCalls = { id: 1 }
 
   async function reloadWidget(slug: string): Promise<{ slug: string, application: string, warnings: string[] }> {
@@ -409,7 +412,7 @@ export function apply(ctx: Context): void {
 
   async function settingsAnswer(): Promise<MainSettings> {
     const mcp = ctx.get('mcpSettings')
-    const [modes, kitMatching, kit, port, loginItem, shortcuts, skin] = await Promise.all([
+    const [modes, kitMatching, kit, port, loginItem, shortcuts, skin, dock] = await Promise.all([
       mcp === undefined ? noMcp() : host(() => mcp.modes()).then((value): MainAnswer<ModeSettings> => ({ ok: true, ...value })),
       mcp === undefined ? noMcp() : host(() => mcp.kitMatching()).then((value): MainAnswer<KitMatchingSetting> => ({ ok: true, ...value })),
       kitAnswer(),
@@ -417,8 +420,9 @@ export function apply(ctx: Context): void {
       askLoginItem(loginCalls, null).then(loginItemResult),
       askShortcuts(shortcutCalls, { op: 'get' }).then(shortcutsResult),
       mcp === undefined ? noMcp() : host(() => mcp.skin()),
+      mcp === undefined ? noMcp() : host(() => mcp.dockHide()),
     ])
-    return { modes, kitMatching, kit, port, loginItem, shortcuts, skin }
+    return { modes, kitMatching, kit, port, loginItem, shortcuts, skin, dock }
   }
 
   const noKit = (): MainRefusal => ({ ok: false, code: 'unavailable', message: 'this host has no widget kit, so it has no kit section' })
@@ -456,36 +460,37 @@ export function apply(ctx: Context): void {
     throw ended.error instanceof Error ? ended.error : new Error(String(ended.error))
   }
 
-  async function setRefuseBuilds(names: string[]): Promise<RefuseBuildsSetting> {
+  async function saveSetting<Result extends { ok: true } | { ok: false, code: MainRefusalCode, message: string }>(
+    write: (mcp: McpSettingsService) => Promise<Result>,
+  ): Promise<Extract<Result, { ok: true }>> {
     const mcp = ctx.get('mcpSettings')
     if (mcp === undefined) return refuse('unavailable', noMcp().message)
-    const result = await host(() => mcp.setRefuseBuilds(names))
+    const result = await host(() => write(mcp))
     if (!result.ok) return refuse(result.code, result.message)
-    return result.setting
+    return result as Extract<Result, { ok: true }>
   }
 
   async function setSkin(mode: string): Promise<{ mode: string, applied: boolean }> {
-    const mcp = ctx.get('mcpSettings')
-    if (mcp === undefined) return refuse('unavailable', noMcp().message)
-    const result = await host(() => mcp.setSkin(mode))
-    if (!result.ok) return refuse(result.code, result.message)
-    return { mode: result.mode, applied: await askSkin(skinCalls, result.mode) }
+    const saved = await saveSetting((mcp) => mcp.setSkin(mode))
+    return { mode: saved.mode, applied: await askSkin(skinCalls, saved.mode) }
+  }
+
+  async function setDockHide(hide: boolean): Promise<{ hide: boolean, applied: boolean }> {
+    const saved = await saveSetting((mcp) => mcp.setDockHide(hide))
+    return { hide: saved.hide, applied: await askDockHide(dockCalls, saved.hide) }
+  }
+
+  async function setRefuseBuilds(names: string[]): Promise<RefuseBuildsSetting> {
+    return (await saveSetting((mcp) => mcp.setRefuseBuilds(names))).setting
   }
 
   async function setKitMatching({ askFirst, scanAtInstall }: z.infer<typeof kitMatchingInput>): Promise<KitMatchingSetting> {
-    const mcp = ctx.get('mcpSettings')
-    if (mcp === undefined) return refuse('unavailable', noMcp().message)
-    const result = await host(() => mcp.setKitMatching({ ...(askFirst === undefined ? {} : { askFirst }), ...(scanAtInstall === undefined ? {} : { scanAtInstall }) }))
-    if (!result.ok) return refuse(result.code, result.message)
-    return result.setting
+    const change = { ...(askFirst === undefined ? {} : { askFirst }), ...(scanAtInstall === undefined ? {} : { scanAtInstall }) }
+    return (await saveSetting((mcp) => mcp.setKitMatching(change))).setting
   }
 
   async function setMode(mode: string, on: boolean): Promise<ModeSettings> {
-    const mcp = ctx.get('mcpSettings')
-    if (mcp === undefined) return refuse('unavailable', noMcp().message)
-    const result = await host(() => mcp.setMode(mode, on))
-    if (!result.ok) return refuse(result.code, result.message)
-    return result.settings
+    return (await saveSetting((mcp) => mcp.setMode(mode, on))).settings
   }
 
   const connectEnv = hostConnectEnv()
@@ -528,10 +533,11 @@ export function apply(ctx: Context): void {
         },
       },
       { name: 'widget', kind: 'query', description: 'Give the details of one widget: its state, actions, look, and personal memories.', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
-      { name: 'settings', kind: 'query', description: 'Give what the Settings tab shows: the MCP modes, the port, the skin, the login item, and the widget kit.', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
+      { name: 'settings', kind: 'query', description: 'Give what the Settings tab shows: the MCP modes, the port, the skin, the dock, the login item, and the widget kit.', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
       { name: 'setMode', kind: 'mutation', description: 'Turn one MCP mode on or off.', args: modeInput, handler: ({ mode, on }) => answer(() => setMode(mode, on)) },
       { name: 'setKitMatching', kind: 'mutation', description: 'Change the settings of the kit matching.', args: kitMatchingInput, handler: (change) => answer(() => setKitMatching(change)) },
       { name: 'setSkin', kind: 'mutation', description: 'Set the skin of the app: system, light, or dark.', args: skinInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ mode }) => answer(() => setSkin(mode)) },
+      { name: 'setDockHide', kind: 'mutation', description: 'Hide the dock until the pointer is at the right edge of the screen, or keep it in view.', args: dockHideInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ hide }) => answer(() => setDockHide(hide)) },
       { name: 'setLoginItem', kind: 'mutation', description: 'Set if the app opens at login.', args: loginItemInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ open }) => answer(() => setLoginItem(open)) },
       { name: 'shortcut', kind: 'mutation', description: 'Read or change a keyboard shortcut of the app.', args: shortcutOpInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: request => answer(() => changeShortcut(shortcutCalls, request)) },
       { name: 'kitAdd', kind: 'mutation', description: 'Start to add an npm package to the widget kit. It answers before the change ends: settings gives the result.', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },

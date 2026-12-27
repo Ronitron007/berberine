@@ -7,8 +7,11 @@ const HIDDEN = { inView: false, shown: false, wide: false }
 const WIDE = { inView: true, shown: true, wide: true }
 const NARROW = { inView: true, shown: true, wide: false }
 
-const run = (from: DockReveal, steps: readonly [now: number, pointer: DockPointer, menu?: boolean][]) =>
-  steps.reduce<DockReveal>((state, [now, pointer, menu = false]) => stepReveal(state, { now, pointer, menu }), from)
+type Step = [now: number, pointer: DockPointer, menu?: boolean]
+const steps = (hides: boolean) => (from: DockReveal, each: readonly Step[]) =>
+  each.reduce<DockReveal>((state, [now, pointer, menu = false]) => stepReveal(state, { now, pointer, menu, hides }), from)
+const run = steps(true)
+const stay = steps(false)
 const opened = run(DOCK_HIDDEN, [[0, 'edge'], [200, 'edge']])
 
 describe('where the pointer is', () => {
@@ -18,15 +21,16 @@ describe('where the pointer is', () => {
   it('has an edge strip of the last 2 points of the work area, as high as the dock', () => {
     expect(dockPointer(bounds, { x: 1511, y: middle })).toBe('edge')
     expect(dockPointer(bounds, { x: 1510, y: middle })).toBe('edge')
-    expect(dockPointer(bounds, { x: 1509, y: middle })).toBe('dock')
+    expect(dockPointer(bounds, { x: 1509, y: middle })).toBe('gap')
     expect(dockPointer(bounds, { x: 1511, y: bounds.y - 1 })).toBe('away')
     expect(dockPointer(bounds, { x: 1511, y: bounds.y + bounds.height })).toBe('away')
     expect(dockPointer(bounds, { x: 1512, y: middle })).toBe('away')
   })
 
-  it('counts the gap between the dock and the right edge as the dock', () => {
+  it('tells the dock from the gap between the dock and the right edge', () => {
     expect(dockPointer(bounds, { x: bounds.x, y: middle })).toBe('dock')
-    expect(dockPointer(bounds, { x: bounds.x + bounds.width + 3, y: middle })).toBe('dock')
+    expect(dockPointer(bounds, { x: bounds.x + bounds.width - 1, y: middle })).toBe('dock')
+    expect(dockPointer(bounds, { x: bounds.x + bounds.width, y: middle })).toBe('gap')
     expect(dockPointer(bounds, { x: bounds.x - 1, y: middle })).toBe('away')
   })
 })
@@ -63,10 +67,47 @@ describe('how the dock hides', () => {
     expect(revealView(run(opened, [[1000, 'away'], [1300, 'away'], [1400, 'dock']]))).toEqual(WIDE)
   })
 
+  it('stays open for a pointer in the gap and in the edge strip', () => {
+    expect(revealView(run(opened, [[1000, 'gap'], [9000, 'edge'], [20_000, 'gap']]))).toEqual(WIDE)
+  })
+
   it('stays open while the menu of an item is open', () => {
     const menu = run(opened, [[1000, 'away', true], [60_000, 'away', true]])
     expect(revealView(menu)).toEqual(WIDE)
     expect(revealView(run(menu, [[60_100, 'away'], [60_400, 'away'], [60_600, 'away']]))).toEqual(HIDDEN)
+  })
+})
+
+describe('a dock that does not hide', () => {
+  const resting = stay(DOCK_HIDDEN, [[0, 'away']])
+
+  it('is narrow and in view at rest, with no end', () => {
+    expect(revealView(resting)).toEqual(NARROW)
+    expect(stay(resting, [[3_600_000, 'away']])).toBe(resting)
+  })
+
+  it('is wide at once for a pointer on it, and not for a pointer in the gap or at the edge', () => {
+    expect(revealView(stay(resting, [[100, 'dock']]))).toEqual(WIDE)
+    expect(revealView(stay(resting, [[100, 'gap'], [5000, 'edge']]))).toEqual(NARROW)
+  })
+
+  it('is narrow again 300 ms after the pointer leaves it, also into the gap, and never out of view', () => {
+    const wide = stay(resting, [[100, 'dock']])
+    for (const left of ['away', 'gap', 'edge'] as const) {
+      expect(revealView(stay(wide, [[1000, left], [1299, left]]))).toEqual(WIDE)
+      expect(stay(wide, [[1000, left], [1300, left]])).toBe(resting)
+    }
+  })
+
+  it('stays wide while the menu of an item is open', () => {
+    expect(revealView(stay(resting, [[100, 'dock'], [200, 'away', true], [60_000, 'away', true]]))).toEqual(WIDE)
+  })
+
+  it('comes into view from each state of a dock that hides, and slides out narrow when it must hide again', () => {
+    const closing = run(opened, [[1000, 'away'], [1300, 'away']])
+    for (const state of [DOCK_HIDDEN, run(DOCK_HIDDEN, [[0, 'edge']]), peekReveal(DOCK_HIDDEN, 0, 1500), closing]) expect(stay(state, [[1350, 'away']])).toBe(resting)
+    expect(revealView(run(resting, [[2000, 'away']]))).toEqual({ inView: true, shown: false, wide: false })
+    expect(revealView(run(resting, [[2000, 'away'], [2200, 'away']]))).toEqual(HIDDEN)
   })
 })
 

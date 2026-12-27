@@ -26,6 +26,7 @@ export class WidgetDock {
   private entries: readonly WidgetDockEntry[] = []
   private readonly known = new Map<string, DockTimes>()
   private reveal: DockReveal = DOCK_HIDDEN
+  private hides = false
   private loaded = false
   private poll: ReturnType<typeof setInterval> | undefined
   private listening = false
@@ -36,6 +37,11 @@ export class WidgetDock {
     private readonly cursor: () => ScreenPoint,
     private readonly preload: string = barPreload(),
   ) {}
+
+  setHides(hides: boolean): void {
+    this.hides = hides
+    this.tick()
+  }
 
   setItems(entries: readonly WidgetDockEntry[]): void {
     const docked = new Set(this.items.map(item => item.slug))
@@ -51,6 +57,7 @@ export class WidgetDock {
     } else {
       this.open()
       this.poll ??= setInterval(() => { this.tick() }, DOCK_POLL_MS)
+      this.reveal = this.next()
     }
     this.render()
   }
@@ -103,6 +110,7 @@ export class WidgetDock {
       if (this.window !== window) return
       this.loaded = true
       this.announce(new Set())
+      this.reveal = this.next()
       this.render()
     })
     contents.on('render-process-gone', (_event, details) => {
@@ -159,14 +167,19 @@ export class WidgetDock {
   private announce(docked: ReadonlySet<string>): void {
     if (!this.loaded) return
     const now = Date.now()
-    this.reveal = peekReveal(this.reveal, now, newsPeek(this.entries, docked, this.known, now))
+    const peek = newsPeek(this.entries, docked, this.known, now)
+    if (this.hides) this.reveal = peekReveal(this.reveal, now, peek)
+  }
+
+  private next(): DockReveal {
+    if (!this.loaded) return this.reveal
+    const empty = this.items.length === 0
+    const pointer = empty ? 'away' : dockPointer(this.bounds(), this.cursor())
+    return stepReveal(this.reveal, { now: Date.now(), pointer, menu: !empty && this.popup !== undefined, hides: this.hides || empty })
   }
 
   private tick(): void {
-    if (!this.loaded) return
-    const empty = this.items.length === 0
-    const pointer = empty ? 'away' : dockPointer(this.bounds(), this.cursor())
-    const next = stepReveal(this.reveal, { now: Date.now(), pointer, menu: !empty && this.popup !== undefined })
+    const next = this.next()
     if (next === this.reveal) return
     this.reveal = next
     this.render()

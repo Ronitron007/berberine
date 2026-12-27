@@ -18,6 +18,7 @@ import { checkSwitcher } from './smoke-switcher.mjs'
 import { checkMainActivity } from './smoke-main-activity.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
 import { checkWmAttention } from './smoke-dock-attention.mjs'
+import { checkDockSwitch } from './smoke-dock-setting.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
@@ -4251,6 +4252,8 @@ async function checkMainSettings(target, deadline) {
   if (removed.isError) return `main settings: widget_remove of smoke-settings failed: ${JSON.stringify(removed.body?.error)}`
   const onShown = await pollSettings(target, soon(), (value) => create(value)?.checked === 'true' && value.problems.length === 0)
   if (!onShown.ok) return `main settings: the switch of create does not show on, or the tab shows a problem: ${JSON.stringify(onShown.value)}`
+  const dockSwitch = await checkDockSwitch({ deadline, target, evaluate, clickMain, withWidgetWindows, settingsFileValue, note })
+  if (dockSwitch !== undefined) return dockSwitch
   const kit = await checkMainKit(target, deadline)
   if (kit !== undefined) return kit
   await pressMainTab(target, 'Widgets', deadline)

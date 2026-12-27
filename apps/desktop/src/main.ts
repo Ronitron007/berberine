@@ -119,6 +119,7 @@ import { causeOf, FailureLog, updateFailure } from './berberine-failures.ts'
 import { watchPages } from './berberine-page-failures.ts'
 // berberine-trim: added import; skins.switch.
 import { readSkinMode, settingsFile } from './berberine-skin-setting.ts'
+import { dockHideChannel, readDockHide } from './berberine-dock-setting.ts'
 
 // berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
 // single-instance lock, so the app before the rename never holds the lock of berberine.
@@ -521,6 +522,8 @@ async function main(): Promise<void> {
   // berberine-trim: added line; skins.switch. The skin setting before the first window, after the migration of the
   // home. Each page reads its skin from prefers-color-scheme, which follows the theme source.
   nativeTheme.themeSource = readSkinMode(settingsFile(resolveDshHome(undefined, process.env)))
+  // berberine-trim: added line; dock.rest.
+  widgetWindows.dock.setHides(readDockHide(settingsFile(resolveDshHome(undefined, process.env))))
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
@@ -753,7 +756,8 @@ async function main(): Promise<void> {
       primaryRuntime,
       packageManager: resources,
       frameReceiverPath: resources.frameReceiverPath,
-      channels: [textures.channel],
+      // berberine-trim: added channel; dock.rest.
+      channels: [textures.channel, dockHideChannel((hide) => { widgetWindows.dock.setHides(hide) })],
       onFailure(error) {
         void textures.dispose().catch((closeError: unknown) => { console.error('Shared texture cleanup failed', closeError) })
         onFailure(error)

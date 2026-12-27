@@ -189,6 +189,9 @@ export type CustomAgentsPart = z.infer<typeof CustomAgentsPartSchema>
 export const SKIN_MODES = ['system', 'light', 'dark'] as const
 export const SkinAnswerSchema = z.union([z.object({ ok: z.literal(true), mode: z.enum(SKIN_MODES) }), RefusalSchema])
 
+export const DockHideSchema = z.object({ hide: z.boolean(), applied: z.boolean().optional() })
+export const DockHideAnswerSchema = z.union([DockHideSchema.extend({ ok: z.literal(true) }), RefusalSchema])
+
 export const LoginItemAnswerSchema = z.union([
   z.object({
     ok: z.literal(true),

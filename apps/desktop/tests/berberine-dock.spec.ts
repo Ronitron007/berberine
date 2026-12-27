@@ -1,67 +1,14 @@
 import { EventEmitter } from 'node:events'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { fake } from './berberine-dock-electron.ts'
 
-const fake = vi.hoisted(() => ({
-  listeners: new Map<string, (event: unknown, value: unknown) => void>(),
-  windows: new Array<object>(),
-  area: { x: 0, y: 25, width: 1512, height: 920 },
-  menus: new Array<{ template: { label?: string; type?: string; click?: () => void }[]; popup: { window: unknown; callback: () => void } | undefined }>(),
-}))
-
-vi.mock('electron', async () => {
-  const { EventEmitter } = await import('node:events')
-  class FakeWindow extends EventEmitter {
-    destroyed = false
-    visible = false
-    bounds: { x: number; y: number; width: number; height: number }
-    allSpaces: unknown[] = []
-    top = false
-    readonly webContents = Object.assign(new EventEmitter(), {
-      mainFrame: { name: 'main' },
-      isDestroyed: () => this.destroyed,
-      loadURL: vi.fn(async (_url: string) => {}),
-      send: vi.fn(),
-      setWindowOpenHandler: vi.fn(),
-    })
-    constructor(readonly options: { x: number; y: number; width: number; height: number; webPreferences: Record<string, unknown> }) {
-      super()
-      this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height }
-      fake.windows.push(this)
-    }
-    isDestroyed() { return this.destroyed }
-    isVisible() { return this.visible }
-    shownWith: unknown = undefined
-    showInactive() {
-      const message = this.webContents.send.mock.lastCall?.[1] as { hover: boolean; shown: boolean } | undefined
-      this.shownWith = { bounds: this.bounds, message: message && { hover: message.hover, shown: message.shown } }
-      this.visible = true
-    }
-    hide() { this.visible = false }
-    getBounds() { return this.bounds }
-    setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
-    setAlwaysOnTop(value: boolean) { this.top = value }
-    setVisibleOnAllWorkspaces(...args: unknown[]) { this.allSpaces = args }
-    destroy() { this.destroyed = true; this.emit('closed') }
-  }
-  return {
-    BrowserWindow: FakeWindow,
-    ipcMain: { on: (channel: string, listener: (event: unknown, value: unknown) => void) => { fake.listeners.set(channel, listener) } },
-    Menu: {
-      buildFromTemplate: (template: { label?: string; type?: string; click?: () => void }[]) => {
-        const menu = { template, popup: undefined as { window: unknown; callback: () => void } | undefined }
-        fake.menus.push(menu)
-        return { popup: (options: { window: unknown; callback: () => void }) => { menu.popup = options } }
-      },
-    },
-    screen: { getPrimaryDisplay: () => ({ workArea: fake.area }), on: () => {} },
-  }
-})
+vi.mock('electron', async () => (await import('./berberine-dock-electron.ts')).fakeElectron)
 
 const { dockColumnHeight, dockLayout, dockOrder, DOCK_EDGE_GAP, DOCK_HOVER_WIDTH, DOCK_REST_WIDTH } = await import('../src/berberine-dock-place.ts')
 const { parseDockCommand, parseDockLook, parseDockMessage, WIDGET_DOCK_IPC } = await import('../src/berberine-dock-protocol.ts')
-const { DOCK_URL, WidgetDock } = await import('../src/berberine-dock.ts')
+const { DOCK_URL } = await import('../src/berberine-dock.ts')
+const { area, AWAY, edgeAt, entry, lastMessage, make, OLD, START } = await import('./berberine-dock-harness.ts')
 
-const area = { x: 0, y: 25, width: 1512, height: 920 }
 const right = (rect: { x: number; width: number }) => rect.x + rect.width
 
 describe('the place of the dock', () => {
@@ -135,45 +82,7 @@ describe('the dock channel', () => {
   })
 })
 
-type Window = {
-  options: Record<string, unknown> & { webPreferences: Record<string, unknown> }
-  visible: boolean
-  shownWith: unknown
-  bounds: { x: number; y: number; width: number; height: number }
-  top: boolean
-  allSpaces: unknown[]
-  webContents: EventEmitter & { mainFrame: unknown; loadURL: ReturnType<typeof vi.fn>; send: ReturnType<typeof vi.fn> }
-}
-
 describe('the dock window', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-    fake.windows.length = 0
-    fake.menus.length = 0
-  })
-  const entry = (slug: string, minimisedAt: number, attentionAt?: number) => ({ slug, title: slug, value: '', look: undefined, minimisedAt, attentionAt })
-  const START = 1_000_000
-  const AWAY = { x: 0, y: 0 }
-  const area = fake.area
-  const edgeAt = (count: number) => ({ x: area.x + area.width - 1, y: dockLayout(area, count, false).bounds.y + 4 })
-  const make = (entries: ReturnType<typeof entry>[], settings?: (slug: string) => void) => {
-    vi.useFakeTimers({ now: START })
-    const open = vi.fn()
-    const turnOff = vi.fn()
-    let cursor = AWAY
-    const dock = new WidgetDock({ open, turnOff, settings }, () => cursor, 'bar-preload.cjs')
-    dock.setItems(entries)
-    const window = fake.windows.at(-1) as Window
-    const point = (at: { x: number; y: number }, ms: number) => { cursor = at; vi.advanceTimersByTime(ms) }
-    const sender = window.webContents
-    const command = (value: unknown, from: { sender: unknown; senderFrame: unknown } = { sender, senderFrame: sender.mainFrame }) => {
-      fake.listeners.get(WIDGET_DOCK_IPC.command)?.(from, value)
-    }
-    return { dock, open, turnOff, window, point, command, load: () => { sender.emit('did-finish-load') } }
-  }
-  const OLD = START - 60_000
-  const lastMessage = (window: Window) => window.webContents.send.mock.lastCall?.[1] as { items: { slug: string }[]; hover: boolean; shown: boolean } | undefined
-
   it('opens on the first item with the flags of the chip and square window corners, and is hidden at rest', () => {
     const { dock, window, load, point } = make([entry('sample', OLD + 2), entry('canvas', OLD + 1)])
     expect(window.options).toMatchObject({

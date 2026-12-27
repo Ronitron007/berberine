@@ -29,12 +29,13 @@ export function dockLayout(area: ScreenRect, count: number, wide: boolean): Dock
   return { bounds: { x, y, width, height }, scroll: column > limit }
 }
 
-export type DockPointer = 'edge' | 'dock' | 'away'
+export type DockPointer = 'edge' | 'gap' | 'dock' | 'away'
 
 export function dockPointer(bounds: ScreenRect, point: ScreenPoint): DockPointer {
   const edge = bounds.x + bounds.width + DOCK_EDGE_GAP
   if (point.y < bounds.y || point.y >= bounds.y + bounds.height || point.x < bounds.x || point.x >= edge) return 'away'
-  return point.x >= edge - DOCK_EDGE_STRIP ? 'edge' : 'dock'
+  if (point.x < bounds.x + bounds.width) return 'dock'
+  return point.x >= edge - DOCK_EDGE_STRIP ? 'edge' : 'gap'
 }
 
 export interface DockOrder {

@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
+import { setDockHide } from './smoke-dock-setting.mjs'
 
 export const WM_DOCK_SHOTS = join(tmpdir(), 'berberine-wm-dock')
 
@@ -27,16 +28,17 @@ export const WM_DOCK_HELPERS = `
     }
     const AWAY = { x: -100000, y: -100000 }
     const stripPoint = (bounds) => ({ x: bounds.x + bounds.width + 7, y: bounds.y + Math.round(bounds.height / 2) })
+    const onDock = (bounds) => ({ x: bounds.x + bounds.width - 20, y: bounds.y + Math.round(bounds.height / 2) })
     const openDock = async () => {
       const window = dockOf()
       if (window === undefined || this.dock.items.length === 0) return 'the dock has no item'
-      hover(stripPoint(window.getBounds()))
+      hover((this.dock.hides ? stripPoint : onDock)(window.getBounds()))
       let dom = null
       for (const end = Date.now() + 5000; Date.now() < end; await sleep(50)) {
         dom = await dockDom()
         if (window.isVisible() && this.dock.reveal.kind === 'open' && dom?.hover === 'true' && dom.shown === 'true' && !dom.sliding && dom.items.every((item) => item.textShown)) return dom
       }
-      return 'the pointer in the edge strip did not open the dock: ' + JSON.stringify({ reveal: this.dock.reveal, visible: window.isVisible(), dom })
+      return 'the pointer did not open the dock: ' + JSON.stringify({ reveal: this.dock.reveal, visible: window.isVisible(), dom })
     }
     const clickItem = async (slug, button = 'left') => {
       const dom = await openDock()
@@ -98,14 +100,14 @@ async function dockFirst({ deadline, wmMain, note }) {
     const failed = await click('minimise')
     if (failed !== undefined) return { failed }
     hover(AWAY)
-    const peek = await until((wm) => !wm.visible && wm.chip?.inView === true, 5000)
+    const rest = await until((wm) => !wm.visible && wm.chip?.inView === true && wm.chip.reveal === 'resting', 5000)
     await sleep(400)
     const dom = await dockDom()
     const docked = await until((wm) => wm.pending === null && wm.host?.minimised === true, 5000)
-    return { before: before.bounds, ok: peek.ok && docked.ok, value: { ...docked.value, chip: peek.value.chip }, dom, look: this.host.get('sample')?.look ?? null }`)
+    return { before: before.bounds, ok: rest.ok && docked.ok, value: { ...docked.value, chip: rest.value.chip }, dom, look: this.host.get('sample')?.look ?? null }`)
   note(`wm dock: ${JSON.stringify(minimised)}`)
   if (minimised?.failed !== undefined) return { failed: `${String(minimised.failed)}: ${JSON.stringify(minimised.before ?? null)}` }
-  if (minimised?.ok !== true) return { failed: `Minimise did not hide the window and give a peek of the dock, or the host does not have minimised true: ${JSON.stringify(minimised?.value)}` }
+  if (minimised?.ok !== true) return { failed: `Minimise did not hide the window and show the dock at rest, or the host does not have minimised true: ${JSON.stringify(minimised?.value)}` }
   const problems = []
   const dock = minimised.value.chip
   const area = minimised.dom?.area
@@ -113,29 +115,34 @@ async function dockFirst({ deadline, wmMain, note }) {
   if (JSON.stringify(dock?.bounds) !== JSON.stringify(want)) problems.push(`the dock is not 8 points from the right edge of the work area, in the middle: ${JSON.stringify({ dock: dock?.bounds, want, area })}`)
   if (dock?.top !== true || dock.allSpaces !== true || dock.ownRenderer !== true) problems.push(`the dock is not on top, on all Spaces, in its own renderer: ${JSON.stringify(dock)}`)
   const items = minimised.dom?.items
-  if (minimised.dom?.shown !== 'true' || minimised.dom.hover !== 'false') problems.push(`the peek is not the narrow dock: ${JSON.stringify(minimised.dom)}`)
+  if (minimised.dom?.shown !== 'true' || minimised.dom.hover !== 'false') problems.push(`the dock at rest is not narrow and in view: ${JSON.stringify(minimised.dom)}`)
   if (items?.length !== 1 || items[0].slug !== 'sample' || typeof items[0].color !== 'string' || items[0].color !== minimised.look?.color || items[0].textShown) {
-    problems.push(`the dock does not show one item of sample in the colour of sample, with no text in the peek: ${JSON.stringify({ items, look: minimised.look })}`)
+    problems.push(`the dock does not show one item of sample in the colour of sample, with no text at rest: ${JSON.stringify({ items, look: minimised.look })}`)
   }
   return problems.length > 0 ? { failed: problems.join('; ') } : { before: minimised.before, area }
 }
 
-async function dockReveal({ deadline, wmMain, note }, problems) {
+async function dockPointer({ deadline, wmMain, note }, hides, problems) {
+  const mode = hides ? 'hidden' : 'resting'
   const seen = await wmMain(deadline, `
-    const rest = await until((wm) => wm.chip?.inView === false, 5000)
-    const { bounds } = rest.value.chip
-    hover({ x: stripPoint(bounds).x, y: bounds.y - 4 })
+    const atRest = (wm) => wm.chip?.reveal === '${mode}' && wm.chip.inView === ${String(!hides)}
+    const settled = await until(atRest, 5000)
+    await sleep(4000)
+    const stays = atRest(read())
+    const { bounds } = read().chip
+    const strip = stripPoint(bounds)
+    hover(${hides ? '{ x: strip.x, y: bounds.y - 4 }' : 'strip'})
     await sleep(800)
-    const above = read().chip.inView
+    const ignored = atRest(read())
     const opened = await openDock()
     hover(AWAY)
-    const gone = await until((wm) => wm.chip?.inView === false, 3000)
-    return { rest: rest.ok, above, opened: typeof opened === 'string' ? opened : 'open', gone: gone.ok }`)
-  note(`wm dock reveal: ${JSON.stringify(seen)}`)
-  if (seen?.rest !== true) problems.push('the dock does not hide after the peek')
-  if (seen?.above !== false) problems.push('a pointer at the edge above the dock opened it')
+    const back = await until(atRest, 3000)
+    return { settled: settled.ok, stays, ignored, opened: typeof opened === 'string' ? opened : 'open', back: back.ok, chip: back.value.chip }`)
+  note(`wm dock pointer ${mode}: ${JSON.stringify(seen)}`)
+  if (seen?.settled !== true || seen.stays !== true) problems.push(`with no pointer on it, the dock is not ${mode}: ${JSON.stringify(seen)}`)
+  if (seen?.ignored !== true) problems.push(`a pointer ${hides ? 'at the edge above the dock' : 'in the edge strip'} changed the ${mode} dock`)
   if (seen?.opened !== 'open') problems.push(String(seen?.opened))
-  if (seen?.gone !== true) problems.push('the dock does not hide after the pointer leaves it')
+  if (seen?.back !== true) problems.push(`the dock is not ${mode} again after the pointer leaves it: ${JSON.stringify(seen?.chip)}`)
 }
 
 async function dockTwo({ deadline, wmMain, hostWidgets, saveWmShot, note }, area, problems) {
@@ -254,11 +261,15 @@ export async function checkWmDock(helpers) {
   if (second.failed !== undefined) return `wm dock: ${second.failed}`
   try {
     if (second.loaded !== true) return `wm dock: the window of ${SECOND} did not show`
-    await dockReveal(helpers, problems)
+    await dockPointer(helpers, false, problems)
+    const hidden = await setDockHide(helpers, true)
+    if (hidden !== undefined) return `wm dock: ${hidden}`
+    await dockPointer(helpers, true, problems)
     await dockTwo(helpers, first.area, problems)
     await dockOpen(helpers, first.before, problems)
     await dockClose(helpers, problems)
   } finally {
+    await setDockHide(helpers, false).catch(() => undefined) // ignore-error: the next run starts from a new profile
     await second.remove().catch(() => undefined) // ignore-error: the next run starts from a new profile
   }
   const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))

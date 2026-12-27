@@ -152,20 +152,20 @@ const McpPort = defineComponent({
   component: ({ props }) => <McpPortView port={props.port} />,
 })
 
-function AppearancePart({ skin, refresh }: { skin: unknown, refresh: TriggerPlan | undefined }) {
+function AppearancePart({ skin, dock, refresh }: { skin: unknown, dock: unknown, refresh: TriggerPlan | undefined }) {
   const again = useRefresh(refresh)
   return (
     <Suspense fallback={<Section title="Appearance" dw="settings-skin" extra={{ 'data-busy': 'true' }}><Loading /></Section>}>
-      <AppearanceView skin={skin} refresh={again} />
+      <AppearanceView skin={skin} dock={dock} refresh={again} />
     </Suspense>
   )
 }
 
 const Appearance = defineComponent({
   name: 'Appearance',
-  description: 'The section Appearance of the Settings tab: System, Light, or Dark. skin is null while the query loads. refresh runs after a choice.',
-  props: z.object({ skin: z.unknown(), refresh: action().optional() }),
-  component: ({ props }) => <AppearancePart skin={props.skin} refresh={props.refresh as TriggerPlan | undefined} />,
+  description: 'The section Appearance of the Settings tab: System, Light, or Dark, and the switch that hides the dock. skin and dock are null while the query loads. refresh runs after a choice.',
+  props: z.object({ skin: z.unknown(), refresh: action().optional(), dock: z.unknown().optional() }),
+  component: ({ props }) => <AppearancePart skin={props.skin} dock={props.dock} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
 function LaunchAtLoginPart({ loginItem, refresh }: { loginItem: unknown, refresh: TriggerPlan | undefined }) {

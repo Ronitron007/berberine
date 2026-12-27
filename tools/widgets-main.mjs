@@ -812,7 +812,7 @@ async function windowKeptPart() {
 async function settingsPart(call, dir) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const portFile = join(home, 'berberine', 'mcp.json')
-  for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setSkin: { mode: 'dark' }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
+  for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setSkin: { mode: 'dark' }, setDockHide: { hide: true }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
     const hidden = await call('widget_call', { slug: 'main', action, args })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
     if (!/setLoginItem|shortcut/u.test(action)) continue
@@ -858,6 +858,7 @@ async function settingsPart(call, dir) {
     on.body?.result?.ok === true && back.modes?.create === true && !installed.isError && installed.body?.application === 'applied',
     JSON.stringify({ on: on.body?.result, back, installed: installed.body?.error ?? installed.body?.application }))
   await settingsChecks.skinPart(settingsFile, route, check)
+  await settingsChecks.dockHidePart(settingsFile, route, check)
   const removed = await call('widget_remove', { slug: SLUG })
   check('the test widget installed for the settings check is removed', !removed.isError, JSON.stringify(removed.body?.error ?? removed.body?.application))
 }

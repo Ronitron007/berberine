@@ -1,4 +1,5 @@
 import { attentionSource } from './fixtures/attention-widget.mjs'
+import { setDockHide } from './smoke-dock-setting.mjs'
 import { installWidget, WM_DOCK_SHOTS } from './smoke-dock-window.mjs'
 
 const SLUG = 'attention-smoke'
@@ -82,7 +83,7 @@ function jiggleProblems(seen) {
   return problems
 }
 
-async function jigglePart(helpers, problems) {
+async function jigglePart(helpers, problems, want) {
   const { deadline, wmMain, saveWmShot, note } = helpers
   const start = await wmMain(deadline, `return await dockOf().webContents.executeJavaScript(${JSON.stringify(LOG_ANIMATIONS)})`)
   const rested = await wmMain(deadline, `
@@ -99,10 +100,10 @@ async function jigglePart(helpers, problems) {
     return { item, after, view, host: this.host.get(${S}) ?? null, shot: typeof opened === 'string' ? null : await captureDock() }`)
   note(`wm attention: ${JSON.stringify({ start, asked, ...seen, shot: seen?.shot ? 'taken' : null })}`)
   if (start !== false) problems.push(`the dock page has reduced motion before the step of reduced motion: ${JSON.stringify(start)}`)
-  if (seen?.view !== 'peek') problems.push(`the attention did not give a peek of the hidden dock: ${JSON.stringify(seen?.view)}`)
+  if (seen?.view !== want) problems.push(`after the attention, the dock is ${JSON.stringify(seen?.view)}, not ${want}`)
   if (asked !== 'asked') problems.push(`the action ask did not answer: ${JSON.stringify(asked)}`)
   problems.push(...jiggleProblems(seen))
-  if (seen?.shot) await saveWmShot('attention.png', seen.shot, WM_DOCK_SHOTS)
+  if (seen?.shot) await saveWmShot(`attention-${want}.png`, seen.shot, WM_DOCK_SHOTS)
   else problems.push('the check could not capture the dock with the dot')
 }
 
@@ -157,10 +158,15 @@ export async function checkWmAttention(helpers) {
     if (widget.loaded !== true) return `wm attention: the window of ${SLUG} did not show`
     const docked = await minimise(helpers)
     if (docked?.ready !== true || docked.item?.item !== true || docked.item.dot !== null) return `wm attention: Minimise did not put the widget in the dock with no dot: ${JSON.stringify(docked)}`
-    await jigglePart(helpers, problems)
+    await jigglePart(helpers, problems, 'resting')
+    await openPart(helpers, problems)
+    const hidden = await setDockHide(helpers, true)
+    if (hidden !== undefined) return `wm attention: ${hidden}`
+    await jigglePart(helpers, problems, 'peek')
     await openPart(helpers, problems)
     await stillPart(helpers, problems)
   } finally {
+    await setDockHide(helpers, false).catch(() => undefined) // ignore-error: the next run starts from a new profile
     await wmMain(deadline, `
       if (this.dock.items.some((item) => item.slug === ${S})) await clickItem(${S})
       hover(AWAY)
