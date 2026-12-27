@@ -117,6 +117,38 @@ describe('setup_flow.done: the end of the guide', () => {
     expect(stub.writes()).toEqual([{ status: 'done', step: 'done' }])
   })
 
+  it('writes done again after a failed write, at the next Done and at Skip setup', async () => {
+    const stub = stubMain()
+    stub.state.fail.add('finishFirstRun')
+    const { node, close } = await finish(stub)
+    expect(node.textContent).toContain('the host did not answer')
+    await back(node)
+    await click(at(node, 'setup-skip'))
+    expect(close).not.toHaveBeenCalled()
+    stub.state.fail.delete('finishFirstRun')
+    await click(done(node))
+    expect(node.textContent).not.toContain('the host did not answer')
+    await back(node)
+    await click(at(node, 'setup-skip'))
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(stub.writes()).toEqual(Array.from({ length: 3 }, () => ({ status: 'done', step: 'done' })))
+  })
+
+  it('a copy of a changed message on the last screen counts on the step before it', async () => {
+    const stub = stubMain()
+    stub.state.widgets.push(...shipped())
+    const { node } = await finish(stub)
+    await back(node)
+    await back(node)
+    await click(node.querySelector('[data-brne=setup-widget][data-widget=canvas]'))
+    await click(at(node, 'setup-widgets-next'))
+    expect(note(node)).toBe('The message changed. Copy it again.')
+    await click(done(node))
+    await click(at(node, 'setup-copy-again'))
+    await back(node)
+    expect(note(node)).toBe('Copied. Paste it into a new chat in Cursor.')
+  })
+
   it('says what is left until berberine hears from the app, and then You are set', async () => {
     const stub = stubMain()
     const { node, frame } = await finish(stub)

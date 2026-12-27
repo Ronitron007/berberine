@@ -8,6 +8,7 @@ import { DoseMark } from '../main-widget/dose-mark.tsx'
 import { WelcomeUsage } from '../main-widget/usage.tsx'
 import type { ConnectApp, CustomAgentsPart } from '../main-widget/schema.ts'
 import { CopyButton } from '../main-widget/settings.tsx'
+import type { MessageCopy } from './ask-steps.tsx'
 import { FEATURED, friendlyName, type PickedAgent } from './picked.ts'
 import { StepBody } from './step-body.tsx'
 import { SwitcherLine } from './switcher-line.tsx'
@@ -98,7 +99,9 @@ export function PickStep({ apps, custom, onPick, refresh, onLater }: {
   )
 }
 
-export function DoneStep({ name, connected, text, widgets, onFinish }: { name: string, connected: boolean, text: string, widgets: readonly OpenWidget[], onFinish: () => void }) {
+export function DoneStep({ name, connected, text, onCopy, widgets, onFinish }: {
+  name: string, connected: boolean, text: string, onCopy: (copy: MessageCopy) => void, widgets: readonly OpenWidget[], onFinish: () => void
+}) {
   const call = useCall()
   const [refused, setRefused] = useState<string | undefined>(undefined)
   async function open(slug: string): Promise<void> {
@@ -126,7 +129,7 @@ export function DoneStep({ name, connected, text, widgets, onFinish }: { name: s
         </span>
       )}
       <span className="brnes-actions">
-        <CopyButton text={text} label="the message again" words="Copy the message again" dw="setup-copy-again" size="lg" onCopy={() => { setRefused(undefined) }} onFail={() => { setRefused('Copy did not work. Go back, select the message, and press ⌘C.') }} />
+        <CopyButton text={text} label="the message again" words="Copy the message again" dw="setup-copy-again" size="lg" onCopy={() => { setRefused(undefined); onCopy({ ok: true, text }) }} onFail={() => { setRefused('Copy did not work. Go back, select the message, and press ⌘C.') }} />
         <Button size="lg" onClick={onFinish} data-brne="setup-finish">Finish</Button>
       </span>
     </section>

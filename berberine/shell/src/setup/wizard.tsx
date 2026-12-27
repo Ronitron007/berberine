@@ -91,14 +91,19 @@ function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Reco
   const [refused, setRefused] = useState<string | undefined>(undefined)
   const ended = useRef(false)
   const finished = useRef(false)
+  const saved = useRef(false)
   const shown = useRef(step)
   useEffect(() => { shown.current = step }, [step])
 
   useEffect(() => {
-    if (step !== 'done' || ended.current) return
+    if (step !== 'done' || (finished.current ? saved.current : ended.current)) return
     ended.current = true
     finished.current = true
-    void call('finishFirstRun', { status: 'done', step: 'done' }).then((answer) => { if (!answer.ok) setRefused(answer.message) })
+    saved.current = true
+    void call('finishFirstRun', { status: 'done', step: 'done' }).then((answer) => {
+      saved.current = answer.ok
+      setRefused(answer.ok ? undefined : answer.message)
+    })
   }, [step, call])
 
   useEffect(() => {
@@ -112,13 +117,13 @@ function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Reco
   }, [sendAtHide])
 
   async function skip(): Promise<void> {
-    if (finished.current) { close(); return }
+    if (saved.current) { close(); return }
     setRefused(undefined)
     ended.current = true
-    const answer = await call('finishFirstRun', { status: 'skipped', step })
+    const answer = await call('finishFirstRun', finished.current ? { status: 'done', step: 'done' } : { status: 'skipped', step })
     if (answer.ok) close()
     else {
-      ended.current = false
+      ended.current = finished.current
       setRefused(answer.message)
     }
   }
@@ -180,6 +185,8 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   const heard = picked !== undefined && pickedConnected(picked, data)
   const text = picked === undefined ? '' : requestText(savePlace(picked, data), picks)
 
+  const keepCopy = (copy: MessageCopy): void => { setCopies((all) => new Map(all).set(app, copy)) }
+
   let body
   if (step === 'welcome') body = <WelcomeStep onNext={() => { void call('usageNotice', { did: 'read' }); setStep('pick') }} />
   else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={refresh} onLater={() => { void skip() }} />
@@ -189,9 +196,9 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   } else if (step === 'widgets') body = <TeachStep name={name} list={list} picks={picks} unpicked={unpicked} onToggle={toggle} onNext={() => { setStep('ask') }} />
   else if (step === 'ask') {
     const row = pickedApp(picked, data)
-    body = <AskStep name={name} text={text} copy={copies.get(app)} onCopy={(copy) => { setCopies((all) => new Map(all).set(app, copy)) }}
+    body = <AskStep name={name} text={text} copy={copies.get(app)} onCopy={keepCopy}
       unlisted={list.state !== 'ready'} unheard={unheard && !heard} hint={row?.noCall ?? ''} tip={row?.noRestart === true && !heard ? row.noCall : undefined} closed={row?.open === false} onNext={() => { setStep('done') }} />
-  } else body = <DoneStep name={name} connected={heard} text={text} widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={close} />
+  } else body = <DoneStep name={name} connected={heard} text={text} onCopy={keepCopy} widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={close} />
 
   return (
     <div className="brnes-page" data-brne="setup" data-step={step}>
