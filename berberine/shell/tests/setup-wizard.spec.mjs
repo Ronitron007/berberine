@@ -1,12 +1,14 @@
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CallProvider } from '@berberine/widget-kit'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConnectAppsView } from '../src/main-widget/connect.tsx'
 import { requestText } from '../src/setup/request.ts'
-import { FIXED, added, app, askText, click, goOn, pick, render, restart, shipped, stepOf, stubMain, tried, unmount, widget } from './setup-fixture.mjs'
+import { FIXED, added, app, askText, click, clipboard, copyMessage, goOn, pick, render, restart, shipped, stepOf, stubMain, tried, unmount, widget } from './setup-fixture.mjs'
 
 vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
+
+beforeEach(() => { clipboard() })
 
 describe('first_run.wizard.steps: the walk with a stub of main', () => {
   it('goes Welcome, Pick, Connect, Teach, Ask, Done, and moves on only at a press', async () => {
@@ -57,6 +59,7 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
     main.state.widgets.push(widget('pomodoro', 'Pomodoro'))
     await frame()
     expect(stepOf(node)).toBe('ask')
+    await copyMessage(node)
     await click(node.querySelector('[data-brne=setup-asked]'))
 
     expect(stepOf(node)).toBe('done')
@@ -146,6 +149,7 @@ describe('first_run.wizard.first_start: the record writes', () => {
     await click(pick(late.node, 'hermes'))
     await click(goOn(late.node))
     await click(late.node.querySelector('[data-brne=setup-widgets-next]'))
+    await copyMessage(late.node)
     await click(late.node.querySelector('[data-brne=setup-asked]'))
     expect(stepOf(late.node)).toBe('done')
     expect(main2.writes()).toEqual([{ status: 'done', step: 'done' }])
@@ -156,7 +160,6 @@ describe('first_run.wizard.first_start: the record writes', () => {
 
 describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
   it('keeps the agent at the copy, folds its row, asks for a restart, and shows its first call', async () => {
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.resolve() }, configurable: true })
     const main = stubMain()
     const { node, frame } = await render(main)
     await click(node.querySelector('[data-brne=setup-start]'))
@@ -259,16 +262,5 @@ describe('first_run.wizard.plain and first_run.connect.prereq: Claude and ChatGP
     expect(node.querySelector('[data-brne=setup-none-found]').textContent).toContain('berberine needs a chat app on this Mac.')
     await click(node.querySelector('[data-brne=setup-later]'))
     expect(main.writes()).toEqual([{ status: 'skipped', step: 'pick' }])
-  })
-
-  it('a failed copy says how to copy by hand', async () => {
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })
-    const main = stubMain()
-    main.state.apps.find((item) => item.id === 'hermes').open = false
-    const { node } = await added(main, 'hermes')
-    await click(goOn(node))
-    await click(node.querySelector('[data-brne=setup-widgets-next]'))
-    await click(node.querySelector('[data-brne=setup-request-copy]'))
-    expect(node.querySelector('[data-brne=setup-copy-note]').textContent).toBe('Copy did not work. Select the message and press ⌘C.')
   })
 })

@@ -7,7 +7,7 @@ import { useClock, usePoll } from '../main-widget/connect.tsx'
 import { DoseMark } from '../main-widget/dose-mark.tsx'
 import { ConnectAppSchema, CustomAgentsPartSchema } from '../main-widget/schema.ts'
 import { CallError } from '../main-widget/settings.tsx'
-import { AskStep, TeachStep, type WidgetList } from './ask-steps.tsx'
+import { AskStep, TeachStep, type MessageCopy, type WidgetList } from './ask-steps.tsx'
 import { ConnectStep } from './connect-step.tsx'
 import { pickedApp, pickedConnected, pickedName, savePlace, type ConnectData, type PickedAgent } from './picked.ts'
 import { requestText } from './request.ts'
@@ -90,12 +90,14 @@ function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Reco
   const call = useCall()
   const [refused, setRefused] = useState<string | undefined>(undefined)
   const ended = useRef(false)
+  const finished = useRef(false)
   const shown = useRef(step)
   useEffect(() => { shown.current = step }, [step])
 
   useEffect(() => {
     if (step !== 'done' || ended.current) return
     ended.current = true
+    finished.current = true
     void call('finishFirstRun', { status: 'done', step: 'done' }).then((answer) => { if (!answer.ok) setRefused(answer.message) })
   }, [step, call])
 
@@ -110,6 +112,7 @@ function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Reco
   }, [sendAtHide])
 
   async function skip(): Promise<void> {
+    if (finished.current) { close(); return }
     setRefused(undefined)
     ended.current = true
     const answer = await call('finishFirstRun', { status: 'skipped', step })
@@ -135,6 +138,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   const [picked, setPicked] = useState<PickedAgent | undefined>(undefined)
   const [unheard, setUnheard] = useState(false)
   const [unpickedBy, setUnpickedBy] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
+  const [copies, setCopies] = useState<ReadonlyMap<string, MessageCopy>>(new Map())
   const call = useCall()
   const { skip, refused } = useFirstRunRecord(step, sendAtHide, close)
 
@@ -143,7 +147,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   const { refresh: readWidgets, startOver: readNewList } = widgetsQuery
   const refresh = useCallback(() => { void readApps() }, [readApps])
   const readList = useCallback(() => { void readWidgets() }, [readWidgets])
-  usePoll(step === 'pick' || step === 'connect' || step === 'ask', refresh)
+  usePoll(step === 'pick' || step === 'connect' || step === 'ask' || step === 'done', refresh)
   const teaching = step === 'widgets' || step === 'ask'
   const read = widgetList(widgetsQuery.data)
   const late = useLate(teaching && read.state === 'loading', LIST_WAIT_MS)
@@ -172,18 +176,22 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   }
   const back = (): void => { go(STEPS[Math.max(0, STEPS.indexOf(step) - 1)] ?? 'welcome') }
 
+  const name = picked === undefined ? '' : pickedName(picked, data)
+  const heard = picked !== undefined && pickedConnected(picked, data)
+  const text = picked === undefined ? '' : requestText(savePlace(picked, data), picks)
+
   let body
   if (step === 'welcome') body = <WelcomeStep onNext={() => { void call('usageNotice', { did: 'read' }); setStep('pick') }} />
   else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={refresh} onLater={() => { void skip() }} />
   else if (step === 'connect') {
     body = <ConnectStep key={app} picked={picked} data={data} now={now} refresh={refresh} heard={() => heardFrom(picked, readApps)}
       onKept={(id) => { setPicked({ kind: 'custom', id }) }} onNext={(silent) => { setUnheard(silent); go('widgets') }} onRepick={() => { setStep('pick') }} />
-  } else if (step === 'widgets') body = <TeachStep name={pickedName(picked, data)} list={list} picks={picks} unpicked={unpicked} onToggle={toggle} onNext={() => { setStep('ask') }} />
+  } else if (step === 'widgets') body = <TeachStep name={name} list={list} picks={picks} unpicked={unpicked} onToggle={toggle} onNext={() => { setStep('ask') }} />
   else if (step === 'ask') {
     const row = pickedApp(picked, data)
-    const connected = pickedConnected(picked, data)
-    body = <AskStep name={pickedName(picked, data)} text={requestText(savePlace(picked, data), picks)} unlisted={list.state !== 'ready'} unheard={unheard && !connected} hint={row?.noCall ?? ''} tip={row?.noRestart === true && !connected ? row.noCall : undefined} closed={row?.open === false} onNext={() => { setStep('done') }} />
-  } else body = <DoneStep widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={close} />
+    body = <AskStep name={name} text={text} copy={copies.get(app)} onCopy={(copy) => { setCopies((all) => new Map(all).set(app, copy)) }}
+      unlisted={list.state !== 'ready'} unheard={unheard && !heard} hint={row?.noCall ?? ''} tip={row?.noRestart === true && !heard ? row.noCall : undefined} closed={row?.open === false} onNext={() => { setStep('done') }} />
+  } else body = <DoneStep name={name} connected={heard} text={text} widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={close} />
 
   return (
     <div className="brnes-page" data-brne="setup" data-step={step}>
@@ -193,7 +201,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
       </header>
       <main className="brnes-card">{body}</main>
       <footer className="brnes-foot">
-        {step === 'done' ? <span /> : <Button variant="ghost" size="sm" onClick={back} disabled={step === 'welcome'} data-brne="setup-back"><ArrowLeft />Back</Button>}
+        <Button variant="ghost" size="sm" onClick={back} disabled={step === 'welcome'} data-brne="setup-back"><ArrowLeft />Back</Button>
         <CallError message={refused} />
         {step === 'done' ? null : <Button variant="ghost" size="sm" onClick={() => { void skip() }} data-brne="setup-skip">Skip setup</Button>}
       </footer>

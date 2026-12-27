@@ -104,3 +104,10 @@ export async function added(main, id = 'cursor') {
   return view
 }
 export const pick = (node, id) => node.querySelector(`[data-brne=setup-agent][data-app="${id}"]`)
+export const at = (node, name) => node.querySelector(`[data-brne=${name}]`)
+export const copyMessage = (node) => click(at(node, 'setup-request-copy'))
+export function clipboard(write = () => Promise.resolve()) {
+  const copies = []
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text) => { copies.push(text); return write() } }, configurable: true })
+  return copies
+}
