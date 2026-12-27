@@ -784,7 +784,10 @@ export function loadProfileDirectory(
   options: { userLayer?: boolean } = {},
 ): Profile {
   const manifest = dropRetiredBundles(dir, readProfileManifest(binName, dir))
-  const bundles = manifest.dsh?.profile?.bundles ?? []
+  // berberine-trim: only a check mounts the sample widget, with BERBERINE_SAMPLE=1. A profile keeps it in its list.
+  // const bundles = manifest.dsh?.profile?.bundles ?? []
+  const bundles = (manifest.dsh?.profile?.bundles ?? [])
+    .filter(name => name !== '@berberine/widget-sample' || process.env.BERBERINE_SAMPLE === '1')
   const layers: ProfileLayer[] = []
   const skippedBundles: SkippedBundle[] = []
   const exemptions = bundles.length === 0 ? {} : readProfileVersionExemptions(dir)

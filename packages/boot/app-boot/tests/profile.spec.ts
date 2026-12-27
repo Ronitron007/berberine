@@ -414,6 +414,27 @@ describe('loadProfile', () => {
     })
   })
 
+  it.each([
+    { sample: undefined, rows: ['other'] },
+    { sample: '0', rows: ['other'] },
+    { sample: '1', rows: ['berberine-widget-sample', 'other'] },
+  ])('with BERBERINE_SAMPLE=$sample, an old profile with a patch of the sample row has the rows $rows', ({ sample, rows }) => {
+    vi.stubEnv('BERBERINE_SAMPLE', sample)
+    onTestFinished(() => { vi.unstubAllEnvs() })
+    const anchor = stageInstallation({
+      '@berberine/widget-sample': { patch: '- insert: [{ id: berberine-widget-sample, name: "@berberine/widget-sample" }]\n' },
+      other: { patch: '- insert: [{ id: other, name: other }]\n' },
+    })
+    const dir = join(tmp(), 'old-profile')
+    const bundles = ['@berberine/widget-sample', 'other']
+    initProfile(dir, bundles)
+    writeFileSync(join(dir, 'cordis.patch.yml'), '- id: berberine-widget-sample\n  disabled: false\n')
+    const profile = loadProfileDirectory('t', dir, anchor)
+    expect(composeEntries([...profile.layers.map(layer => layer.patches), profile.patches]).map(row => row.id)).toEqual(rows)
+    expect(profile.skippedBundles).toEqual([])
+    expect(readProfileManifest('t', dir).dsh?.profile?.bundles).toEqual(bundles)
+  })
+
   it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch', 'invalid patch'])(
     'skips a bundle with %s, retains selections, and retries it on reread', async (failure) => {
       const anchor = stageInstallation({

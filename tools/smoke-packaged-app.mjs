@@ -471,7 +471,7 @@ async function launchPackagedApp(appBundlePath, { home, userData, logsDir, logPa
         ...process.env,
         BERBERINE_HOME: home, DSH_HOME: home,
         BERBERINE_MCP_PORT: '0',
-        BERBERINE_USAGE: 'off',
+        BERBERINE_USAGE: 'off', BERBERINE_SAMPLE: '0',
         BERBERINE_LOGS_DIR: logsDir,
       },
       stdio: ['ignore', logFd, logFd],
@@ -658,11 +658,12 @@ try {
   check('lsappinfo reports UIElement (no Dock icon)', lsapp.stdout.includes('UIElement'), lsapp.stdout.trim())
 
   const mainTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-main.widget/widget/main.html'))
-  const sampleTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-sample.widget/widget/'))
   check('main panel loaded at w-main.widget', Boolean(mainTarget.url), mainTarget.url)
-  check('sample floating window loaded at w-sample.widget', Boolean(sampleTarget.url), sampleTarget.url)
   const canvasTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-canvas.widget/widget/canvas/'), 180_000).catch((error) => ({ url: '', error: String(error) }))
-  check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
+  check('the seed install loads the canvas page at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
+  let listed = []
+  for (const deadline = Date.now() + 180_000; listed.length < 4 && Date.now() < deadline; await delay(1000)) listed = (await mcp.callTool('widget_list', {})).parsed?.widgets ?? []
+  check('the first start gives the four default widgets in the dock, and no sample', JSON.stringify(listed.map((row) => row.slug).sort()) === JSON.stringify(['canvas', 'handoff', 'morning', 'scene-slot']) && listed.every((row) => row.minimised === true), JSON.stringify(listed.map(({ slug, status, minimised }) => ({ slug, status, minimised }))))
 
   const dshTarget = await waitForTarget(activeApp.rendererPort, (t) => t.url === 'dsh-app://app/')
   let hello = ''
@@ -678,19 +679,19 @@ try {
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
   const mainReadyDeadline = Date.now() + 30_000
   let mainText = ''
-  let sampleRow = false
+  let canvasRow = false
   while (Date.now() < mainReadyDeadline) {
     const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, `(() => {
-      const row = document.querySelector('[data-brne=widget-list] > [data-brne=widget-row][data-slug="sample"]')
+      const row = document.querySelector('[data-brne=widget-list] > [data-brne=widget-row][data-slug="canvas"]')
       return { text: document.body?.innerText ?? '', group: row?.dataset.group ?? null, title: row?.querySelector('[data-brne=row]')?.innerText ?? '' }
     })()`).catch(() => undefined)
     mainText = String(page?.text ?? '')
-    sampleRow = ['on-screen', 'minimised', 'off'].includes(page?.group) && String(page?.title).includes('Sample')
-    if (sampleRow) break
+    canvasRow = page?.group === 'minimised' && String(page?.title).includes('Canvas')
+    if (canvasRow) break
     await delay(300)
   }
   check('main panel opens from the menu bar icon', await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN) === true)
-  check('main panel renders the row of sample', sampleRow, mainText.slice(0, 200))
+  check('main panel renders the row of canvas in Minimised', canvasRow, mainText.slice(0, 200))
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
   await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
@@ -703,7 +704,10 @@ try {
     await delay(200)
   }
   check('main panel closes from a second click on the menu bar icon', !panelShown)
-  await cdpScreenshot(sampleTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-sample-window.png'))
+  await callMainAction(mainTarget.webSocketDebuggerUrl, 'open', { slug: 'canvas' })
+  const opened = await mcp.callTool('window_get', { slug: 'canvas' })
+  check('Open of main brings the canvas window out of the dock', opened.parsed?.window?.minimised === false, opened.text)
+  await cdpScreenshot(canvasTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-canvas-window.png'))
 
   let settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
   check('loginItem.settable is true in packaged app', settings.loginItem?.settable === true && settings.loginItem?.reason === undefined, JSON.stringify(settings.loginItem))
