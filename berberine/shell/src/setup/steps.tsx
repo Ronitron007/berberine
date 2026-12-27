@@ -10,6 +10,7 @@ import type { ConnectApp, CustomAgentsPart } from '../main-widget/schema.ts'
 import { CopyButton } from '../main-widget/settings.tsx'
 import { FEATURED, friendlyName, type PickedAgent } from './picked.ts'
 import { StepBody } from './step-body.tsx'
+import { SwitcherLine } from './switcher-line.tsx'
 
 export interface OpenWidget { slug: string, name: string }
 
@@ -116,6 +117,7 @@ export function DoneStep({ name, connected, text, widgets, onFinish }: { name: s
         <li><Check aria-hidden="true" />To find your widgets, click the capsule icon in the menu bar.</li>
         <li><Check aria-hidden="true" />A widget stays when you close the chat.</li>
         <li><Check aria-hidden="true" />To change a widget, ask in the chat.</li>
+        <SwitcherLine />
       </ul>
       {refused === undefined ? null : <p className="brnes-problem" role="alert" data-brne="setup-open-error">{refused}</p>}
       {widgets.length === 0 ? null : (

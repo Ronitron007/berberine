@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FIXED, added, askText, at, click, clipboard, copyMessage, goOn, pick, shipped, stepOf, stubMain } from './setup-fixture.mjs'
+import { FIXED, added, askText, at, click, clipboard, copyMessage, goOn, pick, render, shipped, stepOf, stubMain, unmount } from './setup-fixture.mjs'
 
 vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
@@ -140,5 +140,38 @@ describe('setup_flow.done: the end of the guide', () => {
     clipboard(() => Promise.reject(new Error('denied')))
     await click(at(node, 'setup-copy-again'))
     expect(at(node, 'setup-open-error').textContent).toBe('Copy did not work. Go back, select the message, and press ⌘C.')
+  })
+})
+
+describe('setup_flow.done: the line about the switcher', () => {
+  const row = (more) => ({ id: 'switcher', name: 'Switch widgets', accelerator: 'Control+Alt+Right', keys: ['⌃', '⌥', '→'], status: 'on', isDefault: true, ...more })
+  const shortcuts = (rows) => ({ ok: true, available: true, rows, recording: null, file: '/f' })
+  const line = async (answer) => {
+    const stub = stubMain()
+    stub.state.shortcuts = answer
+    const { node } = await finish(stub)
+    return at(node, 'setup-switcher')
+  }
+
+  it('shows the keys of the user as key caps', async () => {
+    const shown = await line(shortcuts([row({ accelerator: 'Control+Command+Right', keys: ['⌃', '⌘', '→'], isDefault: false })]))
+    expect([...shown.querySelectorAll('kbd')].map((key) => key.textContent)).toEqual(['⌃', '⌘', '→'])
+    expect(shown.textContent).toBe('To switch widgets, hold ⌃⌘, press →, and let go.')
+  })
+
+  it.each([
+    ['is off', shortcuts([row({ accelerator: null, keys: [], status: 'off', isDefault: false })])],
+    ['is refused by macOS', shortcuts([row({ status: 'refused' })])],
+    ['needs macOS', { ok: true, available: false, reason: 'platform' }],
+    ['can not be read', { ok: false, code: 'unavailable', message: 'no Electron main' }],
+  ])('is not there when the shortcut %s', async (_what, answer) => {
+    expect(await line(answer)).toBeNull()
+  })
+
+  it('does not ask for the keys before the last step', async () => {
+    const stub = stubMain()
+    await render(stub)
+    expect(stub.state.calls.some((call) => call.name === 'settings')).toBe(false)
+    unmount()
   })
 })

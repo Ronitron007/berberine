@@ -196,6 +196,9 @@ async function walkSteps(h) {
   if (!(await poll(askedOff, (value) => value === false, soon(h, 5000))).ok) return 'first-run: the copy did not turn Done of the step Ask on'
   await click(h, page, '[data-brne=setup-asked]')
   if (!(await waitStep(h, page, 'done')).ok) return 'first-run: Done of the step Ask did not show Done'
+  const keys = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-switcher]')?.textContent ?? null", soon(h, 5000)), (value) => value !== null, soon(h, 10_000))
+  h.note(`first-run switcher line=${JSON.stringify(keys.value)}`)
+  if (keys.value !== 'To switch widgets, hold ⌃⌥, press →, and let go.') return `first-run: the step Done does not tell the keys of the switcher: ${JSON.stringify(keys.value)}`
   await shoot(h, page, 'done')
   await click(h, page, '[data-brne=setup-back]')
   if (!(await waitStep(h, page, 'ask')).ok) return 'first-run: Back of the step Done did not show the step Ask'

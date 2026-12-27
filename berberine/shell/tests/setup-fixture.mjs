@@ -30,6 +30,7 @@ export function stubMain() {
     apps: [app('claude-desktop', 'Claude Desktop', false), app('cursor', 'Cursor', true), app('hermes', 'Hermes', true)],
     custom: { adapterPath: FIXED, savePlace: 'Save them in the place of each other agent.', agents: [] },
     widgets: [{ slug: 'sample', title: 'Sample', status: { kind: 'live' }, agent: false }],
+    shortcuts: { ok: false, code: 'unavailable', message: 'no Electron main' },
     calls: [],
     fail: new Set(),
     hold: new Map(),
@@ -37,6 +38,7 @@ export function stubMain() {
   const answer = (name, args) => {
     if (name === 'connectApps') return { apps: structuredClone(state.apps), custom: structuredClone(state.custom) }
     if (name === 'widgets') return { widgets: structuredClone(state.widgets) }
+    if (name === 'settings') return { shortcuts: structuredClone(state.shortcuts) }
     if (name === 'connectApp') {
       const row = state.apps.find((item) => item.id === args.app)
       const startedAt = Date.now()
