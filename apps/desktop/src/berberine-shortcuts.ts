@@ -47,6 +47,7 @@ export class DesktopShortcuts {
   private readonly registered: Record<ShortcutId, string | null> = { front: null, minimise: null, switcher: null }
   private readonly refusedKeys = new Set<ShortcutId>()
   private openKeys: ReturnType<typeof openSwitcherKeysOf> = []
+  private changing = false
   private recording: { readonly id: ShortcutId; readonly timer: ReturnType<typeof setTimeout> } | undefined
   private queue: Promise<unknown> = Promise.resolve()
   private stopped = false
@@ -156,7 +157,7 @@ export class DesktopShortcuts {
 
   private takeOpenKeys(): void {
     const { switcher } = this.registered
-    if (switcher === null || this.openKeys.length > 0 || this.shortcut.isSuspended()) return
+    if (switcher === null || this.changing || this.openKeys.length > 0 || this.shortcut.isSuspended()) return
     for (const id of SHORTCUT_IDS) {
       const accelerator = this.registered[id]
       if (accelerator !== null) this.unregister(id, accelerator)
@@ -194,6 +195,12 @@ export class DesktopShortcuts {
     const accelerator = next === undefined ? DEFAULT_KEYS[id] : next
     const clash = accelerator === null ? undefined : clashOf(this.stored, id, accelerator)
     if (clash !== undefined) return this.refuse('same-key', `${labelOf(clash.accelerator)} is a key of ${SHORTCUT_NAMES[clash.other]}`)
+    this.giveOpenKeysBack()
+    this.changing = true
+    try { return await this.swap(id, next, accelerator) } finally { this.changing = false }
+  }
+
+  private async swap(id: ShortcutId, next: StoredKey, accelerator: string | null): Promise<ShortcutsAnswer> {
     const old = this.registered[id]
     const fresh = accelerator !== null && accelerator !== old
     if (fresh && !this.register(id, accelerator)) {

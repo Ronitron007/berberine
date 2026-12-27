@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FIXED, added, askText, at, click, clipboard, copyMessage, goOn, pick, render, shipped, stepOf, stubMain, unmount } from './setup-fixture.mjs'
+import { FIXED, added, askText, at, click, clipboard, copyMessage, goOn, pick, render, settle, shipped, stepOf, stubMain, unmount } from './setup-fixture.mjs'
 
 vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
@@ -132,6 +132,25 @@ describe('setup_flow.done: the end of the guide', () => {
     await click(at(node, 'setup-skip'))
     expect(close).toHaveBeenCalledTimes(1)
     expect(stub.writes()).toEqual(Array.from({ length: 3 }, () => ({ status: 'done', step: 'done' })))
+  })
+
+  it.each(['setup-finish', 'setup-skip'])('%s waits for the write of done, and stays with the reason when it fails', async (button) => {
+    const stub = stubMain()
+    let answer = () => {}
+    stub.state.hold.set('finishFirstRun', new Promise((resolve) => { answer = resolve }))
+    stub.state.fail.add('finishFirstRun')
+    const { node, close } = await finish(stub)
+    if (button === 'setup-skip') await back(node)
+    await click(at(node, button))
+    expect(close).not.toHaveBeenCalled()
+    answer()
+    await settle()
+    expect(close).not.toHaveBeenCalled()
+    expect(node.textContent).toContain('the host did not answer')
+    stub.state.fail.delete('finishFirstRun')
+    await click(at(node, button))
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(stub.writes()).toEqual(Array.from({ length: 2 }, () => ({ status: 'done', step: 'done' })))
   })
 
   it('a copy of a changed message on the last screen counts on the step before it', async () => {

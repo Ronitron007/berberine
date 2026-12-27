@@ -91,20 +91,25 @@ function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Reco
   const [refused, setRefused] = useState<string | undefined>(undefined)
   const ended = useRef(false)
   const finished = useRef(false)
-  const saved = useRef(false)
+  const saving = useRef<Promise<boolean> | undefined>(undefined)
   const shown = useRef(step)
   useEffect(() => { shown.current = step }, [step])
 
+  const saveDone = useCallback((): Promise<boolean> => {
+    saving.current ??= call('finishFirstRun', { status: 'done', step: 'done' }).then((answer) => {
+      if (!answer.ok) saving.current = undefined
+      setRefused(answer.ok ? undefined : answer.message)
+      return answer.ok
+    })
+    return saving.current
+  }, [call])
+
   useEffect(() => {
-    if (step !== 'done' || (finished.current ? saved.current : ended.current)) return
+    if (step !== 'done' || (ended.current && !finished.current)) return
     ended.current = true
     finished.current = true
-    saved.current = true
-    void call('finishFirstRun', { status: 'done', step: 'done' }).then((answer) => {
-      saved.current = answer.ok
-      setRefused(answer.ok ? undefined : answer.message)
-    })
-  }, [step, call])
+    void saveDone()
+  }, [step, saveDone])
 
   useEffect(() => {
     const hide = (): void => {
@@ -116,18 +121,21 @@ function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Reco
     return () => { window.removeEventListener('pagehide', hide) }
   }, [sendAtHide])
 
-  async function skip(): Promise<void> {
-    if (saved.current) { close(); return }
+  async function end(): Promise<void> {
+    if (finished.current) {
+      if (await saveDone()) close()
+      return
+    }
     setRefused(undefined)
     ended.current = true
-    const answer = await call('finishFirstRun', finished.current ? { status: 'done', step: 'done' } : { status: 'skipped', step })
+    const answer = await call('finishFirstRun', { status: 'skipped', step })
     if (answer.ok) close()
     else {
-      ended.current = finished.current
+      ended.current = false
       setRefused(answer.message)
     }
   }
-  return { skip, refused }
+  return { end, refused }
 }
 
 async function heardFrom(picked: PickedAgent, refresh: () => Promise<unknown>): Promise<boolean> {
@@ -145,7 +153,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
   const [unpickedBy, setUnpickedBy] = useState<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
   const [copies, setCopies] = useState<ReadonlyMap<string, MessageCopy>>(new Map())
   const call = useCall()
-  const { skip, refused } = useFirstRunRecord(step, sendAtHide, close)
+  const { end, refused } = useFirstRunRecord(step, sendAtHide, close)
 
   const { data: connected, refresh: readApps } = useMainQuery('connectApps', changes)
   const widgetsQuery = useMainQuery('widgets', changes)
@@ -189,7 +197,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
 
   let body
   if (step === 'welcome') body = <WelcomeStep onNext={() => { void call('usageNotice', { did: 'read' }); setStep('pick') }} />
-  else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={refresh} onLater={() => { void skip() }} />
+  else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={refresh} onLater={() => { void end() }} />
   else if (step === 'connect') {
     body = <ConnectStep key={app} picked={picked} data={data} now={now} refresh={refresh} heard={() => heardFrom(picked, readApps)}
       onKept={(id) => { setPicked({ kind: 'custom', id }) }} onNext={(silent) => { setUnheard(silent); go('widgets') }} onRepick={() => { setStep('pick') }} />
@@ -198,7 +206,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
     const row = pickedApp(picked, data)
     body = <AskStep name={name} text={text} copy={copies.get(app)} onCopy={keepCopy}
       unlisted={list.state !== 'ready'} unheard={unheard && !heard} hint={row?.noCall ?? ''} tip={row?.noRestart === true && !heard ? row.noCall : undefined} closed={row?.open === false} onNext={() => { setStep('done') }} />
-  } else body = <DoneStep name={name} connected={heard} text={text} onCopy={keepCopy} widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={close} />
+  } else body = <DoneStep name={name} connected={heard} text={text} onCopy={keepCopy} widgets={picks.filter((widget) => isStarter(widget.slug))} onFinish={() => { void end() }} />
 
   return (
     <div className="brnes-page" data-brne="setup" data-step={step}>
@@ -210,7 +218,7 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
       <footer className="brnes-foot">
         <Button variant="ghost" size="sm" onClick={back} disabled={step === 'welcome'} data-brne="setup-back"><ArrowLeft />Back</Button>
         <CallError message={refused} />
-        {step === 'done' ? null : <Button variant="ghost" size="sm" onClick={() => { void skip() }} data-brne="setup-skip">Skip setup</Button>}
+        {step === 'done' ? null : <Button variant="ghost" size="sm" onClick={() => { void end() }} data-brne="setup-skip">Skip setup</Button>}
       </footer>
     </div>
   )
