@@ -22,6 +22,15 @@ const bundleOf = (slug) => join(root, agentDeps(host.home, slug)[0]?.endsWith('.
 const describe = async (slug) => (await host.call('widget_describe', { slug })).body
 const count = async (slug) => (await host.call('widget_call', { slug, action: 'get' })).body?.result?.count
 
+async function panelSource(slug) {
+  const answer = await fetch(`${host.base}/api/widgets/main/call`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: host.cookie },
+    body: JSON.stringify({ action: 'widget', args: { slug } }),
+  })
+  return (await answer.json()).result?.source
+}
+
 async function untilSome(find, limit) {
   for (const until = Date.now() + limit; Date.now() < until; await sleep(10)) {
     const found = find()
@@ -56,6 +65,10 @@ try {
   const again = await host.call('widget_reload', { slug: PLAIN })
   check('Reload works with the source folder gone, and the state stays', !again.isError && await count(PLAIN) === 5, short(again.body?.error))
   check('the new bundle holds the same copy', bundleOf(PLAIN) !== join(kept, '..') && existsSync(join(bundleOf(PLAIN), '.source')) && JSON.stringify(filesOf(join(bundleOf(PLAIN), '.source'))) === JSON.stringify(written))
+  const panel = await panelSource(PLAIN)
+  check('with the source folder gone, the panel names the copy', panel === join(bundleOf(PLAIN), '.source'), short(panel))
+  const inApp = await host.call('widget_install', { dir: join(bundleOf(PLAIN), '.source') })
+  check('widget_install refuses the copy of the app and tells the agent to copy it to a new folder', code(inApp) === 'bad-source' && String(inApp.body?.error?.nextStep).includes('new folder') && (await describe(PLAIN))?.sourceNote === (gone?.sourceNote) && await count(PLAIN) === 5, short(inApp.body?.error))
 
   writeWidget(work, PLAIN, 'this is not TypeScript (')
   const live = bundleOf(PLAIN)
@@ -77,6 +90,11 @@ try {
   check('a change of the source folder during the checks reaches neither the built page nor the copy', !installed.isError && seen !== undefined && existsSync(copied) && readFileSync(copied, 'utf8').includes(OLD_NOTE) && existsSync(built) && !next, short({ error: installed.body?.error, seen, next }))
   check('no work folder is left', !existsSync(join(root, '.page-staging')) || readdirSync(join(root, '.page-staging')).length === 0)
 
+  writeFileSync(join(bundleOf(PAGED), 'berberine-widget.json'), JSON.stringify({ slug: PAGED }))
+  await host.call('widget_turn_off', { slug: PLAIN })
+  const beside = await panelSource(PLAIN)
+  check('a damaged record of one widget leaves the panel the source of the others', beside === folder, short(beside))
+
   const removed = await host.call('widget_remove', { slug: PLAIN })
   check('Remove deletes the copy and leaves the source folder', !removed.isError && !existsSync(join(root, PLAIN)) && !existsSync(join(root, `${PLAIN}.b`)) && existsSync(join(work, 'agent', PLAIN, 'src', 'index.ts')), short(removed.body?.error))
 
@@ -87,6 +105,7 @@ try {
   }
   await host.stop()
   const keptOf = (slug) => join(bundleOf(slug), '.source')
+  const namesCopy = (body, slug) => body?.source === keptOf(slug) && String(body.sourceNote).includes('the copy that the app keeps')
   for (const slug of Object.values(OLD)) rmSync(keptOf(slug), { recursive: true, force: true })
   const locked = join(folders[OLD.locked], 'src', 'locked.ts')
   writeFileSync(locked, 'export {}\n')
@@ -100,11 +119,12 @@ try {
   check('each of these widgets still runs', (await Promise.all(Object.values(OLD).map(count))).every((value) => value === 0))
   for (const slug of [OLD.same, OLD.edited]) rmSync(folders[slug], { recursive: true, force: true })
   const [same, edited, lost] = await Promise.all([OLD.same, OLD.edited, OLD.gone].map(describe))
-  check('widget_describe says that a copy can be newer only when the source changed after the install', !String(same?.sourceNote).includes('newer') && String(edited?.sourceNote).includes('newer'), short({ same: same?.sourceNote, edited: edited?.sourceNote }))
+  check('widget_describe says that a copy can be newer only when the source changed after the install', namesCopy(same, OLD.same) && namesCopy(edited, OLD.edited) && !same.sourceNote.includes('newer') && edited.sourceNote.includes('newer'), short({ same: same?.sourceNote, edited: edited?.sourceNote }))
   const reloadLost = await host.call('widget_reload', { slug: OLD.gone })
   check('a widget whose source was already gone says so, and Reload keeps it as it is', String(lost?.sourceNote).includes('no copy') && code(reloadLost) === 'bad-source' && await count(OLD.gone) === 0, short(reloadLost.body?.error))
   const late = await host.call('widget_reload', { slug: OLD.edited })
-  check('Reload from a late copy works, and its new copy is no late copy', !late.isError && !String((await describe(OLD.edited))?.sourceNote).includes('newer'), short(late.body?.error))
+  const after = await describe(OLD.edited)
+  check('Reload from a late copy works, and its new copy is no late copy', !late.isError && namesCopy(after, OLD.edited) && !after.sourceNote.includes('newer'), short(late.body?.error))
 } catch (error) {
   check('the check runs to its end', false, error instanceof Error ? error.stack : String(error))
 } finally { await host.stop() }

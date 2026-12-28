@@ -26,7 +26,7 @@ The spec `metrics` says which events berberine records on the computer. This spe
 
 - The Settings tab has the same switch and the same text, in a section of its own. The section has the button "Show what was sent". It shows the last batch, exactly as it left.
 
-- The switch is apart from the recording switch of the Activity tab. When the recording is off, there is nothing to send.
+- The switch is apart from the recording switch of the Activity tab. When the recording is off, berberine sends only the starts and the failures.
 
 - When the user turns the sending off, berberine stops at once. It asks the server to delete all rows of the install ID, and then it deletes the ID. When the computer is offline, berberine tries the delete request again at the next start. It sends no other data.
 
@@ -43,7 +43,7 @@ Each line has the time, the version of berberine, and the install ID. The time i
 | Each event of `metrics.events` | The fields of the event. The widget and the agent change as below. |
 | Each tool call of an agent | The tool, the widget, the agent, the result code, the duration, and the sizes of the input and of the answer |
 | The start of the app | The time to the first window on screen, the time to all windows, and the major version of macOS |
-| A crash of the host | Only that it occurred, and if a widget caused it |
+| A failure of the app | The place, the kind, a cause from a fixed list, the widget, the part of the app that the page is, and what berberine did after it (`failures.fields`) |
 
 - A `widget_call` has one more field, `type`, with the value `mutate` or `fetch`. It never has the name of the action. This is also true for a shipped widget.
 
@@ -89,15 +89,21 @@ The code builds each line from a list of permitted fields. A new field in a reco
 
 - Only the operator can read the data. The app has no key that reads.
 
-- The address is public, so a person can send false lines. The Worker limits the size and the number of the batches. The numbers are for product decisions and not for money, so this is enough.
+- The address is public, so a person can send false lines. The Worker limits the size and the number of the batches. It counts one IPv6 network as one sender. It takes at most 300,000 lines on a day from all senders together, so a flood cannot cost much. Above the limit it answers 503, and the app sends the same batch again later. The numbers are for product decisions and not for money, so this is enough.
 
 ## The sender `usage_data.sender`
 
-- The host reads the new lines of the event files and of the call files and keeps its place in them. It has no recorder of its own.
+- The host reads the new lines of the event files, the call files, the startup file, and the failure file, and keeps its place in them. It has no recorder of its own.
 
 - It sends a batch each hour, and one batch some minutes after a start. A failed send waits for the next one. Call files stay for 7 days and event files for 400 days, so a computer that is offline for a week loses only calls.
 
 - A send never delays a window, an action, or the quit of the app. A failed send shows nothing to the user and logs one warning.
+
+- The count of `widget_await` and `widget_changes` for one hour can be in two batches. The report adds the counts.
+
+- The failure that makes berberine stop leaves the computer at the next start (`failures.record`).
+
+- The state of the sender is in `berberine/usage.json` in the data home. When berberine cannot read that file, it sends nothing.
 
 ## Where the operator sees the numbers `usage_data.report`
 
@@ -107,9 +113,9 @@ The code builds each line from a list of permitted fields. A new field in a reco
 |---|---|
 | Right: installs in the first hour, header use, closed soon | Yes |
 | Sticks: new widgets, weeks with a change, used again after 7 days | Yes |
-| Installs that come back each week | Yes, new |
-| Failed calls, slow calls, start time, crashes | Yes, new |
-| Fast, from the ask | No. The ask is in the chat. In its place, the report shows the time from the first call of an agent to the widget on screen. |
+| Installs that come back each week | Yes, new. An install is in use in a week when a person or an agent did something. A start alone does not count. |
+| Failed calls, slow calls, start time, crashes | Yes, new. A slow call takes more than 1 second. `widget_install` and `widget_reload` do not count, because they build a page. |
+| Fast, from the ask | No. The ask is in the chat. In its place, the report shows the time from the first call of an agent to the widget on screen. A break of more than 10 minutes between two calls starts a new task. |
 | Asks until done | No. It needs the chat. |
 
 ## Risks that the operator accepts `usage_data.risks`

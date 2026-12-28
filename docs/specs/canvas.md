@@ -59,6 +59,7 @@ The calls are actions of the widget. An agent uses `widget_call {slug: "canvas",
 | `get` | query | `{ assets? }` | The records |
 | `tree` | query | `{}` | One line for each shape |
 | `guide` | query | `{}` | The text of the simple input, the colors, and the coordinates |
+| `view` | mutation | `{ focus? }`, a list of ids | The number of shapes that the window shows |
 | `sync` | mutation | `{ put, removed }` | Only the page calls it, with the edits of the operator |
 
 Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle`, `text`, `label`, `color`, `fill`, `from`, `to`, `points`, `fontSize`, `strokeWidth`, and `strokeStyle`.
@@ -70,6 +71,8 @@ Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle
 - `color` and `fill` take a hex value or a color name. The host half gives the nearest color of Quickdraw.
 
 - When `update` moves a shape, its label and its arrows move with it.
+
+- `view` moves the board of the operator to the named elements. With no `focus`, it shows the whole board. The state keeps the box and a count, and the page moves one time for each count.
 
 ## Calls in each window state `canvas.any_window`
 
@@ -106,6 +109,8 @@ Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle
 - At each start of the desktop app, the host checks the seed record `<profile>/deepwidgets-seed-widgets.json`.
 
 - When the record does not name `canvas`, the host installs `deepwidgets/mcp/widget/seed/canvas/` through the path of `widget_install`, with all the gates and the render check. Then it adds `canvas` to the record.
+
+- At the first start, the canvas starts minimised, in the dock. No window of a default widget opens by itself (`setup_flow.default_widgets`).
 
 - When the operator removes the canvas, the record still names it. So the canvas stays removed.
 

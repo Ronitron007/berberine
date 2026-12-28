@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-import { mkdtempSync, readFileSync, readlinkSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { agentDeps, checks, Host, ROOT, short } from '../.agents/skills/widget-state-models/widget_install/replay/lib.mjs'
-import { filesOf, whenKitReady } from './fixtures/installed-widget.mjs'
+import { code, filesOf, whenKitReady } from './fixtures/installed-widget.mjs'
 import { NEXT_LIBRARY, pageSource, writePageWidget } from './fixtures/page-widget.mjs'
 
 const SLUG = 'page-match'
+const CUT = 'page-cut'
 const MATCH_LIMIT_MS = 10_000
 const FIRST = 'berberine-agent-page-match'
 const SECOND = `${FIRST}.b`
@@ -73,6 +74,13 @@ try {
   await host.stop()
   await host.start({ PAGE_MATCH_FAULT: '1' })
   check('when the new version does not start and the old one takes over, the page is the old one too', await untilNext(false) && await liveRow() === FIRST, await liveRow())
+
+  const cutDir = join(slugDir, '..', CUT)
+  const early = await dieAt('await this.services.pluginManager.installBundle(folder)', () => install(writePageWidget(join(work, 'agent', 'cut'), CUT)))
+  check('the host dies after a new widget is written and before it is installed', early && existsSync(join(cutDir, 'berberine-widget.json')) && agentDeps(host.home, CUT).length === 0)
+  await host.start()
+  const afterMatch = code(await host.call('widget_reload', { slug: CUT }))
+  check('the next start links no page for a widget that is not installed', afterMatch === 'not-installed' && !existsSync(join(cutDir, 'page')), afterMatch)
 } catch (error) {
   check('the check runs to its end', false, error instanceof Error ? error.stack : String(error))
 } finally { await host.stop() }

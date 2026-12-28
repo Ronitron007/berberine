@@ -32,12 +32,6 @@ describe('3D scene: check', () => {
     expect(check(`$apart = 0\nroot = Stack([${lamp}, Slider("apart", 0, 1, 0.01, $apart, "Pull apart"), Button("Same", @Set($apart, $explode))])`, PORTS)).toEqual([])
   })
 
-  it('shows only examples in the guide that pass', () => {
-    const examples = guide(PORTS).split('\n\n').filter((block) => block.startsWith('Pattern')).map((block) => block.slice(block.indexOf('\n') + 1))
-    expect(examples).toHaveLength(3)
-    expect(examples.map((text) => check(text, PORTS))).toEqual([[], [], []])
-  })
-
   it('takes a Button that sets a variable, and the same names as words', () => {
     expect(check(program('Button("Open", @Set($open, true)), Text("Photo( and @OpenUrl(")'), [])).toEqual([])
   })

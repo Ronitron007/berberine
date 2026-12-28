@@ -7,8 +7,8 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function scroller(width, height) {
-  const node = document.createElement('div')
+function scroller(width, height, tag = 'div') {
+  const node = document.createElement(tag)
   document.body.append(node)
   Object.defineProperties(node, {
     clientWidth: { value: 200 }, clientHeight: { value: 100 },
@@ -43,5 +43,11 @@ it('shows a horizontal indicator only for overflow and retires it on resize', ()
   scroller(500, 100).dispatchEvent(new Event('scroll'))
   expect(document.querySelector('.brne-thumb-visible').style.height).toBe('3px')
   window.dispatchEvent(new Event('resize'))
+  expect(document.querySelector('.brne-thumb-visible')).toBeNull()
+})
+
+it('shows no indicator over the text of a one-line field', () => {
+  vi.useFakeTimers()
+  scroller(500, 100, 'input').dispatchEvent(new Event('scroll'))
   expect(document.querySelector('.brne-thumb-visible')).toBeNull()
 })

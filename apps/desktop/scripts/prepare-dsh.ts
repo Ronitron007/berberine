@@ -36,6 +36,10 @@ import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetB
 import { buildNativePackages, verifyNativePackages } from './native-package-builds.mjs'
 import { desktopRuntimeFileExclusion } from './runtime-file-policy.ts'
 import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
+// berberine-trim: packaged_app.omit. Leave the parts that berberine does not use out of the app; added line.
+import { omittedPart } from '../../../scripts/berberine-omitted-parts.mjs'
+// berberine-trim: packaged_app.unused. Stop the build when a kept file imports a package that the app does not have; added line.
+import { traceAppPackages } from '../../../scripts/berberine-app-packages.mjs'
 // berberine-trim: packaged_app.types. Retain .d.ts files for the widget gate and widget-kit closure.
 import { berberineTypePackageNames } from '../../../scripts/berberine-packages.mjs'
 
@@ -149,28 +153,40 @@ async function main(): Promise<void> {
     const officeEngine = selectOfficeEngine(officeManifest, target)
     // berberine-trim: packaged_app.types. Compute the berberine package closure whose .d.ts files must stay.
     const berberineDeclarations = await berberineTypePackageNames(BUILD_ROOT, target)
+    // berberine-trim: packaged_app.unused. Added lines.
+    await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:check-omitted-packages', async () => {
+      const { needed, missing } = await traceAppPackages(BUILD_ROOT, target)
+      const absent = [...missing, ...[...needed].filter(name => omittedPart(name) !== undefined)]
+      if (absent.length > 0) throw new Error(`desktop runtime: the app leaves out packages that it needs: ${absent.join(', ')}`)
+    })
     mkdirSync(DSH_OUTPUT_ROOT, { recursive: true })
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:materialize-modules', async () => {
       cpSync(modules, join(DSH_OUTPUT_ROOT, 'node_modules'), {
         recursive: true, dereference: true,
         // berberine-trim: packaged_app.types.
         // filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
-        filter: source => desktopRuntimeFileExclusion(
-          relative(modules, source), target, officeEngine, berberineDeclarations) === undefined,
+        // berberine-trim: packaged_app.omit. The first line of the filter is added.
+        filter: source => omittedPart(relative(modules, source)) === undefined
+          && desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine, berberineDeclarations) === undefined,
       })
     })
+    // berberine-trim: packaged_app.unused. Added lines.
+    const shippedPackages = packageSet.packages.filter(entry => omittedPart(entry.name) === undefined)
     writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'), `${JSON.stringify({
       name: '@deepseek-ai/dsh-desktop-runtime', private: true, version: release.version, type: 'module',
-      dependencies: Object.fromEntries(packageSet.packages.map(entry => [entry.name, entry.version])),
+      // berberine-trim: packaged_app.unused.
+      // dependencies: Object.fromEntries(packageSet.packages.map(entry => [entry.name, entry.version])),
+      dependencies: Object.fromEntries(shippedPackages.map(entry => [entry.name, entry.version])),
     }, undefined, 2)}\n`)
     for (const file of DESKTOP_HOST_RUNTIME_FILES) {
       if (!existsSync(join(DSH_OUTPUT_ROOT, 'node_modules', DESKTOP_HOST_PACKAGE, file))) {
         throw new Error(`desktop runtime: missing private Host file ${file}`)
       }
     }
-    if (!existsSync(join(DSH_OUTPUT_ROOT, 'node_modules', '@deepseek-ai', `libreoffice-kit-${officeEngine}`, 'prebuilds.json'))) {
-      throw new Error(`desktop runtime: missing required LibreOffice engine ${officeEngine}`)
-    }
+    // berberine-trim: packaged_app.omit. The app has no LibreOffice.
+    // if (!existsSync(join(DSH_OUTPUT_ROOT, 'node_modules', '@deepseek-ai', `libreoffice-kit-${officeEngine}`, 'prebuilds.json'))) {
+    //   throw new Error(`desktop runtime: missing required LibreOffice engine ${officeEngine}`)
+    // }
     // Declared native addons are compiled and checked against their build records before macOS signing rewrites them;
     // the runtime descriptor seals the signed files.
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:native-packages', async () => {
@@ -180,13 +196,15 @@ async function main(): Promise<void> {
     if (process.platform === 'darwin' && process.env.DSH_DESKTOP_UNSIGNED !== '1') {
       const cacheDirectory = resolveMacOSSignatureCacheDirectory(process.env, BUILD_PATHS.root)
       await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'sign:dsh-native', () => signMacOSRuntime(DSH_OUTPUT_ROOT, resolveDesktopAppId(process.env), resolveMacOSSigningEnvironment(process.env), target.arch, cacheDirectory))
-      await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'sign:primary-native', () => signMacOSRuntime(join(RUNTIME_ROOT, 'primary-runtime'), resolveDesktopAppId(process.env), resolveMacOSSigningEnvironment(process.env), target.arch, cacheDirectory, 'primary'))
+      await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'sign:primary-native', () => signMacOSRuntime(join(RUNTIME_ROOT, 'primary-runtime'), resolveDesktopAppId(process.env), resolveMacOSSigningEnvironment(process.env), target.arch, cacheDirectory))
     }
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:manifests', () => prepareRuntimeManifests(DSH_OUTPUT_ROOT))
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:primary-smoke', async () => smokePrimaryRuntime(join(RUNTIME_ROOT, 'primary-runtime')))
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:write-descriptor', async () => {
       const writeRuntime = target.platform === 'win32' ? writeDesktopRuntimeAsync : writeDesktopRuntime
-      return writeRuntime(DSH_OUTPUT_ROOT, release, packageSet.packages.map(entry => entry.name), target)
+      // berberine-trim: packaged_app.unused.
+      // return writeRuntime(DSH_OUTPUT_ROOT, release, packageSet.packages.map(entry => entry.name), target)
+      return writeRuntime(DSH_OUTPUT_ROOT, release, shippedPackages.map(entry => entry.name), target)
     })
     const descriptor = await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:verify-before-smoke', () => verifyDesktopRuntime(DSH_OUTPUT_ROOT, release.version, target))
     if (!process.argv.includes('--defer-runtime-smoke')) {

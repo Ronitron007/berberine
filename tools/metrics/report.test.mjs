@@ -3,8 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { installsReport } from './installs.mjs'
 import { makeReport } from './report.mjs'
-import { compareText, reportText } from './text.mjs'
+import { compareText, installsText, reportText } from './text.mjs'
 
 const START = Date.parse('2027-01-04T10:00:00Z')
 const SECOND = 1_000
@@ -181,4 +182,103 @@ test('a compare takes the same length on both sides, names the versions, and say
 
 test('a split by a version with no event fails and names it', async (t) => {
   await assert.rejects(reportOf(t, { events: [made(0, 'ruler')], split: '9.9.9' }), /version 9\.9\.9/u)
+})
+
+const BUILT_IN = new Set(['main', 'sample', 'canvas'])
+const NOW = START + 30 * DAY
+let nextLine = 0
+const row = (install, kind, at, fields) => ({ install, line: JSON.stringify({ id: `line-${String(nextLine += 1)}`, version: '0.3.17', kind, time: iso(at), ...fields }) })
+const did = (install, at, event, widget, by, fields = {}) => row(install, 'event', at, { event, ...(widget !== undefined && { widget }), by, ...fields })
+const called = (install, at, tool, fields = {}) => row(install, 'call', at, { tool, agent: 'claude-code', run: 'r-1', result: 'ok', durationMs: 20, inputBytes: 1, answerBytes: 1, ...fields })
+const started = (install, at, allShownMs) => row(install, 'start', at, { firstShownMs: allShownMs, allShownMs, macos: 27 })
+const madeBy = (install, at, widget) => did(install, at, 'changed', widget, 'agent', { run: 'r-1', how: 'install', result: 'ok', isNew: true })
+const reportAll = (rows, extra = {}) => installsReport({ rows, now: NOW, builtIn: BUILT_IN, ...extra })
+
+const THREE = [
+  started('one', 0, 2_000), called('one', MINUTE, 'widget_guide'), called('one', 4 * MINUTE, 'widget_install', { durationMs: 9_000 }),
+  madeBy('one', 5 * MINUTE, 'handoff'), did('one', 5 * MINUTE + SECOND, 'shown', 'handoff', 'app'), did('one', 13 * DAY, 'used', 'handoff', 'user'),
+  started('two', 0, 4_000), called('two', MINUTE, 'widget_call', { result: 'unknown-widget', durationMs: 1_500 }),
+  madeBy('two', 5 * MINUTE, 'handoff'), did('two', DAY, 'failed', 'handoff', 'app', { place: 'host', failure: 'error', cause: 'TypeError', after: 'restart' }),
+  did('two', DAY, 'failed', undefined, 'app', { place: 'page', failure: 'script', cause: 'TypeError', part: 'panel' }),
+  did('two', DAY, 'failed', undefined, 'app', { place: 'app', failure: 'ended', cause: 'other' }),
+  started('mine', 0, 60_000), madeBy('mine', 5 * MINUTE, 'handoff'),
+]
+
+test('two installs with a widget of the same name stay two widgets, and each number has its installs', () => {
+  const { installs, numbers } = reportAll(THREE, { own: 'mine' })
+  assert.equal(installs, 2)
+  assert.deepEqual(numbers['sticks.made'], { count: 2, value: 2, installs: 2 })
+  assert.deepEqual(numbers['sticks.again'], { count: 2, value: 0.5, installs: 2 })
+  assert.deepEqual(numbers['right.hour'], { count: 2, value: 1, highest: 1, installs: 2 })
+})
+
+test('the install of the operator is left out, unless the report runs with it', () => {
+  assert.equal(reportAll(THREE, { own: 'mine' }).numbers['fast.start'].highest, 4_000)
+  assert.equal(reportAll(THREE, { own: 'mine' }).ownInstall, 'left out')
+  assert.equal(reportAll(THREE, { own: 'mine', withMe: true }).numbers['fast.start'].highest, 60_000)
+  assert.equal(reportAll(THREE).installs, 3)
+})
+
+test('failed calls, slow calls, start time, and failures come from the lines', () => {
+  const { numbers } = reportAll(THREE, { own: 'mine' })
+  assert.deepEqual(numbers['right.failed_calls'], { count: 3, value: 1 / 3, codes: { 'unknown-widget': 1 }, installs: 2 })
+  assert.deepEqual(numbers['fast.slow_calls'], { count: 2, value: 0.5, installs: 2 })
+  assert.deepEqual(numbers['fast.start'], { count: 2, value: 3_000, highest: 4_000, installs: 2 })
+  const { kinds, ...failures } = numbers['right.failures']
+  assert.deepEqual(failures, { count: 5, value: 2, byWidget: 1, starts: 2, ended: 1, installs: 2 })
+  assert.deepEqual(Object.entries(kinds).map(([kind, { count }]) => [kind, count]), [['host error TypeError', 1], ['page panel script TypeError', 1]])
+})
+
+test('the time from the first call of an agent stops at a break of more than 10 minutes, and needs the window', () => {
+  const wait = (rows) => reportAll(rows).numbers['fast.first_call']
+  assert.deepEqual(wait(THREE), { count: 1, value: 4 * MINUTE + SECOND, highest: 4 * MINUTE + SECOND, installs: 1 })
+  const earlier = [called('one', -20 * MINUTE, 'widget_list'), called('one', 2 * MINUTE, 'widget_list', { run: 'r-2' })]
+  assert.equal(wait([...earlier, ...THREE]).value, 4 * MINUTE + SECOND)
+})
+
+test('a new widget that shows before its change is recorded has a time from the first call, and one with no call has none', () => {
+  const wait = (rows) => reportAll(rows).numbers['fast.first_call']
+  const install = [called('one', 0, 'widget_guide'), called('one', MINUTE, 'widget_install', { durationMs: 30_000, widget: 'handoff' }), madeBy('one', MINUTE + 29 * SECOND, 'handoff')]
+  const shownAt = (at) => did('one', at, 'shown', 'handoff', 'app')
+  assert.equal(wait([...install, shownAt(MINUTE + 28 * SECOND)]).value, MINUTE + 28 * SECOND)
+  assert.equal(wait([...install, shownAt(30 * SECOND)]).count, 0)
+  assert.equal(wait([madeBy('one', MINUTE, 'handoff'), shownAt(MINUTE + SECOND)]).count, 0)
+})
+
+test('an install is in use in a week only when a person or an agent did something', () => {
+  const week = 7 * DAY
+  const { weeks } = reportAll([called('one', 0, 'widget_list'), did('one', week, 'used', 'canvas', 'user'), called('two', 0, 'widget_list'), started('two', week, 1_000), did('two', week, 'shown', 'canvas', 'app')])
+  const [first, second] = weeks.filter(({ inUse }) => inUse > 0)
+  assert.deepEqual([first.inUse, second.inUse, second.before, second.back], [2, 1, 2, 1])
+})
+
+test('the text over all installs says how many installs each number has, and what it cannot know', () => {
+  const text = installsText(reportAll(THREE, { own: 'mine' }))
+  assert.match(text, /of 2 installs/u)
+  assert.match(text, /left out/u)
+  assert.match(text, /failures of the app +2 \(1 by a widget\) in 2 starts, 1 ended with no quit +2 installs/u)
+  assert.match(text, /page panel script TypeError +1 +in \d/u)
+  assert.match(text, /Why calls failed: unknown-widget 1/u)
+  assert.match(text, /Not measured/u)
+  assert.match(installsText(reportAll([])), /no data of other people/u)
+})
+
+test('each install has a row of its own, the newest first, so two people are never mixed', () => {
+  const { each } = reportAll(THREE, { own: 'mine' })
+  assert.deepEqual(each.map(({ install, agents, widgets, calls, failedCalls, failures, daysInUse }) => ({ install, agents, widgets, calls, failedCalls, failures, daysInUse })), [
+    { install: 'one', agents: ['claude-code'], widgets: 1, calls: 2, failedCalls: 0, failures: 0, daysInUse: 2 },
+    { install: 'two', agents: ['claude-code'], widgets: 1, calls: 1, failedCalls: 1, failures: 2, daysInUse: 1 },
+  ])
+  assert.match(installsText(reportAll(THREE, { own: 'mine' })), /two .+claude-code/u)
+})
+
+test('one install alone gives only its numbers, also the install of the operator, and an unclear ID is refused', () => {
+  const one = reportAll(THREE, { own: 'mine', only: 'tw' })
+  assert.deepEqual([one.installs, one.only, one.numbers['fast.start'].value], [1, 'two', 4_000])
+  assert.match(installsText(one), /Only the install two/u)
+  assert.equal(one.ownInstall, 'left out')
+  assert.equal(reportAll(THREE, { own: 'mine', only: 'mi' }).ownInstall, 'counted')
+  assert.equal(reportAll(THREE, { own: 'gone', only: 'tw' }).ownInstall, 'sent nothing')
+  assert.throws(() => reportAll(THREE, { only: 'x' }), /no install starts with x/u)
+  assert.throws(() => reportAll([...THREE, started('twig', 0, 1)], { only: 'tw' }), /2 installs start with tw/u)
 })

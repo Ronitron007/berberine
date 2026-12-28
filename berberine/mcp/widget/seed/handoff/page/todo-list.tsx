@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { Stage, Todo } from './data.ts'
+import { Badge } from '@berberine/shell/ui/badge.tsx'
+import { TAG_LABELS, type Stage, type Todo } from './data.ts'
 import { MarkedGoal, useHitInView } from './find.tsx'
 
 export type Run = (action: string, args: Record<string, unknown>) => void
@@ -14,6 +15,14 @@ function Stages({ stages }: { stages: Stage[] }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+function Tags({ tags }: { tags: NonNullable<Todo['tags']> }) {
+  return (
+    <div className="tags">
+      {tags.map((tag) => <Badge key={tag} variant={tag === 'decide' ? 'warning' : 'ghost'}>{TAG_LABELS[tag]}</Badge>)}
+    </div>
   )
 }
 
@@ -40,6 +49,7 @@ export function TodoList({ todos, words, isPicked, busy, run }: { todos: Todo[],
           <button type="button" className="box" aria-pressed={todo.done} aria-label={`${todo.done ? 'Not done' : 'Done'}: ${todo.text}`} disabled={busy} onClick={() => { run('tick', { id: todo.id, done: !todo.done }) }} />
           <div className="goal">
             <MarkedGoal todo={todo} words={words} />
+            {todo.tags !== undefined && todo.tags.length > 0 && <Tags tags={todo.tags} />}
             {!todo.done && todo.stages !== undefined && todo.stages.length > 0 && <Stages stages={todo.stages} />}
           </div>
           <button type="button" className="away" aria-label={`Close: ${todo.text}`} disabled={busy} onClick={() => { run('remove', { id: todo.id }) }}>×</button>

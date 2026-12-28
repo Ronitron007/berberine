@@ -29,7 +29,7 @@ const AGENTS = [
 ]
 const FOUND = new Set(['cursor', 'hermes', 'zed', 'claude-code'])
 const apps = AGENTS.map(([id, name]) => ({
-  id, name, found: FOUND.has(id), entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id}`, afterAdd: 'Restart it.',
+  id, name, found: FOUND.has(id), entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id}`, savePlace: 'Save them.', afterAdd: 'Restart it.',
 }))
 
 function render() {

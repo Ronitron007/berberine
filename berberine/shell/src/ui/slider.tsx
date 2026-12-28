@@ -57,7 +57,7 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
           <SliderIndicator className="rounded-sm bg-primary" />
           <SliderThumb
             aria-labelledby={labelId}
-            className="block size-4 rounded-full border border-thumb-border bg-foreground brne-raised transition-all outline-none has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+            className="block size-4 rounded-full border border-thumb-border bg-foreground brne-raised transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
             data-brne="slider-thumb"
           />
         </SliderTrack>

@@ -93,6 +93,12 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 
 - The arrow keys ← and → also move the selection with no modifier. Tab does nothing.
 
+- ↓ does what the next key does, and ↑ does what the back key does. They do not open the switcher.
+
+- While the switcher has the focus, Electron main registers ↓ and ↑ with the modifiers of the next key. It unregisters each other key of `window_manager.shortcuts`. Thus another app that uses these keys can not keep them from the switcher. That app still reacts too.
+
+- A change of a key gives ↓ and ↑ back first. Until its write ends, the switcher does not take them.
+
 - A release picks the selection and closes the switcher.
 
 - Return picks the selection. A click on an item picks that item.

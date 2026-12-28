@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sourceFields } from '../src/answers.ts'
-import { copySource, markLateCopy, SOURCE_COPY, sourceFolder } from '../src/source-copy.ts'
+import { copySource, isInside, markLateCopy, SOURCE_COPY, sourceFolder } from '../src/source-copy.ts'
 import { packageHash } from '../../widgets/src/records.ts'
 
 let work: string
@@ -81,5 +81,15 @@ describe('source_copy.reload: the folder that Reload uses', () => {
     expect(sourceFields({ from: 'folder', folder: '/a', recorded: '/a' })).toEqual({ source: '/a' })
     expect(sourceFields({ from: 'copy', folder: '/b/.source', recorded: '/a' })).toMatchObject({ source: '/b/.source', sourceNote: expect.stringMatching(/\/a is gone.*Do not edit it.*new folder.*widget_install/) })
     expect(sourceFields({ from: 'none', folder: '/a', recorded: '/a' }).sourceNote).toContain('no copy')
+  })
+
+  it('knows a folder of the app, also through a link, and no folder beside it', async () => {
+    put('root/clock/.source/src/index.ts')
+    put('root-2/src/index.ts')
+    symlinkSync(join(work, 'root/clock'), join(work, 'link'))
+    const root = join(work, 'root')
+    expect(await isInside(root, join(root, 'clock', SOURCE_COPY))).toBe(true)
+    expect(await isInside(root, join(work, 'link', SOURCE_COPY))).toBe(true)
+    for (const outside of ['root-2', 'widget', 'gone']) expect(await isInside(root, join(work, outside))).toBe(false)
   })
 })

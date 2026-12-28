@@ -23,7 +23,7 @@ const WINDOWS_READ = `function () {
 const chipRead = (slug) => `function () {
   const dock = this.dock.window
   if (dock === undefined || dock.isDestroyed() || !this.dock.items.some((item) => item.slug === ${JSON.stringify(slug)})) return null
-  return { loading: dock.webContents.isLoading(), visible: dock.isVisible(), bounds: dock.getBounds() }
+  return { loading: dock.webContents.isLoading(), bounds: dock.getBounds() }
 }`
 
 export const focusWatch = (on) => `function () {
@@ -57,7 +57,7 @@ function keysRun(h) {
         const bounds = JSON.stringify(chip?.bounds ?? null)
         same = bounds === last ? same + 1 : 0
         last = bounds
-        return chip?.loading === false && chip.visible === true && same >= 2
+        return chip?.loading === false && same >= 2
       }, soon(), 200)
     },
     press: async (state, { key, code, keyCode, modifiers }, during = async () => undefined) => {

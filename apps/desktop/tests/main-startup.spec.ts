@@ -5,6 +5,7 @@ import { WINDOWS_TITLEBAR_HEIGHT } from '../src/windows-layout.ts'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
@@ -397,7 +398,7 @@ interface FakeMenuBar { options: FakeMenuBarOptions; open: ReturnType<typeof vi.
 const menuBars = vi.hoisted(() => [] as FakeMenuBar[])
 // berberine-trim: packaged_app.release_build. The update source of the fake coordinator: off, as in a dev run. Added lines.
 const updateSource = vi.hoisted(() => ({ on: false }))
-vi.mock('../src/berberine-menu-bar.ts', () => ({ DesktopMenuBar: class {
+vi.mock('../src/berberine-menu-bar.ts', () => ({ PANEL_URL: 'dsh-app://w-main.widget/widget/main.html', DesktopMenuBar: class {
   readonly open = vi.fn()
   readonly setUpdateMenuLabel = vi.fn()
   readonly dispose = vi.fn()
@@ -405,12 +406,14 @@ vi.mock('../src/berberine-menu-bar.ts', () => ({ DesktopMenuBar: class {
 } }))
 // berberine windows: the real windows read `/api/widgets/events` with global `fetch`, so they would take the
 // `fetch` stubs of these tests.
+const dockHides = vi.hoisted(() => vi.fn())
 vi.mock('../src/berberine-windows.ts', () => ({ DesktopWidgetWindows: class {
   setPages() {}
   handle() { return Promise.resolve(new Response(null, { status: 404 })) }
   hostReady() {}
   hostGone() {}
   setDockSettings() {}
+  readonly dock = { setHides: dockHides }
   // switcher.keys: main wires the keys of the widget switcher to it.
   readonly switcher = { setKeyHold() {}, prepare() {}, press() {} }
   stop() {}
@@ -578,7 +581,7 @@ beforeEach(() => {
   vi.stubEnv('DSH_DESKTOP_PNPM_ENTRY', 'test-pnpm')
   vi.stubEnv('DSH_DESKTOP_DSH_DIR', 'test-runtime')
   vi.stubEnv('DSH_DESKTOP_PRIMARY_RUNTIME_DIR', 'test-primary-runtime')
-  vi.stubGlobal('process', { ...process, platform: 'win32', arch: 'x64', resourcesPath: 'desktop-test-resources' })
+  vi.stubGlobal('process', { ...process, platform: 'win32', arch: 'x64', on: vi.fn(), resourcesPath: 'desktop-test-resources' })
   vi.stubEnv('DSH_DESKTOP_HOST_INSPECT_PORT', undefined)
   vi.stubEnv('DSH_DESKTOP_DEV_PROJECT_DIR', undefined)
   vi.stubEnv('DSH_DESKTOP_MANDATORY_UPDATE_CONFIG', undefined)
@@ -959,7 +962,8 @@ describe('desktop main startup', () => {
     const visible = menu.filter(item => item.visible !== false)
     expect(visible.map(item => item.role === 'quit' ? 'quit' : item.label ?? item.type)).toEqual([
       messages.aboutMenu, 'separator', messages.settingsMenu, 'separator', messages.checkUpdatesMenu,
-      ...platform === 'linux' ? [] : [messages.cliCommandMenu],
+      // berberine-trim: packaged_app.unused.
+      // ...platform === 'linux' ? [] : [messages.cliCommandMenu],
       'separator', ...packaged ? [] : [messages.reloadPageMenu, messages.restartAppHostMenu],
       messages.toggleDevToolsMenu, 'separator',
       ...platform === 'darwin' ? [messages.hideApplication, messages.hideOtherApplications, messages.showAllApplications, 'separator'] : [],
@@ -1474,6 +1478,22 @@ describe('desktop main startup', () => {
     }
   })
 
+  it.each([
+    [undefined, false],
+    ['{ broken', false],
+    ['{"dock":{"hide":true}}', true],
+  ] as const)('gives the dock the setting dock.hide of the file %s before the Host starts', async (text, hides) => {
+    if (text !== undefined) {
+      const home = process.env.BERBERINE_HOME!
+      mkdirSync(join(home, 'berberine'), { recursive: true })
+      writeFileSync(join(home, 'berberine', 'settings.json'), text)
+    }
+    dockHides.mockClear()
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    expect(dockHides.mock.calls).toEqual([[hides]])
+  })
+
   it('serves packaged shell documents instead of rejecting the shell origin', async () => {
     const { serveWebDocument } = await import('../src/web-document.ts')
     vi.mocked(serveWebDocument).mockResolvedValue(new Response('shell document'))
@@ -1632,7 +1652,9 @@ describe('desktop main startup', () => {
     expect(() => handler(event, 'application', NaN, 34)).toThrow('invalid popup request')
     const application = handler(event, 'application', 48, 34)
     expect(harness.menu.buildFromTemplate.mock.lastCall![0].map(item => item.label ?? item.type)).toEqual([
-      '关于 berberine', 'separator', '设置…', 'separator', '检查更新…', '管理 dsh 命令…', 'separator', zh.toggleDevToolsMenu, 'separator', '退出',
+      // berberine-trim: packaged_app.unused.
+      // '关于 berberine', 'separator', '设置…', 'separator', '检查更新…', '管理 dsh 命令…', 'separator', zh.toggleDevToolsMenu, 'separator', '退出',
+      '关于 berberine', 'separator', '设置…', 'separator', '检查更新…', 'separator', zh.toggleDevToolsMenu, 'separator', '退出',
     ])
     expect(harness.popup.mock.lastCall![0]).toMatchObject({ window, x: 48, y: 34 })
     expect(harness.popup.mock.lastCall![0].callback).toBeTypeOf('function')
@@ -1680,7 +1702,8 @@ describe('desktop main startup', () => {
       : undefined)
     const application = template[0]!.submenu as MenuItemConstructorOptions[]
     expect(application.filter(item => item.visible !== false).map(describeItem)).toEqual(platform === 'darwin'
-      ? ['about', 'separator', en.settingsMenu, 'separator', en.checkUpdatesMenu, en.cliCommandMenu, 'separator', 'toggleDevTools', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit']
+      // berberine-trim: packaged_app.unused. The menu has no en.cliCommandMenu.
+      ? ['about', 'separator', en.settingsMenu, 'separator', en.checkUpdatesMenu, 'separator', 'toggleDevTools', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit']
       : ['about', 'separator', en.settingsMenu, 'separator', en.checkUpdatesMenu, 'separator', 'toggleDevTools', 'separator', 'quit'])
     expect(harness.menu.setApplicationMenu).toHaveBeenCalledOnce()
   })
@@ -3387,6 +3410,63 @@ describe('desktop main startup', () => {
     expect(harness.hosts).toHaveLength(4)
     return harness.hosts.at(-1)!
   }
+
+  // berberine-trim: added cases; failures.record.
+  const failureFile = (name: string): string => join(process.env.BERBERINE_HOME!, 'berberine', name)
+  const recordedFailures = (): unknown[] => !existsSync(failureFile('failures.jsonl')) ? [] : readFileSync(failureFile('failures.jsonl'), 'utf8').trim().split('\n')
+    .map((line) => { const { place, failure, after, part, cause } = JSON.parse(line) as Record<string, string>; return [place, failure, after ?? part ?? cause].join(' ') })
+
+  it('records each Host crash one time, also when the fatal dialog opens', async () => {
+    harness.dialog.showMessageBox.mockResolvedValue({ response: 0, checkboxChecked: false })
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    harness.prepared.resolve()
+    await harness.hostStarted.promise
+    harness.hosts[0]!.ready.resolve()
+    await Promise.resolve(invoke(DESKTOP_IPC.boot))
+    const host = await crashUntilGiveUp()
+    host.options.onFailure!(new Error('backend exited'))
+    await host.stopping.promise
+    expect(recordedFailures()).toEqual(['host exit restart', 'host exit safe-mode', 'host exit safe-mode', 'host exit stopped'])
+    expect(existsSync(failureFile('running.json'))).toBe(false)
+    host.exited.resolve()
+    await harness.quitCompleted.promise
+  })
+
+  it('records a page that ends, an update that fails, and an error that nobody caught', async () => {
+    await readyForUpdate()
+    const contents = Object.assign(new EventEmitter(), { getURL: () => 'dsh-app://w-notes.widget/widget/' })
+    harness.app.emit('web-contents-created', {}, contents)
+    contents.emit('render-process-gone', {}, { reason: 'oom' })
+    harness.publishUpdate({ phase: 'error', version: '1.0.1', failedOperation: 'check', message: 'offline' })
+    harness.publishUpdate({ phase: 'error', version: '1.0.1', failedOperation: 'download', downloadFailure: 'space', message: 'private text' })
+    const [, uncaught] = vi.mocked(process.on).mock.calls.find(([event]) => event === 'uncaughtExceptionMonitor') as unknown as [string, (error: Error) => void]
+    uncaught(new RangeError('private text'))
+    expect(recordedFailures()).toEqual(['page gone widget', 'update download ENOSPC', 'app error RangeError'])
+    expect(readFileSync(failureFile('failures.jsonl'), 'utf8')).not.toContain('private')
+  })
+
+  it('records a Host start that fails with no process one time, also when its page reports it', async () => {
+    harness.dialog.showMessageBox.mockImplementation(() => new Promise(() => {}))
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    harness.prepared.resolve()
+    await harness.hostStarted.promise
+    const boot = expect(Promise.resolve(invoke(DESKTOP_IPC.boot))).rejects.toThrow()
+    harness.hosts[0]!.ready.reject(new Error('the port is taken'))
+    await harness.hosts[0]!.stopping.promise
+    harness.hosts[0]!.exited.resolve()
+    await boot
+    invoke(DESKTOP_IPC.bootFailed, 'app', 'the boot failed')
+    expect(recordedFailures()).toEqual(['host exit stopped'])
+  })
+
+  it('has the mark of the run until the app quits', async () => {
+    await readyForUpdate()
+    expect(existsSync(failureFile('running.json'))).toBe(true)
+    harness.app.emit('quit')
+    expect(existsSync(failureFile('running.json'))).toBe(false)
+  })
 
   // berberine-trim: widget_phase2.isolation.supervisor. The crash report is written at the give-up.
   it('attaches the primary window\'s error-level console output to a running-phase Host crash report', async () => {

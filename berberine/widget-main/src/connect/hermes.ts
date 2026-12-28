@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { adapterArgs, found, homeText } from './common.ts'
 import { entryIn, hermesEdit, parseYaml, SERVERS, serversPair } from './hermes-yaml.ts'
 import { editText, readText } from './safe-edit.ts'
-import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
+import { ANY_SAVE_PLACE, ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 export { parseYaml } from './hermes-yaml.ts'
 
@@ -28,6 +28,7 @@ export function hermesWriter(env: ConnectEnv): ChatAppWriter {
     noCall: 'If it does not see berberine, wait one minute and start another chat.',
     configFile: homeText(env, file),
     programs,
+    savePlace: () => ANY_SAVE_PLACE,
     detect: () => Promise.resolve(existsSync(folder) || found(env, programs.bundles, programs.clis)),
     state: async () => {
       const current = await entryOf(file, entryName)

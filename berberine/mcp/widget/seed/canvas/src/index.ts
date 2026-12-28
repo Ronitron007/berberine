@@ -5,11 +5,13 @@ const SLUG = 'canvas'
 
 type Props = Record<string, string | number | boolean | object | null | undefined>
 interface Rec { id: string, typeName: 'shape' | 'asset', type?: string, x?: number, y?: number, rot?: number, z?: number, props?: Props, src?: string, w?: number, h?: number, [k: string]: Props[string] }
+interface Box { x: number, y: number, w: number, h: number }
 interface Board {
   records: Record<string, Rec>
   nextId: number
   agentRev: number
   userWrites: number
+  view?: { count: number, box?: Box }
 }
 interface State {
   mode: '2d'
@@ -89,7 +91,7 @@ type InputT = z.infer<typeof Input>
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 const labelText = (l: InputT['label']): string | undefined => (l === undefined ? undefined : typeof l === 'string' ? l : l.text)
 
-function box(r: Rec): { x: number, y: number, w: number, h: number } {
+function box(r: Rec): Box {
   const p = r.props ?? {}
   const x = num(r.x)
   const y = num(r.y)
@@ -128,6 +130,15 @@ function route(a: Rec, b: Rec): { x: number, y: number, dx: number, dy: number }
   const [ex, ey] = edge(B, bx, by, -1)
   return { x: sx, y: sy, dx: ex - sx || 0.01, dy: ey - sy || 0.01 }
 }
+
+function around(records: readonly Rec[]): Box {
+  const boxes = records.map(box)
+  const x = Math.min(...boxes.map((b) => b.x))
+  const y = Math.min(...boxes.map((b) => b.y))
+  return { x, y, w: Math.max(1, ...boxes.map((b) => b.x + b.w - x)), h: Math.max(1, ...boxes.map((b) => b.y + b.h - y)) }
+}
+
+const forgetView = (board: Board): Pick<Board, 'view'> => (board.view === undefined ? {} : { view: { count: board.view.count } })
 
 const maxZ = (records: Record<string, Rec>): number => Object.values(records).reduce((m, r) => Math.max(m, num(r.z)), 0)
 const labelId = (arrow: string): string => `${arrow}.label`
@@ -316,6 +327,8 @@ set {elements:[...]} replaces the board with the same input, or with full Quickd
 update {changes:[{id, x?, y?, width?, height?, angle?, color?, fill?, text?, label?, fontSize?, strokeStyle?, strokeWidth?, from?, to?}]}.
   A move of a bound arrow with x or y frees it; give from and to to bind it again.
 remove {ids:[...]} (an arrow takes its label), clear {}.
+view {focus?:["<id>",...]} moves the board of the user so that these elements fill the window. With no focus, it shows the whole board.
+  After you draw, call view with the new ids: the user can look at another part of the board and not see your drawing.
 mode {mode:"2d"} picks the mode. The 3D mode comes in a later version of the canvas.
 Queries: tree (one line per record), get (full records; assets:true adds the image data).`
 
@@ -400,6 +413,39 @@ function mergeEdit(base: Rec, current: Rec, mine: Rec): Rec {
   return out
 }
 
+function mergeUserEdits(records: Record<string, Rec>, put: readonly unknown[], bases: Record<string, unknown> | undefined): { moved: Set<string>, merged: string[] } {
+  const moved = new Set<string>()
+  const merged: string[] = []
+  for (const r of parseEach(RecordSchema, put, 'record') as Rec[]) {
+    const current = records[r.id]
+    const rawBase = bases?.[r.id]
+    const base = rawBase === undefined || rawBase === null ? undefined : RecordSchema.parse(rawBase) as Rec
+    let next = r
+    if (current !== undefined && base !== undefined && stable(current) !== stable(base)) {
+      next = mergeEdit(base, current, r)
+      merged.push(r.id)
+    }
+    const userMoved = geomOf(base ?? current) !== geomOf(r)
+    if (userMoved && current !== undefined && (r.type === 'arrow' || r.type === 'line') && (next.props?.from !== undefined || next.props?.to !== undefined)) {
+      const { from: _f, to: _t, ...rest } = next.props ?? {}
+      next = { ...next, props: rest }
+    }
+    records[r.id] = next
+    if (geomOf(current) !== geomOf(next) && r.type !== 'arrow' && r.type !== 'line') moved.add(r.id)
+  }
+  return { moved, merged }
+}
+
+function nextView(board: Board, focus: readonly string[] | undefined): { shown: number, view?: Board['view'] } {
+  const shown = focus === undefined ? shapes(board) : focus.map((id) => {
+    const r = board.records[id]
+    if (r?.typeName !== 'shape') throw new Error(`unknown id ${id}`)
+    return r
+  })
+  if (shown.length === 0) return { shown: 0 }
+  return { shown: shown.length, view: { count: (board.view?.count ?? 0) + 1, box: around(shown) } }
+}
+
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: SLUG, title: 'Canvas',
@@ -425,7 +471,7 @@ export function apply(ctx: WidgetContext): void {
           const simple = parseEach(Input, elements.filter((e) => e.typeName === undefined), 'element')
           const { records, nextId } = buildAll({ ...w.state.board, nextId: 1 }, simple, base)
           dropUnusedAssets(records)
-          const s = await w.update((st) => ({ ...st, board: { ...st.board, records, nextId, agentRev: st.board.agentRev + 1 } }))
+          const s = await w.update((st) => ({ ...st, board: { ...st.board, ...forgetView(st.board), records, nextId, agentRev: st.board.agentRev + 1 } }))
           return { count: Object.keys(records).length, rev: s.board.agentRev }
         },
       },
@@ -457,7 +503,7 @@ export function apply(ctx: WidgetContext): void {
       {
         name: 'clear', kind: 'mutation', description: 'Delete everything on the board.',
         handler: async (_args, w) => {
-          const s = await w.update((st) => ({ ...st, board: { ...st.board, records: {}, agentRev: st.board.agentRev + 1 } }))
+          const s = await w.update((st) => ({ ...st, board: { ...st.board, ...forgetView(st.board), records: {}, agentRev: st.board.agentRev + 1 } }))
           return { rev: s.board.agentRev }
         },
       },
@@ -466,25 +512,7 @@ export function apply(ctx: WidgetContext): void {
         args: z.object({ put: z.array(z.unknown()), removed: z.array(z.string()), bases: z.record(z.string(), z.unknown()).optional() }),
         handler: async ({ put, removed, bases }, w) => {
           const records = { ...w.state.board.records }
-          const moved = new Set<string>()
-          const merged: string[] = []
-          for (const r of parseEach(RecordSchema, put, 'record') as Rec[]) {
-            const current = records[r.id]
-            const rawBase = bases?.[r.id]
-            const base = rawBase === undefined || rawBase === null ? undefined : RecordSchema.parse(rawBase) as Rec
-            let next = r
-            if (current !== undefined && base !== undefined && stable(current) !== stable(base)) {
-              next = mergeEdit(base, current, r)
-              merged.push(r.id)
-            }
-            const userMoved = geomOf(base ?? current) !== geomOf(r)
-            if (userMoved && current !== undefined && (r.type === 'arrow' || r.type === 'line') && (next.props?.from !== undefined || next.props?.to !== undefined)) {
-              const { from: _f, to: _t, ...rest } = next.props ?? {}
-              next = { ...next, props: rest }
-            }
-            records[r.id] = next
-            if (geomOf(current) !== geomOf(next) && r.type !== 'arrow' && r.type !== 'line') moved.add(r.id)
-          }
+          const { moved, merged } = mergeUserEdits(records, put, bases)
           const { unbound } = dropRecords(records, removed.filter((id) => id in records))
           const rerouted = reroute(records, moved)
           const s = await w.update((st) => ({ ...st, board: { ...st.board, records, userWrites: st.board.userWrites + 1 } }))
@@ -496,7 +524,7 @@ export function apply(ctx: WidgetContext): void {
         handler: ({ assets }, w) => {
           const s = w.state.board
           const records = Object.values(s.records).map((r) => (r.typeName === 'asset' && assets !== true ? { ...r, src: `${String(r.src ?? '').slice(0, 40)}... (${String(String(r.src ?? '').length)} chars)` } : r))
-          return { count: records.length, records, agentRev: s.agentRev, userWrites: s.userWrites }
+          return { count: records.length, records, agentRev: s.agentRev, userWrites: s.userWrites, ...(s.view === undefined ? {} : { view: s.view }) }
         },
       },
       {
@@ -505,6 +533,15 @@ export function apply(ctx: WidgetContext): void {
           const s = w.state.board
           const assets = Object.values(s.records).filter((r) => r.typeName === 'asset')
           return { count: Object.keys(s.records).length, lines: [...shapes(s).map(line), ...assets.map(line)] }
+        },
+      },
+      {
+        name: 'view', kind: 'mutation', description: 'Move the board of the user to these elements, so that they see what you drew. With no focus, it shows the whole board.',
+        args: z.object({ focus: z.array(z.string()).min(1).optional() }),
+        handler: async ({ focus }, w) => {
+          const { shown, view } = nextView(w.state.board, focus)
+          if (view !== undefined) await w.update((st) => ({ ...st, board: { ...st.board, view } }))
+          return { shown, box: view?.box }
         },
       },
       {

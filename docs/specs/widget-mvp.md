@@ -91,7 +91,7 @@ Prior art: `deepwidgets/widgets/index.js` on the branch `rohan/widget-exploratio
 
 ## Sample widget `widget_mvp.sample`
 
-The row `deepwidgets-widget-sample` registers the slug `sample`, a counter:
+The row `deepwidgets-widget-sample` registers the slug `sample`, a counter. Since 2026-12-28 it is only for checks. A host loads it only with `BERBERINE_SAMPLE=1`.
 
 - The actions are `get` (query) and `add` (mutation, args `{ by: number }`).
 

@@ -60,6 +60,9 @@ try {
   await step('an install of the app is of the app', () => outside(ins, `const own = Reflect.get(wc.ctx.get('widgetInstaller'), 'installer'); await own.install(${JSON.stringify(good)}, { by: 'app' })`), [['changed', SLUG, 'app', { how: 'install', result: 'ok', isNew: false }]])
   await step('a remove of an agent', () => host.call('widget_remove', { slug: SLUG }), [['removed', SLUG, AGENT, {}]])
 
+  const types = writtenLines(host.home, 'calls').lines().filter(({ tool }) => tool === 'widget_call').map(({ action, type }) => `${action} ${type}`)
+  check('a recorded widget_call has the type of its action', JSON.stringify([...new Set(types)]) === JSON.stringify(['get fetch', 'add mutate']), short(types))
+
   const written = lines()
   check('each line has a time and the version', written.every(({ time, version }) => !Number.isNaN(Date.parse(time)) && typeof version === 'string' && version !== 'unknown'), short(written[0]))
   check('no line has a value of a call, a position, or a folder', !text().includes(String(SECRET)) && !text().includes(work))

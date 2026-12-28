@@ -27,6 +27,8 @@ export interface Caller {
   agentId: string
 }
 
+export type ActionType = 'mutate' | 'fetch'
+
 export interface HostIdentity {
   version: string
   pid: number
@@ -40,6 +42,7 @@ export interface StartRecord {
   agent: string
   agentId: string
   tool: string
+  type?: ActionType
   widget?: string
   action?: string
   version: string
@@ -90,8 +93,10 @@ function nameField<Field extends string>(field: Field, value: unknown): { [Key i
   return typeof value === 'string' ? { [field]: headOfText(value, NAME_LIMIT_BYTES) } as { [Key in Field]?: string } : {}
 }
 
-export function startRecord({ name, arguments: input }: CallToolRequest['params'], { agent, agentId }: Caller, { version, pid, started }: HostIdentity, time: Date): StartRecord {
+export function startRecord({ name, arguments: input }: CallToolRequest['params'], { agent, agentId }: Caller, { version, pid, started }: HostIdentity, time: Date, typeOf: (widget: string, action: string) => ActionType | undefined): StartRecord {
   const text = textRecord(input === undefined ? '' : JSON.stringify(input))
+  const [widget, action] = [fieldOf(input, 'slug'), fieldOf(input, 'action')]
+  const type = name === 'widget_call' && typeof widget === 'string' && typeof action === 'string' ? typeOf(widget, action) : undefined
   return {
     id: randomUUID(),
     event: 'start',
@@ -99,8 +104,9 @@ export function startRecord({ name, arguments: input }: CallToolRequest['params'
     agent,
     agentId,
     tool: headOfText(name, NAME_LIMIT_BYTES),
-    ...nameField('widget', fieldOf(input, 'slug')),
-    ...nameField('action', fieldOf(input, 'action')),
+    ...(type !== undefined && { type }),
+    ...nameField('widget', widget),
+    ...nameField('action', action),
     version,
     host: { pid, started },
     numbers: { inputBytes: text.bytes },

@@ -211,7 +211,7 @@ The writers of this table follow the rules of `connect.writers`. Each entry has 
 
 On 2026-12-24 the operator changed the steps after the pick. `docs/specs/setup-flow.md` replaces the steps Connect and More ideas below, the move to Done at a new widget, and the part `first_run.wizard.first_request`.
 
-The wizard has five steps. A row of dots shows the step. Each step except Done has Back and Skip setup. The page of the wizard takes the list of widgets at the first answer of the query `widgets`, and again at each pick of an agent, before the operator copies a request. In the steps Connect and More ideas, the first widget that is not in that list moves the wizard to Done. Thus a widget that the first call makes counts, also when it comes before a step shows (`first_run.wizard.first_request`).
+The wizard has five steps. A row of dots shows the step. Each step has Back, and each step except Done has Skip setup. The page of the wizard takes the list of widgets at the first answer of the query `widgets`, and again at each pick of an agent, before the operator copies a request. In the steps Connect and More ideas, the first widget that is not in that list moves the wizard to Done. Thus a widget that the first call makes counts, also when it comes before a step shows (`first_run.wizard.first_request`).
 
 1. **Welcome.** The step tells what berberine does, in three short lines. Ask your chat app for a widget in plain words. The widget stays on your desktop when the chat ends. Find your widgets from the menu bar icon. The button is Get started.
 

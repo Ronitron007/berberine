@@ -119,7 +119,7 @@ async function main() {
 
   const described = await tool('widget_describe', { slug: SLUG })
   const names = (described.body?.actions ?? []).map((action) => action.name).sort()
-  const want = ['add', 'clear', 'get', 'guide', 'mode', 'remove', 'set', 'sync', 'tree', 'update']
+  const want = ['add', 'clear', 'get', 'guide', 'mode', 'remove', 'set', 'sync', 'tree', 'update', 'view']
   check('widget_describe gives each call of canvas.board', JSON.stringify(names) === JSON.stringify(want), JSON.stringify(names))
 
   const added = await act('add', { elements: [
@@ -137,6 +137,15 @@ async function main() {
   const tree = await act('tree', {})
   const lines = tree.body?.result?.lines ?? []
   check('tree gives one line for each record', lines.length === 5 && lines.some((line) => line.startsWith('ab arrow') && line.includes('a->b')), JSON.stringify(lines))
+  const viewed = await act('view', { focus: ['a', 'b'] })
+  const seen = (await act('get', {})).body?.result?.view
+  check('view gives the box around the named elements, and get holds it for the page', !viewed.isError && JSON.stringify(viewed.body?.result?.box) === JSON.stringify({ x: 100, y: 100, w: 520, h: 120 })
+    && JSON.stringify(seen) === JSON.stringify({ count: 1, box: viewed.body.result.box }), JSON.stringify([viewed.body, seen]))
+  const whole = await act('view', {})
+  check('view with no focus gives the box around the board, and counts again', whole.body?.result?.box?.h > 300 && (await act('get', {})).body?.result?.view?.count === 2, JSON.stringify(whole.body))
+  const lost = await act('view', { focus: ['a', 'nobody'] })
+  check('view refuses an unknown id', lost.isError && String(lost.body?.error?.message).includes('nobody'), JSON.stringify(lost.body))
+
   const guide = await act('guide', {})
   check('guide gives the simple input', typeof guide.body?.result?.guide === 'string' && guide.body.result.guide.includes('add {elements') && guide.body.result.guide.includes('mode'), JSON.stringify(guide.body).slice(0, 200))
 
@@ -160,6 +169,9 @@ async function main() {
   check('set replaces the board', !set.isError && afterSet.length === 2 && afterSet.every((record) => ['s', 'n'].includes(record.id)), JSON.stringify(afterSet.map((record) => record.id)))
   const cleared = await act('clear', {})
   check('clear empties the board', !cleared.isError && (await records()).length === 0, JSON.stringify(cleared.body))
+  const nothing = await act('view', {})
+  const forgot = (await act('get', {})).body?.result?.view
+  check('view of an empty board shows nothing, and clear forgets the old place', nothing.body?.result?.shown === 0 && JSON.stringify(forgot) === '{"count":2}', JSON.stringify([nothing.body, forgot]))
 
   const geo = { id: 'g', typeName: 'shape', type: 'geo', x: 10, y: 10, rot: 0, z: 1, props: { geo: 'rectangle', w: 100, h: 60, color: 'blue', size: 'm', dash: 'draw', fill: 'none', font: 'draw' } }
   const fullSet = await act('set', { elements: [geo, { type: 'ellipse', id: 'e', x: 300, y: 10 }] })

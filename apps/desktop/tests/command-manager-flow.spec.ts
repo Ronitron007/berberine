@@ -30,7 +30,7 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, execFile: Object.assign(vi.fn(), { [promisify.custom]: invoke }) }
 })
 
-afterEach(() => { external.shell = null; external.cancelAuthorization = false; external.elevations = 0 })
+afterEach(() => { vi.unstubAllEnvs(); external.shell = null; external.cancelAuthorization = false; external.elevations = 0 })
 
 async function fixture(options: {
   failure?: string
@@ -39,10 +39,12 @@ async function fixture(options: {
   elevate?: boolean
   messages?: DesktopMessages
 } = {}) {
-  const root = await mkdtemp(join(tmpdir(), 'dsh-command-dialog-'))
+  vi.stubEnv('ELECTRON_RUN_AS_NODE', undefined)
+  // An `=` in the path must not become an environment assignment of the elevated command.
+  const root = await mkdtemp(join(tmpdir(), 'dsh-command=dialog-'))
   onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const resources = join(root, 'resources')
-  const bin = join(resources, 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin')
+  const bin = join(root, 'bin')
   const worker = join(resources, 'runtime', 'cli')
   await mkdir(bin, { recursive: true })
   await mkdir(worker, { recursive: true })
@@ -68,6 +70,7 @@ async function fixture(options: {
     "import { join } from 'node:path'",
     "const { state, failure, elevate } = JSON.parse(readFileSync(join(import.meta.dirname, 'state.json'), 'utf8'))",
     'const operation = process.argv[2]',
+    "if (process.env.ELECTRON_RUN_AS_NODE !== '1') throw new Error('the worker did not run as Node')",
     "const calls = join(import.meta.dirname, 'calls.jsonl')",
     "const attempted = existsSync(calls) && readFileSync(calls, 'utf8').includes('install')",
     "appendFileSync(join(import.meta.dirname, 'calls.jsonl'), JSON.stringify({operation, expected:process.argv[3]})+'\\n')",
@@ -82,7 +85,7 @@ async function fixture(options: {
   ].join('\n'))
   const show = vi.fn<(options: MessageBoxOptions) => Promise<MessageBoxReturnValue>>()
   const manager = new DesktopCommandManager({
-    resources, isPackaged: true, isInstalledLocation: () => true, isInstalling: () => false, isQuitting: () => false,
+    node, resources, isPackaged: true, isInstalledLocation: () => true, isInstalling: () => false, isQuitting: () => false,
     messages: () => options.messages ?? en, show,
   })
   const calls = async (): Promise<Array<{ operation: string; expected?: string }>> =>

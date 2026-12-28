@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetChange, WindowChanged, WindowDid } from '@berberine/widgets'
-import type { CallFilesLimits } from './call-files.ts'
+import type { CallFiles, CallFilesLimits } from './call-files.ts'
 import type { Caller } from './call-record.ts'
 import { LineLog } from './line-log.ts'
 import type { WindowUse } from './window-use.ts'
@@ -41,6 +41,8 @@ export class EventLog {
   }
 
   get folder(): string { return this.log.files.folder }
+
+  get files(): CallFiles { return this.log.files }
 
   record({ event, widget, ...extra }: WidgetEvent, doer: Doer): void {
     const line = `${JSON.stringify({ time: new Date(this.log.now()).toISOString(), version: this.version, event, widget, ...doer, ...extra })}\n`

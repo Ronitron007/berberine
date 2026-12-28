@@ -56,8 +56,12 @@ export function newWindowData(): WidgetWindowData {
 
 export const CHIP_TEXT_MAX = 64
 
+const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' })
+
 const chipPart = (value: unknown): string | undefined =>
-  typeof value === 'string' && value !== '' ? value.slice(0, CHIP_TEXT_MAX) : undefined
+  typeof value === 'string' && value !== ''
+    ? value.length <= CHIP_TEXT_MAX ? value : [...GRAPHEMES.segment(value)].slice(0, CHIP_TEXT_MAX).map(({ segment }) => segment).join('')
+    : undefined
 
 const isSize = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= WIDGET_SIZE_MIN && (value as number) <= WIDGET_SIZE_MAX

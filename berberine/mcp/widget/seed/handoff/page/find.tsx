@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { Input } from '@berberine/shell/ui/input.tsx'
-import { ageOf, keyOf, type Chat, type Todo } from './data.ts'
+import { ageOf, keyOf, TAG_LABELS, type Chat, type Todo } from './data.ts'
 
 const MAX_TODOS = 3
 
@@ -10,7 +10,7 @@ export const wordsOf = (query: string): string[] => query.toLowerCase().split(/\
 
 const hasAll = (text: string, words: string[]) => words.every((word) => text.toLowerCase().includes(word))
 const hasAny = (text: string, words: string[]) => words.some((word) => text.toLowerCase().includes(word))
-const goalOf = (todo: Todo) => [todo.text, ...(todo.stages ?? []).map((stage) => stage.name)].join('\n')
+const goalOf = (todo: Todo) => [todo.text, ...(todo.stages ?? []).map((stage) => stage.name), ...(todo.tags ?? []).map((tag) => TAG_LABELS[tag])].join('\n')
 
 function find(chat: Chat, words: string[]): (Found & { rank: number }) | undefined {
   const goals = (chat.todos ?? []).filter((todo) => todo.closedAt === undefined)

@@ -22,6 +22,10 @@ export function globalKeysOf(id: ShortcutId, accelerator: string): readonly { re
   return [{ accelerator, action: 'next' }, { accelerator: accelerator.replace(/Right$/u, 'Left'), action: 'back' }]
 }
 
+export function openSwitcherKeysOf(accelerator: string): ReturnType<typeof globalKeysOf> {
+  return [{ accelerator: accelerator.replace(/Right$/u, 'Down'), action: 'next' }, { accelerator: accelerator.replace(/Right$/u, 'Up'), action: 'back' }]
+}
+
 export const RECORD_LIMIT_MS = 30_000
 
 export interface RecordedKey {

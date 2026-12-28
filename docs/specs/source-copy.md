@@ -1,6 +1,6 @@
 # Keep the source of each widget `source_copy`
 
-**Agreed on 26 December 2026.** The operator asked for this work on that day. Nothing in it is built yet. The plan is in [the plan](../plans/source-copy.md).
+**Agreed on 26 December 2026.** The operator asked for this work on that day. The code is in three open pull requests: [Ronitron007/berberine#599](https://github.com/Ronitron007/berberine/pull/599), [Ronitron007/berberine#600](https://github.com/Ronitron007/berberine/pull/600), and [Ronitron007/berberine#601](https://github.com/Ronitron007/berberine/pull/601). The plan is in [the plan](../plans/source-copy.md).
 
 This spec is the first step of the pattern `one_version_one_switch` in [the architecture patterns](../explore/reviews/architecture-patterns.md). Each claim has a label: "ran", "read", or "inferred".
 
@@ -38,7 +38,9 @@ A widget never loses its source code. Reload works when the source folder is gon
 
 ### Keep the copy with the bundle `source_copy.keep`
 
-- The bundle folder gets the copy as `source/`. Each of the two bundle folders of a widget has its own copy. Thus a failed install does not change the copy of the version that runs.
+- The bundle folder gets the copy as the hidden folder `.source/`. The quarantine compares a hash of each file of the bundle that is not hidden. Thus a visible copy that comes after the install could lift the quarantine of a blocked widget (read, `packageHash` in `berberine/widgets/src/records.ts`).
+
+- Each of the two bundle folders of a widget has its own copy. Thus a failed install does not change the copy of the version that runs.
 
 - Remove deletes the copy with the bundle folder. The app never changes or deletes the source folder.
 
@@ -58,7 +60,7 @@ A widget never loses its source code. Reload works when the source folder is gon
 
 - At each start, the app looks for installed widgets with no copy. When the source folder still exists, it makes the copy.
 
-- The source can be newer than the code that runs. When the source hash of the install does not match, or the record has none, the record says so. `widget_describe` then passes that on.
+- The source can be newer than the code that runs. When the source hash of the install does not match, or the record has none, a file in the copy says so. The bundle record does not change, because its hash is part of the quarantine. `widget_describe` then passes that on.
 
 - One widget that fails gives a warning in the host log. The other widgets go on, and the next start tries again.
 

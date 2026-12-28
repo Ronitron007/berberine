@@ -18,6 +18,7 @@ import { checkSwitcher } from './smoke-switcher.mjs'
 import { checkMainActivity } from './smoke-main-activity.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
 import { checkWmAttention } from './smoke-dock-attention.mjs'
+import { checkDockSwitch } from './smoke-dock-setting.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
@@ -412,7 +413,8 @@ const appEnv = {
   BERBERINE_MCP_PORT: process.env.BERBERINE_MCP_PORT ?? '0',
   BERBERINE_LOGS_DIR: appLogs,
   BERBERINE_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
-  BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
+  BERBERINE_USAGE: 'off',
+  BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off', BERBERINE_SAMPLE: process.env.DSH_SMOKE_CANVAS === '1' ? '0' : '1',
   BERBERINE_FIRST_RUN: process.env.DSH_SMOKE_FIRST_RUN === '1' ? 'on' : 'off',
   ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),
   ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
@@ -788,6 +790,11 @@ async function withWidgetWindows(deadline, declaration) {
 
 async function withMenuBar(deadline, declaration) {
   return withMainInstance('DesktopMenuBar', 'open', deadline, declaration)
+}
+
+async function restoreHideOnBlur(value, deadline) {
+  await withMenuBar(Math.max(deadline, Date.now() + 5000), `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(value)} ?? undefined); return true }`)
+    .catch((error) => { note(`main panel: hideOnBlur was not put back: ${error instanceof Error ? error.message : String(error)}`) })
 }
 
 async function withMainInstance(className, method, deadline, declaration) {
@@ -2885,8 +2892,22 @@ async function checkCanvasStale(slug, profile, seedLines, soon) {
   if (seedLines().length === staleBefore) return 'canvas: stale: the new host did not run the seed'
   if (!rebuilt.includes('new versions installed: canvas') || rebuilt.includes('failed: canvas')) return `canvas: stale: the start did not build the stale page of canvas again: ${rebuilt}`
   if (builds()[liveBuild()] !== appShell) return `canvas: stale: the record does not give the live build the shell hash of the app: ${JSON.stringify({ live: liveBuild(), builds: builds(), appShell })}`
-  if (await waitWindowShown(slug, true, soon(60_000)) !== true) return 'canvas: stale: the window of canvas does not show after the start'
+  if (await waitWindowShown(slug, false, soon(60_000)) !== false) return 'canvas: stale: the window of canvas did not stay in the dock after the start'
   return undefined
+}
+
+async function checkCanvasView({ slug, tool, place, until }) {
+  const call = (action, args) => tool('widget_call', { slug, action, args })
+  const isFarSeen = (at) => at.x <= 5000 && at.y <= 4000 && at.x + at.w >= 5160 && at.y + at.h >= 4080
+  const added = await call('add', { elements: [{ type: 'rectangle', id: 'far', x: 5000, y: 4000, label: 'Far' }] })
+  if (added.isError || isFarSeen(await place())) return 'canvas: the far shape is on the screen before the call view'
+  const viewed = await call('view', { focus: ['far'] })
+  let at = await place()
+  for (; Date.now() < until && !isFarSeen(at); await delay(100)) at = await place()
+  if (viewed.isError || !isFarSeen(at)) return `canvas: the call view did not bring the far shape on the screen: ${JSON.stringify([viewed.body, at])}`
+  await call('remove', { ids: ['far'] })
+  await call('view', {})
+  await delay(700)
 }
 
 async function checkCanvas(deadline) {
@@ -2907,8 +2928,10 @@ async function checkCanvas(deadline) {
   const seedLines = () => { try { return readFileSync(logPath, 'utf8').split('\n').filter((line) => line.includes('mcp: seed: installed')) } catch { return [] } }
   const recorded = () => { try { return JSON.parse(readFileSync(recordFile, 'utf8')).seeded ?? [] } catch { return [] } }
 
-  if (await waitWindowShown(slug, true, soon(120_000)) !== true) return `canvas: seed: the window of canvas did not show at the first start: ${JSON.stringify(seedLines())}`
-  for (const until = soon(30_000); Date.now() < until && !seedLines().some((line) => line.includes('installed canvas')); await delay(250));
+  const started = (await pollUntil(() => JSON.parse(readFileSync(join(home, 'berberine', 'startup.jsonl'), 'utf8').split('\n')[0]), () => true, soon(180_000), 500)).value
+  const flown = started?.marks?.filter((mark) => mark.name === 'window-show').map((mark) => mark.slug)
+  if (started?.complete !== true || started.firstShownMs !== null) return `canvas: seed: the first start must end complete with no widget window on screen: ${JSON.stringify({ complete: started?.complete, flown, lines: seedLines() })}`
+  if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: seed: canvas has no window in the dock after the first start'
   note(`canvas seed lines=${JSON.stringify(seedLines())} record=${JSON.stringify(recorded())}`)
   if (!existsSync(join(profile, 'berberine-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
   if (!recorded().includes(slug)) return `canvas: seed: the seed record does not name canvas: ${JSON.stringify(recorded())}`
@@ -2927,14 +2950,14 @@ async function checkCanvas(deadline) {
   if (render?.ok !== true) return `canvas: no passed render check: ${JSON.stringify(installed.body?.gates)}`
   const warnings = (installed.body?.warnings ?? []).filter((line) => !/its args schema refuses \{\}/.test(line))
   if (warnings.length > 0) return `canvas: the install gave warnings: ${JSON.stringify(warnings)}`
-  if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the install'
+  if (await mainWindowAction('open', slug, deadline) === undefined || await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the Open of main'
   const page = await findWidgetPage(slug, soon(), 'page')
   if (page === undefined) return `canvas: no page at ${widgetUrl(slug, 'page')}`
-  const shapes = () => evaluate(page.webSocketDebuggerUrl, 'window.__dwCanvas === undefined ? null : window.__dwCanvas.shapes()', soon(5_000))
+  const probe = (name) => evaluate(page.webSocketDebuggerUrl, `window.__dwCanvas === undefined ? null : window.__dwCanvas.${name}()`, soon(5_000))
   const waitShapes = async (want, until) => {
     let count
     while (Date.now() < until) {
-      count = await shapes().catch(() => null)
+      count = await probe('shapes').catch(() => null)
       if (count === want) return count
       await delay(100)
     }
@@ -2979,6 +3002,8 @@ async function checkCanvas(deadline) {
   const share = changed / Math.max(1, shownShot.width * shownShot.height)
   note(`canvas after open pixels changed=${share.toFixed(4)} size=${String(shownShot.width)}x${String(shownShot.height)}`)
   if (share < 0.01) return `canvas: the board did not draw the shapes after the Open: ${(share * 100).toFixed(2)}% of the pixels changed`
+  const viewProblem = await checkCanvasView({ slug, tool, place: () => probe('view'), until: soon(5_000) })
+  if (viewProblem !== undefined) return viewProblem
 
   const session = await cdpSession(page.webSocketDebuggerUrl, soon())
   try {
@@ -3803,11 +3828,11 @@ async function checkMain(deadline) {
   let page
   try {
     page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainActivity({ target, deadline, note, evaluate, pressMainTab, shootMain, mcpClient }) ?? await checkMainRows({ target, deadline, note, evaluate,
-      cdpSession, cdpCall, clickMain, pollPage, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
-      installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
+      cdpSession, cdpCall, clickMain, pollPage, pollUntil, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
+      installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mainPanelState, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
   } finally {
-    await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+    await restoreHideOnBlur(hideOnBlur, deadline)
   }
   if (page !== undefined) return page
 
@@ -3989,7 +4014,7 @@ async function checkConnect(deadline) {
   try {
     return await checkConnectPanel(deadline, soon)
   } finally {
-    await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+    await restoreHideOnBlur(hideOnBlur, deadline)
   }
 }
 
@@ -4170,14 +4195,14 @@ async function checkMainSettings(target, deadline) {
   if (login.openAtLogin !== false || login.status === 'enabled' || login.status === 'requires-approval') return `main settings: macOS has a login item for the dev app: ${JSON.stringify(login)}`
   if (read.loginStatus !== login.status) return `main settings: the tab shows the status ${String(read.loginStatus)}, macOS gives ${String(login.status)}`
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
-    const names = ['settings-skin', 'settings-modes', 'settings-looks', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
+    const names = ['settings-skin', 'settings-modes', 'settings-looks', 'settings-login', 'settings-usage', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
     const advanced = document.querySelector('[data-brne=settings-advanced]')
     return { order: nodes.map((node) => node.dataset.brne), open: advanced?.open ?? null,
       inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-brne=' + name + ']') !== null && advanced !== null) }
   })())`, deadline)))
   note(`main settings order=${JSON.stringify(order)}`)
-  if (JSON.stringify(order.order) !== '["settings-skin","settings-modes","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
+  if (JSON.stringify(order.order) !== '["settings-skin","settings-modes","settings-login","settings-usage","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
     || order.open !== false || JSON.stringify(order.inside) !== '[true,true]') {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }
@@ -4245,6 +4270,8 @@ async function checkMainSettings(target, deadline) {
   if (removed.isError) return `main settings: widget_remove of smoke-settings failed: ${JSON.stringify(removed.body?.error)}`
   const onShown = await pollSettings(target, soon(), (value) => create(value)?.checked === 'true' && value.problems.length === 0)
   if (!onShown.ok) return `main settings: the switch of create does not show on, or the tab shows a problem: ${JSON.stringify(onShown.value)}`
+  const dockSwitch = await checkDockSwitch({ deadline, target, evaluate, clickMain, withWidgetWindows, settingsFileValue, note })
+  if (dockSwitch !== undefined) return dockSwitch
   const kit = await checkMainKit(target, deadline)
   if (kit !== undefined) return kit
   await pressMainTab(target, 'Widgets', deadline)
@@ -4258,6 +4285,7 @@ function kitReadExpression() {
   const last = section.querySelector('[data-brne=kit-last]')
   const off = (selector) => [...section.querySelectorAll(selector)].map((node) => node.disabled)
   return {
+    page: document.visibilityState,
     status: section.querySelector('[data-brne=kit-status]')?.dataset.status ?? null,
     version: section.querySelector('[data-brne=kit-version]')?.textContent ?? null,
     core: [...section.querySelectorAll('[data-brne=kit-core]')].map((row) => ({ name: row.dataset.name, lock: row.querySelector('[data-brne=kit-lock]') !== null })),
