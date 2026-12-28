@@ -189,10 +189,21 @@ async function walkSteps(h) {
   const text = await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]')?.textContent ?? ''", soon(h, 5000))
   const missing = cards.filter(({ slug }) => !text.includes(`${slug} ("`)).map(({ slug }) => slug)
   if (!text.includes('Please save these rules') || missing.length > 0 || text.includes('Now get the memories') !== cards.length > 0) return `first-run: the text to copy does not have the rules and the picked widgets: ${JSON.stringify({ missing, text })}`
+  const askedOff = () => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-asked]')?.disabled ?? null", soon(h, 5000))
+  if (await askedOff() !== true) return 'first-run: Done of the step Ask is on before the copy'
   await shoot(h, page, 'ask')
+  await click(h, page, '[data-brne=setup-request-copy]')
+  if (!(await poll(askedOff, (value) => value === false, soon(h, 5000))).ok) return 'first-run: the copy did not turn Done of the step Ask on'
   await click(h, page, '[data-brne=setup-asked]')
   if (!(await waitStep(h, page, 'done')).ok) return 'first-run: Done of the step Ask did not show Done'
+  const keys = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-switcher]')?.textContent ?? null", soon(h, 5000)), (value) => value !== null, soon(h, 10_000))
+  h.note(`first-run switcher line=${JSON.stringify(keys.value)}`)
+  if (keys.value !== 'To switch widgets, hold ⌃⌥, press →, and let go.') return `first-run: the step Done does not tell the keys of the switcher: ${JSON.stringify(keys.value)}`
   await shoot(h, page, 'done')
+  await click(h, page, '[data-brne=setup-back]')
+  if (!(await waitStep(h, page, 'ask')).ok) return 'first-run: Back of the step Done did not show the step Ask'
+  await click(h, page, '[data-brne=setup-asked]')
+  if (!(await waitStep(h, page, 'done')).ok) return 'first-run: Done of the step Ask did not work again after Back'
   const done = await poll(() => readRecord(h.record), (value) => value?.status === 'done', soon(h, 10_000))
   if (!done.ok) return `first-run: Done did not write done: ${JSON.stringify(done.value)}`
   await click(h, page, '[data-brne=setup-finish]')
