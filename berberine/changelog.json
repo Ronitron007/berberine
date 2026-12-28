@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.18",
+    "date": "2026-12-28",
+    "notes": "The dock with your minimised widgets now stays in view. To hide it until you move the pointer to the right edge of the screen, turn on \"Automatically hide the dock\" in Settings. Click the name of a widget in the panel to rename it. The name stays when an agent updates the widget, and you can go back to the original name. The first start is calm: the default widgets wait in the dock, and the test widget Sample is gone. The setup guide makes sure that you copy the message, lets you go back from the last screen, and tells you how to switch widgets. In the switcher, the up and down arrow keys work too. After an agent draws on the Canvas, it can bring your view to the new drawing. macOS no longer calls berberine damaged because a chat app started it while you copied a new version. When you use widgets with the keyboard, you can see which control has the focus. In a narrow 3D scene window, the text of switches and buttons stays readable."
+  },
+  {
     "version": "0.3.17",
     "date": "2026-12-26",
     "notes": "berberine now remembers when you want each widget. Tell one chat app when to use a widget, and your other chat apps learn it too. You can read, change, and delete these lines in the panel: open a widget there. When you connect a chat app, the setup guide shows all your widgets, and you copy one short message. The dock now hides at the right edge of the screen. It slides out when you push the pointer there. The app takes less than half the space on your disk, and the download is smaller. berberine now sends how it works: which features run, when, and what fails. It never sends your words, or the names and contents of the widgets that you made. It sends nothing before it shows you a notice, and you can turn it off there or in Settings. When you turn it off, the server deletes what it has from you. Sync marks the work that an agent found by itself, so you can tell it from what you asked for. In 3D scene, labels stay inside the picture and keep pointing at their part when you turn it."
