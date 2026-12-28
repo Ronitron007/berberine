@@ -29,6 +29,8 @@ The panel of the app has all of this: the full list, the status, and Turn on.
 
 - A row with the status `on` has `minimised: true` when its window is in the dock.
 
+- `title` is the name that the user sees. `codeTitle` is the title in the widget code. A row has `codeTitle` only when the two differ.
+
 - Each row has `about`, the line of `contract.about` that says what the widget is for. A row leaves it out when no line is known.
 
 - A row with the status `off` has no `rev` and no `programRev`. It has the title and `about` that the installer stored at the last install. A bundle from before this spec has neither, so its title is its slug.
