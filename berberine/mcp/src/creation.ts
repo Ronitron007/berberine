@@ -496,7 +496,7 @@ export class WidgetInstaller {
     const installed = await this.installedNames(slug, await this.profileDependencies(bundleNamesOf([slug])))
     const names = installed.filter((name) => existsSync(join(this.folderOfName(slug, name), META_FILE)))
     const live = (): string | undefined => this.registeredName(slug, names, ['live'])
-    const replaceWasCut = names.includes(secondBundleName(slug)) && names.includes(bundleName(slug))
+    const replaceWasCut = names.length > 1
     if (replaceWasCut) await this.waitFor(() => live() !== undefined)
     return live() ?? names.find((name) => name === this.services.records.committed(slug)) ?? (replaceWasCut ? undefined : names[0])
   }
