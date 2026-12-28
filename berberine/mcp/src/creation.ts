@@ -454,15 +454,19 @@ export class WidgetInstaller {
   }
 
   private async copyMissingSources(): Promise<void> {
-    for (const entry of await readdir(this.root).catch((): string[] => [])) { // ignore-error: a profile with no agent widget has no such folder
+    for (const entry of (await readdir(this.root).catch((): string[] => [])).sort()) { // ignore-error: a profile with no agent widget has no such folder
       const bundle = join(this.root, entry)
       if (!existsSync(join(bundle, META_FILE)) || existsSync(join(bundle, SOURCE_COPY))) continue
       try {
         const { source, sourceHash: installed } = JSON.parse(await readFile(join(bundle, META_FILE), 'utf8')) as WidgetMeta
         if (!await isWidgetSource(source)) continue
         const copy = await this.snapshot(source)
-        if (await sourceHash(copy) !== installed) await markLateCopy(copy)
-        await rename(copy, join(bundle, SOURCE_COPY))
+        try {
+          if (await sourceHash(copy) !== installed) await markLateCopy(copy)
+          await rename(copy, join(bundle, SOURCE_COPY))
+        } finally {
+          await rm(copy, { recursive: true, force: true })
+        }
       } catch (error) {
         this.services.logger.warn(`mcp: the source of the widget in ${bundle} was not copied; the next host start tries again`, error)
       }

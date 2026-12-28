@@ -116,6 +116,7 @@ try {
   }
   await host.stop()
   const keptOf = (slug) => join(bundleOf(slug), '.source')
+  const namesCopy = (body, slug) => body?.source === keptOf(slug) && String(body.sourceNote).includes('the copy that the app keeps')
   for (const slug of Object.values(OLD)) rmSync(keptOf(slug), { recursive: true, force: true })
   const locked = join(folders[OLD.locked], 'src', 'locked.ts')
   writeFileSync(locked, 'export {}\n')
@@ -129,11 +130,12 @@ try {
   check('each of these widgets still runs', (await Promise.all(Object.values(OLD).map(count))).every((value) => value === 0))
   for (const slug of [OLD.same, OLD.edited]) rmSync(folders[slug], { recursive: true, force: true })
   const [same, edited, lost] = await Promise.all([OLD.same, OLD.edited, OLD.gone].map(describe))
-  check('widget_describe says that a copy can be newer only when the source changed after the install', !String(same?.sourceNote).includes('newer') && String(edited?.sourceNote).includes('newer'), short({ same: same?.sourceNote, edited: edited?.sourceNote }))
+  check('widget_describe says that a copy can be newer only when the source changed after the install', namesCopy(same, OLD.same) && namesCopy(edited, OLD.edited) && !same.sourceNote.includes('newer') && edited.sourceNote.includes('newer'), short({ same: same?.sourceNote, edited: edited?.sourceNote }))
   const reloadLost = await host.call('widget_reload', { slug: OLD.gone })
   check('a widget whose source was already gone says so, and Reload keeps it as it is', String(lost?.sourceNote).includes('no copy') && code(reloadLost) === 'bad-source' && await count(OLD.gone) === 0, short(reloadLost.body?.error))
   const late = await host.call('widget_reload', { slug: OLD.edited })
-  check('Reload from a late copy works, and its new copy is no late copy', !late.isError && !String((await describe(OLD.edited))?.sourceNote).includes('newer'), short(late.body?.error))
+  const after = await describe(OLD.edited)
+  check('Reload from a late copy works, and its new copy is no late copy', !late.isError && namesCopy(after, OLD.edited) && !after.sourceNote.includes('newer'), short(late.body?.error))
 } catch (error) {
   check('the check runs to its end', false, error instanceof Error ? error.stack : String(error))
 } finally { await host.stop() }
