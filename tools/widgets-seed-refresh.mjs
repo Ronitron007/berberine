@@ -82,6 +82,13 @@ try {
   check('fourth start: the record of sample does not change, so the rev and the edit stay', same(after, before), short({ after, before }))
   check('fourth start: GET program of sample gives the edit with the same rev', page.status === 200 && page.text === EDIT && page.rev === 22, short(page))
   check('fourth start: the agent widget keeps its stored program', same(await recordOf(ins, AGENT), agentBefore), short(await recordOf(ins, AGENT)))
+  await host.stop()
+
+  await host.start({ BERBERINE_SAMPLE: undefined })
+  const slugs = (await host.list()).map((widget) => widget.slug)
+  check('a start with no BERBERINE_SAMPLE: the list has the agent widget and no sample, also with the stored data of sample', same(slugs, [AGENT]), short(slugs))
+  const called = await host.call('widget_call', { slug: 'sample', action: 'get', args: {} })
+  check('a start with no BERBERINE_SAMPLE: a call of sample gives unknown-widget', called.body?.error?.code === 'unknown-widget', short(called.body))
 } catch (error) {
   check('the check runs to its end', false, error instanceof Error ? error.stack : String(error))
 } finally {

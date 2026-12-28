@@ -110,12 +110,12 @@ describe('setup_flow.default_widgets: the first start with a seed widget', () =>
     return { calls, run }
   }
 
-  it('puts a new slug in the dock before its install, and shows only the canvas', async () => {
+  it('puts each new slug in the dock before its install', async () => {
     const { calls, run } = firstStart({})
     expect((await run()).installed).toEqual(['canvas', 'morning'])
-    expect(calls).toEqual(['install canvas', 'minimise morning', 'install morning'])
+    expect(calls).toEqual(['minimise canvas', 'install canvas', 'minimise morning', 'install morning'])
     expect((await run()).recorded).toEqual(['canvas', 'morning'])
-    expect(calls).toHaveLength(3)
+    expect(calls).toHaveLength(4)
   })
 
   it('only records a slug that has a source, and leaves its window alone', async () => {
