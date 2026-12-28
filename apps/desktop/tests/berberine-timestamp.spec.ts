@@ -79,12 +79,12 @@ it('shows the error of each file in the message, because the build log has nothi
 describe('the first test signature of a build', () => {
   const environment = { CSC_LINK: '/signing.p12', CSC_KEY_PASSWORD: 'export-secret', DSH_DESKTOP_MACOS_SIGNING_IDENTITY: 'Example (TEAMID1234)' }
 
-  function apple(failures: { command: string; stderr: string }[]) {
+  function apple(failures: { command: string; stderr: string; code?: string }[]) {
     execFileSync.mockImplementation((command: string, args: string[]) => {
       const failure = failures[0]
       if (failure !== undefined && args.includes(failure.command)) {
         failures.shift()
-        throw Object.assign(new Error(`Command failed: ${command} ${args.join(' ')}`), { stderr: failure.stderr })
+        throw Object.assign(new Error(`Command failed: ${command} ${args.join(' ')}`), failure)
       }
       return '"/login.keychain-db"\n'
     })
@@ -102,6 +102,8 @@ describe('the first test signature of a build', () => {
     const build = vi.fn(async () => {})
     apple([{ command: '--force', stderr: NO_ACCESS }])
     await expect(withMacOSSigningKeychain(environment, build)).rejects.toThrow('errSecInternalComponent')
+    apple([{ command: '--force', stderr: '', code: 'ETIMEDOUT' }])
+    await expect(withMacOSSigningKeychain(environment, build)).rejects.toThrow('signing access: ETIMEDOUT')
     apple([{ command: 'import', stderr: 'bad password export-secret' }])
     const refused = await withMacOSSigningKeychain(environment, build).catch(String)
     expect(refused).toContain('/usr/bin/security import failed')
@@ -115,18 +117,30 @@ const fromBuilder = createRequire(createRequire(import.meta.url).resolve('electr
 const fromDiskImage = createRequire(fromBuilder.resolve('dmg-builder'))
 
 describe.runIf(process.platform === 'darwin')('the disk image', () => {
-  it('is signed again when codesign fails, as the packager does for the app', async () => {
-    vi.useFakeTimers()
-    try {
-      vi.stubEnv('CSC_IDENTITY_AUTO_DISCOVERY', 'true')
-      const { DmgTarget } = fromBuilder('dmg-builder') as { DmgTarget: { prototype: { signDmg: (path: string) => Promise<void> } } }
-      const util = fromDiskImage('builder-util') as { exec: (command: string, args: string[]) => Promise<string> }
-      const signing = fromDiskImage('app-builder-lib/out/codeSign/macCodeSign') as { findIdentity: () => Promise<{ hash: string }> }
-      vi.spyOn(signing, 'findIdentity').mockResolvedValue({ hash: 'HASH' })
-      const exec = vi.spyOn(util, 'exec').mockRejectedValueOnce(new Error(NO_TIMESTAMP)).mockResolvedValue('')
-      const target = { packager: { platformSpecificBuildOptions: {}, codeSigningInfo: { value: Promise.resolve({ keychainFile: '/signing.keychain-db' }) } } }
-      await Promise.all([DmgTarget.prototype.signDmg.call(target, '/berberine.dmg'), vi.runAllTimersAsync()])
-      expect(exec.mock.calls).toEqual(Array.from({ length: 2 }, () => ['codesign', ['--sign', 'HASH', '--keychain', '/signing.keychain-db', '/berberine.dmg']]))
-    } finally { vi.useRealTimers() }
+  const failsFirst = (error: string) => vi.spyOn(fromDiskImage('builder-util') as { exec: (command: string, args: string[]) => Promise<string> }, 'exec')
+    .mockRejectedValueOnce(new Error(error)).mockResolvedValue('')
+
+  async function sign(): Promise<void> {
+    vi.stubEnv('CSC_IDENTITY_AUTO_DISCOVERY', 'true')
+    const { DmgTarget } = fromBuilder('dmg-builder') as { DmgTarget: { prototype: { signDmg: (path: string) => Promise<void> } } }
+    const signing = fromDiskImage('app-builder-lib/out/codeSign/macCodeSign') as { findIdentity: () => Promise<{ hash: string }> }
+    vi.spyOn(signing, 'findIdentity').mockResolvedValue({ hash: 'HASH' })
+    const target = { packager: { platformSpecificBuildOptions: {}, codeSigningInfo: { value: Promise.resolve({ keychainFile: '/signing.keychain-db' }) } } }
+    await DmgTarget.prototype.signDmg.call(target, '/berberine.dmg')
+  }
+
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('is signed again when the time server gives no answer', async () => {
+    const exec = failsFirst(NO_TIMESTAMP)
+    await Promise.all([sign(), vi.runAllTimersAsync()])
+    expect(exec.mock.calls).toEqual(Array.from({ length: 2 }, () => ['codesign', ['--sign', 'HASH', '--keychain', '/signing.keychain-db', '/berberine.dmg']]))
+  })
+
+  it('fails at once for each other error', async () => {
+    const exec = failsFirst(NO_ACCESS)
+    await Promise.all([expect(sign()).rejects.toThrow('errSecInternalComponent'), vi.runAllTimersAsync()])
+    expect(exec).toHaveBeenCalledTimes(1)
   })
 })

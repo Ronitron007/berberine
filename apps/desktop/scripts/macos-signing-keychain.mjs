@@ -21,8 +21,8 @@ function execute(command, args) {
     // execFile errors contain the command line, including private-key passwords.
     // berberine-trim: packaged_app.release_build. codesign gets no password, so the message has its output. Old line:
     // throw new Error(`desktop macOS signing: ${command} ${args[0]} failed; check certificate, password, and signing access`)
-    const output = command === '/usr/bin/codesign' ? `: ${String(error.stderr).trim()}` : ''
-    throw new Error(`desktop macOS signing: ${command} ${args[0]} failed; check certificate, password, and signing access${output}`)
+    const reason = command === '/usr/bin/codesign' ? [error.code, error.stderr].map(part => String(part ?? '').trim()).filter(Boolean).join(' ') : ''
+    throw new Error(`desktop macOS signing: ${command} ${args[0]} failed; check certificate, password, and signing access${reason === '' ? '' : `: ${reason}`}`)
   }
 }
 

@@ -7,7 +7,7 @@ index 3b16e02..17248ec 100644
          }
          args.push(artifactPath);
 -        await (0, builder_util_1.exec)("codesign", args);
-+        await (0, builder_util_1.retry)(() => (0, builder_util_1.exec)("codesign", args), { retries: 3, interval: 5000, backoff: 5000 });
++        await (0, builder_util_1.retry)(() => (0, builder_util_1.exec)("codesign", args), { retries: 3, interval: 5000, backoff: 5000, shouldRetry: (error) => /timestamp/i.test(error.message) });
      }
      computeVolumeName(arch, custom) {
          const appInfo = this.packager.appInfo;
