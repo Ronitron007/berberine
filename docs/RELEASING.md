@@ -93,18 +93,19 @@ Verify all 11 exist with `gh secret list --repo Ronitron007/berberine`.
      "notes": "Short user-facing summary of what changed."
    }
    ```
-2. Commit and push to `main`.
-3. Tag the clean commit and push the tag:
+2. Run `pnpm run gen-third-party-notices`. It writes `THIRD_PARTY_NOTICES.md`, the list of third-party licenses, from the packages of this version.
+3. Commit and push to `main`.
+4. Tag the clean commit and push the tag:
    ```bash
    git tag berberine-v0.3.4
    git push origin berberine-v0.3.4
    ```
-4. Trigger the release workflow manually:
+5. Trigger the release workflow manually:
    ```bash
    gh workflow run desktop-release.yml --ref berberine-v0.3.4
    ```
    *(To stage a release with `live: false` in `updates/latest.json` before making `/download` public, pass `-f stage=true`.)*
-5. Watch the run: `gh run watch`. When it finishes:
+6. Watch the run: `gh run watch`. When it finishes:
    - `https://berberine.app/download` immediately redirects to the new DMG.
    - `https://berberine.app/api/latest` and `/api/releases` serve the new version and changelog.
    - Installed apps pick up the update from `https://dl.berberine.app/updates/stable-mac.yml` (or right-click the menu bar icon → **Check for Updates…**).
