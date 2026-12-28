@@ -1,0 +1,13 @@
+diff --git a/out/dmg.js b/out/dmg.js
+index 3b16e02..17248ec 100644
+--- a/out/dmg.js
++++ b/out/dmg.js
+@@ -81,7 +81,7 @@ class DmgTarget extends app_builder_lib_1.Target {
+             args.push("--keychain", keychainFile);
+         }
+         args.push(artifactPath);
+-        await (0, builder_util_1.exec)("codesign", args);
++        await (0, builder_util_1.retry)(() => (0, builder_util_1.exec)("codesign", args), { retries: 3, interval: 5000, backoff: 5000 });
+     }
+     computeVolumeName(arch, custom) {
+         const appInfo = this.packager.appInfo;
