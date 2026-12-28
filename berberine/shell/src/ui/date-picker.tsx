@@ -69,7 +69,8 @@ const DAY = clsx(
   "data-range-middle:rounded-none data-range-middle:bg-primary/25 data-preview:bg-primary/25",
   "not-data-range-middle:data-selected:border-primary-border not-data-range-middle:data-selected:bg-primary not-data-range-middle:data-selected:text-primary-foreground",
   "data-disabled:pointer-events-none data-disabled:opacity-45",
-  "focus-visible:relative focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
+  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+  "not-data-range-middle:data-selected:focus-visible:-outline-offset-4 not-data-range-middle:data-selected:focus-visible:outline-primary-foreground",
 );
 const MONTH_BUTTON = buttonVariants({ variant: "ghost", size: "icon-xs" });
 

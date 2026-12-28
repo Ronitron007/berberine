@@ -68,7 +68,7 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
             className={clsx(
               "flex h-full max-w-44 min-w-0 items-center rounded-sm border ps-2 pe-6 text-xs font-semibold transition-colors",
               active || drag === "this" ? "border-input bg-card text-foreground brne-raised" : "border-transparent text-muted-foreground hover:text-foreground",
-              "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
+              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
             )}
           >
             <span ref={name} className="min-w-0 truncate">{tab.label}</span>
@@ -180,7 +180,7 @@ function Name({ label, onEnd }: NameProps) {
         if (event.key === "Escape") onEnd(null, false);
         else end(false);
       }}
-      className="h-full max-w-44 min-w-24 rounded-sm border border-input brne-well px-2 text-xs font-semibold field-sizing-content focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
+      className="h-full max-w-44 min-w-24 rounded-sm border border-input brne-well px-2 text-xs font-semibold field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       data-brne="closable-tab-name"
     />
   );
