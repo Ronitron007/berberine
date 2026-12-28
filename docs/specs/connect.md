@@ -60,6 +60,8 @@ The research ran on 2026-11-29. It read the MCP specification, version 2026-07-2
 
 - The script starts the adapter on the current app binary. It gives the adapter the `DSH_HOME` of the app.
 
+- The script runs only the app that wrote it. It compares the inode of the app file. When a new app replaced that file, the script waits up to 60 seconds for the first start of the new app. Without this rule, a chat app starts a berberine that Finder still copies, and macOS then says that the app is damaged.
+
 - Each entry names this fixed path, not a path in the app bundle. Thus a move of the app breaks no entry after the next start of the app.
 
 ## The entry `connect.entry`

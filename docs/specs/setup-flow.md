@@ -98,11 +98,23 @@ The pages of each vendor, the code of the installed apps, and this Mac gave thes
 
 - When the app is not open, the text above the message says to open it first.
 
-- The button Done goes to the step Done.
+- The button Done is off until the user copied the message one time, with Copy or with ⌘C of the full message. The text beside Done says why it is off.
+
+- A Copy that fails also turns Done on, and the page tells how to copy by hand.
+
+- Copy is the main button until the user pressed it, and then Done is. Each chat app has its own copy state, and Back keeps it.
+
+- Done goes to the step Done.
 
 ## The step Done `setup_flow.done`
 
-The step Done has a button Open for each picked widget that is installed. It keeps the three lines about where the widgets are.
+The step Done has a button Open for each picked widget that is installed. It keeps the three lines about where the widgets are. One more line tells the keys of the switcher when the shortcut Switch widgets is on.
+
+- The title is "You are set" when berberine heard from the app. Else it is "One step left", with one line that says to send the message in a new chat. The title changes by itself at the first call.
+
+- The step has Back, Finish, and "Copy the message again".
+
+- After this step, no act writes `skipped`. Finish and Skip setup close the window after the write of `done`. When that write fails, the page gives the reason, and the next press tries again.
 
 The wizard no longer goes to Done when a new widget comes. The app installs its default widgets during the first start, so a new widget does not show that the request worked.
 
@@ -110,7 +122,7 @@ The wizard no longer goes to Done when a new widget comes. The app installs its 
 
 - Sync (`handoff`), 3D scene (`scene-slot`), and Morning (`morning`) become seed widgets, next to `canvas` (`canvas.ship`).
 
-- The three new ones start minimised, in the dock. Else four windows cover the setup window. The host writes the window record with `minimised` before the install, so no window shows for a moment.
+- All four start minimised, in the dock, so no widget window covers the setup window. The host writes the window record with `minimised` before the install, so no window shows for a moment.
 
 - A slug that already has a widget is only recorded (`canvas.ship`). Thus the own widget of a user stays.
 

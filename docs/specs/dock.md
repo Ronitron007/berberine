@@ -185,7 +185,7 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 - The dock is one window of Electron main. It exists for the minimised widgets. With no minimised widget, the dock does not show.
 
-- The dock is hidden at rest. `dock.hide` tells when it shows.
+- The dock is narrow and in view at rest (`dock.rest`), unless the setting hides it (`dock.hide`).
 
 - The dock sits at the right edge of the work area of the primary display, in the middle of its height. A gap of 8 points separates it from the right edge.
 
@@ -273,7 +273,25 @@ The operator asked for "Close" on 2026-12-22: "add close in the right click of w
 
 - The guide, the template, and `widget.d.ts` tell agents about the dock in place of the chip.
 
+## The dock at rest `dock.rest`
+
+On 2026-12-28 the operator asked for a dock that is visible by default: "For a user who is new, they have no clues that the The dock is hidden".
+
+- While the dock has an item, it stays in view. At rest it is narrow.
+
+- A pointer on the dock makes it wide at once. The gap between the dock and the right edge does not count as the dock.
+
+- When the pointer is away for the leave time, the dock is narrow again. It stays wide while the menu of an item is open.
+
+- A new item and an attention give no peek, because the dock is in view.
+
+- The setting `dock.hide` in `settings.json` is false by default. When it is true, the part `dock.hide` applies in full.
+
+- The switch "Automatically hide the dock" of the Settings tab sets it, and the dock changes at once.
+
 ## The dock hides `dock.hide`
+
+This part applies when the setting `dock.hide` is true.
 
 On 2026-12-23 the operator asked: "Dock should hide and appear like a usual mac dock". On 2026-12-26 the operator agreed to each rule of this section, one step at a time.
 
@@ -282,6 +300,7 @@ On 2026-12-23 the operator asked: "Dock should hide and appear like a usual mac 
 | State | What the operator sees |
 |---|---|
 | hidden | Nothing. The window of the dock is hidden, so it takes no click. |
+| resting | The narrow dock, in view, with no end. Only when the setting `dock.hide` is false. |
 | open | The wide dock, with the icons, the titles, and the chip values |
 | peek | The narrow dock, with the icons only, for a short time |
 
@@ -428,9 +447,6 @@ The research of 2026-12-09 looked at these items:
 - A dot or a jiggle on a window that is open on screen, or on a tile of the panel
 
 - A sound
-
-- A setting that keeps the dock in view
-
 
 ## Accepted review findings `dock.accepted`
 
