@@ -63,16 +63,20 @@ function writeFiles(dir, files) {
   }
 }
 
+function pageWithRawSelect(slug) {
+  const dir = join(work, slug)
+  writePageWidget(dir, slug, { 'page/raw.tsx': RAW })
+  return dir
+}
+
 function metricLines() {
   if (!existsSync(metricsFile)) return []
   return readFileSync(metricsFile, 'utf8').trim().split('\n').filter((line) => line !== '').map((line) => JSON.parse(line))
 }
 
-function withFullIndex(guide) {
+function fullIndexExtra() {
   const { index, parts } = JSON.parse(readFileSync(join(repo, 'berberine/shell/dist/parts.json'), 'utf8'))
-  const names = Object.keys(parts).sort().join(', ')
-  if (!guide.includes(names)) throw new Error('the create guide has no names list to replace with the full index')
-  return guide.replace(names, () => index)
+  return JSON.stringify(index).length - JSON.stringify(Object.keys(parts).sort().join(', ')).length
 }
 
 async function startHost(port) {
@@ -126,18 +130,17 @@ async function main() {
   check('absent key: widget_template needs a brief and gives no files without it', plainFiles?.error?.code === 'brief-required' && plainFiles.files === undefined, JSON.stringify(plainFiles?.error ?? plainFiles?.files?.length))
   let lookups = ''
   for (const part of PARTS) lookups += JSON.stringify(await call('widget_guide', { mode: 'create', parts: [part] }))
-  const fullGuideAndLookups = JSON.stringify({ ...absentGuide, guide: withFullIndex(String(absentGuide?.guide)) }).length + lookups.length
-  const plainDir = join(work, 'kit-plain')
-  writeFiles(plainDir, legacyTemplate('kit-plain', 'Kit plain').body.files)
-  const absentInstall = await call('widget_install', { dir: plainDir })
+  const indexAndLookups = fullIndexExtra() + lookups.length
+  writeSettings(undefined)
+  const absentInstall = await call('widget_install', { dir: pageWithRawSelect('kit-absent') })
   const afterAbsent = metricLines()
-  check('absent key: widget_install scans the page and writes one metrics line with both switches on', absentInstall?.error === undefined && Array.isArray(absentInstall?.kitHints) && afterAbsent.length === 1 && afterAbsent[0].slug === 'kit-plain' && afterAbsent[0].switches?.askFirst === true && afterAbsent[0].switches?.scanAtInstall === true, JSON.stringify({ error: absentInstall?.error, hints: absentInstall?.kitHints, lines: afterAbsent }))
+  check('absent key: widget_install gives a hint for the raw select and writes one metrics line with both switches on', absentInstall?.error === undefined && absentInstall?.kitHints?.some((hint) => hint.use === 'select.tsx') === true && afterAbsent.length === 1 && afterAbsent[0].slug === 'kit-absent' && afterAbsent[0].action === 'install' && afterAbsent[0].rawControls?.count >= 1 && afterAbsent[0].switches?.askFirst === true && afterAbsent[0].switches?.scanAtInstall === true, JSON.stringify({ error: absentInstall?.error, hints: absentInstall?.kitHints, lines: afterAbsent }))
 
   writeSettings({ askFirst: true, scanAtInstall: true })
-  const namesGuide = await call('widget_guide', { mode: 'create' })
+  await call('widget_guide', { mode: 'create' })
   const briefAnswer = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief', brief: { summary: 'A board of today', needs: NEEDS } })
-  const aMatchLen = JSON.stringify(namesGuide).length + JSON.stringify({ matches: briefAnswer?.matches, sharedProps: briefAnswer?.sharedProps }).length
-  check('version A: the matches of a 5-need brief are shorter than the guide with the full index plus 5 parts lookups', aMatchLen < fullGuideAndLookups, `${String(aMatchLen)} < ${String(fullGuideAndLookups)}`)
+  const briefAdds = JSON.stringify({ matches: briefAnswer?.matches, sharedProps: briefAnswer?.sharedProps, recipes: briefAnswer?.recipes }).length
+  check('version A: a 5-need brief adds less text than the full parts index plus 5 parts lookups', briefAnswer?.matches?.length === NEEDS.length && briefAdds < indexAndLookups, `${String(briefAdds)} < ${String(indexAndLookups)}`)
   const alternatives = (briefAnswer?.matches ?? []).flatMap((row) => row.alternatives ?? [])
   check('version A: the brief answer has matches and props only for the best part', Array.isArray(briefAnswer?.files) && briefAnswer.matches?.length === 5 && Object.keys(briefAnswer.sharedProps ?? {}).length >= 1 && alternatives.every((item) => item.props === undefined), JSON.stringify(briefAnswer?.error ?? briefAnswer?.matches?.length))
   const missing = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief' })
@@ -147,9 +150,7 @@ async function main() {
   const created = await call('widget_guide', { mode: 'create', needs: ['a key number'] })
   const program = created?.programMatches?.[0]?.matches ?? []
   check('version A: a key number matches Stat and no none or later entry', program.some((item) => item.part === 'stat' && String(item.signature).includes('(')) && program.every((item) => !String(item.entry).includes('none:') && !String(item.entry).includes('later:')), JSON.stringify(created?.programMatches ?? created?.error))
-  const selectDir = join(work, 'kit-select')
-  writePageWidget(selectDir, 'kit-select', { 'page/raw.tsx': RAW })
-  const scanned = await call('widget_install', { dir: selectDir })
+  const scanned = await call('widget_install', { dir: pageWithRawSelect('kit-select') })
   const gateNames = (scanned?.gates ?? []).map((gate) => gate.gate)
   check('version A: a select page installs with kitHints, note, and the 7 gates', scanned?.error === undefined && scanned.kitHints?.some((hint) => hint.use === 'select.tsx') === true && typeof scanned.kitHintsNote === 'string' && scanned.kitHintsNote.toLowerCase().includes('custom') && GATES.every((name) => gateNames.includes(name)) && !JSON.stringify(scanned.warnings ?? []).includes('select.tsx') && !JSON.stringify(scanned.warnings ?? []).includes('custom'), JSON.stringify(scanned?.error ?? { gates: gateNames, hints: scanned?.kitHints, note: scanned?.kitHintsNote, warnings: scanned?.warnings }))
   const afterA = metricLines().slice(afterAbsent.length)
@@ -165,14 +166,16 @@ async function main() {
   check('version B: the create guide has no OpenUI text, and widget_template gives six files with no brief', !['@Run', '## Syntax Rules', 'OpenUI'].some((word) => String(createText?.guide).includes(word)) && templateB?.files?.length === 6 && templateB.files[0].path === 'src/index.ts', String(createText?.guide).slice(0, 300))
   const rejected = await call('widget_guide', { mode: 'create', parts: ['stat'] })
   check('version B: parts on widget_guide is invalid-args and the next step does not say parts', rejected?.error?.code === 'invalid-args' && !String(rejected.error.nextStep).includes('parts'), JSON.stringify(rejected?.error))
-  const again = await call('widget_install', { dir: plainDir })
+  const plainDir = join(work, 'kit-plain')
+  writeFiles(plainDir, legacyTemplate('kit-plain', 'Kit plain').body.files)
+  const installed = await call('widget_install', { dir: plainDir })
   appendFileSync(join(plainDir, 'src/index.ts'), '\n// edited for kit matching\n')
   const reloaded = await call('widget_reload', { slug: 'kit-plain' })
   const afterB = metricLines()
   const installB = afterB.find((line) => line.action === 'install' && line.switches?.askFirst === false)
   const reloadB = afterB.find((line) => line.action === 'reload' && line.slug === 'kit-plain')
   const startedA = Date.parse(afterA[0]?.ts) - Number(afterA[0]?.elapsedMs)
-  check('version B: install then reload log a fresh elapsed time, separate from version A', again?.error === undefined && reloaded?.error === undefined && installB !== undefined && reloadB !== undefined && installB.elapsedMs < Date.parse(installB.ts) - startedA, JSON.stringify(afterB.map((line) => [line.action, line.elapsedMs, line.switches])))
+  check('version B: install then reload log a fresh elapsed time, separate from version A', installed?.error === undefined && reloaded?.error === undefined && installB !== undefined && reloadB !== undefined && installB.elapsedMs < Date.parse(installB.ts) - startedA, JSON.stringify(afterB.map((line) => [line.action, line.elapsedMs, line.switches])))
 
   writeSettings({ askFirst: false, scanAtInstall: false })
   const quiet = await call('widget_reload', { slug: 'kit-select' })
