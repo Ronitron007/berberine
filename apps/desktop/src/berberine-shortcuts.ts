@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import type { BrowserWindow, GlobalShortcut } from 'electron'
 import {
-  acceleratorFor, clashOf, DEFAULT_KEYS, fileText, globalKeysOf, KeyRefusal, keysOf, labelOf, parseShortcutFile, RECORD_LIMIT_MS, SHORTCUT_IDS,
-  SHORTCUT_NAMES, wantedKey, type KeyAction, type ShortcutId, type ShortcutRefusal, type ShortcutRow, type ShortcutsAnswer, type ShortcutsOp,
-  type ShortcutsState, type ShortcutStatus, type StoredKey,
+  acceleratorFor, clashOf, DEFAULT_KEYS, fileText, globalKeysOf, KeyRefusal, keysOf, labelOf, openSwitcherKeysOf, parseShortcutFile,
+  RECORD_LIMIT_MS, SHORTCUT_IDS, SHORTCUT_NAMES, wantedKey, type KeyAction, type ShortcutId, type ShortcutRefusal, type ShortcutRow,
+  type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState, type ShortcutStatus, type StoredKey,
 } from './berberine-shortcut-keys.ts'
 
 export {
@@ -27,8 +27,6 @@ export function shortcutFileStore(home: string): Pick<ShortcutsOptions, 'file' |
   }
 }
 
-type KeyHold = 'record' | 'switcher'
-
 export type ShortcutRegistry = Pick<GlobalShortcut, 'register' | 'unregister' | 'isRegistered' | 'setSuspended' | 'isSuspended'>
 
 export interface ShortcutsOptions {
@@ -48,7 +46,8 @@ export class DesktopShortcuts {
   private fileError: string | undefined
   private readonly registered: Record<ShortcutId, string | null> = { front: null, minimise: null, switcher: null }
   private readonly refusedKeys = new Set<ShortcutId>()
-  private readonly holds = new Set<KeyHold>()
+  private openKeys: ReturnType<typeof openSwitcherKeysOf> = []
+  private changing = false
   private recording: { readonly id: ShortcutId; readonly timer: ReturnType<typeof setTimeout> } | undefined
   private queue: Promise<unknown> = Promise.resolve()
   private stopped = false
@@ -77,17 +76,13 @@ export class DesktopShortcuts {
     }
     for (const id of SHORTCUT_IDS) {
       const accelerator = wantedKey(this.stored, id)
-      if (accelerator === null) continue
-      if (this.register(id, accelerator)) this.registered[id] = accelerator
-      else {
-        this.refusedKeys.add(id)
-        console.warn(`berberine-shortcuts: macOS refused ${accelerator} of ${id}`)
-      }
+      if (accelerator !== null) this.claim(id, accelerator)
     }
   }
 
   holdForSwitcher(on: boolean): void {
-    this.setHold('switcher', on)
+    if (on) this.takeOpenKeys()
+    else this.giveOpenKeysBack()
   }
 
   answer(request: ShortcutsOp): Promise<ShortcutsAnswer> {
@@ -103,12 +98,12 @@ export class DesktopShortcuts {
   stop(): void {
     this.stopped = true
     this.endRecording()
+    this.giveOpenKeysBack()
     for (const id of SHORTCUT_IDS) {
       const accelerator = this.registered[id]
       if (accelerator !== null) this.unregister(id, accelerator)
       this.registered[id] = null
     }
-    this.setHold('switcher', false)
   }
 
   trigger(action: KeyAction): void {
@@ -146,7 +141,8 @@ export class DesktopShortcuts {
   private record(id: ShortcutId): ShortcutsAnswer {
     if (this.fileError !== undefined) return this.refuse('bad-file', this.badFileText())
     this.endRecording()
-    this.setHold('record', true)
+    this.giveOpenKeysBack()
+    this.shortcut.setSuspended(true)
     const timer = setTimeout(() => { if (this.recording?.timer === timer) this.endRecording() }, RECORD_LIMIT_MS)
     this.recording = { id, timer }
     return { ok: true, state: this.state() }
@@ -156,14 +152,42 @@ export class DesktopShortcuts {
     if (this.recording === undefined) return
     clearTimeout(this.recording.timer)
     this.recording = undefined
-    this.setHold('record', false)
+    this.shortcut.setSuspended(false)
   }
 
-  private setHold(reason: KeyHold, on: boolean): void {
-    if (on) this.holds.add(reason)
-    else this.holds.delete(reason)
-    const suspended = this.holds.size > 0
-    if (this.shortcut.isSuspended() !== suspended) this.shortcut.setSuspended(suspended)
+  private takeOpenKeys(): void {
+    const { switcher } = this.registered
+    if (switcher === null || this.changing || this.openKeys.length > 0 || this.shortcut.isSuspended()) return
+    for (const id of SHORTCUT_IDS) {
+      const accelerator = this.registered[id]
+      if (accelerator !== null) this.unregister(id, accelerator)
+    }
+    this.openKeys = openSwitcherKeysOf(switcher)
+    for (const key of this.openKeys) {
+      if (!this.registerCallback(key.accelerator, () => { this.trigger(key.action) })) {
+        console.warn(`berberine-shortcuts: macOS refused ${key.accelerator} of the open switcher`)
+      }
+    }
+  }
+
+  private giveOpenKeysBack(): void {
+    if (this.openKeys.length === 0) return
+    for (const key of this.openKeys) this.shortcut.unregister(key.accelerator)
+    this.openKeys = []
+    for (const id of SHORTCUT_IDS) {
+      const accelerator = this.registered[id]
+      if (accelerator !== null && !this.shortcut.isRegistered(accelerator)) this.claim(id, accelerator)
+    }
+  }
+
+  private claim(id: ShortcutId, accelerator: string): void {
+    if (this.register(id, accelerator)) {
+      this.registered[id] = accelerator
+      return
+    }
+    this.registered[id] = null
+    this.refusedKeys.add(id)
+    console.warn(`berberine-shortcuts: macOS refused ${accelerator} of ${id}`)
   }
 
   private async change(id: ShortcutId, next: StoredKey): Promise<ShortcutsAnswer> {
@@ -171,6 +195,12 @@ export class DesktopShortcuts {
     const accelerator = next === undefined ? DEFAULT_KEYS[id] : next
     const clash = accelerator === null ? undefined : clashOf(this.stored, id, accelerator)
     if (clash !== undefined) return this.refuse('same-key', `${labelOf(clash.accelerator)} is a key of ${SHORTCUT_NAMES[clash.other]}`)
+    this.giveOpenKeysBack()
+    this.changing = true
+    try { return await this.swap(id, next, accelerator) } finally { this.changing = false }
+  }
+
+  private async swap(id: ShortcutId, next: StoredKey, accelerator: string | null): Promise<ShortcutsAnswer> {
     const old = this.registered[id]
     const fresh = accelerator !== null && accelerator !== old
     if (fresh && !this.register(id, accelerator)) {

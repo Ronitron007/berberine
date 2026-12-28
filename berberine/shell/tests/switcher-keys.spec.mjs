@@ -27,6 +27,13 @@ describe('switcher.flow: the keys of the page', () => {
     expect(bridge.step.mock.calls).toEqual([[4, 1], [4, -1], [4, 1]])
   })
 
+  it('↓ goes to the next item and ↑ to the item before, as → and ← do', () => {
+    key('keydown', 'ArrowDown', HELD)
+    key('keydown', 'ArrowUp', HELD)
+    key('keydown', 'ArrowDown')
+    expect(bridge.step.mock.calls).toEqual([[4, 1], [4, -1], [4, 1]])
+  })
+
   it('Tab does nothing', () => {
     key('keydown', 'Tab', HELD)
     key('keydown', 'Tab', { ...HELD, shiftKey: true })

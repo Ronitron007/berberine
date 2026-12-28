@@ -27,7 +27,7 @@ berberine writes one line for each event. The line has the time, the version of 
 | `shown` | A widget window came on screen | none. The doer is `app`. |
 | `used` | The user clicked, typed, or scrolled in the page of a widget | none |
 | `acted` | An agent ran an action that can change the widget, and it ended with success | none |
-| `crashed` | The Host started again after a crash. The unit `usage_data.sender` adds this event. | `byWidget`: if a widget caused the crash |
+| `failed` | The Host, a page, the app, or an update failed. It is in a file of its own (`failures.record`). | The fields of `failures.fields` |
 
 - `used` and `acted` have at most one line for each widget, doer, and minute. Thus a fast widget does not fill the disk.
 

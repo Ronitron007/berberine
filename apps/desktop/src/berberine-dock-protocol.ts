@@ -21,6 +21,7 @@ export interface DockItem {
 export interface DockMessage {
   readonly items: readonly DockItem[]
   readonly hover: boolean
+  readonly shown: boolean
 }
 
 export type DockCommand = { readonly open: string } | { readonly menu: string }
@@ -44,7 +45,7 @@ export function parseDockLook(value: unknown): DockLook | undefined {
 
 export function parseDockMessage(value: unknown): DockMessage | undefined {
   const message = fields(value)
-  if (message === undefined || !Array.isArray(message.items) || typeof message.hover !== 'boolean') return undefined
+  if (message === undefined || !Array.isArray(message.items) || typeof message.hover !== 'boolean' || typeof message.shown !== 'boolean') return undefined
   const items: DockItem[] = []
   for (const entry of message.items) {
     const item = fields(entry)
@@ -52,7 +53,7 @@ export function parseDockMessage(value: unknown): DockMessage | undefined {
     const attentionAt = typeof item.attentionAt === 'number' && Number.isSafeInteger(item.attentionAt) ? item.attentionAt : undefined
     items.push({ slug: item.slug, title: item.title, value: item.value, look: parseDockLook(item.look), attentionAt })
   }
-  return { items, hover: message.hover }
+  return { items, hover: message.hover, shown: message.shown }
 }
 
 export function parseDockCommand(value: unknown): DockCommand | undefined {

@@ -63,7 +63,7 @@ async function withHost(use) {
     })
     const login = await fetch(url, { redirect: 'manual' })
     const cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
-    const act = async (action, args = {}) => (await fetch(new URL('/api/widgets/canvas/call', url), {
+    const act = async (action, args = {}, slug = 'canvas') => (await fetch(new URL(`/api/widgets/${slug}/call`, url), {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({ action, args }),
@@ -105,6 +105,8 @@ try {
   writeFileSync(join(profile, 'berberine-seed-widgets.json'), JSON.stringify({ seeded: others }))
   await withHost(async ({ seed, act }) => {
     check('the first start installs the canvas', seed.includes('installed canvas;'), seed)
+    const rows = (await act('widgets', {}, 'main')).result?.widgets?.map(({ slug, windowData }) => ({ slug, minimised: windowData?.minimised }))
+    check('the first start gives only the canvas, in the dock', JSON.stringify(rows) === '[{"slug":"canvas","minimised":true}]', JSON.stringify(rows))
     await act('add', { elements: [{ type: 'rectangle', id: 'kept', x: 0, y: 0, width: 80, height: 40 }] })
     check('the board has a shape', (await shapes(act)).includes('kept'), JSON.stringify(await shapes(act)))
   })

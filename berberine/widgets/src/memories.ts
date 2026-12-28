@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { NoteChange, NotesRuntime, WidgetNote } from './notes.ts'
+import { NOTE_KINDS, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
 
 export interface PersonalMemories {
   save: string
@@ -9,11 +9,15 @@ export interface PersonalMemories {
 
 export interface MemoryChanged {
   memory: WidgetNote
+  olderLost?: true
   memories: PersonalMemories
 }
 
+export type MemoryList = { max: number, textMax: number } & ({ items: WidgetNote[] } | { unreadable: string })
+
 export interface MemoriesRuntime {
   memories(slug: string): Promise<PersonalMemories>
+  memoryList(slug: string): Promise<MemoryList>
   changeMemories(slug: string, change: NoteChange, by: string): Promise<MemoryChanged>
 }
 
@@ -38,12 +42,21 @@ export function personalMemories({ slug, title, about }: WidgetPurpose, items: W
 }
 
 export function createMemories(store: Pick<NotesRuntime, 'notes' | 'changeNotes'>, purposeOf: (slug: string) => WidgetPurpose): MemoriesRuntime {
+  async function memoryList(slug: string): Promise<MemoryList> {
+    const { max, textMax } = NOTE_KINDS.when
+    try {
+      return { items: await store.notes(slug), max, textMax }
+    } catch (error) {
+      return { unreadable: error instanceof Error ? error.message : String(error), max, textMax }
+    }
+  }
   return {
     memories: async (slug) => personalMemories(purposeOf(slug), await store.notes(slug)),
+    memoryList,
     async changeMemories(slug, change, by) {
       const purpose = purposeOf(slug)
-      const memory = await store.changeNotes(slug, change, by)
-      return { memory, memories: personalMemories(purpose, await store.notes(slug)) }
+      const { note: memory, olderLost } = await store.changeNotes(slug, change, by)
+      return { memory, ...(olderLost && { olderLost }), memories: personalMemories(purpose, await store.notes(slug)) }
     },
   }
 }

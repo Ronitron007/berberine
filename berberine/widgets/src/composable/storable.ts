@@ -1,7 +1,7 @@
 function lacksJsonForm(value: unknown): boolean {
   if (value === undefined || typeof value === 'function' || typeof value === 'symbol') return true
   const custom = typeof value === 'object' && value !== null && 'toJSON' in value
-  return custom && JSON.stringify(value) === undefined
+  return custom && (JSON.stringify(value) as string | undefined) === undefined
 }
 
 export function assertStorable(value: unknown): void {

@@ -270,6 +270,7 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
     describe: (slug: string) => widgets.describe(slug),
     state: (slug: string) => widgets.get(slug).data,
     minimised: (slug: string) => records.windowData(slug).minimised,
+    titles: (slug: string, codeTitle: string) => records.titles(slug, codeTitle),
   }
 
   return {

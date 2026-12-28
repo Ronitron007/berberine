@@ -27,7 +27,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
       <div className={clsx("flex min-w-0", className)} data-brne="dialog">
         <DialogTrigger
           className={clsx(
-            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all outline-none",
+            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all",
             "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
           )}
           data-brne="dialog-trigger"
@@ -47,7 +47,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
           <DialogTitle className="m-0 font-brand text-sm font-semibold">{title}</DialogTitle>
           <DialogClose
             aria-label="Close"
-            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
             data-brne="dialog-close"
           >
             <XIcon className="size-4" aria-hidden="true" />

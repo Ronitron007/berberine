@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
 import { Checkbox } from '../ui/checkbox.tsx'
@@ -69,13 +69,30 @@ export function TeachStep({ name, list, picks, unpicked, onToggle, onNext }: {
   )
 }
 
-export function AskStep({ name, text, unlisted, unheard, hint, tip, closed, onNext }: {
-  name: string, text: string, unlisted: boolean, unheard: boolean, hint: string, tip: string | undefined, closed: boolean, onNext: () => void
+export interface MessageCopy { ok: boolean, text: string }
+
+const plain = (text: string): string => text.replace(/\s+/gu, ' ').trim()
+
+function useCopyByHand(text: string, onCopied: () => void): void {
+  const check = useEffectEvent(() => { if (plain(String(window.getSelection() ?? '')).includes(plain(text))) onCopied() })
+  useEffect(() => {
+    const listen = (): void => { check() }
+    document.addEventListener('copy', listen)
+    return () => { document.removeEventListener('copy', listen) }
+  }, [])
+}
+
+function copyNote(copy: MessageCopy | undefined, text: string, name: string): string {
+  if (copy === undefined) return 'Copy the message first.'
+  if (!copy.ok) return 'Copy did not work. Select the message and press ⌘C.'
+  return copy.text === text ? `Copied. Paste it into a new chat in ${name}.` : 'The message changed. Copy it again.'
+}
+
+export function AskStep({ name, text, copy, onCopy, unlisted, unheard, hint, tip, closed, onNext }: {
+  name: string, text: string, copy: MessageCopy | undefined, onCopy: (copy: MessageCopy) => void, unlisted: boolean, unheard: boolean, hint: string, tip: string | undefined, closed: boolean, onNext: () => void
 }) {
-  const [copy, setCopy] = useState<{ ok: boolean, text: string } | undefined>(undefined)
-  const note = copy === undefined ? undefined
-    : !copy.ok ? 'Copy did not work. Select the message and press ⌘C.'
-      : copy.text === text ? `Copied. Paste it into a new chat in ${name}.` : 'The message changed. Copy it again.'
+  const pressed = copy?.text === text
+  useCopyByHand(text, () => { onCopy({ ok: true, text }) })
   return (
     <StepBody title={`Paste this into a new chat in ${name}`} lead={`${closed ? `Open ${name} first. ` : ''}Copy the message, start a new chat in ${name}, and send it.`} dw="ask"
       head={(
@@ -86,10 +103,10 @@ export function AskStep({ name, text, unlisted, unheard, hint, tip, closed, onNe
       )}
       actions={(
         <div className="brnes-actions">
-          <span className="brnes-lead" role="status" data-brne="setup-copy-note">{note}</span>
+          <span className="brnes-lead" role="status" id="setup-copy-note" data-brne="setup-copy-note">{copyNote(copy, text, name)}</span>
           <span className="brnes-actions">
-            <CopyButton text={text} label="the message" dw="setup-request-copy" main onCopy={() => { setCopy({ ok: true, text }) }} onFail={() => { setCopy({ ok: false, text }) }} />
-            <Button variant="outline" onClick={onNext} data-brne="setup-asked">Done<ArrowRight /></Button>
+            <CopyButton text={text} label="the message" dw="setup-request-copy" variant={pressed ? 'outline' : 'default'} size="default" onCopy={() => { onCopy({ ok: true, text }) }} onFail={() => { onCopy({ ok: false, text }) }} />
+            <Button variant={pressed ? 'default' : 'outline'} onClick={onNext} disabled={copy === undefined} aria-describedby="setup-copy-note" data-brne="setup-asked">Done<ArrowRight /></Button>
           </span>
         </div>
       )}>

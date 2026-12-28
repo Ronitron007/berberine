@@ -969,13 +969,9 @@ export class WidgetInstaller {
     return (await this.installedSources([slug])).get(slug)?.meta.sourceHash
   }
 
-  async sources(slugs: readonly string[]): Promise<Map<string, string>> {
-    const installed = [...await this.installedSources(slugs)]
-    return new Map(await Promise.all(installed.map(async ([slug, { meta, bundle }]) => [slug, (await sourceFolder(meta.source, bundle)).folder] as const)))
-  }
-
   async stored(slugs: readonly string[]): Promise<ReadonlyMap<string, StoredLines>> {
-    return new Map([...await this.installedSources(slugs)].map(([slug, { meta }]) => [slug, meta]))
+    const installed = [...await this.installedSources(slugs)]
+    return new Map(await Promise.all(installed.map(async ([slug, { meta, bundle }]) => [slug, { ...meta, source: (await sourceFolder(meta.source, bundle)).folder }] as const)))
   }
 
   private async installedSources(slugs: readonly string[]): Promise<Map<string, InstalledSource>> {

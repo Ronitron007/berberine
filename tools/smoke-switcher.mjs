@@ -8,6 +8,10 @@ const TILE_N = 7
 const TILE = `smoke-tile-${String(TILE_N)}`
 const NEXT = 'Control+Alt+Right'
 const BACK = 'Control+Alt+Left'
+const DOWN = 'Control+Alt+Down'
+const UP = 'Control+Alt+Up'
+const CLOSED_KEYS = 'true,true,false,false'
+const OPEN_KEYS = 'false,false,true,true'
 
 const READ = `function () {
   const switcher = this.switcher
@@ -67,7 +71,7 @@ function switcherRun(h) {
     pageUntil: (accept, ms) => h.pollUntil(() => windows(PAGE_READ), accept, soon(ms), 100),
     press: () => shortcuts("function () { this.trigger('next'); return true }"),
     keys: (events) => windows(keys(events)),
-    suspended: () => shortcuts('function () { return this.shortcut.isSuspended() }'),
+    globals: () => shortcuts(`function () { return ${JSON.stringify([NEXT, BACK, DOWN, UP])}.map((key) => this.shortcut.isRegistered(key)).join() }`),
     focusOrder: (slugs) => windows(`function () {
       for (const slug of ${JSON.stringify(slugs)}) this.switcher.order.focused(slug)
       return true
@@ -120,13 +124,15 @@ async function checkToggle(s, state) {
   const page = await s.pageUntil((p) => p?.selected === TILE, 5000)
   s.h.note(`switcher toggle page=${JSON.stringify(page.value)}`)
   if (!page.ok) return `switcher: the page does not show the selection on ${TILE}: ${JSON.stringify(page.value)}`
-  if (await s.suspended() !== true) return 'switcher: the global keys did not stop while the switcher has the keys'
+  const held = await s.globals()
+  if (held !== OPEN_KEYS) return `switcher: while the switcher has the keys, ↓ and ↑ must be the only global keys: ${String(held)}`
   await shoot(s)
   await s.keys(RELEASE)
   const picked = await s.until((r) => !r.open && r.panel?.visible === false && r.focused === TILE, 5000)
   s.h.note(`switcher toggle pick=${JSON.stringify(picked.value)}`)
   if (!picked.ok) return `switcher: the release did not pick ${TILE}: ${JSON.stringify(picked.value)}`
-  if (await s.suspended() !== false) return 'switcher: the global keys did not start again after the pick'
+  const given = await s.globals()
+  if (given !== CLOSED_KEYS) return `switcher: after the pick, → and ← must be the global keys again: ${String(given)}`
   return undefined
 }
 
@@ -166,6 +172,11 @@ async function checkDock(s) {
   const back = await s.until((r) => r.selected === 1, 3000)
   s.h.note(`switcher right=${JSON.stringify(moved.value?.selected)} back=${JSON.stringify(back.value?.selected)}`)
   if (!moved.ok || !back.ok) return `switcher: → and ← in the page did not move the selection one time each: ${JSON.stringify({ moved: moved.value, back: back.value })}`
+  await s.keys(PRESS('Down'))
+  const down = await s.until((r) => r.selected === 0, 3000)
+  await s.keys(PRESS('Up'))
+  const up = await s.until((r) => r.selected === 1, 3000)
+  if (!down.ok || !up.ok) return `switcher: ↓ and ↑ in the page did not move the selection one time each: ${JSON.stringify({ down: down.value, up: up.value })}`
   await s.keys(PRESS('Tab'))
   await delay(300)
   const tab = await s.read()

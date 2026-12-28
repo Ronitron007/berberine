@@ -9,14 +9,15 @@ import { ConnectAppsView } from './connect.tsx'
 import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
-import { AppearanceView } from './appearance.tsx'
+import { UsageNotice, UsageView } from './usage.tsx'
 import { KitMatchingView } from './kit-matching.tsx'
-import { Loading, AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
+import { Loading, AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, Section, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
 import { TabShownProvider, useTabShown } from './tab-shown.ts'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
 import { DoseMark } from './dose-mark.tsx'
 
+const AppearanceView = lazy(() => import('./appearance.tsx').then((module) => ({ default: module.AppearanceView })))
 const ActivityView = lazy(() => import('./activity.tsx').then((module) => ({ default: module.ActivityView })))
 
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -151,15 +152,20 @@ const McpPort = defineComponent({
   component: ({ props }) => <McpPortView port={props.port} />,
 })
 
-function AppearancePart({ skin, refresh }: { skin: unknown, refresh: TriggerPlan | undefined }) {
-  return <AppearanceView skin={skin} refresh={useRefresh(refresh)} />
+function AppearancePart({ skin, dock, refresh }: { skin: unknown, dock: unknown, refresh: TriggerPlan | undefined }) {
+  const again = useRefresh(refresh)
+  return (
+    <Suspense fallback={<Section title="Appearance" dw="settings-skin" extra={{ 'data-busy': 'true' }}><Loading /></Section>}>
+      <AppearanceView skin={skin} dock={dock} refresh={again} />
+    </Suspense>
+  )
 }
 
 const Appearance = defineComponent({
   name: 'Appearance',
-  description: 'The section Appearance of the Settings tab: System, Light, or Dark. skin is null while the query loads. refresh runs after a choice.',
-  props: z.object({ skin: z.unknown(), refresh: action().optional() }),
-  component: ({ props }) => <AppearancePart skin={props.skin} refresh={props.refresh as TriggerPlan | undefined} />,
+  description: 'The section Appearance of the Settings tab: System, Light, or Dark, and the switch that hides the dock. skin and dock are null while the query loads. refresh runs after a choice.',
+  props: z.object({ skin: z.unknown(), refresh: action().optional(), dock: z.unknown().optional() }),
+  component: ({ props }) => <AppearancePart skin={props.skin} dock={props.dock} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
 function LaunchAtLoginPart({ loginItem, refresh }: { loginItem: unknown, refresh: TriggerPlan | undefined }) {
@@ -209,6 +215,13 @@ const CallActivity = defineComponent({
   component: () => <CallActivityPart />,
 })
 
+const UsageData = defineComponent({
+  name: 'UsageData',
+  description: 'The section Usage data of the Settings tab: what berberine sends, the switch, and the last batch that left. It reads the queries usage and usageSent itself.',
+  props: z.object({}),
+  component: () => <UsageView />,
+})
+
 const Advanced = defineComponent({
   name: 'Advanced',
   description: 'The widget kit and the approved agents of the Settings tab, under one closed line, Advanced.',
@@ -223,7 +236,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, CallActivity.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, CallActivity.ref, UsageData.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -270,6 +283,7 @@ export function PanelTabs({ title, tabs, render }: { title: string, tabs: { valu
           </Button>
         </div>
         {appQuit.error === undefined ? null : <p className="brnem-quit-error" role="alert" data-brne="control-error">{appQuit.error}</p>}
+        <UsageNotice />
       </div>
       {tabs.map((tab) => <TabsContent key={tab.value} value={tab.value} forceMount className="brnem-tab-panel" data-brne="tab-panel"><TabShownProvider value={tab.value === active}>{render(tab.children)}</TabShownProvider></TabsContent>)}
     </Tabs>
@@ -291,5 +305,5 @@ const Panel = defineComponent({
 
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, CallActivity, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, CallActivity, UsageData, Advanced, QuitApp],
 })

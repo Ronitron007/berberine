@@ -5,6 +5,8 @@ import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
+import { readDockHide, writeDockHide } from './dock-setting.ts'
+import type { DockHideResult, SetDockHideResult } from './dock-setting.ts'
 import { loadKitMatching, readKitMatching, resolveNextKitMatching } from './kit-matching-settings.ts'
 import type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 import { readSkin, writeSkin } from './skin-setting.ts'
@@ -228,6 +230,12 @@ export class McpSettingsService extends Service {
 
   setSkin(mode: string): Promise<SetSkinResult> {
     return this.queued(() => writeSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile, mode, (next) => this.replaceSettings(next)))
+  }
+
+  dockHide(): Promise<DockHideResult> { return readDockHide(() => loadSettingsFile(this.settingsFile), this.settingsFile) }
+
+  setDockHide(hide: boolean): Promise<SetDockHideResult> {
+    return this.queued(() => writeDockHide(() => loadSettingsFile(this.settingsFile), this.settingsFile, hide, (next) => this.replaceSettings(next)))
   }
 
   traceCalls(): Promise<TraceCallsResult> { return readTraceCalls(() => loadSettingsFile(this.settingsFile), this.settingsFile) }

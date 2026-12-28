@@ -21,6 +21,15 @@ const describe = async (slug) => (await host.call('widget_describe', { slug })).
 const count = async (slug) => (await host.call('widget_call', { slug, action: 'get' })).body?.result?.count
 const code = (answer) => answer.body?.error?.code
 
+async function panelSource(slug) {
+  const answer = await fetch(`${host.base}/api/widgets/main/call`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: host.cookie },
+    body: JSON.stringify({ action: 'widget', args: { slug } }),
+  })
+  return (await answer.json()).result?.source
+}
+
 function filesOf(dir) {
   const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
   return Object.fromEntries(files.map((entry) => join(entry.parentPath, entry.name)).sort().map((file) => [relative(dir, file), readFileSync(file, 'utf8')]))
@@ -68,6 +77,8 @@ try {
   const again = await host.call('widget_reload', { slug: PLAIN })
   check('Reload works with the source folder gone, and the state stays', !again.isError && await count(PLAIN) === 5, short(again.body?.error))
   check('the new bundle holds the same copy', bundleOf(PLAIN) !== join(kept, '..') && existsSync(join(bundleOf(PLAIN), '.source')) && JSON.stringify(filesOf(join(bundleOf(PLAIN), '.source'))) === JSON.stringify(written))
+  const panel = await panelSource(PLAIN)
+  check('with the source folder gone, the panel names the copy', panel === join(bundleOf(PLAIN), '.source'), short(panel))
 
   writeWidget(work, PLAIN, 'this is not TypeScript (')
   const live = bundleOf(PLAIN)

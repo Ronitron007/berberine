@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import childProcess from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { ATTENTION_THROW_TEXT, attentionSource } from './fixtures/attention-widget.mjs'
 import { commitGateSource, THROW_TEXT } from './fixtures/commit-gate-widget.mjs'
+import { writeImageBundle } from './fixtures/image-write-widget.mjs'
 import { pageSource } from './fixtures/page-widget.mjs'
 import { queryWriteSource } from './fixtures/query-write-widget.mjs'
 import { RETURNS, RETURNS_DEFS, returnsSource, UNKNOWN_ACTION } from './fixtures/returns-widget.mjs'
@@ -20,17 +21,21 @@ const SPIN = 'const end = Date.now() + 1_500; while (Date.now() < end) { /* spin
 let stop
 let seen
 
+const work = mkdtempSync(join(tmpdir(), 'widgets-test-gate-'))
+const accountHome = join(work, 'account-home')
+mkdirSync(accountHome)
+
 const spawn = childProcess.spawn
-childProcess.spawn = function wrappedSpawn(...args) {
-  const child = spawn.apply(this, args)
-  if (Array.isArray(args[1]) && args[1].some((arg) => String(arg).endsWith('testrun-child.js'))) observe(child)
+childProcess.spawn = function wrappedSpawn(command, args, options) {
+  if (!Array.isArray(args) || !args.some((arg) => String(arg).endsWith('testrun-child.js'))) return spawn.call(this, command, args, options)
+  const child = spawn.call(this, command, args, { ...options, env: { HOME: accountHome, ...options.env } })
+  observe(child)
   return child
 }
 syncBuiltinESMExports()
 const { runGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/creation.js')).href)
 const { testNextStep } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/gate-next-step.js')).href)
 
-const work = mkdtempSync(join(tmpdir(), 'widgets-test-gate-'))
 const pages = { slugDir: (slug) => join(work, 'slugs', slug), stagingRoot: join(work, 'page-staging') }
 const results = []
 
@@ -171,6 +176,16 @@ try {
     query('writeAfterTimeout')?.outcome === 'threw' && /^no answer in /.test(query('writeAfterTimeout')?.message ?? '') && queryReport?.faults.length === 0, queryDetail)
   check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
     query('writeLater')?.outcome === 'ok' && queryReport?.faults.length === 0 && queries.test?.ok === true, queryDetail)
+
+  const image = await testRun(writeImageBundle(join(work, 'image-write'), 'image-write', accountHome), undefined)
+  const imageReport = reportOf(image.run)
+  const saved = imageReport?.actions.find((entry) => entry.name === 'saved')?.result
+  const inHome = readdirSync(accountHome, { recursive: true })
+  const imageDetail = `${describe(image)} actions=${JSON.stringify(imageReport?.actions)} in the home folder=${JSON.stringify(inHome)}`
+  check('gate.data_home: an action stores a picture as the image-upload recipe does, and the next action reads it',
+    imageReport?.actions.every((entry) => entry.outcome === 'ok') && saved?.src === 'data:image/png;base64,iVBORw0KGgo=' && image.test?.ok === true, imageDetail)
+  check('gate.data_home: the test run writes nothing to the home folder of the user, and its files are gone after the gates',
+    typeof saved?.path === 'string' && inHome.length === 0 && !existsSync(saved.path), imageDetail)
 
   const json = await testRun(bundle('json-state', insertAfter(source, 'actions: [\n', `
       { name: 'saveNothing', kind: 'mutation', description: 'Save undefined.', handler: async (_args, w) => { await w.update(() => Reflect.get({}, 'gone')) } },

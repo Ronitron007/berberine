@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { DatePicker, type DatePickerProps } from '@berberine/shell/ui/date-picker.tsx'
+import { ringOutside } from './focus-ring.ts'
 
 type One = Extract<DatePickerProps, { range?: false }>
 type Two = Extract<DatePickerProps, { range: true }>
@@ -63,8 +64,9 @@ export const Keyboard: Story = { play: async ({ canvas, args }) => {
   canvas.getByRole('button').focus()
   await userEvent.keyboard('{Enter}')
   await waitFor(async () => { await expect(day('October 16, 2026')).toHaveFocus() })
+  await expect(ringOutside(day('October 16, 2026'))).toBeLessThanOrEqual(0)
   await userEvent.keyboard('{ArrowRight}')
-  await expect(getComputedStyle(day('October 17, 2026')).outlineStyle).toBe('solid')
+  await expect(ringOutside(day('October 17, 2026'))).toBeLessThanOrEqual(0)
   await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
   await expect(args.onValueChange).toHaveBeenCalledExactlyOnceWith('2026-11-07')
 } }

@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { heldPart } from './widgets-main-held.mjs'
+import { damagedMemoriesPart, keepForSafeMode, memoriesPart, safeModeMemories } from './widgets-main-memories.mjs'
 import { oldSourcePart } from './widgets-main-old-source.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -59,7 +60,7 @@ async function startHost(port, env = {}, { ipc = false } = {}) {
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, ...env },
+    env: { ...process.env, BERBERINE_SAMPLE: '1', BERBERINE_HOME: home, DSH_HOME: home, ...env },
     stdio: ipc ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -230,8 +231,8 @@ async function mainRows() {
   return rows
 }
 
-const LIST_FIELDS = new Set(['slug', 'title', 'about', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
-const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
+const LIST_FIELDS = new Set(['slug', 'title', 'codeTitle', 'about', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
+const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look', 'memories'])
 
 const LEGACY_SLUG = 'main-legacy'
 
@@ -268,7 +269,7 @@ async function profileDependenciesMatch() {
         writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: packageName, version: '0.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
         const listed = (await manager.listBundles()).filter((bundle) => names.has(bundle.name)).map(fields).sort(byName)
         const read = (await service.installer.profileDependencies(names)).map(fields).sort(byName)
-        out.cases[packageName] = { listed, read, agent: (await service.sources([arg])).has(arg) }
+        out.cases[packageName] = { listed, read, agent: (await service.stored([arg])).has(arg) }
       }
     } finally {
       writeFileSync(manifestPath, original)
@@ -292,11 +293,11 @@ async function profileDependenciesMatch() {
 async function refreshReads() {
   const wrap = await inHost(`
     const ctx = loader.ctx
-    const targets = { meta: ctx.get('pluginPackages'), plugins: ctx.get('pluginManager'), bundles: ctx.get('pluginManager'), sources: ctx.get('widgetInstaller') }
-    const methods = { meta: 'metaOf', plugins: 'listPlugins', bundles: 'listBundles', sources: 'sources' }
+    const targets = { meta: ctx.get('pluginPackages'), plugins: ctx.get('pluginManager'), bundles: ctx.get('pluginManager'), stored: ctx.get('widgetInstaller') }
+    const methods = { meta: 'metaOf', plugins: 'listPlugins', bundles: 'listBundles', stored: 'stored' }
     const missing = Object.keys(targets).filter((key) => targets[key] === undefined)
     if (missing.length > 0) return { missing }
-    const counts = { meta: 0, plugins: 0, bundles: 0, sources: 0 }
+    const counts = { meta: 0, plugins: 0, bundles: 0, stored: 0 }
     const restore = []
     for (const key of Object.keys(methods)) {
       const proto = Object.getPrototypeOf(targets[key])
@@ -324,7 +325,7 @@ async function refreshReads() {
     widgetRows = await inHost("return [...loader.entries()].filter((entry) => !entry.options.group && /^berberine-(?:agent|widget)-/.test(entry.id.slice(entry.id.lastIndexOf(':') + 1))).length")
     console.log(`INFO the first query widgets after a plugin change took ${String(ms)} ms: ${JSON.stringify(counted)}, ${String(widgetRows)} widget rows`)
     check('main_widget.refresh.rows: the first query widgets after a plugin change is a new read with the Turn off',
-      off.body?.result?.ok === true && row?.status?.kind === 'turned-off' && counted.sources >= 1, JSON.stringify({ off: off.body?.result, row, counted }))
+      off.body?.result?.ok === true && row?.status?.kind === 'turned-off' && counted.stored >= 1, JSON.stringify({ off: off.body?.result, row, counted }))
     check('main_widget.refresh.rows: it reads the package metadata of at most the widget rows, and no plugin list or bundle list',
       counted.meta <= widgetRows && counted.plugins === 0 && counted.bundles === 0, JSON.stringify({ counted, widgetRows }))
   } finally {
@@ -360,7 +361,7 @@ function liveFields(row, { title, agent, rowId, packageName, source }) {
   return problems
 }
 
-async function offAndOn(slug, rowId) {
+async function offAndOn(slug, rowId, installedTitle) {
   const before = (await mainRows()).get(slug)
   const off = await route('main', 'turnOff', { slug })
   const offRows = await waitRows((rows) => rows.get(slug)?.status?.kind === 'turned-off')
@@ -370,8 +371,8 @@ async function offAndOn(slug, rowId) {
     off.body?.ok === true && off.body.result?.ok === true && offRow?.status?.kind === 'turned-off' && offRow.turnedOff === true && JSON.stringify(offRow.state) === JSON.stringify(before?.state)
       && offRow.rows?.length === 1 && offRow.rows[0].id === rowId && offRow.rows[0].enabled === false && !listed.includes(slug),
     JSON.stringify({ off: off.body, row: offRow, before: before?.state, listed }))
-  check(`${slug}: a widget that is turned off has no title, catalog, actions, or window`,
-    offRow !== undefined && offRow.title === undefined && offRow.catalog === undefined && offRow.actions === undefined && offRow.window === undefined && offRow.program?.rev === before?.program?.rev,
+  check(`${slug}: a widget that is turned off has the title of its installed code, and no catalog, actions, or window`,
+    offRow !== undefined && offRow.title === installedTitle && offRow.catalog === undefined && offRow.actions === undefined && offRow.window === undefined && offRow.program?.rev === before?.program?.rev,
     JSON.stringify(offRow))
   const on = await route('main', 'turnOn', { slug })
   const onRows = await waitRows((rows) => rows.get(slug)?.status?.kind === 'live')
@@ -811,7 +812,7 @@ async function windowKeptPart() {
 async function settingsPart(call, dir) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const portFile = join(home, 'berberine', 'mcp.json')
-  for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setSkin: { mode: 'dark' }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
+  for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setSkin: { mode: 'dark' }, setDockHide: { hide: true }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
     const hidden = await call('widget_call', { slug: 'main', action, args })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
     if (!/setLoginItem|shortcut/u.test(action)) continue
@@ -857,6 +858,7 @@ async function settingsPart(call, dir) {
     on.body?.result?.ok === true && back.modes?.create === true && !installed.isError && installed.body?.application === 'applied',
     JSON.stringify({ on: on.body?.result, back, installed: installed.body?.error ?? installed.body?.application }))
   await settingsChecks.skinPart(settingsFile, route, check)
+  await settingsChecks.dockHidePart(settingsFile, route, check)
   const removed = await call('widget_remove', { slug: SLUG })
   check('the test widget installed for the settings check is removed', !removed.isError, JSON.stringify(removed.body?.error ?? removed.body?.application))
 }
@@ -951,7 +953,7 @@ async function hostPart() {
   await offAndOn('sample', 'berberine-widget-sample')
   await refreshReads()
   await profileDependenciesMatch()
-  await offAndOn(SLUG, `berberine-agent-${SLUG}`)
+  await offAndOn(SLUG, `berberine-agent-${SLUG}`, 'Main Check')
   await reloadKeepsTurnOff(call)
   await turnedOffReloadRunsNoCode(call)
   await refusedTurnOffStoresNothing()
@@ -959,6 +961,8 @@ async function hostPart() {
   const offMain = await route('main', 'turnOff', { slug: 'main' })
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir).then(() => import('./widgets-main-notes.mjs')).then(({ notesPart }) => notesPart({ call, route, waitRows, check, slug: SLUG, dir, settingsFile: join(home, 'berberine', 'settings.json') }))
+  await memoriesPart({ call, route, waitRows, check, slug: SLUG })
+  await keepForSafeMode({ route, check, slug: SAFE_SLUG })
   await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ openMinimisePart }) => openMinimisePart({ inHost, openEvents, route, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
 
   const before = (await mainRows()).get(SLUG)?.state
@@ -1004,6 +1008,7 @@ async function hostPart() {
   check('the host log has no refusal of the install records', !log.includes('can not use the install records') && !log.includes('can not run host code'), '')
   await client.close().catch(() => undefined).then(() => import('./widgets-main-reach.mjs')).then(({ reachPart }) => reachPart({ connect, restart: (env) => stopHost().then(() => startHost(port, env)), inHost, route, waitRows, body, check, home, work }))
   await heldPart({ connect, stop: stopHost, start: () => startHost(port), route, waitRows, body, check, home, work })
+  await damagedMemoriesPart({ stop: stopHost, start: () => startHost(port), route, waitRows, check, home, slug: SAFE_SLUG })
   await safeModePart(port)
   await silentParentPart(port).then(() => import('./widgets-main-rows.mjs')).then(({ frontAskPart }) => frontAskPart({ child, route, check }))
   await kitLockPart(port)
@@ -1160,6 +1165,7 @@ async function safeModePart(port) {
   await windowKeptPart().then(() => import('./widgets-main-rows.mjs')).then(({ chipFrontPart }) => chipFrontPart({ inHost, route, check }))
   const first = await waitRows((rows) => rows.get(SAFE_SLUG)?.status?.kind === 'safe-mode')
   check('safe mode: the agent widget has the status safe-mode and no turnedOff', first.get(SAFE_SLUG)?.status?.kind === 'safe-mode' && first.get(SAFE_SLUG)?.turnedOff === undefined, JSON.stringify(first.get(SAFE_SLUG)))
+  await safeModeMemories({ route, check, slug: SAFE_SLUG })
   const off = await route('main', 'turnOff', { slug: SAFE_SLUG })
   const offRow = (await waitRows((rows) => rows.get(SAFE_SLUG)?.turnedOff === true)).get(SAFE_SLUG)
   check('safe mode: Turn off keeps the status safe-mode and sets turnedOff', off.body?.result?.ok === true && offRow?.status?.kind === 'safe-mode' && offRow.turnedOff === true && offRow.rows?.every((row) => row.enabled === false),

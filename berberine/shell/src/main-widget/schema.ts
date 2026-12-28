@@ -29,6 +29,7 @@ export type Look = z.infer<typeof LookSchema>
 export const WidgetSchema = z.object({
   slug: z.string(),
   title: z.string().optional(),
+  codeTitle: z.string().optional(),
   about: z.string().optional(),
   status: StatusSchema,
   agent: z.boolean(),
@@ -49,6 +50,13 @@ export const WidgetSchema = z.object({
 })
 export type Widget = z.infer<typeof WidgetSchema>
 
+const MemoryLimits = z.object({ max: z.number(), textMax: z.number() })
+export const MemoriesSchema = z.union([
+  MemoryLimits.extend({ items: z.array(z.object({ id: z.string(), text: z.string(), by: z.string(), at: z.number() })) }),
+  MemoryLimits.extend({ unreadable: z.literal(true) }),
+])
+export type Memories = z.infer<typeof MemoriesSchema>
+
 export const WidgetDetailSchema = z.object({
   slug: z.string(),
   catalog: z.string().optional(),
@@ -58,6 +66,7 @@ export const WidgetDetailSchema = z.object({
   source: z.string().optional(),
   rows: z.array(z.object({ id: z.string(), entryId: z.string(), name: z.string(), enabled: z.boolean() })),
   look: LookSchema.optional(),
+  memories: MemoriesSchema.optional(),
 })
 export type WidgetDetail = z.infer<typeof WidgetDetailSchema>
 
@@ -180,6 +189,9 @@ export type CustomAgentsPart = z.infer<typeof CustomAgentsPartSchema>
 
 export const SKIN_MODES = ['system', 'light', 'dark'] as const
 export const SkinAnswerSchema = z.union([z.object({ ok: z.literal(true), mode: z.enum(SKIN_MODES) }), RefusalSchema])
+
+export const DockHideSchema = z.object({ hide: z.boolean(), applied: z.boolean().optional() })
+export const DockHideAnswerSchema = z.union([DockHideSchema.extend({ ok: z.literal(true) }), RefusalSchema])
 
 export const LoginItemAnswerSchema = z.union([
   z.object({

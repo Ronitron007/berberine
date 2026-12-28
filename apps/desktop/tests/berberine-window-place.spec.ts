@@ -56,6 +56,8 @@ describe('the window data of the Host', () => {
     expect(parseWindowData({ layer: 'desktop', x: 5, chipX: 9, chipY: 9, width: 50, height: 200, locked: 'yes', minimised: 'yes', minimisedAt: 'now', look: { ...look, color: 'red' } }, { title: 4, value: '' }))
       .toEqual({ ...newWindowData(), chip: noChip, look: undefined })
     expect(parseWindowData({}, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}'
+    expect(parseWindowData({}, { title: family.repeat(60) }).chip.title).toBe(family.repeat(60))
   })
 
   it('follows attentionAt only while the frame has the dot, and hides the dot under an open that waits (dock.attention)', () => {

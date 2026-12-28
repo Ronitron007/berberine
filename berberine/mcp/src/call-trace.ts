@@ -2,9 +2,9 @@ import { setImmediate as endedCalls } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CallToolRequest, CallToolResult, McpServer, ServerContext } from '@modelcontextprotocol/server'
 import { CALL_FILES_LIMITS } from './call-files.ts'
-import type { CallFilesLimits } from './call-files.ts'
+import type { CallFiles, CallFilesLimits } from './call-files.ts'
 import { endRecord, startRecord } from './call-record.ts'
-import type { CallOutcome, Caller, EndRecord, HostIdentity, StartRecord } from './call-record.ts'
+import type { ActionType, CallOutcome, Caller, EndRecord, HostIdentity, StartRecord } from './call-record.ts'
 import { LineLog } from './line-log.ts'
 
 export interface CallTraceOptions {
@@ -12,6 +12,7 @@ export interface CallTraceOptions {
   host: HostIdentity
   isOn: () => Promise<boolean>
   logger: Pick<Context['logger'], 'warn'>
+  typeOf?: (widget: string, action: string) => ActionType | undefined
   limits?: CallFilesLimits
   now?: () => number
 }
@@ -24,14 +25,18 @@ const line = (record: StartRecord | EndRecord | Omit<EndRecord, 'contents'>): st
 export class CallTrace {
   private readonly log: LineLog
   private readonly host: HostIdentity
+  private readonly typeOf: (widget: string, action: string) => ActionType | undefined
   private readonly lostEnds = new Set<string>()
 
-  constructor({ folder, host, isOn, logger, limits = CALL_FILES_LIMITS, now = Date.now }: CallTraceOptions) {
+  constructor({ folder, host, isOn, logger, typeOf = () => undefined, limits = CALL_FILES_LIMITS, now = Date.now }: CallTraceOptions) {
     this.log = new LineLog({ title: 'the call trace', folder, limits, isOn, logger, now })
     this.host = host
+    this.typeOf = typeOf
   }
 
   get failed(): boolean { return this.log.failed }
+
+  get files(): CallFiles { return this.log.files }
 
   isEndLost(id: string): boolean { return this.lostEnds.has(id) }
 
@@ -57,7 +62,7 @@ export class CallTrace {
   private async start(caller: Caller, params: CallToolRequest['params']): Promise<EndCall | undefined> {
     if (this.failed || !(await this.log.isOn())) return undefined
     return this.log.guard(() => {
-      const started = startRecord(params, caller, this.host, new Date(this.log.now()))
+      const started = startRecord(params, caller, this.host, new Date(this.log.now()), this.typeOf)
       const start = this.log.files.appendNow(line(started))
       const startedAt = performance.now()
       return (outcome, cancelled) => {

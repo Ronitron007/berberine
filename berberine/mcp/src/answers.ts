@@ -53,7 +53,11 @@ export async function describeAnswer({ widgets, widgetRecords, logger }: Context
   const source = sourceFields(await installer?.sourceFolder(slug))
   const notes = await widgetRecords.notes(slug)
   const located = { ...description, actions: actions.map(agentAction), notes, ...source }
-  if (description.off !== undefined) return located
+  if (description.off !== undefined) {
+    const { title, codeTitle = title, ...rest } = located
+    const stored = await installer?.stored([slug])
+    return { ...rest, ...widgetRecords.titles(slug, stored?.get(slug)?.title ?? codeTitle) }
+  }
   const memories = await memoriesOrReason((one) => widgetRecords.memories(one), slug, logger)
   const hint = useHint(hasSlot(widgets.get(slug).data))
   if (installer === undefined || !(await stalePages(installer.root, [slug])).has(slug)) return { ...located, ...memories, hint }

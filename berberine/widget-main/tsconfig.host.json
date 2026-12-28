@@ -11,6 +11,7 @@
     "src/ask-main.ts",
     "src/shortcuts.ts",
     "src/first-run.ts",
+    "src/memories.ts",
     "src/connect/index.ts",
     "src/connect/model.ts",
     "src/connect/cli.ts",
@@ -31,7 +32,8 @@
     "src/connect/lm-studio.ts",
     "src/connect/actions.ts",
     "src/connect/check.ts",
-    "src/connect/custom.ts"
+    "src/connect/custom.ts",
+    "src/usage.ts"
   ],
   "references": [
     {
