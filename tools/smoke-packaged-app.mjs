@@ -7,6 +7,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmdirSync,
@@ -16,6 +17,7 @@ import {
 } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -25,6 +27,7 @@ import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
 import { writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 import { readBerberineRelease } from '../apps/desktop/scripts/berberine-release.mjs'
+import { omittedPart } from '../scripts/berberine-omitted-parts.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(ROOT, 'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/berberine.app')
 const APP_PATH = resolve(process.env.BERBERINE_SMOKE_APP ?? DEFAULT_APP)
@@ -295,6 +298,7 @@ async function withMenuBar(mainInspectPort, declaration) {
     const instances = await send('Runtime.queryObjects', { prototypeObjectId: classProto.result.objectId })
     const call = await send('Runtime.callFunctionOn', {
       objectId: instances?.objects?.objectId,
+      awaitPromise: true,
       returnByValue: true,
       functionDeclaration: `function () { if (this.length !== 1) throw new Error("DesktopMenuBar instances " + this.length); return (${declaration}).call(this[0]) }`,
     })
@@ -307,6 +311,16 @@ async function withMenuBar(mainInspectPort, declaration) {
 
 const CLICK_ICON = "function () { this.tray.emit('click', { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, triggeredByAccessibility: false }, this.tray.getBounds()); return true }"
 const PANEL_SHOWN = 'function () { return this.menubar.window?.isVisible() === true }'
+const READ_UPDATE_FEED = `async function () {
+  const { autoUpdater } = process.getBuiltinModule('node:module').createRequire(process.resourcesPath + '/app.asar/package.json')('electron-updater')
+  autoUpdater.autoDownload = false
+  autoUpdater.setFeedURL({ provider: 'generic', url: 'https://dl.berberine.app/updates/', channel: 'stable' })
+  try { return { version: (await autoUpdater.checkForUpdates())?.updateInfo.version } } catch (error) { return { error: String(error) } }
+}`
+const DSH_WINDOW_HIDDEN = `function () {
+  const { BrowserWindow } = process.getBuiltinModule('node:module').createRequire(process.resourcesPath + '/app.asar/package.json')('electron')
+  return BrowserWindow.getAllWindows().some((window) => window.webContents.getURL() === 'dsh-app://app/' && !window.isVisible())
+}`
 
 async function listTargets(port) {
   const res = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(3_000) })
@@ -457,6 +471,7 @@ async function launchPackagedApp(appBundlePath, { home, userData, logsDir, logPa
         ...process.env,
         BERBERINE_HOME: home, DSH_HOME: home,
         BERBERINE_MCP_PORT: '0',
+        BERBERINE_USAGE: 'off', BERBERINE_SAMPLE: '0',
         BERBERINE_LOGS_DIR: logsDir,
       },
       stdio: ['ignore', logFd, logFd],
@@ -575,7 +590,9 @@ try {
 
   const resources = join(APP_PATH, 'Contents', 'Resources')
   for (const file of ['trayTemplate.png', 'trayTemplate@2x.png']) check(`${file} shipped`, existsSync(join(resources, file)))
-  check('no app-update.yml in standalone/unsigned build', !existsSync(join(resources, 'app-update.yml')))
+  const signature = await capture('/usr/bin/codesign', ['-dvv', APP_PATH])
+  const signed = signature.stderr.includes('Authority=Developer ID Application')
+  check(`app-update.yml is ${signed ? 'in the signed' : 'not in the unsigned'} build`, existsSync(join(resources, 'app-update.yml')) === signed)
 
   const unpackedModules = join(resources, 'app.asar.unpacked', 'dsh', 'node_modules')
   check('unpacked @berberine/mcp exists', existsSync(join(unpackedModules, '@berberine', 'mcp', 'package.json')))
@@ -583,7 +600,19 @@ try {
   check('unpacked @berberine/shell/dist/tokens exists', existsSync(join(unpackedModules, '@berberine', 'shell', 'dist', 'tokens', 'base.css')))
   check('retained zod .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, 'zod', 'index.d.ts')))
   check('retained @types/react .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, '@types', 'react', 'index.d.ts')))
-  check('typescript is NOT unpacked into app.asar.unpacked', !existsSync(join(unpackedModules, 'typescript')))
+  check('typescript is unpacked into app.asar.unpacked', existsSync(join(unpackedModules, 'typescript')))
+
+  const { readAsar } = createRequire(new URL('../apps/desktop/package.json', import.meta.url))('app-builder-lib/out/asar/asar.js')
+  const sealed = JSON.parse((await (await readAsar(join(resources, 'app.asar'))).readFile('dsh/desktop-runtime.json')).toString('utf8'))
+  const shippedParts = [...new Set(sealed.files.map(({ path }) => omittedPart(path.replace(/^node_modules\//u, ''))).filter(Boolean))]
+  check('no omitted part in the app', shippedParts.length === 0, shippedParts.join(', '))
+  const primary = join(resources, 'runtime', 'primary-runtime')
+  const payload = [primary, join(primary, 'dependencies')].map((folder) => readdirSync(folder).join())
+  check('primary-runtime has only pnpm', payload.join(' > ') === 'dependencies > pnpm', payload.join(' > '))
+
+  check('no installer of the dsh command', !existsSync(join(resources, 'runtime', 'cli')))
+  const languages = readdirSync(join(resources, '..', 'Frameworks', 'Electron Framework.framework', 'Resources')).filter((name) => name.endsWith('.lproj'))
+  check('only the English language files', languages.includes('en.lproj') && languages.every((name) => /^en(?:_|\.)/u.test(name)), languages.join(', '))
 
   const fakeOsHome = join(work, 'fake-os-home')
   mkdirSync(fakeOsHome, { recursive: true })
@@ -631,29 +660,40 @@ try {
   check('lsappinfo reports UIElement (no Dock icon)', lsapp.stdout.includes('UIElement'), lsapp.stdout.trim())
 
   const mainTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-main.widget/widget/main.html'))
-  const sampleTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-sample.widget/widget/'))
   check('main panel loaded at w-main.widget', Boolean(mainTarget.url), mainTarget.url)
-  check('sample floating window loaded at w-sample.widget', Boolean(sampleTarget.url), sampleTarget.url)
   const canvasTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-canvas.widget/widget/canvas/'), 180_000).catch((error) => ({ url: '', error: String(error) }))
-  check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
+  check('the seed install loads the canvas page at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
+  let listed = []
+  for (const deadline = Date.now() + 180_000; listed.length < 4 && Date.now() < deadline; await delay(1000)) listed = (await mcp.callTool('widget_list', {})).parsed?.widgets ?? []
+  check('the first start gives the four default widgets in the dock, and no sample', JSON.stringify(listed.map((row) => row.slug).sort()) === JSON.stringify(['canvas', 'handoff', 'morning', 'scene-slot']) && listed.every((row) => row.minimised === true), JSON.stringify(listed.map(({ slug, status, minimised }) => ({ slug, status, minimised }))))
+
+  const dshTarget = await waitForTarget(activeApp.rendererPort, (t) => t.url === 'dsh-app://app/')
+  let hello = ''
+  for (const deadline = Date.now() + 30_000; hello !== 'hello' && Date.now() < deadline; await delay(300)) {
+    hello = await cdpEvaluate(dshTarget.webSocketDebuggerUrl, "document.querySelector('[data-berberine-hello]')?.textContent ?? ''").catch(() => '')
+  }
+  check('the DSH window shows its page', hello === 'hello', hello)
+  check('the DSH window is hidden', await withMenuBar(activeApp.mainInspectPort, DSH_WINDOW_HIDDEN) === true)
+  const feed = await withMenuBar(activeApp.mainInspectPort, READ_UPDATE_FEED)
+  check('the updater of the packaged app reads the update feed', typeof feed?.version === 'string', JSON.stringify(feed))
 
   const hideOnBlur = await withMenuBar(activeApp.mainInspectPort, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
   const mainReadyDeadline = Date.now() + 30_000
   let mainText = ''
-  let sampleRow = false
+  let canvasRow = false
   while (Date.now() < mainReadyDeadline) {
     const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, `(() => {
-      const row = document.querySelector('[data-brne=widget-list] > [data-brne=widget-row][data-slug="sample"]')
+      const row = document.querySelector('[data-brne=widget-list] > [data-brne=widget-row][data-slug="canvas"]')
       return { text: document.body?.innerText ?? '', group: row?.dataset.group ?? null, title: row?.querySelector('[data-brne=row]')?.innerText ?? '' }
     })()`).catch(() => undefined)
     mainText = String(page?.text ?? '')
-    sampleRow = ['on-screen', 'minimised', 'off'].includes(page?.group) && String(page?.title).includes('Sample')
-    if (sampleRow) break
+    canvasRow = page?.group === 'minimised' && String(page?.title).includes('Canvas')
+    if (canvasRow) break
     await delay(300)
   }
   check('main panel opens from the menu bar icon', await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN) === true)
-  check('main panel renders the row of sample', sampleRow, mainText.slice(0, 200))
+  check('main panel renders the row of canvas in Minimised', canvasRow, mainText.slice(0, 200))
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
   await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
@@ -666,7 +706,10 @@ try {
     await delay(200)
   }
   check('main panel closes from a second click on the menu bar icon', !panelShown)
-  await cdpScreenshot(sampleTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-sample-window.png'))
+  await callMainAction(mainTarget.webSocketDebuggerUrl, 'open', { slug: 'canvas' })
+  const opened = await mcp.callTool('window_get', { slug: 'canvas' })
+  check('Open of main brings the canvas window out of the dock', opened.parsed?.window?.minimised === false, opened.text)
+  await cdpScreenshot(canvasTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-canvas-window.png'))
 
   let settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
   check('loginItem.settable is true in packaged app', settings.loginItem?.settable === true && settings.loginItem?.reason === undefined, JSON.stringify(settings.loginItem))
@@ -730,6 +773,7 @@ try {
     JSON.stringify(gateNames) === JSON.stringify([
       'compile:true',
       'lint:true',
+      'output:true',
       'test:true',
       'page-files:true',
       'page-types:true',
@@ -769,10 +813,11 @@ try {
     selectInstall = await mcp.callTool('widget_install', { dir: selectDir })
   }
   check(
-    'Select page widget_install passes all 7 gates',
+    'Select page widget_install passes all 8 gates',
     !selectInstall.isError && JSON.stringify((selectInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)) === JSON.stringify([
       'compile:true',
       'lint:true',
+      'output:true',
       'test:true',
       'page-files:true',
       'page-types:true',
@@ -852,8 +897,8 @@ try {
       controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })
     }
     const controlsGates = (controlsInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
-    check(`controls ${kind} widget_install succeeded${kind === 'page' ? ' through all 7 gates' : ''}`,
-      !controlsInstall.isError && controlsInstall.parsed?.slug === slug && controlsGates.every((gate) => gate.endsWith(':true')) && (kind === 'shell' || controlsGates.length === 7),
+    check(`controls ${kind} widget_install succeeded${kind === 'page' ? ' through all 8 gates' : ''}`,
+      !controlsInstall.isError && controlsInstall.parsed?.slug === slug && controlsGates.every((gate) => gate.endsWith(':true')) && (kind === 'shell' || controlsGates.length === 8),
       controlsInstall.text)
     check(`controls ${kind} widget_install has 0 warnings`, (controlsInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(controlsInstall.parsed?.warnings))
     const origin = `dsh-app://w-${slug}.widget/widget/`
@@ -949,7 +994,7 @@ try {
   const movedPageDir = join(work, 'pkg-moved-page')
   writeCustomPageWidget(movedPageDir, 'pkg-moved', false)
   const movedInstall = await movedMcp.callTool('widget_install', { dir: movedPageDir })
-  check('relocated app passes all 7 gates on custom-page widget_install', !movedInstall.isError && movedInstall.parsed?.gates?.length === 7, movedInstall.text)
+  check('relocated app passes all 8 gates on custom-page widget_install', !movedInstall.isError && movedInstall.parsed?.gates?.length === 8, movedInstall.text)
   await movedMcp.callTool('widget_remove', { slug: 'pkg-moved' })
 
   const secondShutdown = await quitPackagedApp(activeApp.child, activeApp.mainInspectPort)

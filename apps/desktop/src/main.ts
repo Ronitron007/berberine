@@ -46,7 +46,8 @@ import type { DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
 import { DesktopUpdateCoordinator } from './update-coordinator.ts'
 import { prepareDesktopUpdateWindow } from './update-window.ts'
-import { DesktopCommandManager } from './command-management.ts'
+// berberine-trim: packaged_app.unused.
+// import { DesktopCommandManager } from './command-management.ts'
 import { serveWebDocument, forwardWebRequest, removeLegacyHostCookies } from './web-document.ts'
 import { DesktopFatalRecovery } from './fatal-recovery.ts'
 import { pruneCrashReports, RendererConsoleTail, writeCrashReport, type CrashReportSource } from './crash-report.ts'
@@ -113,8 +114,12 @@ import { OLD_APP_TEXT, settleOldApp } from './berberine-old-app.ts'
 import { BerberineLogFile, copyConsole } from './berberine-log-file.ts'
 // berberine-trim: added import; startup_telemetry.timeline.
 import { StartupTimeline } from './berberine-startup.ts'
+// berberine-trim: added imports; failures.record.
+import { causeOf, FailureLog, updateFailure } from './berberine-failures.ts'
+import { watchPages } from './berberine-page-failures.ts'
 // berberine-trim: added import; skins.switch.
 import { readSkinMode, settingsFile } from './berberine-skin-setting.ts'
+import { dockHideChannel, readDockHide } from './berberine-dock-setting.ts'
 
 // berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
 // single-instance lock, so the app before the rename never holds the lock of berberine.
@@ -139,6 +144,15 @@ const startupTimeline = new StartupTimeline({
   warn: (text) => { console.warn(text) },
   recordFile: () => join(resolveDshHome(undefined, process.env), 'berberine', 'startup.jsonl'),
 })
+// berberine-trim: added lines; failures.record. One log for each failure of the app. Its lines wait in memory until main()
+// opens it after the migration of the data home. The page listeners come before the first window.
+const failureLog = new FailureLog({
+  run: { version: app.getVersion(), packaged: app.isPackaged },
+  folder: () => join(resolveDshHome(undefined, process.env), 'berberine'),
+  warn: (text) => { console.warn(text) },
+})
+watchPages(app, (failure) => { failureLog.record(failure) })
+process.on('uncaughtExceptionMonitor', (error) => { failureLog.record({ place: 'app', failure: 'error', cause: causeOf(error) }) })
 // berberine-trim: startup_telemetry.timeline. The windows give their marks to the timeline.
 // const widgetWindows = new DesktopWidgetWindows()
 let tellHost: ReportWindowUse = () => {}
@@ -269,6 +283,8 @@ function reportFatal(error: unknown, source: CrashReportSource): void {
     void persistCrashReport(error, source)
     return
   }
+  // berberine-trim: added line; failures.record.
+  failureLog.recordFatal(error, source)
   void recovery.report(error, source).catch(async (failure: unknown) => {
     console.error(failure)
     shuttingDown = true
@@ -500,9 +516,14 @@ async function main(): Promise<void> {
   for (const line of migrateDataHome(homedir(), process.env, resolveDshHome(undefined, process.env)).lines) console.info(`berberine-migration: ${line}`)
   // berberine-trim: added line; startup_telemetry.log_file. After the migration, so the home does not move under the file.
   logFile.open(join(resolveDshHome(undefined, process.env), 'berberine', 'logs'), new Date(performance.timeOrigin), process.pid)
+  // berberine-trim: added lines; failures.record. `quit` comes also after `app.exit`, which gives no `will-quit`.
+  failureLog.open()
+  app.on('quit', () => { failureLog.runEnded() })
   // berberine-trim: added line; skins.switch. The skin setting before the first window, after the migration of the
   // home. Each page reads its skin from prefers-color-scheme, which follows the theme source.
   nativeTheme.themeSource = readSkinMode(settingsFile(resolveDshHome(undefined, process.env)))
+  // berberine-trim: added line; dock.rest.
+  widgetWindows.dock.setHides(readDockHide(settingsFile(resolveDshHome(undefined, process.env))))
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
@@ -605,7 +626,7 @@ async function main(): Promise<void> {
       back: () => { widgetWindows.switcher.press(-1) },
     },
   })
-  // berberine-trim: added line; switcher.flow. While the switcher has the keys, the global keys stop.
+  // berberine-trim: added line; switcher.flow. While the switcher has the keys, only its own ↓ and ↑ are global.
   widgetWindows.switcher.setKeyHold((on) => { widgetShortcuts.holdForSwitcher(on) })
   widgetShortcuts.start()
   app.on('will-quit', () => { widgetShortcuts.stop() })
@@ -649,15 +670,18 @@ async function main(): Promise<void> {
       detail: [formatDesktopMessage(locale.messages.aboutVersion, { version: identity.version }), buildDetail()].join('\n'),
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
-  const commandManager = new DesktopCommandManager({
-    resources: process.resourcesPath,
-    isPackaged: app.isPackaged,
-    isInstalledLocation: () => process.platform !== 'darwin' || app.isInApplicationsFolder(),
-    isInstalling: () => updateState.phase === 'installing',
-    isQuitting,
-    messages: () => currentDesktopLocale().messages,
-    show: ordinaryMessageBox,
-  })
+  // berberine-trim: packaged_app.unused. The app does not install the command `dsh`.
+  // const commandManager = new DesktopCommandManager({
+  //   // berberine-trim: packaged_app.omit; added line.
+  //   node: process.execPath,
+  //   resources: process.resourcesPath,
+  //   isPackaged: app.isPackaged,
+  //   isInstalledLocation: () => process.platform !== 'darwin' || app.isInApplicationsFolder(),
+  //   isInstalling: () => updateState.phase === 'installing',
+  //   isQuitting,
+  //   messages: () => currentDesktopLocale().messages,
+  //   show: ordinaryMessageBox,
+  // })
   const appPreload = fileURLToPath(new URL('./preload-app.cjs', import.meta.url))
   const applicationUrl = `${SCHEME}://app/`
   let hostUrl: string | undefined
@@ -712,7 +736,7 @@ async function main(): Promise<void> {
     () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' ? 'win32' : 'darwin',
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   // berberine-trim: widget_phase2.isolation.supervisor. `restartHost` is set below, after the backend exists.
-  const supervisor = new DesktopHostSupervisor(() => restartHost())
+  const supervisor = new DesktopHostSupervisor(() => restartHost(), undefined, undefined, undefined, (failure) => { failureLog.record(failure) })
   // berberine-trim: added line; startup_telemetry.timeline. The count of Host starts of this app start.
   let hostAttempts = 0
   // berberine-trim: safe_host.port. The first Host start opens the port; a taken port fails that start loudly.
@@ -728,11 +752,12 @@ async function main(): Promise<void> {
       // berberine-trim: widget_phase2.isolation.supervisor passes safe mode to the Host in its environment.
       // safe_host.port: the MCP row of the Host sends its route to Electron main and takes only forwarded requests.
       // environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() },
-      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion(), BERBERINE_VERSION: desktopBuildIdentity().version, ...supervisor.hostEnvironment(), [MCP_FORWARDED_ENV]: '1' },
+      environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion(), BERBERINE_VERSION: desktopBuildIdentity().version, BERBERINE_PACKAGED: app.isPackaged ? '1' : '0', ...supervisor.hostEnvironment(), [MCP_FORWARDED_ENV]: '1' },
       primaryRuntime,
       packageManager: resources,
       frameReceiverPath: resources.frameReceiverPath,
-      channels: [textures.channel],
+      // berberine-trim: added channel; dock.rest.
+      channels: [textures.channel, dockHideChannel((hide) => { widgetWindows.dock.setHides(hide) })],
       onFailure(error) {
         void textures.dispose().catch((closeError: unknown) => { console.error('Shared texture cleanup failed', closeError) })
         onFailure(error)
@@ -886,6 +911,9 @@ async function main(): Promise<void> {
   }
   const publishUpdate = (state: DesktopUpdateState): DesktopUpdateState => {
     updateJournal?.state(state)
+    // berberine-trim: added lines; failures.record.
+    const failure = state === updateState ? undefined : updateFailure(state)
+    if (failure !== undefined) failureLog.record(failure)
     updateState = state
     mandatoryUI?.sync()
     // berberine-trim: packaged_app.release_build. Surface available/ready updates in the macOS menu bar menu.
@@ -1000,7 +1028,8 @@ async function main(): Promise<void> {
   const updates = new DesktopUpdateCoordinator(
     publishUpdate,
     async () => {
-      await commandManager.idle()
+      // berberine-trim: packaged_app.unused.
+      // await commandManager.idle()
       await workspaceRecovery
       await startup?.catch(() => undefined)
       const host = backend.host
@@ -1607,8 +1636,9 @@ async function main(): Promise<void> {
       enteredWorkspace && !isMandatory(), () => { focusPrimaryWindow() }),
     { type: 'separator' },
     { label: currentDesktopLocale().messages.checkUpdatesMenu, click: () => { void openUpdatePrompt(true) } },
-    ...process.platform === 'darwin' || process.platform === 'win32'
-      ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
+    // berberine-trim: packaged_app.unused.
+    // ...process.platform === 'darwin' || process.platform === 'win32'
+    //   ? [{ label: currentDesktopLocale().messages.cliCommandMenu, click: () => { void commandManager.show() } }] : [],
     { type: 'separator' },
     ...development ? [
       { label: currentDesktopLocale().messages.reloadPageMenu, role: 'reload' as const },
@@ -1664,7 +1694,7 @@ async function main(): Promise<void> {
       // berberine-trim: main_widget.panel. The quit function is shared with Quit in the panel.
       // quit: () => { app.quit() },
       quit: requestQuit,
-      failed: (error) => { reportFatal(error, 'main') },
+      failed: (error, source) => { reportFatal(error, source) },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },
       // berberine-trim: first_run.wizard.first_start. The first start opens the setup window, not the panel on its

@@ -6,10 +6,6 @@ import { chromium } from 'playwright-core'
 const TIME_ZONE = { light: 'Pacific/Kiritimati', dark: 'Pacific/Pago_Pago' }
 const LOCALE = { light: 'en-US', dark: 'de-DE' }
 const MOTION = { light: 'no-preference', dark: 'reduce' }
-const NO_FOCUS_MARK = [
-  '[data-slot=input]', '[data-slot=checkbox]', '[data-slot=switch]', '[data-slot=tabs-trigger]', '[data-slot=tabs-content]', '[data-slot=chart] svg',
-  '[data-brne=combobox-input]', '[data-brne=select-trigger]', '[data-brne=slider-thumb] input', '[data-brne=dialog-trigger]', '[data-brne=dialog-close]', '[data-brne=popover-trigger]:not([title])',
-]
 
 const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, url: { type: 'string', default: 'http://localhost:6016' } } })
 if (values.shots !== undefined) mkdirSync(values.shots, { recursive: true })
@@ -26,7 +22,7 @@ async function tabIn(page) {
 }
 
 function focusMarks(page) {
-  return page.evaluate((noMark) => {
+  return page.evaluate(() => {
     const still = document.head.appendChild(document.createElement('style'))
     still.textContent = '*, *::before, *::after { transition: none !important; animation: none !important }'
     const around = (element) => element === null || element === document.body ? [] : [element, ...around(element.parentElement)]
@@ -56,14 +52,12 @@ function focusMarks(page) {
         const style = getComputedStyle(element)
         return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2
       })
-      const old = noMark.find((selector) => control.matches(selector))
-      if (old !== undefined) { if (marked !== undefined) problems.add(`${old} shows a focus mark now: take it out of NO_FOCUS_MARK`) }
-      else if (marked === undefined) problems.add(`${name} shows no focus mark`)
+      if (marked === undefined) problems.add(`${name} shows no focus mark`)
       else if (cut(marked)) problems.add(`the focus mark of ${name} is cut off`)
     }
     still.remove()
     return [...problems]
-  }, NO_FOCUS_MARK)
+  })
 }
 
 const browser = await chromium.launch({ channel: 'chrome' })

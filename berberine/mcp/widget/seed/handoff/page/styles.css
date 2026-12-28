@@ -70,7 +70,10 @@
 .sync .todos .stages .past::before { content: '✓'; }
 .sync .todos .stages .now { color: var(--foreground); font-weight: 600; }
 .sync .todos .stages .now::before { content: '●'; }
-.sync .todos .did span { color: var(--muted-foreground); text-decoration: line-through; }
+.sync .todos .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.sync .todos .tags [data-variant=ghost] { background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--muted-foreground); }
+.sync .todos .did .tags { opacity: .6; }
+.sync .todos .did .goal > span { color: var(--muted-foreground); text-decoration: line-through; }
 .sync .todos .away { flex: none; padding: 0 4px; color: var(--muted-foreground); opacity: 0; cursor: pointer; }
 .sync .todos li:hover .away, .sync .todos .away:focus-visible { opacity: 1; }
 .sync .closed { margin-top: 6px; font-size: 12px; color: var(--muted-foreground); }

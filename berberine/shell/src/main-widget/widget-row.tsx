@@ -7,6 +7,8 @@ import { dataHeld, eyeAction, isCardStatus, widgetOff } from './grid.ts'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { useCall, useChangeCount } from '@berberine/widget-kit'
 import { ProgramTextSchema, WidgetDetailSchema, type Widget, type WidgetDetail } from './schema.ts'
+import { WidgetMemories } from './widget-memories.tsx'
+import { WidgetName } from './widget-name.tsx'
 
 function Field({ label, children }: { label: string, children: ReactNode }) {
   return (
@@ -348,7 +350,7 @@ function kindLine(widget: Widget): string {
   return parts.join(' · ')
 }
 
-export function DetailView({ widget, detail, control, onBack, icon, confirm }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, icon?: ReactNode, confirm?: Confirm | undefined }) {
+export function DetailView({ widget, detail, control, onBack, onRenamed, icon, confirm }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, onRenamed: () => void, icon?: ReactNode, confirm?: Confirm | undefined }) {
   const { fetch } = detail
   useEffect(() => { fetch() }, [fetch])
   const [openAt] = useState(detail.at)
@@ -361,13 +363,10 @@ export function DetailView({ widget, detail, control, onBack, icon, confirm }: {
       <button type="button" className="brnem-back" onClick={onBack} data-brne="detail-back">‹ Widgets</button>
       <div className="brnem-detail-head">
         {icon}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <h2 className="brnem-detail-title">{widget.title ?? widget.slug}</h2>
-          <span className="brnem-detail-sub">
-            {kindLine(widget)}
-            {control.busy === undefined ? null : <span data-brne="row-busy"> · {BUSY_TEXT[control.busy]}</span>}
-          </span>
-        </span>
+        <WidgetName widget={widget} onChanged={onRenamed}>
+          {kindLine(widget)}
+          {control.busy === undefined ? null : <span data-brne="row-busy"> · {BUSY_TEXT[control.busy]}</span>}
+        </WidgetName>
         <StatusPill status={widget.status} />
       </div>
       <StatusCallout widget={widget} />
@@ -375,6 +374,9 @@ export function DetailView({ widget, detail, control, onBack, icon, confirm }: {
       <section className="brnem-detail-section" aria-label="Window">
         <WindowFields widget={widget} control={control} />
       </section>
+      <div className="brnem-detail-section brnem-detail-memories">
+        <WidgetMemories widget={widget} memories={loaded?.memories} onChanged={detail.invalidate} />
+      </div>
       {failure === undefined ? null : <span className="text-xs text-destructive-text" role="alert" data-brne="detail-error">{failure}</span>}
       <details className="brnem-facts" data-brne="facts">
         <summary>

@@ -7,7 +7,7 @@ const HELD = 'main-held'
 const GONE = 'main-gone'
 const BAD = '{"rev":7,"data":'
 
-function database(home, run) {
+export function database(home, run) {
   const db = new DatabaseSync(join(home, 'storages', 'widgets.db'))
   try {
     return run(db)

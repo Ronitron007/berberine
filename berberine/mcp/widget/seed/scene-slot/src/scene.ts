@@ -162,15 +162,13 @@ export function stop(view: SceneView): SceneView {
 
 export const seen = (view: SceneView, rev: number, errors: string[]): SceneView => (view.rev === rev ? { ...view, seen: { rev, errors } } : view)
 
-const HEIGHT_WORDS = / \(options: \{height: \d+\} to \{height: \d+\}\)|height\?: number, |height: \d+, (?=tilt)/g
-
 export const guide = (ports: string[]): string => `Draw in this slot with draw, edit, open, and drop, and the argument slot: "scene".
 - To stream, send draw with partial: true and the whole text so far, or edit with partial: true and the next statements. End with a call without partial. A part shows as soon as its statement is complete.
 - When a call says that the user stopped the drawing, send no more partial text.
 - These ports are variables of the scene: ${ports.map((id) => `$${id}`).join(', ')}. The drawing can only read them, and a control in the slot "main" moves them. For a control inside the drawing, define a variable with another name. The window hides the control of a port that the open drawing does not read: hidden in the answer of draw and edit names it.
 - The slot keeps each drawing, with no limit. Give a new thing a new name: a draw with an old name replaces that drawing. Drop a drawing only when the user asks for it.
 - Give edit the name of the drawing and the rev of your last draw or edit in this slot: it works also when the user opened another drawing.
-- Query, Mutation, Photo, @ToAssistant, @OpenUrl, @CopyToClipboard, the share of a Button, and a Button with no action do not work here, also where the text below names them: draw refuses them. In an action, use only @Set and @Reset.
+- Query, Mutation, Photo, @ToAssistant, @OpenUrl, @CopyToClipboard, the share of a Button, and a Button with no action do not work here: draw refuses them. In an action, use only @Set and @Reset.
 - The window sets the height of a Figure: it fills the space that the Text and the controls leave, so leave options.height out. Two lines of Text and one row of controls fit in a small window, above or below the Figure.
 
-${GUIDE.replace(HEIGHT_WORDS, '').replaceAll('$explode', '$apart').replace('Slider("explode"', 'Slider("apart"')}`
+${GUIDE}`

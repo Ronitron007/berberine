@@ -3,7 +3,7 @@ import { createGuideText } from '../src/create-guide.ts'
 import { INTERACT_GUIDE, SERVER_INSTRUCTIONS } from '../src/interact-guide.ts'
 
 it('distinguishes interactive work from direct answers and prioritises reuse', () => {
-  expect(SERVER_INSTRUCTIONS).toContain('Answer one-off questions directly')
+  expect(SERVER_INSTRUCTIONS).toContain('Answer a short question directly')
   expect(SERVER_INSTRUCTIONS).toContain('Inspect existing widgets before creating')
   expect(INTERACT_GUIDE).toContain('preserve saved inputs')
 })
@@ -11,7 +11,7 @@ it('distinguishes interactive work from direct answers and prioritises reuse', (
 it('sends an agent to the widgets before it answers a request to see something or builds a page', () => {
   const first = 'When the user asks to see, draw, or make something, do this before you answer in chat or build a page'
   expect(SERVER_INSTRUCTIONS).toContain(first)
-  expect(SERVER_INSTRUCTIONS.indexOf(first)).toBeLessThan(SERVER_INSTRUCTIONS.indexOf('Answer one-off questions directly'))
+  expect(SERVER_INSTRUCTIONS.indexOf(first)).toBeLessThan(SERVER_INSTRUCTIONS.indexOf('Answer a short question directly'))
   expect(INTERACT_GUIDE).toContain('use the widget that shows it, and do not build a page of your own')
 })
 

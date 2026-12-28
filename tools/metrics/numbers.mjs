@@ -106,11 +106,11 @@ function middle(values) {
   return sorted.length % 2 === 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2
 }
 
-function spread(values) {
+export function spread(values) {
   return values.length === 0 ? { count: 0 } : { count: values.length, value: middle(values), highest: Math.max(...values) }
 }
 
-const share = (part, all) => all === 0 ? { count: 0 } : { count: all, value: part / all }
+export const share = (part, all) => all === 0 ? { count: 0 } : { count: all, value: part / all }
 
 export function prepare({ facts, eventsFrom, chats, now, builtIn }) {
   const screenFrom = facts.find(({ event }) => event === 'shown')?.at ?? Infinity

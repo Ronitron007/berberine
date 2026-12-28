@@ -132,6 +132,7 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 | `resizable` | `true`, `false` | The agent default, else `false` | Nobody after the first record |
 | `minimised` | `true`, `false` | `false` | The operator (`window_manager.one_state`, `window_manager.auto_minimise`), and an agent (`window_manager.agent_minimise`) |
 | `autoMinimise` | `true`, `false` | The agent default, else `false` | The operator, and an agent (`window_manager.auto_minimise`) |
+| `name` | The name that the operator picked | None. The title in the widget code shows. | The operator, with `setName` and `resetName` of `main`. A reinstall, Turn off, Turn on, an agent `widget_remove`, and a host start keep it. The Remove of `main` deletes it. |
 | `chosen` | The names of the fields with an operator choice | None | The runtime. An operator change adds the name of each field that it changes. An agent change removes the name of each field that it changes (`window_manager.agent_choices`). |
 
 - A write of the window data is one job on the domain write chain, as each write of `minimised` is. The last request wins.

@@ -191,9 +191,9 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/desktop-smoke',
     handler(_request, response) {
       const slugs = ctx.widgets.list().map(item => item.slug)
-      if (!slugs.includes('main') || !slugs.includes('sample')) {
+      if (!slugs.includes('main') || slugs.includes('sample')) {
         response.statusCode = 500
-        response.end('missing built-in widgets: ' + slugs.join(','))
+        response.end('built-in widgets must be main with no sample: ' + slugs.join(','))
         return
       }
       if (typeof ctx.kit.snapshot !== 'function' || typeof ctx.mcpSettings.modes !== 'function') {

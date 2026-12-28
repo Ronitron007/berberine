@@ -1,0 +1,18 @@
+{
+  "name": "@berberine/usage-server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run --root .",
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "@berberine/mcp": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "wrangler": "4.177.0"
+  }
+}

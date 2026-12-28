@@ -13,6 +13,9 @@ export function homeText(env: ConnectEnv, file: string): string {
   return file.startsWith(`${env.home}/`) ? `~${file.slice(env.home.length)}` : file
 }
 
+export const saveInFile = (env: ConnectEnv, file: string): string =>
+  `Save them in ${homeText(env, file)}, in one part with the heading berberine. If that part is there already, replace it.`
+
 export const adapterArgs = (id: ChatAppId): string[] => ['--app', id]
 
 export const afterAddOf = ({ afterAdd, noRestart, noCall }: AfterAdd): AfterAdd => ({ afterAdd, ...(noRestart === undefined ? {} : { noRestart }), ...(noCall === undefined ? {} : { noCall }) })
@@ -24,6 +27,7 @@ export interface JsonWriterSpec extends AfterAdd {
   clis: readonly string[]
   file: (env: ConnectEnv) => string
   entry: (adapterPath: string) => Record<string, unknown>
+  savePlace: string
   serversKey?: string
 }
 
@@ -38,6 +42,7 @@ export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter
     ...afterAddOf(spec),
     configFile: homeText(env, file),
     programs: { bundles: spec.bundles, clis: spec.clis },
+    savePlace: () => spec.savePlace,
     detect: () => Promise.resolve(found(env, spec.bundles, spec.clis)),
     state: async () => {
       const servers = (await readConfig(file))?.[serversKey]

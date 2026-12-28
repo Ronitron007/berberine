@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { z } from 'zod'
 import type { AdapterCheck } from './actions.ts'
 import { CHECK_AGENT } from './check.ts'
-import { CHAT_APP_IDS } from './model.ts'
+import { ANY_SAVE_PLACE, CHAT_APP_IDS } from './model.ts'
 
 export const CUSTOM_AGENTS_RECORD = 'custom-agents.json'
 
@@ -103,6 +103,7 @@ export interface CustomAgentRow extends CustomAgent {
 
 export interface CustomAgentsPart {
   adapterPath: string
+  savePlace: string
   agents: CustomAgentRow[]
   problem?: string
   check?: AdapterCheck
@@ -116,12 +117,12 @@ export interface CustomActionsDeps {
 export function customActions(deps: CustomActionsDeps) {
   async function part(adapterPath: string, last: Record<string, number>): Promise<CustomAgentsPart> {
     const read = await readCustomAgents(deps.customFile())
-    if (!read.ok) return { adapterPath, agents: [], problem: read.message }
+    if (!read.ok) return { adapterPath, savePlace: ANY_SAVE_PLACE, agents: [], problem: read.message }
     const agents = read.agents.map((agent): CustomAgentRow => {
       const at = last[agent.id]
       return at === undefined ? agent : { ...agent, lastRequestAt: at }
     })
-    return { adapterPath, agents }
+    return { adapterPath, savePlace: ANY_SAVE_PLACE, agents }
   }
 
   async function add(name: string): Promise<{ agent: CustomAgent, existed: boolean }> {

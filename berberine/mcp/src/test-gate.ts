@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { GapRule } from './contract-gaps.ts'
 import type { GateReport } from './creation.ts'
@@ -27,9 +28,11 @@ function queryAnswers(report: TestRunReport, slug: string): Record<string, Rende
 
 export async function testGate(staging: string, child: string, gaps: GapRule = 'refuse'): Promise<{ report: GateReport, run: TestRunReport | undefined, widget: TestRunWidget | undefined, answers: Record<string, RenderAnswer> }> {
   const started = performance.now()
+  const dataHome = join(staging, 'data-home')
+  await mkdir(dataHome, { recursive: true })
   const run = spawn(process.execPath, [`--max-old-space-size=${String(TEST_HEAP_MB)}`, child, join(staging, 'out', 'index.js'), String(TEST_WINDOW_MS), gaps], {
     cwd: staging,
-    env: { PATH: process.env.PATH ?? '', ELECTRON_RUN_AS_NODE: '1' },
+    env: { PATH: process.env.PATH ?? '', ELECTRON_RUN_AS_NODE: '1', BERBERINE_HOME: dataHome, DSH_HOME: dataHome },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let last: number | undefined

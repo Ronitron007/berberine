@@ -44,6 +44,52 @@ External OS binaries (`esbuild`, `tsgolint`) and external `pnpm` symlinks in `$D
 
 - **ASAR unpacking (`beforePack`)**: `apps/desktop/scripts/electron-builder-config.mjs` appends `deepwidgetsPackageDirectories(buildPaths.dsh, target)` patterns to `context.packager.config.asarUnpack` alongside `officePackageDirectories`. On signed macOS builds, `signMacOSRuntime` (`apps/desktop/scripts/macos-runtime.ts`) automatically signs every Mach-O binary in `dsh/` (`bin/esbuild`, `bin/tsgolint`, and native `.node` addons) before `electron-builder` packages the bundle.
 
+## Parts that the app does not ship `packaged_app.omit`
+
+On 2026-12-26 the operator decided that the app ships no part that berberine does not use. The installed app `0.3.16` has a size of about 1.4 GB. The trim turns off the row of a plugin and keeps its package. Thus the packager still copied these parts into the app.
+
+| Part | Size | Why the app had it | Why berberine does not need it |
+|---|---|---|---|
+| Python with `numpy`, `pandas`, and `lxml` | 182 MB | DSH gives it to its agents for scripts | The row `workspace-dependencies` is off |
+| LibreOffice | 174 MB | DSH shows and converts Office files with it | The rows `office-kit` and `skill-office` are off |
+| A second Node binary | 122 MB | DSH starts its command manager with it | Electron runs as Node, and each other process of berberine uses that |
+| The local speech engine | 34 MB | An optional DSH bundle writes speech as text | No profile of berberine has this bundle |
+| The folder `docs/` | 25 MB | The npm package of the DSH command line has it | No code reads it, and it has internal notes and brand files |
+
+- **The omit list**: `scripts/berberine-omitted-parts.mjs` names each part that `node_modules` must not have in the app. `prepare-dsh.ts` reads the list when it copies the packages, before it seals `desktop-runtime.json`. `tools/smoke-packaged-app.mjs` reads the same list and fails when the built app has one of the parts.
+
+- **The folder `primary-runtime`**: the build puts only pnpm in `runtime/primary-runtime/dependencies/pnpm`. The path of pnpm does not change, because the widget kit uses it. The build downloads no Python and no Node.
+
+- **The command manager**: the menu item that installs the command `dsh` runs its worker with the executable of the app and `ELECTRON_RUN_AS_NODE=1`.
+
+- **The packages stay in the repository**: this part changes only the packaged app. To bring back a part, remove its line from the omit list and turn on its row.
+
+## Packages that no kept row imports `packaged_app.unused`
+
+On 2026-12-26 the operator decided on a second cut. After `packaged_app.omit`, the app had a size of 798 MB. This part takes out three things.
+
+| Part | Size | Why berberine does not need it |
+|---|---|---|
+| 453 npm packages | about 235 MB | No kept row and no widget gate imports them |
+| The language files of Electron, except English | 49 MB | They hold only the built-in texts of Chromium |
+| The command `dsh` with its installer | less than 1 MB | The operator does not see it as a part of the product, and it needs the packages above |
+
+- **The package list**: `scripts/berberine-omitted-packages.txt` names each package that the app leaves out. The omit list of `packaged_app.omit` reads it. The app keeps a package that is not in the list. Thus a new package of an upstream sync stays in the app until a person adds it to the list.
+
+- **The trace**: `tools/app-packages.mjs` makes the list from an installed runtime. It starts at the rows of `berberine/trim/rows.host.txt` and `rows.client.txt`, at the entries of the host, and at each script of the `@berberine/*` packages. It follows each `import`, `require`, and `import()` with `esbuild`.
+
+- **Packages that load by name**: a trace does not see a package name in a variable. The trace script names these packages and keeps their dependencies too. They are `open`, `@deepseek-ai/dsh-web-frontend`, `node-addon-require-builtin`, and `@sentry/node-native-stacktrace`. The trace also keeps the native package of each kept package.
+
+- **The check of each build**: `prepare-dsh.ts` runs the trace on the full install, before it leaves out a package. The full install is in the temp folder of the system. Thus the trace cannot find a package in the repository. A package is needed when a shipped file imports it. The build stops when a needed package is in the list.
+
+- **The payload smoke**: it no longer checks `sharp`, the HTML converter, the terminal, and the text search, because the app does not have these packages. The other checks stay.
+
+- **The command `dsh`**: the menu has no item for it, and the folder `runtime/cli` is not in the app. The file `cli.js` of the host stays, because the build smoke installs a plugin with it.
+
+- **The languages**: `electronLanguages` of the macOS build is `en`. The texts of DSH and of berberine do not come from these files.
+
+- **The packages stay in the repository**: to bring back a package, remove its line from the list.
+
 ## Physical path re-anchoring and app relocation `packaged_app.paths`
 
 Inside the Host (`ELECTRON_RUN_AS_NODE=1`), `require.resolve(...)` returns virtual paths under `.../Contents/Resources/app.asar/dsh/node_modules/...`.

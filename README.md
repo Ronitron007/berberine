@@ -12,7 +12,7 @@ berberine starts from the DSH Electron desktop app. DSH already has three parts 
 
 What the app does today:
 
-- **Widgets.** A widget is a Cordis plugin that calls `ctx.widgets.register`. It has a slug, a state, and named actions (queries and mutations). The runtime is `berberine/widgets`. There are two built-in widgets: `sample`, a counter (`berberine/widget-sample`), and `main`, the main widget (`berberine/widget-main`).
+- **Widgets.** A widget is a Cordis plugin that calls `ctx.widgets.register`. It has a slug, a state, and named actions (queries and mutations). The runtime is `berberine/widgets`. The built-in widget is `main`, the main widget (`berberine/widget-main`). `sample`, a counter (`berberine/widget-sample`), loads only with `BERBERINE_SAMPLE=1`, which the checks set.
 
 - **Floating windows.** Electron main opens one frameless, always-on-top window for each widget, except `main`. The window shows on all workspaces. A widget draws its UI in one of two ways: the shared shell (`berberine/shell`) renders an OpenUI Lang program, or an agent-written React page replaces the shell for that widget.
 

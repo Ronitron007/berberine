@@ -43,7 +43,7 @@ async function startHost(home, { logName = 'host.log', waitWidgets = true } = {}
   const log = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(ELECTRON_BIN, [BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', BERBERINE_HOME: home, DSH_HOME: home },
+    env: { ...process.env, BERBERINE_SAMPLE: '1', ELECTRON_RUN_AS_NODE: '1', BERBERINE_HOME: home, DSH_HOME: home },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.add(child)

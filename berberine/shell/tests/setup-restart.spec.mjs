@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { requestText } from '../src/setup/request.ts'
 import { added, click, goOn, restart, stepOf, stubMain, tried } from './setup-fixture.mjs'
 
 vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
@@ -84,21 +83,5 @@ describe('setup_flow.connect: the restart part', () => {
     await click(goOn(node))
     await click(node.querySelector('[data-brne=setup-widgets-next]'))
     expect(node.querySelector('[data-brne=setup-tip]').textContent).toBe('Look for berberine in Hermes.')
-  })
-})
-
-describe('setup_flow.request: the text to copy', () => {
-  it('has the general part always, and one part for each pick in the order of the cards', () => {
-    const all = ['handoff', 'canvas', 'scene-slot', 'morning']
-    const named = (text) => all.filter((slug) => text.includes(`"${slug}"`))
-    const texts = Array.from({ length: 16 }, (_, bits) => {
-      const picks = all.filter((_slug, at) => (bits & (1 << at)) !== 0)
-      const text = requestText(new Set([...picks].reverse()))
-      expect(named(text)).toEqual(picks)
-      expect(picks.map((slug) => text.indexOf(`"${slug}"`))).toEqual(picks.map((slug) => text.indexOf(`"${slug}"`)).sort((a, b) => a - b))
-      expect(text).toContain('Call berberine_modes first')
-      return text
-    })
-    expect(new Set(texts).size).toBe(16)
   })
 })

@@ -1,43 +1,25 @@
-export type StarterId = 'handoff' | 'canvas' | 'scene-slot' | 'morning'
+export interface TaughtWidget { slug: string, name: string }
 
-export interface StarterWidget {
-  id: StarterId
-  name: string
-  about: string
-  request: string
+const INTRO = 'I use berberine. It shows small widgets on my desktop, and you can use them.'
+const SAVE = 'Please save these rules, so that each new chat knows them.'
+const RULES = [
+  '1. When an answer to me is longer than a few lines, think first if it can be a small tool that I use. If it can, show it in berberine.',
+  '2. Each berberine widget has memories: when I want you to use it. Keep a copy of them. Each copy ends with a short code, the mark. When widget_list shows another mark, get the new memories with widget_describe, and replace your old copy.',
+  '3. When I correct you about when to use a widget, save that in the widget with widget_memory and kind "when". Then tell me in one line.',
+]
+const LAST = 'When you are done, tell me in a short list what you saved. If you cannot save there, give me the lines to paste, and tell me where.'
+
+function widgetParts(picks: readonly TaughtWidget[]): string[] {
+  if (picks.length === 0) return []
+  const which = picks.length === 1 ? 'this widget' : 'each of these widgets'
+  const names = picks.map(({ slug, name }) => `${slug} ("${name}")`).join(', ')
+  return [
+    `Now get the memories of ${which} with widget_describe and part "memories", and keep them with these rules: ${names}.`,
+    ...(picks.some((widget) => widget.slug === 'morning') ? ['Also set up a schedule that fills Morning each day at 8 am.'] : []),
+  ]
 }
 
-export const STARTER_WIDGETS: readonly StarterWidget[] = [
-  {
-    id: 'handoff',
-    name: 'Sync',
-    about: 'What you asked each chat to do.',
-    request: 'Sync (the widget "handoff"): keep my list of what I ask you for. Add each thing that I ask for before you start on it, and tick it when it is done. Add this message as the first one.',
-  },
-  {
-    id: 'canvas',
-    name: '2D canvas',
-    about: 'You and your chat app draw together.',
-    request: '2D canvas (the widget "canvas"): draw a simple picture that shows how you and my widgets work together. When I ask how something works, draw it there.',
-  },
-  {
-    id: 'scene-slot',
-    name: '3D scene',
-    about: 'Turn an object and take it apart.',
-    request: '3D scene (the widget "scene-slot"): build a small desk lamp in 3D, with names on its parts and a control that pulls them apart.',
-  },
-  {
-    id: 'morning',
-    name: 'Morning',
-    about: 'Your day in one place, at 8 am.',
-    request: 'Morning (the widget "morning"): set up a schedule that runs each day at 8 am. It brings together what I have connected to you, such as my calendar and my mail, and shows my day in this widget. Do it one time now, so that I can see it.',
-  },
-]
-
-const GENERAL = 'I use berberine. It shows small widgets on my desktop, and you can use them. Call berberine_modes first, then widget_list to see the widgets that I have. Open a widget when you change it, so that I can see it. Use plain words with me.'
-const LAST = 'When you are done, tell me what I can see now, and ask me what I want next.'
-
-export function requestText(picks: ReadonlySet<StarterId>): string {
-  const parts = STARTER_WIDGETS.filter((widget) => picks.has(widget.id)).map((widget) => widget.request)
-  return [GENERAL, ...parts, LAST].join('\n\n')
+export function requestText(place: string | undefined, picks: readonly TaughtWidget[]): string {
+  const save = place === undefined ? SAVE : `${SAVE} ${place}`
+  return [INTRO, save, ...RULES, ...widgetParts(picks), LAST].join('\n\n')
 }

@@ -1,5 +1,5 @@
 import { cp, realpath, stat, writeFile } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 
 export const SOURCE_COPY = '.source'
 const LATE_COPY = 'copied-later'
@@ -16,6 +16,12 @@ const isThere = (path: string): Promise<boolean> => stat(path).then(() => true, 
 
 export async function isWidgetSource(dir: string): Promise<boolean> {
   return (await stat(join(dir, 'src', 'index.ts')).catch(() => undefined))?.isFile() === true // ignore-error: a folder that is gone or does not read is no source folder
+}
+
+export async function isInside(root: string, dir: string): Promise<boolean> {
+  const real = (path: string): Promise<string> => realpath(path).catch(() => path) // ignore-error: a folder that is not there keeps its path, and the source check refuses it
+  const path = relative(await real(root), await real(dir))
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)
 }
 
 export async function hasPage(dir: string): Promise<boolean> {

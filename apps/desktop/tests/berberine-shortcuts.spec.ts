@@ -228,6 +228,23 @@ describe('DesktopShortcuts', () => {
     expect(shortcut.isRegistered(DEFAULT_KEYS.minimise)).toBe(true)
   })
 
+  it.each(['before', 'during'])('keeps a new key when the switcher opens %s the write and closes in it', async (opens) => {
+    let written = () => {}
+    const { shortcut, shortcuts, actions } = setup(null, { write: () => new Promise((resolve) => { written = resolve }) })
+    if (opens === 'before') shortcuts.holdForSwitcher(true)
+    const answer = shortcuts.answer({ op: 'set', id: 'front', key: key('ArrowDown', { control: true, alt: true }) })
+    await vi.waitFor(() => { expect(shortcut.keys.has('Control+Alt+Down')).toBe(true) })
+    shortcuts.holdForSwitcher(true)
+    shortcuts.holdForSwitcher(false)
+    written()
+    expect(await answer).toMatchObject({ ok: true })
+    shortcut.keys.get('Control+Alt+Down')?.()
+    expect(actions.front).toHaveBeenCalledTimes(1)
+    expect([...shortcut.keys.keys()].sort()).toEqual(['Control+Alt+Command+M', 'Control+Alt+Down', 'Control+Alt+Left', 'Control+Alt+Right'])
+    shortcuts.holdForSwitcher(true)
+    expect([...shortcut.keys.keys()].sort()).toEqual(['Control+Alt+Down', 'Control+Alt+Up'])
+  })
+
   it('does not change a file that does not parse: the defaults register, and a change gives bad-file', async () => {
     const { shortcuts, shortcut, writes, file } = setup('{"front": ')
     expect(shortcut.isRegistered(DEFAULT_KEYS.front)).toBe(true)

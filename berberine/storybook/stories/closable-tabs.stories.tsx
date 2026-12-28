@@ -5,6 +5,7 @@ import { Button } from '@berberine/shell/ui/button.tsx'
 import { ClosableTabs } from '@berberine/shell/ui/closable-tabs.tsx'
 import { Dialog } from '@berberine/shell/ui/dialog.tsx'
 import { bar, cross, few, field, file, Files, frames, grab, item, items, left, many, mark, names, opened, page, shows, tab } from './closable-tabs.page.tsx'
+import { ringOutside } from './focus-ring.ts'
 
 const calls = { open: fn(), close: fn(), rename: fn(), move: fn() }
 const refuses = { onValueChange: calls.open, onClose: calls.close, onRename: calls.rename, onMove: calls.move }
@@ -29,6 +30,7 @@ export const OpensATab: Story = { play: async ({ canvas }) => {
 export const NoActiveTab: Story = { render: () => <Files open="closed.md" />, play: async () => {
   await userEvent.tab()
   await expect(tab('plan.md')).toHaveFocus()
+  await expect(ringOutside(tab('plan.md'))).toBeLessThanOrEqual(0)
   await userEvent.tab()
   await expect(document.activeElement).toHaveAttribute('data-brne', 'closable-tabs-add')
 } }
@@ -102,6 +104,7 @@ export const RenameField: Story = { play: async () => {
   tab('plan.md').focus()
   await userEvent.keyboard('{F2}')
   await expect(field()).toHaveFocus()
+  await expect(ringOutside(field()!)).toBeLessThanOrEqual(0)
 } }
 
 export const PressAfterARename: Story = { render: () => <Files onRename={(value, label) => { page.set({ tabs: page.tabs.map((one) => (one.value === value ? file(`notes/${label}`) : one)) }) }} />, play: async () => {
