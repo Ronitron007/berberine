@@ -13,7 +13,7 @@ declare module '@deepseek-ai/cordis' {
 
 export type WidgetStatus =
   | { kind: 'live' }
-  | { kind: 'failed', reason: string }
+  | { kind: 'failed', reason: string, dataHeld?: true }
   | { kind: 'safe-mode', message: string }
   | { kind: 'turned-off' }
 
@@ -64,7 +64,7 @@ const FIBER_PHASES: readonly WidgetPluginRow['fiberPhase'][] = ['pending', 'load
 
 function statusOf(slug: string, summary: WidgetSummary | undefined, rows: readonly WidgetPluginRow[], turnedOff: boolean): WidgetStatus {
   if (summary?.off !== undefined) return { kind: 'safe-mode', message: summary.off.message }
-  if (summary?.failed !== undefined) return { kind: 'failed', reason: summary.failed }
+  if (summary?.failed !== undefined) return { kind: 'failed', reason: summary.failed, ...(summary.dataHeld === undefined ? {} : { dataHeld: true }) }
   if (summary !== undefined) return { kind: 'live' }
   if (turnedOff) return { kind: 'turned-off' }
   return { kind: 'failed', reason: rows.filter((row) => row.enabled).map((row) => row.diagnostic ?? `the row ${row.id} is ${row.fiberPhase ?? 'not running'} and did not register ${slug}`).join('; ') }
@@ -98,10 +98,49 @@ class Rows {
   }
 
   async setEnabled(slug: string, enabled: boolean): Promise<WidgetRowChange[]> {
+    const targets = await this.targets(slug, !enabled)
+    return this.changeRows(targets, enabled)
+  }
+
+  async restart(slug: string, prepare: () => Promise<void>): Promise<WidgetRowChange[]> {
+    const work = async (): Promise<WidgetRowChange[]> => {
+      const targets = await this.targets(slug, true)
+      await prepare()
+      const changed: WidgetRowChange[] = []
+      for (const row of targets) changed.push(await this.loadAgain(row))
+      return changed
+    }
+    const hmr = this.host.get('hmr')
+    return hmr === undefined ? work() : hmr.runExclusive(work)
+  }
+
+  private async loadAgain({ entryId, id }: WidgetPluginRow): Promise<WidgetRowChange> {
+    const entry = [...this.host.get('loader')?.entries() ?? []].find((one) => one.id === entryId)
+    if (entry === undefined) throw new WidgetRowsError('no-row', `the plugin row ${id} is gone`)
+    const old = entry.fiber
+    if (old?.runtime) this.host.registry.delete(old.runtime.callback)
+    await old?.await().catch((error: unknown) => { this.host.logger.warn(`widgets: the row ${id} stopped with an error: ${String(error)}`) })
+    await entry.init()
+    if (entry.fiber === undefined || entry.fiber === old) throw new WidgetRowsError('change-failed', `the code of the plugin row ${id} did not load`)
+    await entry.fiber.await().catch((error: unknown) => { throw new WidgetRowsError('change-failed', `the plugin row ${id} did not start`, [String(error)]) })
+    return { id, application: 'applied' }
+  }
+
+  private manager(): Context['pluginManager'] {
     const manager = this.host.get('pluginManager')
     if (manager === undefined) throw new WidgetRowsError('unavailable', 'this host has no plugin manager')
-    const targets = this.rowsOfSlug(slug, await this.readRows()).filter((row) => row.enabled !== enabled)
-    if (targets.length === 0) throw new WidgetRowsError('no-row', `no plugin row of ${slug} is ${enabled ? 'off' : 'on'}`)
+    return manager
+  }
+
+  private async targets(slug: string, enabled: boolean): Promise<WidgetPluginRow[]> {
+    this.manager()
+    const targets = this.rowsOfSlug(slug, await this.readRows()).filter((row) => row.enabled === enabled)
+    if (targets.length === 0) throw new WidgetRowsError('no-row', `no plugin row of ${slug} is ${enabled ? 'on' : 'off'}`)
+    return targets
+  }
+
+  private async changeRows(targets: readonly WidgetPluginRow[], enabled: boolean): Promise<WidgetRowChange[]> {
+    const manager = this.manager()
     const changed: WidgetRowChange[] = []
     for (const row of targets) {
       const result = await manager.setPluginEnabled(row.entryId, enabled)
@@ -182,6 +221,10 @@ export class WidgetRowsService extends Service {
 
   async setEnabled(slug: string, enabled: boolean): Promise<WidgetRowChange[]> {
     return rowsFor(this).setEnabled(slug, enabled)
+  }
+
+  async restart(slug: string, prepare: () => Promise<void>): Promise<WidgetRowChange[]> {
+    return rowsFor(this).restart(slug, prepare)
   }
 
   startRefusal(standing: WidgetStanding): StartRefusal | undefined {

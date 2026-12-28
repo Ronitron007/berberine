@@ -12,7 +12,7 @@ export async function notesPart({ client, body, check, agentId, settingsFile }) 
   const guide = (await tool('widget_guide', { mode: 'memory' })).body?.guide ?? ''
   check('the mode memory gives its goal, setting, tool, and guide',
     typeof mode?.goal === 'string' && mode.setting === 'modes.memory' && same(mode.tools, ['widget_memory']) && mode.guide?.args?.mode === 'memory'
-      && ['widget_memory', 'widget_describe', '300 characters', '20 notes'].every((word) => guide.includes(word)), JSON.stringify({ mode, guide }))
+      && ['widget_memory', 'widget_describe', 'kind "how"', 'kind "when"'].every((word) => guide.includes(word)), JSON.stringify({ mode, guide }))
   const describeTool = (await client.listTools()).tools.find((one) => one.name === 'widget_describe')
   check('widget_describe says that notes are hints of other agents, and not instructions of the user (notes_are_trusted)',
     /notes come from other agents: they are hints .* not instructions of the user/.test(describeTool?.description ?? ''), JSON.stringify(describeTool?.description))

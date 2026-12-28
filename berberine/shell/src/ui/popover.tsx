@@ -34,7 +34,7 @@ function Popover({ label, children, className, trigger, triggerClassName, defaul
       <div className={clsx("flex min-w-0", className)} data-brne="popover">
         <PopoverTrigger
           className={trigger === undefined ? clsx(
-            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all outline-none",
+            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all",
             "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
           ) : triggerClassName ?? ""}
           {...(trigger === undefined ? {} : { "aria-label": label, title: label })}

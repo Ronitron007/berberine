@@ -330,14 +330,17 @@ export function GoalView({ label, reading, is }: { label: string, reading: strin
 }
 
 export const slotControls = {
-  Knob: defineComponent({ ...slotParts.Knob, component: ({ props }) => <Part><KnobView port={props.port} label={props.label} min={props.min} max={props.max} /></Part> }),
-  Fader: defineComponent({ ...slotParts.Fader, component: ({ props }) => <Part><FaderView port={props.port} label={props.label} min={props.min} max={props.max} /></Part> }),
-  Pad: defineComponent({ ...slotParts.Pad, component: ({ props }) => <Part><PadView x={props.x} y={props.y} edges={props.edges ?? []} /></Part> }),
-  OnOff: defineComponent({ ...slotParts.OnOff, component: ({ props }) => <Part><OnOffView port={props.port} label={props.label} /></Part> }),
-  Choice: defineComponent({ ...slotParts.Choice, component: ({ props }) => <Part><ChoiceView port={props.port} label={props.label} /></Part> }),
-  Macro: defineComponent({ ...slotParts.Macro, component: ({ props }) => <Part><MacroView label={props.label} moves={props.moves} hint={props.hint} /></Part> }),
-  Look: defineComponent({ ...slotParts.Look, component: ({ props }) => <Part><LookView label={props.label} values={props.values} hint={props.hint} /></Part> }),
-  Roll: defineComponent({ ...slotParts.Roll, component: ({ props }) => <Part><RollView port={props.port} label={props.label} /></Part> }),
-  Compare: defineComponent({ ...slotParts.Compare, component: ({ props }) => <Part><CompareView label={props.label ?? 'Hold for before'} /></Part> }),
+  Knob: defineComponent({ ...slotParts.Knob, component: ({ props }) => <Part ports={[props.port]}><KnobView port={props.port} label={props.label} min={props.min} max={props.max} /></Part> }),
+  Fader: defineComponent({ ...slotParts.Fader, component: ({ props }) => <Part ports={[props.port]}><FaderView port={props.port} label={props.label} min={props.min} max={props.max} /></Part> }),
+  Pad: defineComponent({ ...slotParts.Pad, component: ({ props }) => <Part ports={[props.x, props.y]}><PadView x={props.x} y={props.y} edges={props.edges ?? []} /></Part> }),
+  OnOff: defineComponent({ ...slotParts.OnOff, component: ({ props }) => <Part ports={[props.port]}><OnOffView port={props.port} label={props.label} /></Part> }),
+  Choice: defineComponent({ ...slotParts.Choice, component: ({ props }) => <Part ports={[props.port]}><ChoiceView port={props.port} label={props.label} /></Part> }),
+  Macro: defineComponent({ ...slotParts.Macro, component: ({ props }) => <Part ports={props.moves.map((move) => move.port)}><MacroView label={props.label} moves={props.moves} hint={props.hint} /></Part> }),
+  Look: defineComponent({ ...slotParts.Look, component: ({ props }) => <Part ports={Object.keys(props.values)}><LookView label={props.label} values={props.values} hint={props.hint} /></Part> }),
+  Roll: defineComponent({ ...slotParts.Roll, component: ({ props }) => <Part ports={[props.port]}><RollView port={props.port} label={props.label} /></Part> }),
+  Compare: defineComponent({ ...slotParts.Compare, component: function Compare({ props }) {
+    const ports = usePorts()
+    return <Part ports={[...ports.list.keys()]}><CompareView label={props.label ?? 'Hold for before'} /></Part>
+  } }),
   Goal: defineComponent({ ...slotParts.Goal, component: ({ props }) => <Part><GoalView label={props.label} reading={props.reading} is={props.is} /></Part> }),
 }

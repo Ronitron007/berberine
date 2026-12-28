@@ -262,11 +262,11 @@ function registry() {
 }
 
 describe('the keys of the switcher', () => {
-  function keysSetup() {
+  function keysSetup(file: string | null = null) {
     const shortcut = registry()
     const actions = { front: vi.fn(), minimise: vi.fn(), next: vi.fn(), back: vi.fn() }
     const shortcuts = new DesktopShortcuts({
-      shortcut, platform: 'darwin', file: '/home/berberine/shortcuts.json', read: () => null, write: async () => {}, actions,
+      shortcut, platform: 'darwin', file: '/home/berberine/shortcuts.json', read: () => file, write: async () => {}, actions,
     })
     shortcuts.start()
     return { shortcut, actions, shortcuts }
@@ -284,18 +284,70 @@ describe('the keys of the switcher', () => {
     expect(shortcut.keys.size).toBe(0)
   })
 
-  it('stops each key while the switcher has the keys, and a recording keeps them stopped after it closes', async () => {
+  const ALL = ['Control+Alt+Command+B', 'Control+Alt+Command+M', 'Control+Alt+Left', 'Control+Alt+Right']
+  const names = (shortcut: ReturnType<typeof registry>) => [...shortcut.keys.keys()].sort()
+
+  it('while the switcher has the keys, only ↓ and ↑ with its modifiers are global, and they do what → and ← do', () => {
+    const { shortcut, actions, shortcuts } = keysSetup()
+    expect(names(shortcut)).toEqual(ALL)
+    shortcuts.holdForSwitcher(true)
+    shortcuts.holdForSwitcher(true)
+    expect(names(shortcut)).toEqual(['Control+Alt+Down', 'Control+Alt+Up'])
+    shortcut.keys.get('Control+Alt+Down')?.()
+    shortcut.keys.get('Control+Alt+Down')?.()
+    shortcut.keys.get('Control+Alt+Up')?.()
+    expect([actions.next.mock.calls.length, actions.back.mock.calls.length]).toEqual([2, 1])
+    shortcuts.holdForSwitcher(false)
+    shortcuts.holdForSwitcher(false)
+    expect(names(shortcut)).toEqual(ALL)
+    shortcut.keys.get('Control+Alt+Right')?.()
+    expect(actions.next).toHaveBeenCalledTimes(3)
+  })
+
+  it('follows the modifiers of the operator, also when ↓ with them is the key of another shortcut', () => {
+    const { shortcut, actions, shortcuts } = keysSetup('{"switcher": "Control+Command+Right", "front": "Control+Command+Down"}')
+    shortcuts.holdForSwitcher(true)
+    expect(names(shortcut)).toEqual(['Control+Command+Down', 'Control+Command+Up'])
+    shortcut.keys.get('Control+Command+Down')?.()
+    expect([actions.next.mock.calls.length, actions.front.mock.calls.length]).toEqual([1, 0])
+    shortcuts.holdForSwitcher(false)
+    shortcut.keys.get('Control+Command+Down')?.()
+    expect([actions.next.mock.calls.length, actions.front.mock.calls.length]).toEqual([1, 1])
+  })
+
+  it('a recording gets each key, and the keys work again after it', async () => {
     const { shortcut, shortcuts } = keysSetup()
     shortcuts.holdForSwitcher(true)
-    expect(shortcut.isSuspended()).toBe(true)
-    shortcuts.holdForSwitcher(false)
-    expect(shortcut.isSuspended()).toBe(false)
     await shortcuts.answer({ op: 'record', id: 'front' })
+    expect([shortcut.isSuspended(), names(shortcut)]).toEqual([true, ALL])
+    shortcuts.holdForSwitcher(false)
     shortcuts.holdForSwitcher(true)
     shortcuts.holdForSwitcher(false)
-    expect(shortcut.isSuspended(), 'the recording still holds the keys').toBe(true)
+    expect([shortcut.isSuspended(), names(shortcut)], 'the recording still holds the keys').toEqual([true, ALL])
     shortcuts.panelClosed()
     expect(shortcut.isSuspended()).toBe(false)
+  })
+
+  it('a change of a key while the switcher is open works after the close, and the old key does not', async () => {
+    const { shortcut, shortcuts } = keysSetup()
+    shortcuts.holdForSwitcher(true)
+    const key = { code: 'ArrowRight', control: true, alt: false, shift: false, meta: true }
+    expect(await shortcuts.answer({ op: 'set', id: 'switcher', key })).toMatchObject({ ok: true })
+    shortcuts.holdForSwitcher(false)
+    expect(names(shortcut)).toEqual(['Control+Alt+Command+B', 'Control+Alt+Command+M', 'Control+Command+Left', 'Control+Command+Right'])
+  })
+
+  it('a key that macOS does not give back shows as refused, and a stop leaves no key', async () => {
+    const { shortcut, shortcuts } = keysSetup()
+    shortcuts.holdForSwitcher(true)
+    shortcut.register.mockImplementationOnce(() => false)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    shortcuts.holdForSwitcher(false)
+    const answer = await shortcuts.answer({ op: 'get' })
+    expect(answer.ok && answer.state.available && answer.state.rows.map(row => row.status)).toEqual(['refused', 'on', 'on'])
+    shortcuts.holdForSwitcher(true)
+    shortcuts.stop()
+    expect(shortcut.keys.size).toBe(0)
   })
 
   it('registers no key off macOS', () => {

@@ -181,6 +181,8 @@ export function callerRoot(): string | undefined {
 
 export interface IsolationHost {
   hold(slugs: string[], row: string, reason: string, fiber?: Fiber): () => Promise<void>
+  dataHeld(slug: string): string | undefined
+  dataRead: Promise<unknown>
   failed(row: string): void
   refused(rows: Array<{ row: string, slugs: string[] }>): void
 }
@@ -225,6 +227,12 @@ export function createIsolation(ctx: Context, host: IsolationHost): Isolation {
     if (item === undefined) return undefined
     if (item.root !== null && item.hash !== null && packageHash(item.root) !== item.hash) return undefined
     return item
+  }
+
+  function dataHeld(row: string): { slug: string, reason: string } | undefined {
+    const slug = slugOfRow(row)
+    const reason = slug === undefined ? undefined : host.dataHeld(slug)
+    return slug === undefined || reason === undefined ? undefined : { slug, reason }
   }
 
   function lift(row: string): void {
@@ -343,6 +351,8 @@ export function createIsolation(ctx: Context, host: IsolationHost): Isolation {
         ctx.logger.warn(`widgets: the row ${row} is quarantined: ${item.reason}`)
         return host.hold(item.slugs, row, item.reason, this)
       }
+      const data = dataHeld(row)
+      if (data !== undefined) return host.hold([data.slug], row, data.reason, this)
       if (isGateStub(this.runtime?.callback)) return execute.call(this)
       noteRow(row, this)
       const failed = (error: unknown): never => {
@@ -441,7 +451,10 @@ export function createIsolation(ctx: Context, host: IsolationHost): Isolation {
   }, 'widgets: the crash claimer')
 
   ctx.effect(() => openAgentGate({
-    held: (entry) => held(entry.id)?.reason,
+    async held(entry) {
+      await host.dataRead
+      return held(entry.id)?.reason ?? dataHeld(entry.id)?.reason
+    },
     run(entry, load) {
       const row = entry.id
       noteEntry(row, entry)

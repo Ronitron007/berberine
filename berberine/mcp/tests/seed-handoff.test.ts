@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '../widget/seed/handoff/src/chats.ts'
 import { chatActions } from '../widget/seed/handoff/src/chat-actions.ts'
-import { APP, changeTodos, EMPTY, MAX_BUSY_CHATS, merge, settle, sweepTodos, type Entry, type State, type Todo } from '../widget/seed/handoff/src/entries.ts'
+import { APP, changeTodos, EMPTY, MAX_BUSY_CHATS, MAX_TODOS, merge, settle, sweepTodos, type Entry, type State, type Todo } from '../widget/seed/handoff/src/entries.ts'
 import { todoActions } from '../widget/seed/handoff/src/todo-actions.ts'
 import { named, scopeOf } from './widget-scope.ts'
 
@@ -73,5 +73,43 @@ describe('Sync: a chat from another place', () => {
     for (const way of ways) expect(way).toContain('"Claude chat"')
     await record.handler(noteOf('mine'), w)
     expect(await todo.handler({ source: 'Claude chat', chatId: 'mine', add: ['one'] }, w)).toMatchObject({ todos: [{ text: 'one' }] })
+  })
+})
+
+describe('Sync: work that an agent discovered', () => {
+  const todo = named(todoActions, 'todo')
+  const chat = { source: APP, chatId: 'local_a' }
+  const start = (todos: Todo[] = []) => scopeOf(stateOf(listed('local_a', todos)))
+
+  it('carries its tags apart from its text, and an ask has none', async () => {
+    const { todos } = await todo.handler({ ...chat, add: ['ship it', { text: 'fix the labels', tags: ['discovered', 'decide'] }] }, start())
+    expect(todos).toMatchObject([{ text: 'ship it' }, { text: 'fix the labels', tags: ['discovered', 'decide'] }])
+    expect(todos[0]).not.toHaveProperty('tags')
+  })
+
+  it('gets tags, new words, or no tags with edit, one apart from the other', async () => {
+    const w = start([todoOf('one')])
+    expect(await todo.handler({ ...chat, edit: [{ id: 'one', tags: ['cleanup'] }] }, w)).toMatchObject({ todos: [{ text: 'one', tags: ['cleanup'] }] })
+    expect(await todo.handler({ ...chat, edit: [{ id: 'one', text: 'two' }] }, w)).toMatchObject({ todos: [{ text: 'two', tags: ['cleanup'] }] })
+    expect(await todo.handler({ ...chat, edit: [{ id: 'one', tags: [] }] }, w)).toMatchObject({ todos: [{ text: 'two', tags: [] }] })
+  })
+
+  it('refuses a tag that the page does not know', () => {
+    expect(todo.args?.safeParse({ ...chat, add: [{ text: 'one', tags: ['discovered'] }] }).success).toBe(true)
+    expect(todo.args?.safeParse({ ...chat, add: [{ text: 'one', tags: ['later'] }] }).success).toBe(false)
+  })
+
+  it('refuses the same tag two times', () => {
+    expect(todo.args?.safeParse({ ...chat, add: [{ text: 'one', tags: ['discovered', 'discovered'] }] }).success).toBe(false)
+  })
+
+  it('counts only open to-dos toward the limit, and only an add can be refused', async () => {
+    const many = (count: number, done: boolean) => Array.from({ length: count }, (_none, index) => ({ ...todoOf(`${String(done)}${String(index)}`), done }))
+    const full = many(MAX_TODOS, false)
+    await expect(todo.handler({ ...chat, add: ['one'] }, start(many(MAX_TODOS, true)))).resolves.toBeDefined()
+    await expect(todo.handler({ ...chat, add: ['one'] }, start(full))).rejects.toThrow('open to-dos')
+    await expect(todo.handler({ ...chat, tick: ['false0'] }, start(many(MAX_TODOS + 2, false)))).resolves.toBeDefined()
+    await expect(named(todoActions, 'tick').handler({ ...chat, id: 'true0', done: false }, start([...full, ...many(1, true)]))).resolves.toBeDefined()
+    await expect(named(todoActions, 'reopen').handler({ ...chat, id: 'shut' }, start([...full, { ...todoOf('shut'), closedAt: 1 }]))).resolves.toBeDefined()
   })
 })

@@ -141,7 +141,12 @@ async function reopen(h) {
   return { page }
 }
 
-const PICKS = ['canvas', 'morning']
+const READ_TEACH = `(() => ({
+  title: document.querySelector('[data-brne=setup-step-widgets] h1')?.textContent ?? null,
+  loading: document.querySelector('[data-brne=setup-widgets-loading]') !== null,
+  none: document.querySelector('[data-brne=setup-widgets-none]') !== null,
+  cards: [...document.querySelectorAll('[data-brne=setup-widget]')].map((card) => ({ slug: card.dataset.widget, picked: card.dataset.picked })),
+}))()`
 
 async function walkSteps(h) {
   const { page, failed } = await reopen(h)
@@ -172,20 +177,33 @@ async function walkSteps(h) {
   if (!connected.ok) return `first-run: the first call did not show Connected on the step Connect: ${JSON.stringify(connected.value)}`
   await shoot(h, page, 'connected')
   await click(h, page, '[data-brne=setup-restarted]')
-  if (!(await waitStep(h, page, 'widgets')).ok) return 'first-run: Continue did not show the step Pick widgets'
-  for (const slug of PICKS) await click(h, page, `[data-brne=setup-widget][data-widget=${slug}]`)
-  const fits = await h.evaluate(page.webSocketDebuggerUrl, "(() => { const box = document.querySelector('[data-brne=setup-scroll]'); return box !== null && box.scrollHeight <= box.clientHeight })()", soon(h, 5000))
-  if (fits !== true) return 'first-run: the four widgets do not fit with no scroll'
+  if (!(await waitStep(h, page, 'widgets')).ok) return 'first-run: Continue did not show the step Teach'
+  const teach = await poll(() => h.evaluate(page.webSocketDebuggerUrl, READ_TEACH, soon(h, 5000)), (value) => value?.loading === false && (value.none || value.cards.length > 0), soon(h))
+  h.note(`first-run step Teach=${JSON.stringify(teach.value)}`)
+  if (!teach.ok || teach.value.title !== 'Teach my agent to use these widgets') return `first-run: the step Teach does not show its list: ${JSON.stringify(teach.value)}`
+  const { cards } = teach.value
+  if (cards.some((card) => card.picked !== 'true' || card.slug === 'sample' || card.slug === 'main')) return `first-run: the step Teach must pick each widget at the start, with no sample and no main: ${JSON.stringify(cards)}`
   await shoot(h, page, 'widgets')
   await click(h, page, '[data-brne=setup-widgets-next]')
   if (!(await waitStep(h, page, 'ask')).ok) return 'first-run: Continue did not show the step Ask'
   const text = await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]')?.textContent ?? ''", soon(h, 5000))
-  const named = ['handoff', 'canvas', 'scene-slot', 'morning'].filter((slug) => text.includes(`"${slug}"`))
-  if (JSON.stringify(named) !== JSON.stringify(PICKS)) return `first-run: the text to copy names ${JSON.stringify(named)}, not the picks ${JSON.stringify(PICKS)}`
+  const missing = cards.filter(({ slug }) => !text.includes(`${slug} ("`)).map(({ slug }) => slug)
+  if (!text.includes('Please save these rules') || missing.length > 0 || text.includes('Now get the memories') !== cards.length > 0) return `first-run: the text to copy does not have the rules and the picked widgets: ${JSON.stringify({ missing, text })}`
+  const askedOff = () => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-asked]')?.disabled ?? null", soon(h, 5000))
+  if (await askedOff() !== true) return 'first-run: Done of the step Ask is on before the copy'
   await shoot(h, page, 'ask')
+  await click(h, page, '[data-brne=setup-request-copy]')
+  if (!(await poll(askedOff, (value) => value === false, soon(h, 5000))).ok) return 'first-run: the copy did not turn Done of the step Ask on'
   await click(h, page, '[data-brne=setup-asked]')
   if (!(await waitStep(h, page, 'done')).ok) return 'first-run: Done of the step Ask did not show Done'
+  const keys = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-switcher]')?.textContent ?? null", soon(h, 5000)), (value) => value !== null, soon(h, 10_000))
+  h.note(`first-run switcher line=${JSON.stringify(keys.value)}`)
+  if (keys.value !== 'To switch widgets, hold ⌃⌥, press →, and let go.') return `first-run: the step Done does not tell the keys of the switcher: ${JSON.stringify(keys.value)}`
   await shoot(h, page, 'done')
+  await click(h, page, '[data-brne=setup-back]')
+  if (!(await waitStep(h, page, 'ask')).ok) return 'first-run: Back of the step Done did not show the step Ask'
+  await click(h, page, '[data-brne=setup-asked]')
+  if (!(await waitStep(h, page, 'done')).ok) return 'first-run: Done of the step Ask did not work again after Back'
   const done = await poll(() => readRecord(h.record), (value) => value?.status === 'done', soon(h, 10_000))
   if (!done.ok) return `first-run: Done did not write done: ${JSON.stringify(done.value)}`
   await click(h, page, '[data-brne=setup-finish]')

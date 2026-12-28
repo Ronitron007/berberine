@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { adapterArgs, jsonWriter } from './common.ts'
-import type { ChatAppWriter, ConnectEnv } from './model.ts'
+import { ANY_SAVE_PLACE, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 export function zedWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
@@ -13,5 +13,6 @@ export function zedWriter(env: ConnectEnv): ChatAppWriter {
     file: ({ home }) => join(home, '.config', 'zed', 'settings.json'),
     serversKey: 'context_servers',
     entry: (adapterPath) => ({ command: adapterPath, args: adapterArgs('zed'), env: {} }),
+    savePlace: ANY_SAVE_PLACE,
   }, env)
 }

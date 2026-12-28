@@ -12,10 +12,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
+import { memoriesDamagedPart, memoriesKeptPart, memoriesPart } from './widgets-mcp-memories.mjs'
 import { notesKeptPart, notesPart } from './widgets-mcp-notes.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { answersPart } from './widgets-mcp-answers.mjs'
-import { newClient, reachCrashPart, reachOffPart, reachStartPart } from './widgets-mcp-reach.mjs'
+import { exitOf, newClient, reachCrashPart, reachOffPart, reachStartPart } from './widgets-mcp-reach.mjs'
 import { returnsPart } from './widgets-mcp-returns.mjs'
 import { tracePart } from './widgets-mcp-trace.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
@@ -143,11 +144,12 @@ const CALL_ROUTE = `
 let inspectPort
 
 async function startHost(port) {
+  if (child !== undefined && child.exitCode === null && child.signalCode === null) throw new Error(`the host ${String(child.pid)} still runs, so a new host can not start`)
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home },
+    env: { ...process.env, BERBERINE_SAMPLE: '1', BERBERINE_HOME: home, DSH_HOME: home },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -279,7 +281,7 @@ async function main() {
     const window = ['widget_turn_off', 'widget_turn_on', 'window_get', 'window_set']
     check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, the window tools window_get, window_set, widget_turn_on, and widget_turn_off, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window, 'widget_memory'].sort()), JSON.stringify(tools))
 
-    check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'To use Berberine, call berberine_modes, widget_guide with mode interact, and widget_list together. If your client loads tools on demand, load those you need in one request. Before another mode, call berberine_modes first, then its guide. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value it shares. Listen only when the user must answer you through a widget: call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again at once with since set to the returned cursor. Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.', JSON.stringify(client.getInstructions()))
+    check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'To use Berberine, call berberine_modes, widget_guide with mode interact, and widget_list together. When the user asks to see, draw, or make something, do this before you answer in chat or build a page: a widget may already do it, such as 3D scene. Load the tools in one request. Before another mode, call berberine_modes first, then its guide. Answer a short question directly. When an answer is longer than a few lines, think first if it can be a small tool. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value it shares. Listen only when the user must answer you through a widget: call widget_await in a loop until the task is done or the user tells you to stop. Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.', JSON.stringify(client.getInstructions()))
     const modesTool = listed.find((tool) => tool.name === 'berberine_modes')
     check('berberine_modes has readOnlyHint and takes no arguments', modesTool?.annotations?.readOnlyHint === true && Object.keys(modesTool?.inputSchema?.properties ?? {}).length === 0, JSON.stringify(modesTool))
     const settingsFile = join(home, 'berberine', 'settings.json')
@@ -408,7 +410,7 @@ async function main() {
       sampleShot.isError === true && ['screenshot-unavailable', 'no-window'].includes(sampleShotError?.code) && typeof sampleShotError?.nextStep === 'string' && !sampleShot.content?.some((item) => item.type === 'image'),
       JSON.stringify(sampleShotError ?? sampleShot.content))
 
-    await windowPart(client, base, settingsFile).then(() => notesPart({ client, body, check, agentId, settingsFile })).then(() => answersPart({ client, body, check, listed, work }))
+    await windowPart(client, base, settingsFile).then(() => notesPart({ client, body, check, agentId, settingsFile })).then(() => memoriesPart({ client, body, check, agentId, settingsFile, connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }) })).then(() => answersPart({ client, body, check, listed, work }))
     await awaitPart(client, base, token, agentId)
     const inHost = await connectInspector(inspectPort)
     await reachStartPart({ client, body, check, main: (action, args) => mainRoute(base, action, args), inspector: inHost, work: join(work, 'reach-start') })
@@ -463,7 +465,7 @@ async function main() {
     `first ${String(oldest.status)}, second ${String(keptOldest.status)}, last ${String(newest.status)}, rows ${String(rows)}`)
 
   await mcpOffPart(base)
-  await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') }).then(() => startHost(port)).then(() => tracePart({ home, base, challenge, Client, StreamableHTTPClientTransport, check, openInspector: () => connectInspector(inspectPort), host: () => child, start: () => startHost(port) }))
+  await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') }).then(() => startHost(port)).then(() => memoriesDamagedPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), stop: () => { child.kill('SIGKILL'); return exitOf(child) }, start: () => startHost(port), body, check, home, dir: join(work, RESIZABLE_SLUG), slug: RESIZABLE_SLUG })).then(() => tracePart({ home, base, challenge, Client, StreamableHTTPClientTransport, check, openInspector: () => connectInspector(inspectPort), host: () => child, start: () => startHost(port) }))
 }
 
 async function windowPart(client, base, settingsFile) {
@@ -945,6 +947,7 @@ async function resizablePart(tool, base) {
       && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window' && /Tell the user/.test(removedAnswer.body.error.nextStep ?? ''),
     JSON.stringify({ off: off.body, gone, offAnswers: offAnswers.map((answer) => answer.body), on: on.body, back, onAnswer: onAnswer.body, removed: removed.body?.error ?? 'removed', removedAnswer: removedAnswer.body }))
   await notesKeptPart({ tool, check, slug: RESIZABLE_SLUG, dir, listed, main: (action, args) => mainRoute(base, action, args) })
+  await memoriesKeptPart({ tool, check, slug: RESIZABLE_SLUG, dir, listed, main: (action, args) => mainRoute(base, action, args) })
 }
 
 let exitCode = 1

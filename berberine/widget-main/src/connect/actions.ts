@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { checkAdapter, type AdapterCheckResult } from './check.ts'
-import { customActions, type CustomActionsDeps, type CustomAgentsPart } from './custom.ts'
+import { customActions, readCustomAgents, type CustomActionsDeps, type CustomAgentsPart } from './custom.ts'
 import { afterAddOf } from './common.ts'
 import { isOpen } from './programs.ts'
 import { CHAT_APP_IDS, type AfterAdd, type ChatAppId, type ChatAppWriter, type ConnectOutcome } from './model.ts'
@@ -27,6 +27,7 @@ export interface ConnectAppRow extends AfterAdd {
   adapterPath: string
   configFile: string
   preview: string
+  savePlace: string
   missing?: string
   lastRequestAt?: number
   change?: ConnectChange
@@ -61,11 +62,16 @@ export function connectActions(deps: ConnectActionsDeps) {
       const open = running === undefined ? undefined : isOpen(running, writer.programs)
       return {
         id, name: writer.name, found: isFound, ...(open === undefined ? {} : { open }), entry, ...(command === undefined ? {} : { command }), adapterPath: path,
-        configFile: writer.configFile, preview: writer.preview(path), ...afterAddOf(writer), ...(missing === undefined ? {} : { missing }),
+        configFile: writer.configFile, preview: writer.preview(path), savePlace: writer.savePlace(), ...afterAddOf(writer), ...(missing === undefined ? {} : { missing }),
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }
     }))
     return { apps, custom: { ...await custom.part(path, last), ...(shared === undefined ? {} : { check: shared }) } }
+  }
+
+  async function agentNames(): Promise<ReadonlyMap<string, string>> {
+    const own = await readCustomAgents(deps.customFile())
+    return new Map([...Object.values(deps.writers), ...(own.ok ? own.agents : [])].map(({ id, name }) => [id, name]))
   }
 
   function startConnectChange(id: ChatAppId, kind: ConnectKind): { app: ChatAppId, change: ConnectChange } {
@@ -96,5 +102,5 @@ export function connectActions(deps: ConnectActionsDeps) {
     return { check: started }
   }
 
-  return { connectApps, startConnectChange, startAdapterCheck, addCustom: custom.add, forgetCustom: custom.forget }
+  return { connectApps, agentNames, startConnectChange, startAdapterCheck, addCustom: custom.add, forgetCustom: custom.forget }
 }

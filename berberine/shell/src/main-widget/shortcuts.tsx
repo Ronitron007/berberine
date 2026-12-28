@@ -19,7 +19,7 @@ type ShortcutRow = z.infer<typeof ShortcutRowSchema>
 
 const RECORD_LIMIT_MS = 30_000
 
-const ShortcutsAnswerSchema = z.union([
+export const ShortcutsAnswerSchema = z.union([
   z.object({
     ok: z.literal(true),
     available: z.literal(true),

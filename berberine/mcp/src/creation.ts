@@ -18,6 +18,7 @@ import { rowsError } from './reach.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord, sourceHash } from './shell-hash.ts'
+import { storedDataWarnings } from './stored-data-check.ts'
 import { testGate } from './test-gate.ts'
 import type { TestRunWidget } from './testrun-child.ts'
 
@@ -60,6 +61,7 @@ export type CreationErrorCode =
   | 'not-installed'
   | 'creation-unavailable'
   | 'kit-unavailable'
+  | 'data-held'
 
 export class CreationError extends Error {
   readonly code: CreationErrorCode
@@ -455,7 +457,7 @@ export class WidgetInstaller {
     this.services.onPages(state)
   }
 
-  private serial<T>(work: () => Promise<T>): Promise<T> {
+  serial<T>(work: () => Promise<T>): Promise<T> {
     const job = async (): Promise<T> => {
       try {
         return await work()
@@ -737,15 +739,17 @@ export class WidgetInstaller {
       this.services.records.commit(slug, undefined)
       this.services.events.record({ event: 'removed', widget: slug }, doer)
       const operator = doer.by === 'user'
-      const [turnOn, forget, forgetNotes] = await Promise.allSettled([
+      const [turnOn, forget, forgetNotes, forgetMemories] = await Promise.allSettled([
         operator ? this.writeTurnedOff(slug, false) : Promise.resolve(),
         operator ? this.services.records.forgetWindow(slug) : Promise.resolve(),
         operator ? this.services.records.forgetNotes(slug) : Promise.resolve(),
+        operator ? this.services.records.forgetNotes(slug, 'when') : Promise.resolve(),
       ])
       const kept = [
         ...(turnOn.status === 'rejected' ? [`its Turn off stays (${errorText(turnOn.reason)})`] : []),
         ...(forget.status === 'rejected' ? [`the window data of its window stays: the minimised state, the layer, the lock, the position, and the size (${errorText(forget.reason)})`] : []),
         ...(forgetNotes.status === 'rejected' ? [`its notes stay (${errorText(forgetNotes.reason)})`] : []),
+        ...(forgetMemories.status === 'rejected' ? [`its personal memories stay (${errorText(forgetMemories.reason)})`] : []),
       ]
       if (kept.length > 0) {
         throw new CreationError('install-failed', `the bundles of ${slug} were removed, but ${kept.join(', and ')}`, {
@@ -768,7 +772,7 @@ export class WidgetInstaller {
     const how = expected === undefined ? 'install' : 'reload'
     let widget = expected
     try {
-      const outcome = await this.installNow(dir, expected, gaps, (slug) => { widget ??= slug })
+      const outcome = await this.installNow(dir, expected, gaps, doer, (slug) => { widget ??= slug })
       this.services.events.record({ event: 'changed', widget: outcome.slug, how, result: 'ok', isNew: !outcome.replaced }, doer)
       return outcome
     } catch (error) {
@@ -779,20 +783,20 @@ export class WidgetInstaller {
     }
   }
 
-  private async installNow(dir: string, expected: string | undefined, gaps: GapRule, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
+  private async installNow(dir: string, expected: string | undefined, gaps: GapRule, doer: Doer, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
     const source: BundleSource = { dir, hash: await sourceHash(dir) }
     const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit, gaps)
     onSlug(outcome.widget?.slug)
     try {
-      return await this.installGated(source, expected, outcome)
+      return await this.installGated(source, expected, outcome, doer)
     } catch (error) {
       if (outcome.page !== undefined && !outcome.page.reused && outcome.widget !== undefined) await this.dropBuild(outcome.widget.slug, outcome.page.name)
       throw error
     }
   }
 
-  private async installGated(source: BundleSource, expected: string | undefined, outcome: GatesOutcome): Promise<InstallOutcome> {
+  private async installGated(source: BundleSource, expected: string | undefined, outcome: GatesOutcome, doer: Doer): Promise<InstallOutcome> {
     const failed = outcome.gates.find((gate) => !gate.ok)
     if (failed !== undefined || outcome.widget === undefined || outcome.code === undefined || outcome.returns === undefined) {
       const gate = failed?.gate ?? 'test'
@@ -811,6 +815,9 @@ export class WidgetInstaller {
     if (!replaced && this.services.widgets.list().some((item) => item.slug === slug && item.off === undefined)) {
       throw new CreationError('slug-taken', `a widget that is not an agent bundle has the slug ${JSON.stringify(slug)}`)
     }
+    const held = await this.services.records.heldReason(slug)
+    if (replaced && held !== undefined) throw new CreationError('data-held', `${slug}: ${held}; nothing was installed, and the installed version stays`)
+    if (held !== undefined) warnings.push(`${slug} is installed, but ${held}. Tell the user to press Start fresh in the berberine panel`)
     this.services.records.clearOff(slug)
     await this.migrateSeed(slug)
     await mkdir(this.root, { recursive: true })
@@ -831,14 +838,16 @@ export class WidgetInstaller {
     const off = (await this.turnedOffSlugs()).has(slug)
     await writeBundle(folder, name, widget, code, returns, source, folder === this.folderOf(slug), off)
 
+    const hadData = await this.services.records.stateRecord(slug) !== undefined
     const before = await this.services.records.programRecord(slug)
     this.services.records.holdLift(slug)
     try {
-      const done = await this.loadNew({ slug, widget, folder, name, old, replaced, before, off, gates: outcome.gates, warnings })
+      const done = await this.loadNew({ slug, widget, folder, name, old, replaced, before, off, held: held !== undefined, gates: outcome.gates, warnings })
       const page = await this.linkPage(slug, outcome.page?.name).catch((error: unknown) => {
         done.warnings.push(`the page link of the built page was not written into the profile: ${errorText(error)}`)
         return undefined
       })
+      if (hadData && !off && doer.by !== 'app') done.warnings.push(...await storedDataWarnings(this.services.widgets, slug, warnings))
       return page === undefined ? done : { ...done, page }
     } finally {
       this.services.records.settleLift(slug, false)
@@ -854,10 +863,11 @@ export class WidgetInstaller {
     replaced: boolean
     before: ProgramRecord | undefined
     off: boolean
+    held: boolean
     gates: GateReport[]
     warnings: string[]
   }): Promise<InstallOutcome> {
-    const { slug, widget, folder, name, old, replaced, before, off } = job
+    const { slug, widget, folder, name, old, replaced, before, off, held } = job
     const was = this.services.records.committed(slug)
     const result = await this.services.pluginManager.installBundle(folder)
     const diagnostics = resultDiagnostics(result)
@@ -866,7 +876,7 @@ export class WidgetInstaller {
     let registered = settled !== false
     if (off && settled === 'changed') warnings.push(`the row ${name} started on, because the profile patch turned it on; the installer turned it off, but its code ran once`)
     if (registered && !off) {
-      registered = await this.waitFor(() => this.registeredName(slug, [name], ['live', 'standby']) !== undefined)
+      registered = await this.waitFor(() => this.registeredName(slug, [name], held ? ['live', 'standby', 'failed'] : ['live', 'standby']) !== undefined)
       if (!registered) diagnostics.push(`the widget ${slug} of ${name} did not register within ${String(LIVE_WAIT_MS)} ms`)
     }
     if (registered) this.services.records.commit(slug, name)
@@ -918,10 +928,6 @@ export class WidgetInstaller {
 
   async installedHash(slug: string): Promise<string | undefined> {
     return (await this.metas([slug])).get(slug)?.sourceHash
-  }
-
-  async sources(slugs: readonly string[]): Promise<Map<string, string>> {
-    return new Map([...await this.metas(slugs)].map(([slug, meta]) => [slug, meta.source]))
   }
 
   stored(slugs: readonly string[]): Promise<ReadonlyMap<string, StoredLines>> {

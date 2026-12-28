@@ -63,6 +63,7 @@ class FakeWindow extends EventEmitter {
   level: unknown[] = []
   /** The URLs that the webContents of the window loaded. */
   readonly loads: string[] = []
+  readonly sent: unknown[] = []
   /** The first view of the window: the page of a widget window. */
   page: FakeView | undefined
   children: FakeView[] = []
@@ -80,7 +81,7 @@ class FakeWindow extends EventEmitter {
     mainFrame: { name: 'main' },
     isDestroyed: () => this.destroyed,
     loadURL: async (url: string) => { this.loads.push(url) },
-    send: (..._args: unknown[]) => {},
+    send: (_channel: string, message: unknown) => { this.sent.push(message) },
     setWindowOpenHandler: () => {},
   })
 

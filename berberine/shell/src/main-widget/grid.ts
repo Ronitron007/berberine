@@ -8,6 +8,10 @@ export function isCardStatus(kind: string): boolean {
   return kind === 'failed' || kind === 'safe-mode'
 }
 
+export function dataHeld(widget: { status: { kind: string, dataHeld?: true | undefined } }): boolean {
+  return widget.status.dataHeld === true
+}
+
 export function widgetOff(widget: { status: { kind: string }, turnedOff?: boolean | undefined }): boolean {
   return widget.turnedOff === true || widget.status.kind === 'turned-off'
 }

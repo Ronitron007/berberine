@@ -49,4 +49,11 @@ describe('the program of main', () => {
   it('gives the query settings a default for kitMatching, so the section loads', () => {
     expect(PROGRAM).toContain('kitMatching: null')
   })
+
+  it('gives the section Appearance the part dock of the query settings', () => {
+    const tab = parsed.root.props.tabs.find((one) => one.props.title === 'Settings')
+    const part = tab.props.children.find((one) => one.typeName === 'Appearance').props
+    expect(part.dock).toMatchObject({ k: 'Member', field: 'dock', obj: { k: 'RuntimeRef', n: 's', refType: 'query' } })
+    expect(PROGRAM).toContain('dock: null')
+  })
 })

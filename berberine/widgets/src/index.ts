@@ -11,22 +11,25 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
+import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, slugOfRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
 import { argsJsonSchema, ignoredFields } from './action-args.ts'
 import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
+import { NAME_RECORD_FIELDS, nameRecord, parseName, resetNameRecord, widgetTitles, type WidgetTitles } from './widget-name.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
+import { asideOf, asideSchema, dropOldRequests, heldReason, releaseAside } from './aside.ts'
 import { changedRecord, chipOfState, windowDataOf, windowDids } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
-import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
+import { createMemories, type MemoriesRuntime, type MemoryChanged, type MemoryList, type PersonalMemories } from './memories.ts'
+import { createNotes, NOTE_KINDS, notesSchema, type NoteChange, type NoteKindName, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
 import { serviceObject } from './service-object.ts'
 import { WidgetRowsService } from './widget-rows.ts'
-import { checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
+import { assertStorable, checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, storableResult, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) }
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -146,6 +149,7 @@ export const WIDGET_ERROR_STATUS = {
   'bad-request': 400,
   'safe-mode': 503,
   'widget-failed': 503,
+  'data-held': 503,
 } as const
 
 export type WidgetErrorCode = keyof typeof WIDGET_ERROR_STATUS
@@ -264,13 +268,13 @@ export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]>
 
 export type { WidgetActionDescription, WidgetDescription } from './description.ts'
 
-export interface WidgetSummary {
+export interface WidgetSummary extends WidgetTitles {
   slug: string
-  title: string
   rev: number
   programRev: number
   off?: { reason: 'safe-mode', message: string }
   failed?: string
+  dataHeld?: true
 }
 
 export interface CallOutcome {
@@ -321,7 +325,7 @@ const windowSchema = z.object({
   minimised: z.boolean().optional(),
   minimisedAt: z.number().optional(),
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
-  ...LOOK_RECORD_FIELDS, ...ATTENTION_RECORD_FIELDS,
+  ...LOOK_RECORD_FIELDS, ...ATTENTION_RECORD_FIELDS, ...NAME_RECORD_FIELDS,
 }).strict()
 const storedWindowSchema = windowSchema.extend({
   ...LEGACY_WINDOW_FIELDS,
@@ -345,6 +349,8 @@ export const widgetsDomain = defineDomain({
     requests: domainTable(requestSchema),
     windows: domainTable(storedWindowSchema),
     notes: domainTable(notesSchema),
+    memories: domainTable(notesSchema),
+    aside: domainTable(asideSchema),
   },
 })
 
@@ -382,11 +388,14 @@ export interface RegisteredRows {
   fallback?: string
 }
 
-interface Runtime extends AttentionRuntime, NotesRuntime {
+interface Runtime extends AttentionRuntime, Pick<NotesRuntime, 'notes'>, MemoriesRuntime {
+  changeNotes(slug: string, change: NoteChange, by: string): Promise<WidgetNote>
+  forgetNotes(slug: string, kind: NoteKindName): Promise<void>
   add(registration: Registration, bundle: string | undefined, builtIn: () => boolean): () => Promise<void>
   track(row: string, root: string | undefined, slug: string): void
   list(): WidgetSummary[]
   describe(slug: string): WidgetDescription
+  actionKind(slug: string, action: string): 'query' | 'mutation' | undefined
   get(slug: string): { rev: number, data: unknown }
   call(slug: string, action: string, args: unknown, options: CallOptions): Promise<CallOutcome>
   ignoredArgs(slug: string, action: string, args: unknown): string[]
@@ -398,6 +407,8 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   builtInRow(row: string): boolean
   restoreProgram(slug: string, record: ProgramRecord | undefined, by: string): Promise<void>
   adoptSeed(slug: string, seed: string): Promise<void>
+  heldReason(slug: string): Promise<string | undefined>
+  releaseHeld(slug: string): Promise<boolean>
   clearOff(slug: string): void
   builtInSlug(slug: string): Promise<boolean>
   holdLift(slug: string): void
@@ -408,6 +419,8 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   windowKnown(slug: string): boolean
   setWindow(slug: string, change: unknown, author: WindowAuthor): Promise<WindowData>
   setLook(slug: string, change: unknown): Promise<WidgetLook>
+  titles(slug: string, codeTitle?: string): WidgetTitles
+  setName(slug: string, name: string | null): Promise<WidgetTitles>
   startMinimised(slug: string): Promise<void>
   forgetWindow(slug: string): Promise<void>
   commit(slug: string, name: string | undefined): void
@@ -495,6 +508,7 @@ function buildRegistration(def: WidgetDef<unknown>): Registration {
   }
   const subscriptions = checkSubscriptions(def.slug, def.actions, def.subscriptions)
   const window = windowDefaults(def.slug, def.window)
+  if (def.initialState !== undefined) assertStorable(def.initialState)
   return { subscriptions, slug: def.slug, title: def.title, about: contractLine(def.about), program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
 }
 
@@ -541,6 +555,10 @@ export class WidgetsService extends Service {
 
   describe(slug: string): WidgetDescription {
     return runtimeOf(this).describe(slug)
+  }
+
+  actionKind(slug: string, action: string): 'query' | 'mutation' | undefined {
+    return runtimeOf(this).actionKind(slug, action)
   }
 
   get(slug: string): { rev: number, data: unknown } {
@@ -618,12 +636,20 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).adoptSeed(slug, seed))
   }
 
+  heldReason(slug: string): Promise<string | undefined> {
+    return guard(() => runtimeOf(this).heldReason(slug))
+  }
+
   clearOff(slug: string): void {
     guard(() => { runtimeOf(this).clearOff(slug) })
   }
 
   builtInSlug(slug: string): Promise<boolean> {
     return guard(() => runtimeOf(this).builtInSlug(slug))
+  }
+
+  releaseHeld(slug: string): Promise<boolean> {
+    return guard(() => runtimeOf(this).releaseHeld(slug))
   }
 
   holdLift(slug: string): void {
@@ -658,6 +684,14 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).setLook(slug, change))
   }
 
+  titles(slug: string, codeTitle?: string): WidgetTitles {
+    return guard(() => runtimeOf(this).titles(slug, codeTitle))
+  }
+
+  setName(slug: string, name: string | null): Promise<WidgetTitles> {
+    return guard(() => runtimeOf(this).setName(slug, name))
+  }
+
   startMinimised(slug: string): Promise<void> {
     return guard(() => runtimeOf(this).startMinimised(slug))
   }
@@ -670,6 +704,18 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).ignoredArgs(slug, action, args))
   }
 
+  memories(slug: string): Promise<PersonalMemories> {
+    return guard(() => runtimeOf(this).memories(slug))
+  }
+
+  memoryList(slug: string): Promise<MemoryList> {
+    return guard(() => runtimeOf(this).memoryList(slug))
+  }
+
+  changeMemories(slug: string, change: NoteChange, by: string): Promise<MemoryChanged> {
+    return guard(() => runtimeOf(this).changeMemories(slug, change, by))
+  }
+
   notes(slug: string): Promise<WidgetNote[]> {
     return guard(() => runtimeOf(this).notes(slug))
   }
@@ -678,8 +724,8 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).changeNotes(slug, change, by))
   }
 
-  forgetNotes(slug: string): Promise<void> {
-    return guard(() => runtimeOf(this).forgetNotes(slug))
+  forgetNotes(slug: string, kind: NoteKindName = 'how'): Promise<void> {
+    return guard(() => runtimeOf(this).forgetNotes(slug, kind))
   }
 
   commit(slug: string, name: string | undefined): void {
@@ -830,6 +876,7 @@ export function apply(ctx: Context, config: Config): void {
     const now = Date.now()
     const expired = [...opened.table('requests').entries()].filter(([, record]) => now - record.at > requestTtlMs).map(([key]) => key)
     if (expired.length > 0) await opened.table('requests').deleteMany(expired)
+    await dropOldRequests(opened.table('aside'), now - requestTtlMs)
     return opened
   })
   ready.catch((error: unknown) => { ctx.logger.error('widgets: the storage domain did not open; each widget call fails', error) })
@@ -931,14 +978,15 @@ export function apply(ctx: Context, config: Config): void {
       return undefined
     }
   }
+  const codeTitleOf = (slug: string): string => widgets.get(slug)?.registration.title ?? off.get(slug)?.title ?? slug
+  const titles = (slug: string, codeTitle = codeTitleOf(slug)): WidgetTitles => widgetTitles(windowRecord(slug), codeTitle)
   function windowData(slug: string, record: WindowRecord | undefined): WindowData {
-    const registration = widgets.get(slug)?.registration
-    return windowDataOf(slug, record, registration?.window ?? WINDOW_DEFAULTS, registration?.title ?? slug)
+    return windowDataOf(slug, record, widgets.get(slug)?.registration.window ?? WINDOW_DEFAULTS, widgetTitles(record, codeTitleOf(slug)).title)
   }
   const windowOf = (slug: string): WindowData => windowData(slug, windowRecord(slug))
   function chipOf(slug: string): WindowChip {
     const registration = widgets.get(slug)?.registration
-    return chipOfState(registration?.title ?? slug, registration?.window.chip, () => stateOf(slug)?.data ?? registration?.initialState)
+    return chipOfState(titles(slug).title, held(slug) === undefined ? registration?.window.chip : undefined, () => stateOf(slug)?.data ?? registration?.initialState)
   }
 
   function sendEvent(message: unknown): void {
@@ -968,6 +1016,10 @@ export function apply(ctx: Context, config: Config): void {
       signalMain()
       return
     }
+    if (change.table === 'memories') {
+      signalMain()
+      return
+    }
     if (change.operation !== 'put') return
     const rev = (change.value as { rev: number }).rev
     if (change.table === 'state') {
@@ -978,9 +1030,24 @@ export function apply(ctx: Context, config: Config): void {
     else if (change.table === 'program') push(change.key, { type: 'program', rev })
   })
 
+  function held(slug: string): string | undefined {
+    if (domain === undefined || slug === MAIN_SLUG || stateOf(slug) !== undefined) return undefined
+    const record = asideOf(domain.table('aside'), 'state', slug)
+    return record === undefined ? undefined : heldReason(record)
+  }
+  async function releaseHeld(slug: string): Promise<boolean> {
+    const store = await ready
+    return held(slug) !== undefined && releaseAside(store.table('aside'), 'state', slug, Date.now())
+  }
+  function refuseHeld(slug: string): void {
+    const reason = held(slug)
+    if (reason !== undefined) throw new WidgetError('data-held', `${slug}: ${reason}`)
+  }
+
   function liveEntry(slug: string): Entry {
     const entry = widgets.get(slug)
     if (entry === undefined) throw new WidgetError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
+    refuseHeld(slug)
     if (entry.failure !== undefined) throw new WidgetError('widget-failed', `${slug} failed: ${entry.failure}`)
     return entry
   }
@@ -1057,6 +1124,7 @@ export function apply(ctx: Context, config: Config): void {
     try {
       const data = fn(draftOf(entry, run).data)
       if (data instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+      assertStorable(data)
       run.draft = { data, changed: true }
       return Promise.resolve(data)
     } catch (error) {
@@ -1079,6 +1147,7 @@ export function apply(ctx: Context, config: Config): void {
       if (run.signal?.aborted === true) throw new WidgetError('timeout', 'a write after the timeout was refused')
       data = fn(current.data)
       if (data instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+      assertStorable(data)
       run.committed = true
       const rev = current.rev + 1
       const now = Date.now()
@@ -1199,7 +1268,7 @@ export function apply(ctx: Context, config: Config): void {
         }
         throw ended.error
       }
-      return { result: ended.result ?? null, rev: stateOf(entry.slug)?.rev ?? 0 }
+      return { result: storableResult(ended.result), rev: stateOf(entry.slug)?.rev ?? 0 }
     }
     if (action.kind === 'query') return slot.run({ slug: entry.slug, run }, job)
     return enqueue(entry, timeoutOf(entry, action), run, job)
@@ -1257,6 +1326,9 @@ export function apply(ctx: Context, config: Config): void {
     if (mark !== undefined) {
       if (mark.hash !== hash) throw new WidgetError('idempotency-conflict', `the requestId ${requestId} was used for a different call`)
       return { result: null, rev: mark.rev, replayed: true, resultLost: true }
+    }
+    if (asideOf((await ready).table('aside'), 'requests', key) !== undefined) {
+      return { result: null, rev: stateOf(entry.slug)?.rev ?? 0, replayed: true, resultLost: true }
     }
     try {
       const outcome = await runAction(entry, action, parsed, caller, request)
@@ -1328,6 +1400,7 @@ export function apply(ctx: Context, config: Config): void {
         requestBody: 'buffered',
         fetch: guarded(async () => {
           try {
+            refuseHeld(slug)
             if (entry.failure !== undefined) throw new WidgetError('widget-failed', `${slug} failed: ${entry.failure}`)
             await entry.seeded
             const program = opened().table('program').get(slug)
@@ -1365,7 +1438,7 @@ export function apply(ctx: Context, config: Config): void {
           return eventStream(request, entry.streams, () => ({
             type: 'hello',
             rev: stateOf(slug)?.rev ?? 0,
-            programRev: entry.failure === undefined ? domain?.table('program').get(slug)?.rev ?? 0 : -1,
+            programRev: entry.failure === undefined && held(slug) === undefined ? domain?.table('program').get(slug)?.rev ?? 0 : -1,
           }), slug === MAIN_SLUG ? [{ type: 'data' }] : [])
         }),
       }),
@@ -1393,6 +1466,10 @@ export function apply(ctx: Context, config: Config): void {
 
   async function seed(registration: Registration): Promise<void> {
     const store = await ready
+    if (held(registration.slug) !== undefined) {
+      signalMain()
+      refuseHeld(registration.slug)
+    }
     const program = store.table('program').get(registration.slug)
     const hash = seedHash(registration.program)
     const hashed = registration.agent === true || registration.builtIn === true
@@ -1435,7 +1512,7 @@ export function apply(ctx: Context, config: Config): void {
       || (registration.row !== undefined && rowId(registration.row) === `berberine-widget-${slug}` && !registration.builtIn)
     const owner = committedRow(slug)
     const deferred = registration.replaceable && owner !== undefined && registration.row !== undefined && rowId(registration.row) !== owner
-    if (failure !== undefined && registration.row !== undefined && rowId(registration.row) === ownerName(slug)) fallBack(slug, registration.row)
+    if (failure !== undefined && held(slug) === undefined && registration.row !== undefined && rowId(registration.row) === ownerName(slug)) fallBack(slug, registration.row)
     const current = widgets.get(slug)
     if (failure !== undefined && deferred) return () => Promise.resolve()
     if (current === undefined) return failure === undefined && deferred && !standby.has(slug) ? wait(registration) : start(registration, Promise.resolve(), failure)
@@ -1586,18 +1663,21 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   function summary(entry: Entry): WidgetSummary {
+    const dataHeld = held(entry.slug)
+    const failed = dataHeld ?? entry.failure
     return {
       slug: entry.slug,
-      title: entry.registration.title,
+      ...titles(entry.slug),
       rev: stateOf(entry.slug)?.rev ?? 0,
       programRev: domain?.table('program').get(entry.slug)?.rev ?? 0,
-      ...(entry.failure === undefined ? {} : { failed: entry.failure }),
+      ...(failed === undefined ? {} : { failed }),
+      ...(dataHeld === undefined ? {} : { dataHeld: true as const }),
     }
   }
   function offSummary(slug: string, item: { title: string, message: string }): WidgetSummary {
     return {
       slug,
-      title: item.title,
+      ...titles(slug, item.title),
       rev: stateOf(slug)?.rev ?? 0,
       programRev: domain?.table('program').get(slug)?.rev ?? 0,
       off: { reason: 'safe-mode', message: item.message },
@@ -1698,11 +1778,25 @@ export function apply(ctx: Context, config: Config): void {
     if (by === 'agent' && change.minimised === false) sendEvent({ type: 'front', slug })
     return windowOf(slug)
   }
+  function hasRow(slug: string): boolean {
+    const loader = ctx.get('loader') as LoaderView | undefined
+    return [...loader?.entries?.() ?? []].some(({ options: { id } }) => typeof id === 'string' && slugOfRow(id) === slug)
+  }
+  function changeKnownWindow(slug: string, change: (current: WindowRecord | undefined) => WindowRecord | undefined): Promise<void> {
+    return changeWindow(slug, (current) => {
+      if (!windowed(slug) || (current === undefined && !widgets.has(slug) && !hasRow(slug))) throw new WindowError('unknown-widget', `this Host start knows no widget window ${JSON.stringify(slug)}`)
+      return change(current)
+    })
+  }
+  async function setName(slug: string, value: string | null): Promise<WidgetTitles> {
+    const name = value === null ? undefined : parseName(value, (message) => { throw new WindowError('bad-request', message) })
+    await changeKnownWindow(slug, (current) => name === undefined ? resetNameRecord(current) : nameRecord(current, name))
+    return titles(slug)
+  }
   async function setLook(slug: string, value: unknown): Promise<WidgetLook> {
-    if (!windowed(slug) || (!widgets.has(slug) && windowRecord(slug) === undefined)) throw new WindowError('unknown-widget', `this Host start knows no widget window ${JSON.stringify(slug)}`)
     const reset = typeof value === 'object' && value !== null && 'reset' in value && Object.keys(value).length === 1 && value.reset === true
     const change = reset ? undefined : parseLookChange(value, (message) => { throw new WindowError('bad-request', message) })
-    await changeWindow(slug, (current) => change === undefined ? resetLookRecord(current) : lookRecord(current, change, WINDOW_CHOICES))
+    await changeKnownWindow(slug, (current) => change === undefined ? resetLookRecord(current) : lookRecord(current, change, WINDOW_CHOICES))
     return windowOf(slug).look
   }
 
@@ -1713,6 +1807,8 @@ export function apply(ctx: Context, config: Config): void {
       }, undefined, () => fiber !== undefined && isBuiltInRow(ctx, fiber), reason))
       return async () => { for (const dispose of disposers) await dispose() }
     },
+    dataHeld: held,
+    dataRead: Promise.allSettled([ready]),
     failed: (row) => { rowFailed(row) },
     refused(rows) {
       for (const { row, slugs } of rows) {
@@ -1726,13 +1822,20 @@ export function apply(ctx: Context, config: Config): void {
     },
   })
 
-  const notes = createNotes(async () => (await ready).table('notes'), (slug) => windowed(slug) && (widgets.has(slug) || off.has(slug)))
+  const noted = (slug: string): boolean => windowed(slug) && (widgets.has(slug) || off.has(slug))
+  const notes = createNotes(NOTE_KINDS.how, async () => (await ready).table('notes'), noted)
+  const wishes = createNotes(NOTE_KINDS.when, async () => (await ready).table('memories'), noted, {
+    reason: (slug) => domain === undefined ? undefined : asideOf(domain.table('aside'), 'memories', slug)?.reason,
+    release: async (slug) => { await releaseAside((await ready).table('aside'), 'memories', slug, Date.now()) },
+  })
+  const memories = createMemories(wishes, (slug) => ({ slug, title: titles(slug).title, about: liveEntry(slug).registration.about }))
 
   const runtime: Runtime = {
     add: (registration, bundle, builtIn) => add(registration, bundle, builtIn),
     track: (row, root, slug) => { isolation.track(row, root, slug) },
     list,
     describe,
+    actionKind: (slug, action) => widgets.get(slug)?.registration.actions.get(action)?.kind,
     get: (slug) => {
       liveEntry(slug)
       const state = stateOf(slug)
@@ -1752,6 +1855,8 @@ export function apply(ctx: Context, config: Config): void {
     builtInRow: (row) => [...widgets.values()].some((entry) => entry.registration.row === row && entry.registration.builtIn === true),
     restoreProgram: (slug, record, by) => admit(() => restoreProgram(slug, record, by)),
     adoptSeed: (slug, seed) => admit(() => adoptSeed(slug, seed)),
+    heldReason: async (slug) => { await ready; return held(slug) },
+    releaseHeld: (slug) => admit(() => releaseHeld(slug)),
     clearOff: (slug) => { if (off.get(slug)?.agent === true) off.delete(slug) },
     commit,
     committed: (slug) => commits.get(slug),
@@ -1764,11 +1869,16 @@ export function apply(ctx: Context, config: Config): void {
     windowKnown: (slug) => windowRoutes.has(slug),
     setWindow: (slug, change, author) => admit(async () => setWindow(slug, parseWindowChange(change), author)),
     setLook: (slug, change) => admit(() => setLook(slug, change)),
+    titles,
+    setName: (slug, name) => admit(() => setName(slug, name)),
     startMinimised: (slug) => admit(() => startMinimised(slug)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     notes: (slug) => admit(() => notes.notes(slug)),
-    changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
-    forgetNotes: (slug) => admit(() => notes.forgetNotes(slug)),
+    changeNotes: (slug, change, by) => admit(async () => (await notes.changeNotes(slug, change, by)).note),
+    forgetNotes: (slug, kind) => admit(() => (kind === 'when' ? wishes : notes).forgetNotes(slug)),
+    memories: (slug) => admit(() => memories.memories(slug)),
+    memoryList: (slug) => admit(() => memories.memoryList(slug)),
+    changeMemories: (slug, change, by) => admit(() => memories.changeMemories(slug, change, by)),
     changes, cursor, listen,
     listening: () => listeners.size,
   }
@@ -1778,6 +1888,8 @@ export function apply(ctx: Context, config: Config): void {
 }
 export * from './storage-migrate.ts'
 export * from './look.ts'
+export * from './widget-name.ts'
 export * from './notes.ts'
+export * from './memories.ts'
 export * from './window-error.ts'
 export * from './widget-rows.ts'

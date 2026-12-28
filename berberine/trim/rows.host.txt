@@ -2,7 +2,7 @@
 berberine-probe   # start keep set
 berberine-trace   # start keep set
 berberine-widgets   # widget runtime (widget.runtime_core)
-berberine-widget-sample   # sample widget (widget.runtime_core)
+berberine-widget-sample   # sample widget (widget.runtime_core), only with BERBERINE_SAMPLE=1
 berberine-widget-main   # main widget (main_widget.widget)
 berberine-kit   # widget kit (kit.service)
 berberine-mcp   # MCP server for widgets (widget.mcp)

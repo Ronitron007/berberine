@@ -1,4 +1,5 @@
 import { attentionSource } from './fixtures/attention-widget.mjs'
+import { setDockHide } from './smoke-dock-setting.mjs'
 import { installWidget, WM_DOCK_SHOTS } from './smoke-dock-window.mjs'
 
 const SLUG = 'attention-smoke'
@@ -54,10 +55,10 @@ function minimise({ deadline, wmMain }) {
   return wmMain(deadline, `
     ${READ_HELPER}
     this.minimiseChosen(${S}, true)
-    hover({ x: -100000, y: -100000 })
+    hover(AWAY)
     let ready = false
     for (const end = Date.now() + 5000; Date.now() < end && !ready; await sleep(100)) {
-      ready = this.dock.items.some((item) => item.slug === ${S}) && dockOf()?.isVisible() === true && !dockOf().webContents.isLoading() && this.host.get(${S})?.minimised === true
+      ready = this.dock.items.some((item) => item.slug === ${S}) && dockOf()?.webContents.isLoading() === false && this.host.get(${S})?.minimised === true
     }
     await sleep(300)
     return { ready, item: ready ? await readItem() : null }`)
@@ -82,20 +83,28 @@ function jiggleProblems(seen) {
   return problems
 }
 
-async function jigglePart(helpers, problems) {
+async function jigglePart(helpers, problems, want) {
   const { deadline, wmMain, saveWmShot, note } = helpers
   const start = await wmMain(deadline, `return await dockOf().webContents.executeJavaScript(${JSON.stringify(LOG_ANIMATIONS)})`)
+  const rest = want === 'peek' ? 'hidden' : 'resting'
+  const rested = await wmMain(deadline, `
+    for (const end = Date.now() + 5000; Date.now() < end && this.dock.reveal.kind !== '${rest}'; await sleep(50)) { /* wait */ }
+    return this.dock.reveal.kind`)
+  if (rested !== rest) problems.push(`before the attention, the dock is ${JSON.stringify(rested)}, not ${rest}`)
   const asked = await ask(helpers)
   const seen = await wmMain(deadline, `
     ${READ_HELPER}
     ${WAIT_DOT}
     const { item, after } = await waitDot(3000)
-    return { item, after, host: this.host.get(${S}) ?? null, shot: await captureDock() }`)
+    const view = this.dock.reveal.kind
+    const opened = await openDock()
+    return { item, after, view, host: this.host.get(${S}) ?? null, shot: typeof opened === 'string' ? null : await captureDock() }`)
   note(`wm attention: ${JSON.stringify({ start, asked, ...seen, shot: seen?.shot ? 'taken' : null })}`)
   if (start !== false) problems.push(`the dock page has reduced motion before the step of reduced motion: ${JSON.stringify(start)}`)
+  if (seen?.view !== want) problems.push(`after the attention, the dock is ${JSON.stringify(seen?.view)}, not ${want}`)
   if (asked !== 'asked') problems.push(`the action ask did not answer: ${JSON.stringify(asked)}`)
   problems.push(...jiggleProblems(seen))
-  if (seen?.shot) await saveWmShot('attention.png', seen.shot, WM_DOCK_SHOTS)
+  if (seen?.shot) await saveWmShot(`attention-${want}.png`, seen.shot, WM_DOCK_SHOTS)
   else problems.push('the check could not capture the dock with the dot')
 }
 
@@ -106,7 +115,7 @@ async function openPart(helpers, problems) {
     if (typeof clicked === 'string') return { failed: clicked }
     const opened = this.windows.get(${S})
     for (const end = Date.now() + 5000; Date.now() < end && !(opened?.window.isVisible() === true && this.host.get(${S})?.minimised === false); await sleep(50)) { /* wait */ }
-    hover({ x: -100000, y: -100000 })
+    hover(AWAY)
     return { visible: opened?.window.isVisible() === true, host: this.host.get(${S}) ?? null }`)
   const again = await minimise(helpers)
   note(`wm attention open: ${JSON.stringify({ opened, again })}`)
@@ -150,13 +159,18 @@ export async function checkWmAttention(helpers) {
     if (widget.loaded !== true) return `wm attention: the window of ${SLUG} did not show`
     const docked = await minimise(helpers)
     if (docked?.ready !== true || docked.item?.item !== true || docked.item.dot !== null) return `wm attention: Minimise did not put the widget in the dock with no dot: ${JSON.stringify(docked)}`
-    await jigglePart(helpers, problems)
+    await jigglePart(helpers, problems, 'resting')
+    await openPart(helpers, problems)
+    const hidden = await setDockHide(helpers, true)
+    if (hidden !== undefined) return `wm attention: ${hidden}`
+    await jigglePart(helpers, problems, 'peek')
     await openPart(helpers, problems)
     await stillPart(helpers, problems)
   } finally {
+    await setDockHide(helpers, false).catch(() => undefined) // ignore-error: the next run starts from a new profile
     await wmMain(deadline, `
       if (this.dock.items.some((item) => item.slug === ${S})) await clickItem(${S})
-      hover({ x: -100000, y: -100000 })
+      hover(AWAY)
       return true`)
     await widget.remove().catch(() => undefined) // ignore-error: the next run starts from a new profile
   }

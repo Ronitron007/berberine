@@ -47,13 +47,13 @@ function Probe() {
   probed.push(value)
   return h('output', { 'data-probe': '' }, String(value))
 }
-function Page({ data, extra = null }) {
+function Page({ data, extra = null, idle }) {
   const ports = useSlotPorts(data)
-  return h(PortsContext.Provider, { value: ports }, h(SlotFrame, { data, id: 'main', hint: 'Ask for controls.' }), h(Probe), extra?.(ports))
+  return h(PortsContext.Provider, { value: ports }, h(SlotFrame, { data, id: 'main', hint: 'Ask for controls.', idle }), h(Probe), extra?.(ports))
 }
 function mount(tools, counter = changeCounter()) {
   root ??= createRoot(document.body.appendChild(document.createElement('div')))
-  return (data, extra) => { act(() => { root.render(h(CallProvider, { tools }, h(ChangeProvider, { value: counter }, h(Page, { data, extra })))) }) }
+  return (data, extra, idle) => { act(() => { root.render(h(CallProvider, { tools }, h(ChangeProvider, { value: counter }, h(Page, { data, extra, idle })))) }) }
 }
 
 function pointer(type, y) {
@@ -98,6 +98,22 @@ describe('S1: one Ports for the slot and the page, with no outer root', () => {
     await wait(0)
     expect(named('open')).toEqual([{ name: 'open', args: { name: 'Tone', slot: 'main' } }])
     expect(named('drop')).toEqual([{ name: 'drop', args: { name: 'Dirt', slot: 'main' } }])
+  })
+})
+
+describe('a control of a port that the page does not use now', () => {
+  it('hides while each of its ports is idle, and comes back with its port', async () => {
+    probed = []
+    const text = 'root = Card([Knob("cutoff"), Fader("drive"), Pad("cutoff", "drive"), Look("Loud", {drive: 9}), Compare()])'
+    const data = slotData({ drawings: [drawing('Tone', text)] })
+    const render = mount(stubTools())
+    const count = () => ['.sl-knob', '.sl-fader', '.sl-pad', '.sl-look', '.sl-compare'].map((one) => document.querySelectorAll(`.sl-frame ${one}`).length)
+    render(data, undefined, ['drive'])
+    await vi.waitFor(() => { expect(count()).toEqual([1, 0, 1, 0, 1]) })
+    render(data, undefined, ['cutoff', 'drive'])
+    expect(count()).toEqual([0, 0, 0, 0, 0])
+    render(data, undefined, [])
+    expect(count()).toEqual([1, 1, 1, 1, 1])
   })
 })
 

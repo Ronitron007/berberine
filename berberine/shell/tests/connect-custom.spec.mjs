@@ -25,7 +25,7 @@ afterEach(() => {
 
 const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
 const NAMED = ['claude-desktop', 'cursor', 'hermes']
-const apps = NAMED.map((id) => ({ id, name: id, found: true, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id}`, afterAdd: 'Restart it.' }))
+const apps = NAMED.map((id) => ({ id, name: id, found: true, entry: false, adapterPath: FIXED, configFile: `~/.${id}/mcp.json`, preview: `entry of ${id}`, savePlace: 'Save them.', afterAdd: 'Restart it.' }))
 
 function render(custom, calls = []) {
   const tools = {
@@ -83,7 +83,7 @@ describe('first_run.agents.custom: the rows', () => {
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     const calls = []
-    const node = render({ adapterPath: FIXED, agents: [] }, calls)
+    const node = render({ adapterPath: FIXED, savePlace: 'Save them.', agents: [] }, calls)
     const rows = [...node.querySelectorAll('li')]
     expect(rows.at(-1)?.dataset.brne).toBe('custom-new')
     const other = node.querySelector('[data-brne=custom-new]')
@@ -102,7 +102,7 @@ describe('first_run.agents.custom: the rows', () => {
   it('writes no record when the copy fails', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })
     const calls = []
-    const node = render({ adapterPath: FIXED, agents: [] }, calls)
+    const node = render({ adapterPath: FIXED, savePlace: 'Save them.', agents: [] }, calls)
     const other = node.querySelector('[data-brne=custom-new]')
     type(other.querySelector('[data-brne=custom-name]'), 'My Agent')
     await act(async () => { other.querySelector('[data-brne=copy-custom-json]').click() })
@@ -114,6 +114,7 @@ describe('first_run.agents.custom: the rows', () => {
     const calls = []
     const node = render({
       adapterPath: FIXED,
+      savePlace: 'Save them.',
       agents: [
         { id: 'goose', name: 'Goose', addedAt: now - 5_000, lastRequestAt: now },
         { id: 'opencode', name: 'opencode', addedAt: now - 5_000 },
@@ -138,7 +139,7 @@ describe('first_run.agents.custom: the rows', () => {
   })
 
   it('shows the problem of a record that does not parse', () => {
-    const node = render({ adapterPath: FIXED, agents: [], problem: 'custom-agents.json does not parse' })
+    const node = render({ adapterPath: FIXED, savePlace: 'Save them.', agents: [], problem: 'custom-agents.json does not parse' })
     expect(node.querySelector('[data-brne=main-problem]')?.textContent).toMatch(/does not parse/)
   })
 })

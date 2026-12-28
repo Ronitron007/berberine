@@ -10,7 +10,7 @@ export type Port =
   | (PortBase & { kind: 'choice', options: string[], start: string })
   | (PortBase & { kind: 'steps', length: number, min: number, max: number, start: number[] })
 
-export interface Drawing { name: string, text: string, before: Values, validated: boolean, validationErrors: string[], checkedAgainst?: string }
+export interface Drawing { name: string, text: string, before: Values, validated: boolean, validationErrors: string[], checkedAgainst?: string, rev?: number }
 
 export interface SlotView { drawings: Drawing[], open: string, rev: number, seen: { rev: number, errors: string[] } }
 

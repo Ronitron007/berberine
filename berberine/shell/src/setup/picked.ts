@@ -29,7 +29,4 @@ export function pickedConnected(picked: PickedAgent, data: ConnectData): boolean
   return agent !== undefined && customConnected(agent)
 }
 
-export function otherConnected(picked: PickedAgent, { apps, custom }: ConnectData): boolean {
-  return (apps ?? []).some((app) => app.id !== picked.id && connectState(app) === 'connected')
-    || (custom?.agents ?? []).some((agent) => agent.id !== picked.id && customConnected(agent))
-}
+export const savePlace = (picked: PickedAgent, data: ConnectData): string | undefined => pickedApp(picked, data)?.savePlace ?? data.custom?.savePlace

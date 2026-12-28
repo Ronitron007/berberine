@@ -2,6 +2,7 @@
   "name": "@berberine/widgets",
   "version": "0.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -13,6 +14,10 @@
     "./gate": {
       "types": "./lib/types/gate.d.ts",
       "default": "./lib/gate.js"
+    },
+    "./notes": {
+      "types": "./lib/types/notes.d.ts",
+      "default": "./lib/notes.js"
     },
     "./storage-sqlite": {
       "types": "./lib/types/storage-sqlite.d.ts",

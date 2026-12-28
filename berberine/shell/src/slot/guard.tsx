@@ -24,7 +24,11 @@ export class Guard extends Component<GuardProps, GuardState> {
   }
 }
 
-export function Part({ children }: { children: ReactNode }) {
+export const IdleContext = createContext<readonly string[]>([])
+
+export function Part({ ports = [], children }: { ports?: string[], children: ReactNode }) {
   const run = useContext(SlotRunContext)
+  const idle = useContext(IdleContext)
+  if (ports.length > 0 && ports.every((id) => idle.includes(id))) return null
   return <Guard rev={run.rev} onBreak={run.onBreak}>{children}</Guard>
 }

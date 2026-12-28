@@ -12,7 +12,7 @@ berberine starts from the DSH Electron desktop app. DSH already has three parts 
 
 What the app does today:
 
-- **Widgets.** A widget is a Cordis plugin that calls `ctx.widgets.register`. It has a slug, a state, and named actions (queries and mutations). The runtime is `berberine/widgets`. There are two built-in widgets: `sample`, a counter (`berberine/widget-sample`), and `main`, the main widget (`berberine/widget-main`).
+- **Widgets.** A widget is a Cordis plugin that calls `ctx.widgets.register`. It has a slug, a state, and named actions (queries and mutations). The runtime is `berberine/widgets`. The built-in widget is `main`, the main widget (`berberine/widget-main`). `sample`, a counter (`berberine/widget-sample`), loads only with `BERBERINE_SAMPLE=1`, which the checks set.
 
 - **Floating windows.** Electron main opens one frameless, always-on-top window for each widget, except `main`. The window shows on all workspaces. A widget draws its UI in one of two ways: the shared shell (`berberine/shell`) renders an OpenUI Lang program, or an agent-written React page replaces the shell for that widget.
 
@@ -131,4 +131,4 @@ This section is about DeepSeek Harness, not berberine. The `npx @deepseek-ai/dsh
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) by DeepSeek AI is the base of this project. The source is MIT-licensed, and the imported commits are in [UPSTREAM.md](UPSTREAM.md).
 - [Cordis](https://github.com/cordiverse/cordis) by Shigma and the Cordis contributors is the plugin framework. Cordis and its foundation libraries are vendored in `vendor/` with their MIT `LICENSE` files. [vendor/README.md](vendor/README.md) records the upstream commits and the local changes.
 
-The license is [MIT](LICENSE), copyright 2026 DeepSeek. Third-party dependencies and their licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That file is generated and still says "DeepSeek Harness".
+Our own code has the [Apache License 2.0](LICENSE). The code of DeepSeek Harness keeps its MIT license, copyright 2026 DeepSeek. The file `LICENSE` has both texts, because each package of the app that has no license file gets a copy of it. Third-party dependencies and their licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). That file is generated and still says "DeepSeek Harness".

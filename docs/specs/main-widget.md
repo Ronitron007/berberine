@@ -174,6 +174,8 @@ These rules apply to the list:
 
 - The detail takes the place of the list. It shows the icon at 40 points, the title, the kind, and the status. Then it shows the controls, the window, and the fields under one closed line, Details. That line shows the slug and the state rev. The icon is a button that opens the look picker (`dock.look.panel`).
 
+- The name in the detail is a button too. A click opens a field in its place. Enter and a loss of focus save the name, and Escape cancels. When the operator has picked a name, the field also shows "Back to" with the title in the widget code. The host refuses an empty name, a name of two lines, and a name of more than 60 visible characters with `bad-name`. The slug does not change. `main` keeps its name.
+
 Open all and Minimise all call `open` or `minimise` once for each widget of the group. Reload calls `reload(slug)` of the widget installer, the same call as the MCP tool `widget_reload`.
 
 The detail shows these fields:
@@ -242,6 +244,8 @@ The Settings tab has these sections, in this order. Widget kit and Approved agen
 | MCP port | The port number and the path of `mcp.json`. Each one has a copy button. The operator can not change them. | `mcp.json`, which Electron main writes (`safe_host.port`) |
 | Widget kit | The status, the version, the core, the extras, and the refused install scripts. It sits under Advanced. | The service `kit` (`kit.pane`) |
 | Approved agents | One row for each agent, with its name, its approval time, its last use, and a Revoke button. It sits under Advanced. | `mcp_consent.agents`. Until `mcp.consent_server` ships, the section says that the consent server is not built yet. |
+
+- The section Appearance picks the skin (`skins.switch`). It also has the switch "Automatically hide the dock" (`dock.rest`).
 
 - A change takes effect at once, with no restart.
 

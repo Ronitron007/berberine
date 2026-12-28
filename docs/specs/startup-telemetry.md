@@ -28,7 +28,7 @@ In `apps/desktop/src/berberine-windows.ts`, a window shows only when the host sa
 
 ## Scope `startup_telemetry.scope`
 
-- Each part stays on the machine. No part sends data off the machine. No part adds a network request.
+- Each part stays on the machine. No part sends data off the machine. No part adds a network request. The spec `usage_data` later sends the start times and the count of crashes, and never a log line.
 
 - Electron main writes each file. The host sends its marks to Electron main and writes no file of this spec.
 

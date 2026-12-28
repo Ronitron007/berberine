@@ -42,7 +42,7 @@ The operator asked for a trace that shows which tool calls happened on the berbe
 
 - An end line can be in a later part than its start line. When the part with the start line went away, a reader skips the end line.
 
-- Nothing leaves the computer.
+- The files stay on the computer. The spec `usage_data` sends the numbers of a call, and never its input or its answer.
 
 ## The operator can turn it off `tool_trace.off`
 

@@ -1,17 +1,18 @@
 @import "../berberine-tokens.css";
-body { --brnd-surface: var(--dsw-alias-bg-layer-1); --brnd-fg: var(--dsw-alias-label-primary); --brnd-muted: var(--dsw-alias-label-secondary); }
+body { --brnd-pad: 6px; --brnd-radius: 16px; --brnd-icon-radius: calc(var(--brnd-radius) - var(--brnd-pad)); --brnd-slide: 200ms; --brnd-surface: var(--dsw-alias-bg-layer-1); --brnd-fg: var(--dsw-alias-label-primary); --brnd-muted: var(--dsw-alias-label-secondary); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--brnd-fg); font: 12px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
-#root { height: 100%; }
-.brnd-dock { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow-x: hidden; overflow-y: auto; background: var(--brnd-surface); border-radius: 12px; box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1); }
+#root { height: 100%; overflow: clip; }
+.brnd-dock { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: var(--brnd-pad); overflow-x: hidden; overflow-y: auto; background: var(--brnd-surface); border-radius: var(--brnd-radius); box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1); transform: translateX(100%); opacity: 0; }
+.brnd-dock[data-shown='true'] { transform: none; opacity: 1; }
 .brnd-dock[data-hover='true'] { padding-left: 10px; }
-.brnd-item { all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 28px; border-radius: 6px; cursor: default; }
+.brnd-item { all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 28px; border-radius: var(--brnd-icon-radius); cursor: default; }
 .brnd-item:focus-visible { outline: 2px solid var(--brnd-fg); outline-offset: 1px; }
 .brnd-text { display: none; flex: 1; min-width: 0; align-items: baseline; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .brnd-dock[data-hover='true'] .brnd-text { display: flex; }
 .brnd-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--brnd-muted); }
 .brnd-value { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-variant-numeric: tabular-nums; }
 .brnd-dock[data-hover='true'] .brnd-item:hover .brnd-title { color: var(--brnd-fg); }
-.brnd-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; text-box: trim-both cap alphabetic; }
+.brnd-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--brnd-icon-radius); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; text-box: trim-both cap alphabetic; }
 .brnd-dot { position: absolute; top: -2px; right: -2px; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-button-primary-fill); border: 1px solid var(--dsw-alias-button-primary-border); pointer-events: none; }
 @keyframes brnd-jiggle {
   0%, 100% { transform: rotate(0deg); }
@@ -19,5 +20,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
   25%, 58.33%, 91.67% { transform: rotate(8deg); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .brnd-icon[data-jiggle='true'] { animation: brnd-jiggle 600ms ease-in-out 1; }
+  .brnd-dock { transition: transform var(--brnd-slide) ease-out, opacity var(--brnd-slide) ease-out; }
+  @starting-style {
+    .brnd-dock[data-shown='true'] { transform: translateX(100%); opacity: 0; }
+  }
+  .brnd-icon[data-jiggle='true'] { animation: brnd-jiggle 600ms ease-in-out var(--brnd-slide) 1; }
 }

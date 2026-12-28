@@ -55,6 +55,12 @@ async function call(trace: CallTrace, input: Record<string, unknown> | undefined
 }
 
 describe('the lines of one call', () => {
+  it('has the type of the action, and no type for another tool', async () => {
+    const typeOf = (widget: string, action: string): 'fetch' | undefined => widget === 'sample' && action === 'list' ? 'fetch' : undefined
+    await call(open({ typeOf }), { slug: 'sample', action: 'list' }, answer({}))
+    expect(startOf()).toMatchObject({ type: 'fetch' })
+  })
+
   it('has the start with the input and the end with the answer, with numbers apart from contents', async () => {
     const input = { slug: 'sample', action: 'add', args: { by: 1 } }
     await call(open(), input, answer({ rev: 2 }))
