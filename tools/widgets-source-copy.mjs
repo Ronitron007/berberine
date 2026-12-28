@@ -79,6 +79,8 @@ try {
   check('the new bundle holds the same copy', bundleOf(PLAIN) !== join(kept, '..') && existsSync(join(bundleOf(PLAIN), '.source')) && JSON.stringify(filesOf(join(bundleOf(PLAIN), '.source'))) === JSON.stringify(written))
   const panel = await panelSource(PLAIN)
   check('with the source folder gone, the panel names the copy', panel === join(bundleOf(PLAIN), '.source'), short(panel))
+  const inApp = await host.call('widget_install', { dir: join(bundleOf(PLAIN), '.source') })
+  check('widget_install refuses the copy of the app and tells the agent to copy it to a new folder', code(inApp) === 'bad-source' && String(inApp.body?.error?.nextStep).includes('new folder') && (await describe(PLAIN))?.sourceNote === (gone?.sourceNote) && await count(PLAIN) === 5, short(inApp.body?.error))
 
   writeWidget(work, PLAIN, 'this is not TypeScript (')
   const live = bundleOf(PLAIN)
@@ -96,6 +98,11 @@ try {
   const next = existsSync(built) && Object.values(filesOf(built)).some((file) => file.includes('next: '))
   check('a change of the source folder during the checks reaches neither the built page nor the copy', !installed.isError && seen !== undefined && existsSync(copied) && readFileSync(copied, 'utf8').includes(OLD_NOTE) && existsSync(built) && !next, short({ error: installed.body?.error, seen, next }))
   check('no work folder is left', !existsSync(join(root, '.page-staging')) || readdirSync(join(root, '.page-staging')).length === 0)
+
+  writeFileSync(join(bundleOf(PAGED), 'berberine-widget.json'), JSON.stringify({ slug: PAGED }))
+  await host.call('widget_turn_off', { slug: PLAIN })
+  const beside = await panelSource(PLAIN)
+  check('a damaged record of one widget leaves the panel the source of the others', beside === folder, short(beside))
 
   const removed = await host.call('widget_remove', { slug: PLAIN })
   check('Remove deletes the copy and leaves the source folder', !removed.isError && !existsSync(join(root, PLAIN)) && !existsSync(join(root, `${PLAIN}.b`)) && existsSync(join(work, 'agent', PLAIN, 'src', 'index.ts')), short(removed.body?.error))

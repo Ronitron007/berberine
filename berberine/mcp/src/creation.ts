@@ -18,7 +18,7 @@ import { rowsError } from './reach.ts'
 import { PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord, sourceHash } from './shell-hash.ts'
-import { copyPart, copySource, hasPage, isWidgetSource, SOURCE_COPY, sourceFolder, type SourceFolder } from './source-copy.ts'
+import { copyPart, copySource, hasPage, isInside, isWidgetSource, SOURCE_COPY, sourceFolder, type SourceFolder } from './source-copy.ts'
 import { storedDataWarnings } from './stored-data-check.ts'
 import { testGate } from './test-gate.ts'
 import type { TestRunWidget } from './testrun-child.ts'
@@ -124,6 +124,7 @@ export interface CreationServices {
   readonly widgets: Context['widgets']
   readonly records: Context['widgetRecords']
   readonly events: Pick<EventLog, 'record'>
+  readonly logger: Pick<Context['logger'], 'warn'>
   readonly renderCheck?: RenderCheck | undefined
   readonly onPages?: ((state: PageState) => void) | undefined
   readonly kit?: (() => PageKitSource | undefined) | undefined
@@ -725,11 +726,6 @@ export class WidgetInstaller {
       const installed = await this.installedSource(slug, names)
       if (installed === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
       const source = await sourceFolder(installed.meta.source, installed.bundle)
-      if (source.from === 'none') {
-        throw new CreationError('bad-source', `the source folder ${source.recorded} is gone, and the app has no copy of it; the installed version stays`, {
-          nextStep: `The source of ${slug} is lost. To change the widget, write it again in a new folder with the same slug, and call widget_install. Its state stays.`,
-        })
-      }
       return this.installRecorded(source, slug, doer.by === 'user' ? 'warn' : 'refuse', doer)
     })
   }
@@ -800,6 +796,18 @@ export class WidgetInstaller {
     }
   }
 
+  private async requireUsable({ from, folder, recorded }: SourceFolder, slug: string | undefined): Promise<void> {
+    if (from === 'none') {
+      throw new CreationError('bad-source', `the source folder ${recorded} is gone, and the app has no copy of it; the installed version stays`, {
+        nextStep: `The source of ${String(slug)} is lost. To change the widget, write it again in a new folder with the same slug, and call widget_install. Its state stays.`,
+      })
+    }
+    if (from !== 'folder' || !await isInside(this.root, folder)) return
+    throw new CreationError('bad-source', `the folder ${folder} belongs to the app, and the next install deletes it; nothing was installed`, {
+      nextStep: 'Copy src, and page if there is one, to a new folder of your own. Edit the files there, and call widget_install with that folder. The state stays.',
+    })
+  }
+
   private async snapshot(dir: string): Promise<string> {
     await requireSource(dir)
     const staging = join(this.root, PAGE_STAGING)
@@ -816,6 +824,7 @@ export class WidgetInstaller {
 
   private async installNow(from: SourceFolder, expected: string | undefined, gaps: GapRule, doer: Doer, onSlug: (slug: string | undefined) => void): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
+    await this.requireUsable(from, expected)
     const copy = await this.snapshot(from.folder)
     try {
       const source: BundleSource = { recorded: from.recorded, copy, hash: await sourceHash(copy) }
@@ -971,7 +980,16 @@ export class WidgetInstaller {
 
   async stored(slugs: readonly string[]): Promise<ReadonlyMap<string, StoredLines>> {
     const installed = [...await this.installedSources(slugs)]
-    return new Map(await Promise.all(installed.map(async ([slug, { meta, bundle }]) => [slug, { ...meta, source: (await sourceFolder(meta.source, bundle)).folder }] as const)))
+    return new Map(await Promise.all(installed.map(async ([slug, { meta, bundle }]) => [slug, await this.linesOf(meta, bundle)] as const)))
+  }
+
+  private async linesOf(meta: WidgetMeta, bundle: string): Promise<StoredLines> {
+    try {
+      return { ...meta, source: (await sourceFolder(meta.source, bundle)).folder }
+    } catch (error) {
+      this.services.logger.warn(`mcp: the record of the widget in ${bundle} names no source folder that reads`, error)
+      return meta
+    }
   }
 
   private async installedSources(slugs: readonly string[]): Promise<Map<string, InstalledSource>> {
