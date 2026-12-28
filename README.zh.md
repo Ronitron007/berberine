@@ -91,6 +91,6 @@ pnpm dsh web
 
 ## 许可证
 
-[MIT](LICENSE)
+本仓库是 DeepSeek Harness 的非官方分支 berberine。berberine 自己的代码采用 [Apache License 2.0](LICENSE)，DeepSeek Harness 的代码保留其 MIT 许可证（版权所有 2026 DeepSeek）。`LICENSE` 文件包含这两份许可证的文本。
 
 第三方依赖及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
