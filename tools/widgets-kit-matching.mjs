@@ -74,10 +74,12 @@ function metricLines() {
   return readFileSync(metricsFile, 'utf8').trim().split('\n').filter((line) => line !== '').map((line) => JSON.parse(line))
 }
 
-function fullIndexExtra() {
+function partsText() {
   const { index, parts } = JSON.parse(readFileSync(join(repo, 'berberine/shell/dist/parts.json'), 'utf8'))
-  return JSON.stringify(index).length - JSON.stringify(Object.keys(parts).sort().join(', ')).length
+  return { index, names: Object.keys(parts).sort().join(', ') }
 }
+
+const hintsSelect = (answer) => answer?.error === undefined && answer?.kitHints?.some((hint) => hint.use === 'select.tsx') === true
 
 async function startHost(port) {
   mkdirSync(home, { recursive: true })
@@ -123,23 +125,25 @@ async function main() {
   const toolJson = (tools, name) => JSON.stringify(tools.find((tool) => tool.name === name) ?? null)
 
   const absentTools = await listed()
+  const { index, names } = partsText()
   const absentGuide = await call('widget_guide', { mode: 'create' })
-  check('absent key: the create guide lists the parts', typeof absentGuide?.guide === 'string' && absentGuide.guide.includes('## Build from the widget kit') && absentGuide.guide.includes('@@NAMES@@') === false && /\bstat, /.test(absentGuide.guide), absentGuide?.guide?.slice(0, 200) ?? JSON.stringify(absentGuide))
+  check('absent key: the create guide lists the parts by name only', typeof absentGuide?.guide === 'string' && absentGuide.guide.includes('## Build from the widget kit') && absentGuide.guide.includes('@@NAMES@@') === false && absentGuide.guide.includes(names) && !absentGuide.guide.includes(index), absentGuide?.guide?.slice(0, 200) ?? JSON.stringify(absentGuide))
   check('absent key: widget_guide still takes parts', toolJson(absentTools, 'widget_guide').includes('"parts"'), toolJson(absentTools, 'widget_guide'))
   const plainFiles = await call('widget_template', { slug: 'kit-plain', title: 'Kit plain' })
   check('absent key: widget_template needs a brief and gives no files without it', plainFiles?.error?.code === 'brief-required' && plainFiles.files === undefined, JSON.stringify(plainFiles?.error ?? plainFiles?.files?.length))
-  let lookups = ''
-  for (const part of PARTS) lookups += JSON.stringify(await call('widget_guide', { mode: 'create', parts: [part] }))
-  const indexAndLookups = fullIndexExtra() + lookups.length
+  let indexAndLookups = JSON.stringify(index).length - JSON.stringify(names).length
+  for (const part of PARTS) indexAndLookups += JSON.stringify(await call('widget_guide', { mode: 'create', parts: [part] })).length
+  const noFile = await call('widget_install', { dir: pageWithRawSelect('kit-absent') })
   writeSettings(undefined)
-  const absentInstall = await call('widget_install', { dir: pageWithRawSelect('kit-absent') })
+  const noKey = await call('widget_reload', { slug: 'kit-absent' })
   const afterAbsent = metricLines()
-  check('absent key: widget_install gives a hint for the raw select and writes one metrics line with both switches on', absentInstall?.error === undefined && absentInstall?.kitHints?.some((hint) => hint.use === 'select.tsx') === true && afterAbsent.length === 1 && afterAbsent[0].slug === 'kit-absent' && afterAbsent[0].action === 'install' && afterAbsent[0].rawControls?.count >= 1 && afterAbsent[0].switches?.askFirst === true && afterAbsent[0].switches?.scanAtInstall === true, JSON.stringify({ error: absentInstall?.error, hints: absentInstall?.kitHints, lines: afterAbsent }))
+  check('absent key: with no settings file and with no kitMatching, a page gives its hint and one metrics line with both switches on', hintsSelect(noFile) && hintsSelect(noKey) && afterAbsent.map((line) => line.action).join() === 'install,reload' && afterAbsent.every((line) => line.slug === 'kit-absent' && line.rawControls?.count >= 1 && line.switches?.askFirst === true && line.switches?.scanAtInstall === true), JSON.stringify({ errors: [noFile?.error, noKey?.error], hints: [noFile?.kitHints, noKey?.kitHints], lines: afterAbsent }))
 
   writeSettings({ askFirst: true, scanAtInstall: true })
-  await call('widget_guide', { mode: 'create' })
+  const guideA = await call('widget_guide', { mode: 'create' })
   const briefAnswer = await call('widget_template', { slug: 'kit-brief', title: 'Kit brief', brief: { summary: 'A board of today', needs: NEEDS } })
   const briefAdds = JSON.stringify({ matches: briefAnswer?.matches, sharedProps: briefAnswer?.sharedProps, recipes: briefAnswer?.recipes }).length
+  check('version A: the create guide is the one of the absent key', guideA?.guide === absentGuide?.guide, String(guideA?.guide).slice(0, 200))
   check('version A: a 5-need brief adds less text than the full parts index plus 5 parts lookups', briefAnswer?.matches?.length === NEEDS.length && briefAdds < indexAndLookups, `${String(briefAdds)} < ${String(indexAndLookups)}`)
   const alternatives = (briefAnswer?.matches ?? []).flatMap((row) => row.alternatives ?? [])
   check('version A: the brief answer has matches and props only for the best part', Array.isArray(briefAnswer?.files) && briefAnswer.matches?.length === 5 && Object.keys(briefAnswer.sharedProps ?? {}).length >= 1 && alternatives.every((item) => item.props === undefined), JSON.stringify(briefAnswer?.error ?? briefAnswer?.matches?.length))
@@ -152,7 +156,7 @@ async function main() {
   check('version A: a key number matches Stat and no none or later entry', program.some((item) => item.part === 'stat' && String(item.signature).includes('(')) && program.every((item) => !String(item.entry).includes('none:') && !String(item.entry).includes('later:')), JSON.stringify(created?.programMatches ?? created?.error))
   const scanned = await call('widget_install', { dir: pageWithRawSelect('kit-select') })
   const gateNames = (scanned?.gates ?? []).map((gate) => gate.gate)
-  check('version A: a select page installs with kitHints, note, and the 7 gates', scanned?.error === undefined && scanned.kitHints?.some((hint) => hint.use === 'select.tsx') === true && typeof scanned.kitHintsNote === 'string' && scanned.kitHintsNote.toLowerCase().includes('custom') && GATES.every((name) => gateNames.includes(name)) && !JSON.stringify(scanned.warnings ?? []).includes('select.tsx') && !JSON.stringify(scanned.warnings ?? []).includes('custom'), JSON.stringify(scanned?.error ?? { gates: gateNames, hints: scanned?.kitHints, note: scanned?.kitHintsNote, warnings: scanned?.warnings }))
+  check('version A: a select page installs with kitHints, note, and the 7 gates', hintsSelect(scanned) && typeof scanned.kitHintsNote === 'string' && scanned.kitHintsNote.toLowerCase().includes('custom') && GATES.every((name) => gateNames.includes(name)) && !JSON.stringify(scanned.warnings ?? []).includes('select.tsx') && !JSON.stringify(scanned.warnings ?? []).includes('custom'), JSON.stringify(scanned?.error ?? { gates: gateNames, hints: scanned?.kitHints, note: scanned?.kitHintsNote, warnings: scanned?.warnings }))
   const afterA = metricLines().slice(afterAbsent.length)
   check('version A: the passing install writes one metrics line', afterA.length === 1 && afterA[0].slug === 'kit-select' && afterA[0].action === 'install' && afterA[0].switches?.askFirst === true && afterA[0].rawControls?.count >= 1, JSON.stringify(afterA))
 
