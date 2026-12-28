@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { electron, fake } from './helpers/switcher-electron.ts'
 
-const dock = vi.hoisted((): { open: (slug: string) => void } => ({ open: () => {} }))
+interface FakeDock { open: (slug: string) => void; items: readonly { slug: string; title: string }[] }
+const dock = vi.hoisted((): FakeDock => ({ open: () => {}, items: [] }))
 
 vi.mock('electron', async () => (await import('./helpers/switcher-electron.ts')).electron)
 vi.mock('../src/berberine-dock.ts', () => ({
   WidgetDock: class {
     constructor(owner: { open: (slug: string) => void }) { dock.open = owner.open }
-    setItems() {}
+    setItems(items: typeof dock.items) { dock.items = items }
     stop() {}
   },
 }))
@@ -93,6 +94,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   vi.useRealTimers()
+})
+
+describe('a new name of a widget', () => {
+  it('shows at once in the header, in the dock item, and in the switcher', async () => {
+    const open = await start({ [SLUG]: {}, other: {} })
+    await change({}, { title: 'Groceries' })
+    expect(drawHeader()).toMatchObject({ title: 'Groceries' })
+    open.switcher.press(1)
+    const switcher = fake.windows.find(window => window.loads.some(url => url.endsWith('/switcher.html')))
+    switcher?.webContents.emit('did-finish-load')
+    const sent = switcher?.sent.at(-1) as { items: { slug: string; title: string }[] } | undefined
+    expect(sent?.items.find(item => item.slug === SLUG)?.title).toBe('Groceries')
+    await change({ minimised: true }, { title: 'Weekly groceries' })
+    expect(dock.items).toMatchObject([{ slug: SLUG, title: 'Weekly groceries' }])
+  })
 })
 
 describe('the header of a minimised widget (window_manager.header)', () => {

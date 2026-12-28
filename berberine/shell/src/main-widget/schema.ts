@@ -29,6 +29,7 @@ export type Look = z.infer<typeof LookSchema>
 export const WidgetSchema = z.object({
   slug: z.string(),
   title: z.string().optional(),
+  codeTitle: z.string().optional(),
   about: z.string().optional(),
   status: StatusSchema,
   agent: z.boolean(),

@@ -414,7 +414,7 @@ const appEnv = {
   BERBERINE_LOGS_DIR: appLogs,
   BERBERINE_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
   BERBERINE_USAGE: 'off',
-  BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
+  BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off', BERBERINE_SAMPLE: process.env.DSH_SMOKE_CANVAS === '1' ? '0' : '1',
   BERBERINE_FIRST_RUN: process.env.DSH_SMOKE_FIRST_RUN === '1' ? 'on' : 'off',
   ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),
   ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
@@ -2892,8 +2892,22 @@ async function checkCanvasStale(slug, profile, seedLines, soon) {
   if (seedLines().length === staleBefore) return 'canvas: stale: the new host did not run the seed'
   if (!rebuilt.includes('new versions installed: canvas') || rebuilt.includes('failed: canvas')) return `canvas: stale: the start did not build the stale page of canvas again: ${rebuilt}`
   if (builds()[liveBuild()] !== appShell) return `canvas: stale: the record does not give the live build the shell hash of the app: ${JSON.stringify({ live: liveBuild(), builds: builds(), appShell })}`
-  if (await waitWindowShown(slug, true, soon(60_000)) !== true) return 'canvas: stale: the window of canvas does not show after the start'
+  if (await waitWindowShown(slug, false, soon(60_000)) !== false) return 'canvas: stale: the window of canvas did not stay in the dock after the start'
   return undefined
+}
+
+async function checkCanvasView({ slug, tool, place, until }) {
+  const call = (action, args) => tool('widget_call', { slug, action, args })
+  const isFarSeen = (at) => at.x <= 5000 && at.y <= 4000 && at.x + at.w >= 5160 && at.y + at.h >= 4080
+  const added = await call('add', { elements: [{ type: 'rectangle', id: 'far', x: 5000, y: 4000, label: 'Far' }] })
+  if (added.isError || isFarSeen(await place())) return 'canvas: the far shape is on the screen before the call view'
+  const viewed = await call('view', { focus: ['far'] })
+  let at = await place()
+  for (; Date.now() < until && !isFarSeen(at); await delay(100)) at = await place()
+  if (viewed.isError || !isFarSeen(at)) return `canvas: the call view did not bring the far shape on the screen: ${JSON.stringify([viewed.body, at])}`
+  await call('remove', { ids: ['far'] })
+  await call('view', {})
+  await delay(700)
 }
 
 async function checkCanvas(deadline) {
@@ -2914,8 +2928,10 @@ async function checkCanvas(deadline) {
   const seedLines = () => { try { return readFileSync(logPath, 'utf8').split('\n').filter((line) => line.includes('mcp: seed: installed')) } catch { return [] } }
   const recorded = () => { try { return JSON.parse(readFileSync(recordFile, 'utf8')).seeded ?? [] } catch { return [] } }
 
-  if (await waitWindowShown(slug, true, soon(120_000)) !== true) return `canvas: seed: the window of canvas did not show at the first start: ${JSON.stringify(seedLines())}`
-  for (const until = soon(30_000); Date.now() < until && !seedLines().some((line) => line.includes('installed canvas')); await delay(250));
+  const started = (await pollUntil(() => JSON.parse(readFileSync(join(home, 'berberine', 'startup.jsonl'), 'utf8').split('\n')[0]), () => true, soon(180_000), 500)).value
+  const flown = started?.marks?.filter((mark) => mark.name === 'window-show').map((mark) => mark.slug)
+  if (started?.complete !== true || started.firstShownMs !== null) return `canvas: seed: the first start must end complete with no widget window on screen: ${JSON.stringify({ complete: started?.complete, flown, lines: seedLines() })}`
+  if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: seed: canvas has no window in the dock after the first start'
   note(`canvas seed lines=${JSON.stringify(seedLines())} record=${JSON.stringify(recorded())}`)
   if (!existsSync(join(profile, 'berberine-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
   if (!recorded().includes(slug)) return `canvas: seed: the seed record does not name canvas: ${JSON.stringify(recorded())}`
@@ -2934,14 +2950,14 @@ async function checkCanvas(deadline) {
   if (render?.ok !== true) return `canvas: no passed render check: ${JSON.stringify(installed.body?.gates)}`
   const warnings = (installed.body?.warnings ?? []).filter((line) => !/its args schema refuses \{\}/.test(line))
   if (warnings.length > 0) return `canvas: the install gave warnings: ${JSON.stringify(warnings)}`
-  if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the install'
+  if (await mainWindowAction('open', slug, deadline) === undefined || await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the Open of main'
   const page = await findWidgetPage(slug, soon(), 'page')
   if (page === undefined) return `canvas: no page at ${widgetUrl(slug, 'page')}`
-  const shapes = () => evaluate(page.webSocketDebuggerUrl, 'window.__dwCanvas === undefined ? null : window.__dwCanvas.shapes()', soon(5_000))
+  const probe = (name) => evaluate(page.webSocketDebuggerUrl, `window.__dwCanvas === undefined ? null : window.__dwCanvas.${name}()`, soon(5_000))
   const waitShapes = async (want, until) => {
     let count
     while (Date.now() < until) {
-      count = await shapes().catch(() => null)
+      count = await probe('shapes').catch(() => null)
       if (count === want) return count
       await delay(100)
     }
@@ -2986,6 +3002,8 @@ async function checkCanvas(deadline) {
   const share = changed / Math.max(1, shownShot.width * shownShot.height)
   note(`canvas after open pixels changed=${share.toFixed(4)} size=${String(shownShot.width)}x${String(shownShot.height)}`)
   if (share < 0.01) return `canvas: the board did not draw the shapes after the Open: ${(share * 100).toFixed(2)}% of the pixels changed`
+  const viewProblem = await checkCanvasView({ slug, tool, place: () => probe('view'), until: soon(5_000) })
+  if (viewProblem !== undefined) return viewProblem
 
   const session = await cdpSession(page.webSocketDebuggerUrl, soon())
   try {
@@ -3810,7 +3828,7 @@ async function checkMain(deadline) {
   let page
   try {
     page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainActivity({ target, deadline, note, evaluate, pressMainTab, shootMain, mcpClient }) ?? await checkMainRows({ target, deadline, note, evaluate,
-      cdpSession, cdpCall, clickMain, pollPage, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
+      cdpSession, cdpCall, clickMain, pollPage, pollUntil, pollMain, wmMain, windowShown, waitWindowShown, countCallsSource, countedCalls, writeTileBundle,
       installBundle, removeBundle, withWidgetWindows, withMenuBar, shootMain, pressMainTab, mainPanelState, mcpClient, waitForSupervisor, waitForNewHost, noCrashSince,
       hostPid: () => hostPid, temp })
   } finally {

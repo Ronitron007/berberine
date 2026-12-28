@@ -108,7 +108,7 @@ async function startHost(port, inspectPort) {
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
-    cwd: home, env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: home, env: { ...process.env, BERBERINE_SAMPLE: '1', BERBERINE_HOME: home, DSH_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.push(child)
   child.stderr.pipe(out)

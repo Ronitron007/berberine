@@ -61,7 +61,7 @@ async function startHost(port) {
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home },
+    env: { ...process.env, BERBERINE_SAMPLE: '1', BERBERINE_HOME: home, DSH_HOME: home },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -499,6 +499,7 @@ async function hostPart() {
   check('the widget origin of sample gives 404 for /api/widget-windows/sample', pageRoutes.every((answer) => answer.kind === 'status' && answer.status === 404), JSON.stringify(pageRoutes))
 
   await import('./widgets-windows-look.mjs').then(({ lookPart }) => lookPart({ call, route, openEvents, helloWindow, waitRows, check, templateText, testSlug: SLUG, work, restart }))
+  await import('./widgets-windows-name.mjs').then(({ namePart }) => namePart({ call, route, inHost, openEvents, waitRows, check, templateText, testSlug: SLUG, work, restart }))
   await client.close().catch(() => undefined) // ignore-error: the check ends here, and the run kills the host next
 }
 

@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ChangeResult } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berberine/kit'
 import type { CreationErrorCode, KitMatchingSetting, McpSettingsService, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
-import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetPluginRow, WidgetRowChange, WidgetRowsError, WidgetStanding, WidgetStatus, WindowChange, WindowData } from '@berberine/widgets'
+import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetPluginRow, WidgetRowChange, WidgetRowsError, WidgetStanding, WidgetStatus, WidgetTitles, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -33,6 +33,8 @@ s = Query("settings", {}, {modes: null, kitMatching: null, port: null, loginItem
 c = Query("connectApps", {}, {apps: null, custom: null})
 `
 
+type InstalledLines = Awaited<ReturnType<Context['widgetInstaller']['stored']>>
+
 const CHANGE_TIMEOUT_MS = 60_000
 const CALLS_TIMEOUT_MS = 20_000
 
@@ -43,9 +45,8 @@ export interface MainWidgetRow {
   enabled: boolean
 }
 
-export interface MainWidget {
+export interface MainWidget extends Partial<WidgetTitles> {
   slug: string
-  title?: string
   about?: string
   status: WidgetStatus
   agent: boolean
@@ -74,6 +75,7 @@ const slugInput = z.object({ slug: z.string() })
 const layerInput = z.object({ slug: z.string(), layer: z.enum(['top', 'normal']) })
 const lockInput = z.object({ slug: z.string(), locked: z.boolean() })
 const lookInput = z.object({ slug: z.string(), icon: z.unknown().optional(), color: z.unknown().optional() })
+const nameInput = z.object({ slug: z.string(), name: z.string() })
 const modeInput = z.object({ mode: z.string(), on: z.boolean() })
 const loginItemInput = z.object({ open: z.boolean() })
 const kitAddInput = z.object({ spec: z.string() })
@@ -139,7 +141,7 @@ export interface MainSettings {
   dock: MainAnswer<{ hide: boolean }>
 }
 
-export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'not-held' | 'bad-look' | CreationErrorCode
+export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'not-held' | 'bad-look' | 'bad-name' | CreationErrorCode
   | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal | ActivityRefusal | MemoryRefusal | UsageRefusal
 
 export interface MainRefusal {
@@ -204,14 +206,14 @@ function windowErrorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
-async function changeLook(slug: string, change: Record<string, unknown>, store: (slug: string, change: Record<string, unknown>) => Promise<WidgetLook>): Promise<{ slug: string, look: WidgetLook }> {
-  if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget has no look of its own; its icon is the menu bar icon')
+async function storeChoice<T>(slug: string, mainText: string, badCode: 'bad-look' | 'bad-name', store: () => Promise<T>): Promise<T> {
+  if (slug === widgetSlugs[0]) refuse('unknown-widget', mainText)
   try {
-    return { slug, look: await store(slug, change) }
+    return await store()
   } catch (error) {
     const code = windowErrorCode(error)
     if (code !== 'bad-request' && code !== 'unknown-widget') throw error
-    return refuse(code === 'bad-request' ? 'bad-look' : code, (error as Error).message)
+    return refuse(code === 'bad-request' ? badCode : code, (error as Error).message)
   }
 }
 
@@ -254,9 +256,9 @@ export function apply(ctx: Context): void {
     }
   }
 
-  let folders: { key: string, value: Promise<Map<string, string>> } | undefined
+  let installedLines: { key: string, value: Promise<InstalledLines> } | undefined
   const abouts = new Map<string, string | undefined>()
-  const forget = (): void => { folders = undefined; abouts.clear() }
+  const forget = (): void => { installedLines = undefined; abouts.clear() }
 
   function aboutOf(slug: string): string | undefined {
     if (abouts.has(slug)) return abouts.get(slug)
@@ -273,33 +275,38 @@ export function apply(ctx: Context): void {
   ctx.on('plugin-manager/changed', forget)
   ctx.on('internal/status', forget)
 
-  function sourcesOf(slugs: readonly string[]): Promise<Map<string, string>> {
+  function installedOf(slugs: readonly string[]): Promise<InstalledLines> {
     const key = slugs.join('\n')
-    if (folders?.key === key) return folders.value
+    if (installedLines?.key === key) return installedLines.value
     const installer = ctx.get('widgetInstaller')
-    const entry = { key, value: installer === undefined ? Promise.resolve(new Map<string, string>()) : host(() => installer.sources(slugs)) }
-    folders = entry
-    entry.value.catch(() => { if (folders === entry) folders = undefined })
+    const entry = { key, value: installer === undefined ? Promise.resolve<InstalledLines>(new Map()) : host(() => installer.stored(slugs)) }
+    installedLines = entry
+    entry.value.catch(() => { if (installedLines === entry) installedLines = undefined })
     return entry.value
   }
 
-  async function tabWidgets(): Promise<{ standings: WidgetStanding[], sources: Map<string, string> }> {
+  async function tabWidgets(): Promise<{ standings: WidgetStanding[], installed: InstalledLines }> {
     const standings = await host(() => ctx.widgetRows.standings())
-    return { standings, sources: await sourcesOf(standings.map((standing) => standing.slug)) }
+    return { standings, installed: await installedOf(standings.map((standing) => standing.slug)) }
   }
 
+  const installedTitle = ({ slug, status }: WidgetStanding, installed: InstalledLines): string | undefined => status.kind === 'live' ? undefined : installed.get(slug)?.title
+
   async function describeAll(): Promise<MainWidget[]> {
-    const { standings, sources } = await tabWidgets()
+    const { standings, installed } = await tabWidgets()
     const installer = ctx.get('widgetInstaller')
-    const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...sources.keys()]))
-    return standings.map(({ slug, status, summary, agent, turnedOff }): MainWidget => {
+    const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...installed.keys()]))
+    return standings.map((standing): MainWidget => {
+      const { slug, status, summary, agent, turnedOff } = standing
+      const codeTitle = installedTitle(standing, installed)
+      const names = host(() => records.titles(slug, codeTitle))
       const about = status.kind === 'live' ? aboutOf(slug) : undefined
       return {
         slug,
-        ...(summary === undefined ? {} : { title: summary.title }),
+        ...(summary === undefined && codeTitle === undefined && names.codeTitle === undefined ? {} : names),
         ...(about === undefined ? {} : { about }),
         status,
-        agent: agent || sources.has(slug),
+        agent: agent || installed.has(slug),
         ...(turnedOff ? { turnedOff: true as const } : {}),
         ...windowFields(host(() => records.windowData(slug)), summary !== undefined && summary.off === undefined, host(() => records.windowChip(slug)).value),
         ...(stale.has(slug) ? { stalePage: true as const } : {}),
@@ -308,11 +315,11 @@ export function apply(ctx: Context): void {
   }
 
   async function describeOne(slug: string): Promise<MainWidgetDetail> {
-    const { standings, sources } = await tabWidgets()
+    const { standings, installed } = await tabWidgets()
     const standing = standings.find((item) => item.slug === slug)
     if (standing === undefined) return refuse('unknown-widget', `the Widgets tab lists no widget ${JSON.stringify(slug)}`)
     const live = standing.status.kind === 'live' ? describeLive(slug) : undefined
-    const source = sources.get(slug)
+    const source = installed.get(slug)?.source
     const [state, program, wanted] = await host(() => Promise.all([records.stateRecord(slug), records.programRecord(slug), memories.list(slug)]))
     return {
       slug,
@@ -369,6 +376,18 @@ export function apply(ctx: Context): void {
     const onScreen = !windowData.minimised && slug !== widgetSlugs[0] && ctx.widgets.list().some((item) => item.slug === slug && item.off === undefined)
     const opened = front && onScreen ? { slug, windowData } : await changeWindow(slug, { minimised: false })
     return front ? { ...opened, front: await askFront(frontCalls, slug) } : opened
+  }
+
+  async function changeLook(slug: string, change: Record<string, unknown>): Promise<{ slug: string, look: WidgetLook }> {
+    const look = await storeChoice(slug, 'the main widget has no look of its own; its icon is the menu bar icon', 'bad-look', () => host(() => records.setLook(slug, change)))
+    return { slug, look }
+  }
+
+  async function changeName(slug: string, name: string | null): Promise<{ slug: string } & WidgetTitles> {
+    await storeChoice(slug, 'the main widget keeps its name', 'bad-name', () => host(() => records.setName(slug, name)))
+    const { standings, installed } = await tabWidgets()
+    const standing = standings.find((item) => item.slug === slug)
+    return { slug, ...host(() => records.titles(slug, standing && installedTitle(standing, installed))) }
   }
 
   async function changeWindow(slug: string, change: WindowChange): Promise<{ slug: string, windowData: WindowData }> {
@@ -578,8 +597,10 @@ export function apply(ctx: Context): void {
       { name: 'setLayer', kind: 'mutation', description: 'Keep the window of a widget above the other windows, or let them cover it.', args: layerInput, handler: ({ slug, layer }) => answer(() => changeWindow(slug, { layer })) },
       { name: 'setLock', kind: 'mutation', description: 'Lock or unlock the position of the window of a widget.', args: lockInput, handler: ({ slug, locked }) => answer(() => changeWindow(slug, { locked })) },
       { name: 'resetPosition', kind: 'mutation', description: 'Move the window of a widget back to its default position.', args: slugInput, handler: ({ slug }) => answer(() => changeWindow(slug, { reset: true })) },
-      { name: 'setLook', kind: 'mutation', description: 'Set the icon or the colour of a widget. This choice wins over the widget code.', args: lookInput, handler: ({ slug, ...change }) => answer(() => changeLook(slug, change, (s, c) => host(() => records.setLook(s, c)))) },
-      { name: 'resetLook', kind: 'mutation', description: 'Set the icon and the colour of a widget back to those of the widget code.', args: slugInput, handler: ({ slug }) => answer(() => changeLook(slug, { reset: true }, (s, c) => host(() => records.setLook(s, c)))) },
+      { name: 'setLook', kind: 'mutation', description: 'Set the icon or the colour of a widget. This choice wins over the widget code.', args: lookInput, handler: ({ slug, ...change }) => answer(() => changeLook(slug, change)) },
+      { name: 'resetLook', kind: 'mutation', description: 'Set the icon and the colour of a widget back to those of the widget code.', args: slugInput, handler: ({ slug }) => answer(() => changeLook(slug, { reset: true })) },
+      { name: 'setName', kind: 'mutation', description: 'Set the name that the user picked for a widget. It wins over the title in the widget code. The slug stays.', args: nameInput, handler: ({ slug, name }) => answer(() => changeName(slug, name)) },
+      { name: 'resetName', kind: 'mutation', description: 'Set the name of a widget back to the title in the widget code.', args: slugInput, handler: ({ slug }) => answer(() => changeName(slug, null)) },
       { name: 'turnOff', kind: 'mutation', description: 'Stop a widget and close its window. The widget and its state stay, and turnOn starts it again.', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => setEnabled(slug, false)) },
       { name: 'turnOn', kind: 'mutation', description: 'Start a widget that turnOff stopped.', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => setEnabled(slug, true)) },
       { name: 'remove', kind: 'mutation', description: 'Remove a widget and its window data. To stop it for a time, use turnOff.', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => remove(slug)) },

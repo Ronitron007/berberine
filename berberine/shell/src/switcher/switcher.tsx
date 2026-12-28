@@ -29,6 +29,8 @@ declare global {
 
 const fallbackLook = (item: SwitcherItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: 'var(--dsw-alias-interactive-bg-hover-solid)', foreground: 'var(--dsw-alias-label-primary)' })
 
+const ARROW_STEPS: Readonly<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+
 const MODIFIERS: readonly string[] = ['Control', 'Alt', 'Shift', 'Meta']
 
 function Tile({ item, selected, session }: { item: SwitcherItem, selected: boolean, session: number }) {
@@ -61,8 +63,8 @@ function Switcher() {
     const onKeyDown = (event: KeyboardEvent): void => {
       const { session, items } = current.current
       if (items.length === 0) return
-      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-      if (step !== 0) bridge.step(session, step)
+      const step = ARROW_STEPS[event.key]
+      if (step !== undefined) bridge.step(session, step)
       else if (event.key === 'Enter') bridge.pick(session)
       else if (event.key === 'Escape') bridge.close(session)
       else return

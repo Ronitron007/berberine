@@ -36,7 +36,7 @@ const vertical = indicator('y')
 
 document.addEventListener('scroll', (event) => {
   const node = event.target === document ? document.scrollingElement : event.target
-  if (!(node instanceof Element)) return
+  if (!(node instanceof Element) || node instanceof HTMLInputElement) return
   const bounds = node === document.scrollingElement ? new DOMRect() : node.getBoundingClientRect()
   vertical.show(node, bounds)
   horizontal.show(node, bounds)

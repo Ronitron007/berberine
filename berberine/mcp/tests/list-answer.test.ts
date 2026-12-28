@@ -19,6 +19,7 @@ const deps: ListDeps = {
   },
   state: (slug) => widgets[slug]?.state,
   minimised: (slug) => widgets[slug]?.minimised === true,
+  titles: (slug, codeTitle) => slug === 'renamed' ? { title: 'Mine', codeTitle } : { title: codeTitle },
 }
 
 const summary = (slug: string) => ({ slug, title: `Title of ${slug}`, rev: 1, programRev: 1 })
@@ -63,6 +64,14 @@ describe('widget_reach.list: the status of each widget', () => {
     const failed = { kind: 'failed', reason: 'it threw' } as const
     expect(listRow(standing('bad', failed, { summary: { ...summary('bad'), failed: 'it threw' } }), undefined, deps)).toEqual({ ...summary('bad'), status: 'failed', failed: 'it threw' })
     expect(listRow(standing('bad', failed), { title: 'Bad' }, deps)).toEqual({ slug: 'bad', title: 'Bad', status: 'failed', failed: 'it threw' })
+  })
+
+  it('gives the name that the user picked as the title, and the title of the code as codeTitle, for a widget that is on, off, or failed', () => {
+    const names = { title: 'Mine', codeTitle: 'Timer' }
+    const named = { ...summary('renamed'), ...names }
+    expect(listRow(standing('renamed', { kind: 'live' }, { summary: named }), undefined, deps)).toEqual({ ...named, status: 'on' })
+    expect(listRow(standing('renamed', { kind: 'turned-off' }), { title: 'Timer' }, deps)).toEqual({ slug: 'renamed', ...names, status: 'off' })
+    expect(listRow(standing('renamed', { kind: 'failed', reason: 'x' }, { summary: named }), undefined, deps)).toMatchObject(names)
   })
 
   it('keeps the message of safe mode', () => {

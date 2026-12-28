@@ -6,7 +6,6 @@ import { sourceHash } from './shell-hash.ts'
 
 export const SEED_RECORD = 'berberine-seed-widgets.json'
 const SEED_SLUG = /^[a-z][a-z0-9-]{0,62}$/
-const SHOWN_AT_FIRST = 'canvas'
 
 export interface SeedDeps {
   install(dir: string): Promise<InstallOutcome>
@@ -76,7 +75,7 @@ export async function seedWidgets(deps: SeedDeps): Promise<SeedOutcome> {
     }
     try {
       if ((await deps.source(slug)) === undefined) {
-        if (slug !== SHOWN_AT_FIRST) await deps.startMinimised(slug)
+        await deps.startMinimised(slug)
         const installed = await deps.install(join(deps.seedRoot, slug))
         if (installed.slug !== slug) throw new Error(`the folder ${slug} holds the widget ${installed.slug}; a seed folder must have the name of its slug`)
         outcome.installed.push(slug)

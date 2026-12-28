@@ -26,6 +26,7 @@
     "src/host-stop.ts",
     "src/isolation.ts",
     "src/look.ts",
+    "src/widget-name.ts",
     "src/notes.ts",
     "src/memories.ts",
     "src/records.ts",

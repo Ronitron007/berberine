@@ -626,7 +626,7 @@ async function main(): Promise<void> {
       back: () => { widgetWindows.switcher.press(-1) },
     },
   })
-  // berberine-trim: added line; switcher.flow. While the switcher has the keys, the global keys stop.
+  // berberine-trim: added line; switcher.flow. While the switcher has the keys, only its own ↓ and ↑ are global.
   widgetWindows.switcher.setKeyHold((on) => { widgetShortcuts.holdForSwitcher(on) })
   widgetShortcuts.start()
   app.on('will-quit', () => { widgetShortcuts.stop() })

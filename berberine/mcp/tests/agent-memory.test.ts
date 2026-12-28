@@ -15,10 +15,12 @@ const contract = { slug: 'canvas', title: '2D canvas', rev: 3, programRev: 1, ab
 let ctx: Context
 let changed: unknown[]
 let unreadable: boolean
+let named: string | undefined
 let off: { reason: 'safe-mode', message: string } | undefined
 beforeEach(() => {
   changed = []
   off = undefined
+  named = undefined
   unreadable = false
   ctx = new Context()
   ctx.provide('widgets', { cursor: () => 'c:1', describe: () => ({ ...contract, ...(off === undefined ? {} : { off }) }), get: () => ({ rev: 3, data: {} }) } as never)
@@ -28,6 +30,7 @@ beforeEach(() => {
     changeNotes: (...args: unknown[]) => { changed.push(['how', ...args]); return Promise.resolve(note) },
     changeMemories: (...args: unknown[]) => { changed.push(['when', ...args]); return Promise.resolve({ memory, memories }) },
     windowData: () => ({ minimised: false }),
+    titles: (_slug: string, title: string) => named === undefined ? { title } : { title: named, codeTitle: title },
   } as never)
 })
 afterEach(() => ctx.fiber.dispose())
@@ -47,6 +50,14 @@ describe('agent_memory.describe: widget_describe', () => {
     expect(full).toMatchObject({ actions: contract.actions, notes: [note], memoriesSkipped: expect.stringContaining('keep your copy') as string })
     expect(full).not.toHaveProperty('memories')
     await expect(describeAnswer(ctx, undefined, { slug: 'canvas', part: 'memories' })).rejects.toMatchObject({ code: 'memories-unreadable' })
+  })
+
+  it('gives the title of the installed code in safe mode, also next to a name that the user picked', async () => {
+    off = { reason: 'safe-mode', message: 'safe mode' }
+    const installer = { root: '/no/such/folder', source: () => Promise.resolve('/src'), stored: () => Promise.resolve(new Map([['canvas', { title: 'Canvas from code' }]])) } as never
+    expect(await describeAnswer(ctx, installer, { slug: 'canvas' })).toMatchObject({ title: 'Canvas from code', source: '/src' })
+    named = 'Mine'
+    expect(await describeAnswer(ctx, installer, { slug: 'canvas' })).toMatchObject({ title: 'Mine', codeTitle: 'Canvas from code' })
   })
 
   it('gives no memories in safe mode, where the title and about are not known, and refuses the part', async () => {

@@ -7,8 +7,11 @@ import { customConnected, customRows } from '../main-widget/custom-agents.tsx'
 import { DoseMark } from '../main-widget/dose-mark.tsx'
 import { WelcomeUsage } from '../main-widget/usage.tsx'
 import type { ConnectApp, CustomAgentsPart } from '../main-widget/schema.ts'
+import { CopyButton } from '../main-widget/settings.tsx'
+import type { MessageCopy } from './ask-steps.tsx'
 import { FEATURED, friendlyName, type PickedAgent } from './picked.ts'
 import { StepBody } from './step-body.tsx'
+import { SwitcherLine } from './switcher-line.tsx'
 
 export interface OpenWidget { slug: string, name: string }
 
@@ -96,7 +99,9 @@ export function PickStep({ apps, custom, onPick, refresh, onLater }: {
   )
 }
 
-export function DoneStep({ widgets, onFinish }: { widgets: readonly OpenWidget[], onFinish: () => void }) {
+export function DoneStep({ name, connected, text, onCopy, widgets, onFinish }: {
+  name: string, connected: boolean, text: string, onCopy: (copy: MessageCopy) => void, widgets: readonly OpenWidget[], onFinish: () => void
+}) {
   const call = useCall()
   const [refused, setRefused] = useState<string | undefined>(undefined)
   async function open(slug: string): Promise<void> {
@@ -106,20 +111,27 @@ export function DoneStep({ widgets, onFinish }: { widgets: readonly OpenWidget[]
   }
   return (
     <section className="brnes-step brnes-welcome" data-brne="setup-step-done">
-      <div className="brnes-hero brnes-hero--done"><Check aria-hidden="true" /></div>
-      <h1 className="brnes-title brnes-title--big">You are set</h1>
+      {connected ? <div className="brnes-hero brnes-hero--done"><Check aria-hidden="true" /></div> : null}
+      <div className="brnes-end" role="status">
+        <h1 className="brnes-title brnes-title--big">{connected ? 'You are set' : 'One step left'}</h1>
+        {connected ? null : <p className="brnes-lead" data-brne="setup-left">berberine has not heard from {name} yet. Send the message in a new chat.</p>}
+      </div>
       <ul className="brnes-points">
         <li><Check aria-hidden="true" />To find your widgets, click the capsule icon in the menu bar.</li>
         <li><Check aria-hidden="true" />A widget stays when you close the chat.</li>
         <li><Check aria-hidden="true" />To change a widget, ask in the chat.</li>
+        <SwitcherLine />
       </ul>
-      {refused === undefined ? null : <p className="brnes-note" role="alert" data-brne="setup-open-error">{refused}</p>}
+      {refused === undefined ? null : <p className="brnes-problem" role="alert" data-brne="setup-open-error">{refused}</p>}
       {widgets.length === 0 ? null : (
         <span className="brnes-open" data-brne="setup-open-widgets">
           {widgets.map(({ slug, name }) => <Button key={slug} variant="outline" onClick={() => { void open(slug) }} data-brne="setup-open-widget" data-widget={slug}>Open {name}</Button>)}
         </span>
       )}
-      <Button size="lg" onClick={onFinish} data-brne="setup-finish">Finish</Button>
+      <span className="brnes-actions">
+        <CopyButton text={text} label="the message again" words="Copy the message again" dw="setup-copy-again" size="lg" onCopy={() => { setRefused(undefined); onCopy({ ok: true, text }) }} onFail={() => { setRefused('Copy did not work. Go back, select the message, and press ⌘C.') }} />
+        <Button size="lg" onClick={onFinish} data-brne="setup-finish">Finish</Button>
+      </span>
     </section>
   )
 }
