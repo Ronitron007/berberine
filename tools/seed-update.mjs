@@ -131,7 +131,7 @@ async function removedDuringUpdate() {
   await withHost(async ({ seed, act }) => {
     const answer = await removal
     check('Remove works while another widget updates', answer?.ok === true, JSON.stringify(answer))
-    check('the removed widget does not come back', JSON.stringify(await slugsOf(act)) === '["canvas"]' && seed.includes('new versions installed: canvas;'), seed)
+    check('the removed widget does not come back', JSON.stringify(await slugsOf(act)) === '["canvas"]' && seed.includes('new versions installed: canvas; failed: none'), seed)
   }, async (act) => {
     if (removal !== undefined) return
     await slugsOf(act)
