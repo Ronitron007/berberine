@@ -129,6 +129,14 @@ body {
 .brnem-back:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
 .brnem-detail-head { display: flex; align-items: center; gap: 12px; }
 .brnem-detail-title { margin: 0; font-family: var(--bb-font-brand); font-size: 18px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
+.brnem-name { all: unset; margin: 0 -4px; padding: 0 4px; border-radius: 4px; cursor: text; }
+.brnem-name svg { display: inline; width: 12px; height: 12px; margin-left: 6px; color: var(--muted-foreground); vertical-align: baseline; }
+.brnem-name:hover svg { color: var(--foreground); }
+.brnem-name:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -1px; }
+.brnem-name-edit { display: flex; min-width: 0; flex-direction: column; }
+.brnem-name-edit input { width: calc(100% + 7px); height: 28px; margin: -2px 0 -2px -7px; padding: 0 6px; font-family: var(--bb-font-brand); font-size: 18px; font-weight: 700; }
+.brnem-name-edit [role='alert'] { padding-top: 6px; }
+.brnem-name-edit .brnem-name-reset { align-self: flex-start; max-width: 100%; overflow: hidden; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .brnem-detail-sub { overflow: hidden; font-size: 12px; line-height: 16px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
 .brnem-look-button { all: unset; display: inline-flex; flex: none; border-radius: 10px; cursor: pointer; }
 .brnem-look-button:hover .brnem-look { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 0 0 3px color-mix(in srgb, var(--foreground) 10%, transparent); }

@@ -40,7 +40,7 @@ beforeEach(() => {
   startRefusal = () => undefined
   ctx = new Context()
   ctx.provide('widgets', { cursor: () => 'c:1' } as never)
-  ctx.provide('widgetRecords', {} as never)
+  ctx.provide('widgetRecords', { titles: (_slug: string, title: string) => ({ title }) } as never)
   ctx.provide('widgetInstaller', {} as never)
   ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => startRefusal(), setEnabled: (slug: string, enabled: boolean) => setEnabled(slug, enabled) } as never)
   installer = new WidgetInstaller({ profileDir: work, events: { record: (...line: unknown[]) => { recorded.push(line) } } } as never)
