@@ -59,8 +59,17 @@ export function askFront(next: { id: number }, slug: string): Promise<boolean> {
 }
 
 const SKIN_MESSAGE = 'berberine-skin'
-const SKIN_LIMIT_MS = 2_000
+const DOCK_HIDE_MESSAGE = 'berberine-dock-hide'
+const APPLY_LIMIT_MS = 2_000
+
+function askApply(next: { id: number }, request: { readonly type: string } & MainReply): Promise<boolean> {
+  return askMain(next, request, APPLY_LIMIT_MS, { unavailable: false, failed: () => false, read: reply => reply.ok === true })
+}
 
 export function askSkin(next: { id: number }, mode: string): Promise<boolean> {
-  return askMain(next, { type: SKIN_MESSAGE, mode }, SKIN_LIMIT_MS, { unavailable: false, failed: () => false, read: reply => reply.ok === true })
+  return askApply(next, { type: SKIN_MESSAGE, mode })
+}
+
+export function askDockHide(next: { id: number }, hide: boolean): Promise<boolean> {
+  return askApply(next, { type: DOCK_HIDE_MESSAGE, hide })
 }

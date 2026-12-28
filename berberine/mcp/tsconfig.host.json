@@ -27,6 +27,7 @@
     "src/seed.ts",
     "src/shell-hash.ts",
     "src/skin-setting.ts",
+    "src/dock-setting.ts",
     "src/page-build-child.ts",
     "src/adapter.ts",
     "src/adapter-host.ts",

@@ -11,6 +11,7 @@ export const DOCK_FRESH_MS = 5_000
 export type DockReveal =
   | { readonly kind: 'hidden' }
   | { readonly kind: 'dwelling'; readonly since: number }
+  | { readonly kind: 'resting' }
   | { readonly kind: 'open' }
   | { readonly kind: 'leaving'; readonly until: number }
   | { readonly kind: 'peek'; readonly until: number }
@@ -20,6 +21,7 @@ export interface DockRevealInput {
   readonly now: number
   readonly pointer: DockPointer
   readonly menu: boolean
+  readonly hides: boolean
 }
 
 export interface DockView {
@@ -29,22 +31,27 @@ export interface DockView {
 }
 
 export const DOCK_HIDDEN: DockReveal = { kind: 'hidden' }
+const DOCK_RESTING: DockReveal = { kind: 'resting' }
 const DOCK_OPEN: DockReveal = { kind: 'open' }
 
-export function stepReveal(state: DockReveal, { now, pointer, menu }: DockRevealInput): DockReveal {
-  const held = menu || pointer !== 'away'
+export function stepReveal(state: DockReveal, { now, pointer, menu, hides }: DockRevealInput): DockReveal {
+  const held = menu || pointer === 'dock' || (hides && pointer !== 'away')
+  if (!hides && state.kind !== 'open' && state.kind !== 'leaving') return held ? DOCK_OPEN : DOCK_RESTING
   switch (state.kind) {
     case 'hidden':
       return pointer === 'edge' ? { kind: 'dwelling', since: now } : state
     case 'dwelling':
       if (pointer !== 'edge') return DOCK_HIDDEN
       return now - state.since >= DOCK_DWELL_MS ? DOCK_OPEN : state
+    case 'resting':
+      return held ? DOCK_OPEN : { kind: 'closing', wide: false, until: now + DOCK_SLIDE_MS }
     case 'open':
       return held ? state : { kind: 'leaving', until: now + DOCK_LEAVE_MS }
     case 'leaving':
     case 'peek':
       if (held) return DOCK_OPEN
-      return now >= state.until ? { kind: 'closing', wide: state.kind === 'leaving', until: now + DOCK_SLIDE_MS } : state
+      if (now < state.until) return state
+      return hides ? { kind: 'closing', wide: state.kind === 'leaving', until: now + DOCK_SLIDE_MS } : DOCK_RESTING
     case 'closing':
       if (held) return DOCK_OPEN
       return now >= state.until ? DOCK_HIDDEN : state
@@ -56,6 +63,7 @@ export function peekReveal(state: DockReveal, now: number, ms: number): DockReve
   const until = now + ms
   switch (state.kind) {
     case 'open':
+    case 'resting':
       return state
     case 'leaving':
     case 'peek':
@@ -81,6 +89,7 @@ export function revealView(state: DockReveal): DockView {
     case 'open':
     case 'leaving':
       return { inView: true, shown: true, wide: true }
+    case 'resting':
     case 'peek':
       return { inView: true, shown: true, wide: false }
     case 'closing':
