@@ -4285,6 +4285,7 @@ function kitReadExpression() {
   const last = section.querySelector('[data-brne=kit-last]')
   const off = (selector) => [...section.querySelectorAll(selector)].map((node) => node.disabled)
   return {
+    page: document.visibilityState,
     status: section.querySelector('[data-brne=kit-status]')?.dataset.status ?? null,
     version: section.querySelector('[data-brne=kit-version]')?.textContent ?? null,
     core: [...section.querySelectorAll('[data-brne=kit-core]')].map((row) => ({ name: row.dataset.name, lock: row.querySelector('[data-brne=kit-lock]') !== null })),
