@@ -119,7 +119,10 @@ export function restOf(name: Material, given: Looks['rest']): Change {
 
 function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{ path: string[], message: string }> {
   const { states, toned, line, shifts } = MATERIALS[name]
-  for (const [state, recipe] of Object.entries({ rest: first, ...others })) {
+  const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
+  for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}. Write {} when it does not change` }
+  if (given.chosen !== undefined && Object.keys(given.chosen).length === 0) yield { path: ['chosen'], message: `a person must see that ${name} is chosen` }
+  for (const [state, recipe] of Object.entries(given)) {
     if (recipe === undefined) continue
     if (!states.some((known) => known === state)) yield { path: [state], message: `${name} has no state ${state}` }
     for (const [key, value] of Object.entries(recipe)) {
