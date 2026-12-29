@@ -5,7 +5,7 @@
   "about": "The look of the app today. Every layer that a skin leaves out comes from here.",
   "surface": {
     "plate": {
-      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "tone.line", "lineWidth": 1, "shadow": [{ "x": -1, "y": -1, "colour": "tone.shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] }
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": -1, "y": -1, "colour": "shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] }
     },
     "overlay": {
       "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": -1, "y": -1, "colour": "shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] }

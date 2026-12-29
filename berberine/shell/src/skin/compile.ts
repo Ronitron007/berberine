@@ -1,4 +1,4 @@
-import { type Change, type Layer, LAYERS, type Looks, MATERIALS, type Material, MATERIAL_NAMES, type Palette, type Recipe, type Ref, restOf, type Role, ROLES, type Skin, STATE_SELECTORS, STATES, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, type Layer, LAYERS, type Looks, MATERIALS, type Material, MATERIAL_NAMES, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
 
 export const SKIN_LAYER = 'brne-skin'
 export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
@@ -50,13 +50,6 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
     if (value === undefined) return ''
     return (DRAW[key] as (value: unknown, all: Change) => string)(value, recipe)
   }).filter((line) => line !== '').join('; ')
-}
-
-const BUILDS_ON: Record<State, State[]> = { rest: ['rest'], hover: ['rest', 'hover'], pressed: ['rest', 'hover', 'pressed'], chosen: ['rest', 'chosen'] }
-
-export function recipesOf(name: Material, looks: Looks): [State, Change][] {
-  const recipes: Partial<Record<State, Change | undefined>> = { ...looks, rest: restOf(name, looks.rest) }
-  return STATES.filter((state) => recipes[state] !== undefined).map((state) => [state, Object.assign({}, ...BUILDS_ON[state].map((step) => recipes[step]))])
 }
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {

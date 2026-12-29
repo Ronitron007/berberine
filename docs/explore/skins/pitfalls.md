@@ -60,6 +60,7 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | Pitfall | What happens | What holds it |
 |---|---|---|
 | A story shows the time | Two runs of the same code differ. The first run had 200 of 1307 pictures with a difference and no change. | The pixel check has a small tolerance, and takes a different picture again. |
+| A page that shows only the parts in use | A danger box looked like each other box in Frost, and no part showed it. | The story `materials` shows each material in each tone. The contract now refuses a recipe that hides the tone. |
 | A person looks at one mode | A skin is right in light and unreadable in dark. | Each check runs in both modes. |
 | A story compares fills | The Badge story failed in Terminal, because Terminal shows a tone with its line and its text. | A story compares the full look, not one property of it. |
 | Real widgets | A page from before this work has only four of the old class names. | The skin sheet knows the old names. A page gets the rest at its next build. |

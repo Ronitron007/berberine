@@ -27,7 +27,7 @@
   },
   "surface": {
     "plate": {
-      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 1, "lineStyle": "dashed" }
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1, "lineStyle": "dashed" }
     },
     "overlay": {
       "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 1 }

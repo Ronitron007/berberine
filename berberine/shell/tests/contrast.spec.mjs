@@ -2,8 +2,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { colourOf, inks, recipesOf, skinTokens } from '../src/skin/compile.ts'
-import { MATERIALS, readSkin, TONES } from '../src/skin/contract.ts'
+import { colourOf, inks, skinTokens } from '../src/skin/compile.ts'
+import { MATERIALS, readSkin, recipesOf, TONES } from '../src/skin/contract.ts'
 import { over, ratio, resolve } from './colours.mjs'
 
 const SHELL = fileURLToPath(new URL('../', import.meta.url))

@@ -27,7 +27,7 @@
   },
   "surface": {
     "plate": {
-      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 2, "shadow": [{ "x": 4, "y": 4, "colour": "shade" }] }
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 2, "shadow": [{ "x": 4, "y": 4, "colour": "shade" }] }
     },
     "overlay": {
       "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 2, "shadow": [{ "x": 4, "y": 4, "colour": "shade" }] }

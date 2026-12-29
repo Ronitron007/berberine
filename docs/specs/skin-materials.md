@@ -57,7 +57,7 @@ This decision changes one line of `design.tokens`. That spec says that each part
 
 | Material | Class | What it is | States | Tone |
 |---|---|---|---|---|
-| `plate` | `brne-plate` | A box that groups things, such as a Card | `rest` | yes |
+| `plate` | `brne-plate` | A box that groups things, such as a Card | `rest` | no |
 | `overlay` | `brne-overlay` | A box that floats over the page: Popover, Dialog, Tooltip, the list of a Select | `rest` | no |
 | `raised` | `brne-raised` | A control that a person presses, such as a Button or a Toggle | `rest`, `hover`, `pressed`, `chosen` | yes |
 | `flat` | `brne-flat` | A control with no body at rest: a ghost Button, a row of a list, an item of a menu | `rest`, `hover`, `chosen` | no |
@@ -78,7 +78,7 @@ This decision changes one line of `design.tokens`. That spec says that each part
 
 ## Tones `materials.tones`
 
-The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives eight colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `line`, `shine`, `shade`, and `mark`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. berberine owns the tones, so a skin cannot make a danger Button look safe.
+The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives eight colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `line`, `shine`, `shade`, and `mark`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. berberine owns the tones. The contract also refuses a skin that hides the tone of a control or of a message at rest, under the pointer, or during a press. Thus a skin cannot make a danger Button look safe.
 
 A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral`, unless it names a tone.
 

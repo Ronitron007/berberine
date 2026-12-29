@@ -71,7 +71,7 @@ export const STATE_SELECTORS: Record<State, readonly string[]> = {
 
 const material = <const S extends readonly State[]>(about: string, states: S, { toned = false, line = true, shifts = false } = {}) => ({ about, states, toned, line, shifts })
 export const MATERIALS = {
-  plate: material('a box that groups things, such as a Card', ['rest'], { toned: true }),
+  plate: material('a box that groups things, such as a Card', ['rest']),
   overlay: material('a box that floats over the page: Popover, Dialog, Tooltip, the list of a Select', ['rest']),
   raised: material('a control that a person presses, such as a Button or a Toggle', ['rest', 'hover', 'pressed', 'chosen'], { toned: true, shifts: true }),
   flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', ['rest', 'hover', 'chosen'], { line: false }),
@@ -112,16 +112,29 @@ const NEEDS_LINE = ['well', 'track'] as const satisfies Material[]
 export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional() })
 export type Looks = z.output<typeof looks>
 
-export function restOf(name: Material, given: Looks['rest']): Change {
+function restOf(name: Material, given: Looks['rest']): Change {
   const { line, shifts } = MATERIALS[name]
   return { sheen: null, shadow: [], blur: 0, ...(line ? NO_LINE : {}), ...(shifts ? { shift: [...NO_SHIFT.shift] } : {}), ...given }
 }
+
+const BUILDS_ON: Record<State, State[]> = { rest: ['rest'], hover: ['rest', 'hover'], pressed: ['rest', 'hover', 'pressed'], chosen: ['rest', 'chosen'] }
+
+export function recipesOf(name: Material, looks: Looks): [State, Change][] {
+  const recipes: Partial<Record<State, Change | undefined>> = { ...looks, rest: restOf(name, looks.rest) }
+  return STATES.filter((state) => recipes[state] !== undefined).map((state) => [state, Object.assign({}, ...BUILDS_ON[state].map((step) => recipes[step]))])
+}
+
+const TONE_SHOWS = /^tone\.(?:fill|hover|pressed|mark)(?:\/(?:[5-9]\d|100))?$/
+const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over ?? { stops: [] }).stops.every(({ colour }) => colour.startsWith('tone.'))
 
 function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{ path: string[], message: string }> {
   const { states, toned, line, shifts } = MATERIALS[name]
   const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
   for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}. Write {} when it does not change` }
   if (given.chosen !== undefined && Object.keys(given.chosen).length === 0) yield { path: ['chosen'], message: `a person must see that ${name} is chosen` }
+  for (const [state, recipe] of recipesOf(name, { rest: first, ...others })) {
+    if (toned && state !== 'chosen' && !showsTone(recipe)) yield { path: [state], message: `${name} must show its tone in its fill, or in its ink as tone.mark, so that a danger control does not look safe` }
+  }
   for (const [state, recipe] of Object.entries(given)) {
     if (recipe === undefined) continue
     if (!states.some((known) => known === state)) yield { path: [state], message: `${name} has no state ${state}` }
