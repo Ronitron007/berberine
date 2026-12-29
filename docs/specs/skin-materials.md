@@ -156,6 +156,8 @@ flowchart LR
 
 ## Not in this version `materials.later`
 
+- Marks, such as brackets around the word of a Button. `skins.levels.next` tells why they are the next step.
+
 - The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app must serve the sheet to each widget page, and the header and the dock must read the same values.
 
 - A skin from another person: the import, the message for each refused value, and the preview.

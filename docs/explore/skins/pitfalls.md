@@ -24,8 +24,9 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | A recipe ignores the tone | The text of an accent box is white on white. This happened in the first draft of Frost, and the picture did not show it. | The contrast spec reads each skin, material, state, and tone. |
 | A skin names a material and leaves out a state | The rest rule of the skin beats the hover rule of the base look, so the control feels dead. | The contract asks for each state of a material that a skin names. A chosen state must change something. |
 | Small text on a new fill | A chosen row turns dark, its title turns white, and its grey note stays grey. | A material that changes its ink also gives the grey text a new value. A child does not set its own ink. |
+| The colours of one skin on the surface of another | 18 mixes hid a text or a thumb. Most of them used a bright accent as text. | The contrast spec reads each mix of colours and surface, in both modes. |
 | A sheen under the text | The fill passes the contrast check, and the bright end of the sheen does not. | The contrast spec checks each stop of a sheen. |
-| Accent as text | A yellow accent is a good fill and bad text. | The tone has a key of its own for text, `mark`. |
+| Accent as text | A yellow accent is a good fill and bad text. | The tone has a key of its own for text, `mark`. It points at the line of the accent, which is dark enough. |
 | Blur needs something behind it | A widget window has only the page behind a Card. Glass looks flat there. | Frost makes its depth from light and shadow, and uses blur only as an extra. |
 | The letter case of a control reaches a title | The title of a Card changed when the Card used the material of a control. | A Card is a `plate`. Only the control materials set the letter case. |
 
