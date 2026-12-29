@@ -708,6 +708,10 @@ export class WidgetInstaller {
     return this.serial(() => this.installRecorded(dir, undefined, 'refuse', doer))
   }
 
+  installWhen(wanted: () => Promise<boolean>, dir: string, doer: Doer): Promise<InstallOutcome | undefined> {
+    return this.serial(async () => await wanted() ? this.installRecorded(dir, undefined, 'refuse', doer) : undefined)
+  }
+
   reload(slug: string, doer: Doer): Promise<InstallOutcome> {
     return this.serial(async () => {
       const names = await this.installedNames(slug)

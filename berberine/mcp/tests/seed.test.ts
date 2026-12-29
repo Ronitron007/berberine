@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SEED_RECORD, seedWidgets, type SeedDeps } from '../src/seed.ts'
+import { SEED_RECORD, seedWidgets } from '../src/seed.ts'
 import { sourceHash } from '../src/shell-hash.ts'
 import { chatReader } from '../widget/seed/handoff/src/chats.ts'
 
@@ -22,23 +22,28 @@ function write(path: string, text: string): void {
   writeFileSync(file, text)
 }
 
-async function installedCanvas(state: { source?: string | undefined, stale?: boolean, noHash?: boolean, fail?: boolean } = {}) {
+async function installedCanvas(state: { source?: string | undefined, stale?: boolean, noHash?: boolean, fail?: boolean, whileWaiting?: string | undefined } = {}) {
   write('src/index.ts', 'one')
   write('page/child.tsx', 'one')
   const dir = join(work, 'seed', 'canvas')
   writeFileSync(join(work, SEED_RECORD), JSON.stringify({ seeded: ['canvas'] }))
   let hash = state.noHash === true ? undefined : await sourceHash(dir)
-  const install = vi.fn<SeedDeps['install']>(async () => {
-    if (state.fail === true) throw new Error('the install failed')
-    hash = await sourceHash(dir)
-    return { slug: 'canvas', replaced: true, application: 'applied', programUpdated: false, gates: [], warnings: [] }
-  })
+  let source = 'source' in state ? state.source : SEED_SOURCE
+  const installs: string[] = []
   const warn = vi.fn()
   const run = () => seedWidgets({
-    install, source: () => Promise.resolve('source' in state ? state.source : SEED_SOURCE), stale: () => Promise.resolve(state.stale ?? false), installedHash: () => Promise.resolve(hash), startMinimised: () => Promise.resolve(),
+    installWhen: async (wanted, from) => {
+      if ('whileWaiting' in state) source = state.whileWaiting
+      if (!await wanted()) return undefined
+      installs.push(from)
+      if (state.fail === true) throw new Error('the install failed')
+      hash = await sourceHash(dir)
+      return { slug: 'canvas', replaced: true, application: 'applied', programUpdated: false, gates: [], warnings: [] }
+    },
+    source: () => Promise.resolve(source), stale: () => Promise.resolve(state.stale ?? false), installedHash: () => Promise.resolve(hash), startMinimised: () => Promise.resolve(),
     profileDir: work, seedRoot: join(work, 'seed'), logger: { info: () => {}, warn },
   })
-  return { install, run, warn, dir }
+  return { installs, run, warn, dir }
 }
 
 describe('canvas.ship.update: an app with a new version of a seed widget', () => {
@@ -49,59 +54,81 @@ describe('canvas.ship.update: an app with a new version of a seed widget', () =>
     ['a removed file', () => { rmSync(join(work, 'seed', 'canvas', 'page', 'child.tsx')) }],
     ['a renamed file', () => { rmSync(join(work, 'seed', 'canvas', 'page', 'child.tsx')); write('page/other.tsx', 'one') }],
   ])('installs it again one time after %s', async (_case, change) => {
-    const { install, run, dir } = await installedCanvas()
+    const { installs, run, dir } = await installedCanvas()
     expect((await run()).rebuilt).toEqual([])
     change()
     expect((await run()).rebuilt).toEqual(['canvas'])
-    expect(install).toHaveBeenCalledWith(dir)
     expect((await run()).rebuilt).toEqual([])
-    expect(install).toHaveBeenCalledTimes(1)
+    expect(installs).toEqual([dir])
   })
 
   it('installs a widget of an older app, with no hash in its record, one time', async () => {
-    const { install, run } = await installedCanvas({ noHash: true })
+    const { installs, run } = await installedCanvas({ noHash: true })
     expect((await run()).rebuilt).toEqual(['canvas'])
     expect((await run()).rebuilt).toEqual([])
-    expect(install).toHaveBeenCalledTimes(1)
+    expect(installs).toHaveLength(1)
   })
 
   it('does not count a hidden file or node_modules as a change', async () => {
-    const { install, run } = await installedCanvas()
+    const { installs, run } = await installedCanvas()
     write('src/.DS_Store', 'x')
     write('page/node_modules/a/index.js', 'x')
     expect((await run()).rebuilt).toEqual([])
-    expect(install).not.toHaveBeenCalled()
+    expect(installs).toEqual([])
   })
 
   it.each([
     ['the operator removed', undefined],
     ['an agent installed from another folder', '/Users/me/widgets/canvas'],
   ])('leaves a widget that %s', async (_case, source) => {
-    const { install, run } = await installedCanvas({ source, noHash: true, stale: true })
+    const { installs, run } = await installedCanvas({ source, noHash: true, stale: true })
     expect(await run()).toMatchObject({ installed: [], recorded: ['canvas'], rebuilt: [], failed: [] })
-    expect(install).not.toHaveBeenCalled()
+    expect(installs).toEqual([])
+  })
+
+  it.each([
+    ['the operator removes', undefined],
+    ['an agent replaces from another folder', '/Users/me/widgets/canvas'],
+  ])('leaves a widget that %s while its update waits for its turn', async (_case, source) => {
+    const { installs, run } = await installedCanvas({ noHash: true, whileWaiting: source })
+    expect(await run()).toMatchObject({ rebuilt: [], failed: [] })
+    expect(installs).toEqual([])
+  })
+
+  it.each([
+    ['cannot be opened', (record: string) => { rmSync(record); mkdirSync(record) }],
+    ['does not parse', (record: string) => { writeFileSync(record, '{') }],
+    ['has no list', (record: string) => { writeFileSync(record, '{}') }],
+  ])('installs nothing when the record of the seed widgets %s', async (_case, damage) => {
+    const { installs, run, warn } = await installedCanvas({ source: undefined })
+    damage(join(work, SEED_RECORD))
+    expect(await run()).toEqual({ installed: [], recorded: [], rebuilt: [], failed: [] })
+    expect(installs).toEqual([])
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 
   it('tries one time at each start after a failure, and keeps the record', async () => {
-    const { install, run, warn } = await installedCanvas({ noHash: true, fail: true })
+    const { installs, run, warn } = await installedCanvas({ noHash: true, fail: true })
     expect((await run()).failed).toEqual(['canvas'])
     expect((await run()).failed).toEqual(['canvas'])
-    expect(install).toHaveBeenCalledTimes(2)
+    expect(installs).toHaveLength(2)
     expect(warn).toHaveBeenCalledTimes(2)
     expect(JSON.parse(readFileSync(join(work, SEED_RECORD), 'utf8'))).toEqual({ seeded: ['canvas'] })
   })
 })
 
 describe('setup_flow.default_widgets: the first start with a seed widget', () => {
-  function firstStart(sources: Record<string, string>, fails = false) {
+  function firstStart(sources: Record<string, string>, { fails = false, whileWaiting = {} } = {}) {
     mkdirSync(join(work, 'seed', 'morning'))
     const calls: string[] = []
     const run = () => seedWidgets({
-      install: (dir) => {
+      installWhen: async (wanted, dir) => {
         const slug = dir.split('/').at(-1) ?? ''
+        Object.assign(sources, whileWaiting)
+        if (!await wanted()) return undefined
         calls.push(`install ${slug}`)
-        if (fails) return Promise.reject(new Error('the install failed'))
-        return Promise.resolve({ slug, replaced: false, application: 'applied', programUpdated: false, gates: [], warnings: [] })
+        if (fails) throw new Error('the install failed')
+        return { slug, replaced: false, application: 'applied', programUpdated: false, gates: [], warnings: [] }
       },
       startMinimised: (slug) => { calls.push(`minimise ${slug}`); return Promise.resolve() },
       source: (slug) => Promise.resolve(sources[slug]), stale: () => Promise.resolve(false), installedHash: () => Promise.resolve(undefined),
@@ -118,15 +145,20 @@ describe('setup_flow.default_widgets: the first start with a seed widget', () =>
     expect(calls).toHaveLength(4)
   })
 
-  it('only records a slug that has a source, and leaves its window alone', async () => {
-    const { calls, run } = firstStart({ canvas: '/Users/me/widgets/canvas', morning: '/Users/me/widgets/morning' })
+  const AGENTS_OWN = { canvas: '/Users/me/widgets/canvas', morning: '/Users/me/widgets/morning' }
+
+  it.each([
+    ['has a source', AGENTS_OWN, {}],
+    ['gets a source while its install waits for its turn', {}, AGENTS_OWN],
+  ])('only records a slug that %s, and leaves its window alone', async (_case, sources, whileWaiting) => {
+    const { calls, run } = firstStart({ ...sources }, { whileWaiting })
     expect(await run()).toMatchObject({ installed: [], failed: [] })
     expect(calls).toEqual([])
     expect(JSON.parse(readFileSync(join(work, SEED_RECORD), 'utf8'))).toEqual({ seeded: ['canvas', 'morning'] })
   })
 
   it('tries again at the next start after a failed install', async () => {
-    const { calls, run } = firstStart({}, true)
+    const { calls, run } = firstStart({}, { fails: true })
     expect((await run()).failed).toEqual(['canvas', 'morning'])
     expect((await run()).failed).toEqual(['canvas', 'morning'])
     expect(calls.filter((call) => call === 'install morning')).toHaveLength(2)
