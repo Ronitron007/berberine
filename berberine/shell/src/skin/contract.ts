@@ -27,7 +27,7 @@ export const ROLES = {
   success: { reads: '--success', sets: ['bb-success-text', 'dsw-alias-state-success-primary', 'bb-chart-2'], about: 'success text' },
   successFill: { reads: '--success-fill', sets: ['bb-success-fill'], about: 'the fill of a success note' },
   successLine: { reads: '--success-border', sets: ['bb-success-border'], about: 'the line of a success note' },
-  warning: { reads: '--warning', sets: ['bb-warning-text', 'dsw-alias-state-warn-primary', 'dsw-alias-state-done-primary'], about: 'warning text' },
+  warning: { reads: '--warning', sets: ['bb-warning-text', 'bb-warning-dot', 'bb-warning-dot-line', 'dsw-alias-state-warn-primary', 'dsw-alias-state-done-primary'], about: 'warning text, and the dot of a warning state' },
   warningFill: { reads: '--warning-fill', sets: ['bb-warning-fill'], about: 'the fill of a warning note' },
   warningLine: { reads: '--warning-border', sets: ['bb-warning-border'], about: 'the line of a warning note' },
   shade: { reads: '--bb-depth-shadow', sets: ['bb-depth-shadow'], about: 'the dark side of depth' },

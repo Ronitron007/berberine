@@ -25,11 +25,24 @@ export function resolve(value, vars, seen = []) {
 
 export const over = (front, back) => [...[0, 1, 2].map((at) => front[at] * front[3] + back[at] * (1 - front[3])), 1]
 
+const linear = (rgb) => rgb.slice(0, 3).map((channel) => {
+  const c = channel / 255
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+})
+
+function oklab(rgb) {
+  const [r, g, b] = linear(rgb)
+  const [l, m, s] = [0.4122 * r + 0.5363 * g + 0.0514 * b, 0.2119 * r + 0.6807 * g + 0.1074 * b, 0.0883 * r + 0.2817 * g + 0.63 * b].map(Math.cbrt)
+  return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s]
+}
+
+export function apart(a, b) {
+  const [one, two] = [oklab(a), oklab(b)]
+  return Math.hypot(...one.map((value, at) => value - two[at]))
+}
+
 function luminance(rgb) {
-  const [r, g, b] = rgb.slice(0, 3).map((channel) => {
-    const c = channel / 255
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
+  const [r, g, b] = linear(rgb)
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 

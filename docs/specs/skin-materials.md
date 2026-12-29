@@ -171,7 +171,7 @@ The pixel check compared 323 stories in both modes with the commit before this w
 | Check | It fails when |
 |---|---|
 | The contract spec of the shell | A skin file breaks the schema, a skin gives no value for a role, or a generated file in git is old |
-| The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup |
+| The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
 | `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin |

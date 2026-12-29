@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useInsertionEffect } from 'react'
 import type { Preview } from '@storybook/react-vite'
 import { LAYERS } from '../../shell/src/skin/contract.ts'
 import { applyMode, type Mode, MODES } from './mode.ts'
@@ -34,7 +34,7 @@ const preview: Preview = {
   decorators: [function WidgetWindow(Story, { globals, parameters, viewMode }) {
     const mode = globals['mode'] as Mode
     const { skin, colours, surface, shape, type } = globals as Choice
-    useLayoutEffect(() => {
+    useInsertionEffect(() => {
       atOnce(() => {
         applySkin({ skin, colours, surface, shape, type })
         applyMode(mode)

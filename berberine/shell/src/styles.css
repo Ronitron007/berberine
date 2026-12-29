@@ -54,6 +54,8 @@
   --color-warning: var(--warning);
   --color-warning-fill: var(--warning-fill);
   --color-warning-border: var(--warning-border);
+  --color-warning-dot: var(--bb-warning-dot);
+  --color-warning-dot-line: var(--bb-warning-dot-line);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

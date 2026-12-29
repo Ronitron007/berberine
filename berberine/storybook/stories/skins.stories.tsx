@@ -1,3 +1,4 @@
+import type { SyntheticEvent } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { MATERIALS, type Material, MATERIAL_NAMES, type Tone, TONES } from '../../shell/src/skin/contract.ts'
 import { SKINS } from '../.storybook/skins.ts'
@@ -16,15 +17,20 @@ export const LongNames: Story = { args: { lights: FIXTURES.long } }
 
 const STORY_OF: Record<Fixture, string> = { evening: 'evening', empty: 'empty', loading: 'loading', failed: 'failed', many: 'many-rows', long: 'long-names' }
 
+function fit({ currentTarget: frame }: SyntheticEvent<HTMLIFrameElement>) {
+  const root = frame.contentDocument?.querySelector<HTMLElement>('#storybook-root')
+  if (root) new ResizeObserver(() => { frame.style.height = `${root.offsetHeight}px` }).observe(root)
+}
+
 function Wall({ mode, fixtures }: { mode: string, fixtures: Fixture[] }) {
   return (
-    <div className="flex flex-col gap-6 p-6 text-foreground">
+    <div className="flex w-screen flex-col gap-6 overflow-x-auto p-6 text-foreground">
       {fixtures.map((fixture) => (
         <div key={fixture} className="flex gap-6">
           {SKINS.map(({ name, title }) => (
             <figure key={name} className="flex w-80 shrink-0 flex-col gap-2">
               <figcaption className="text-sm font-semibold">{title}</figcaption>
-              <iframe title={`${title}, ${fixture}`} className="h-[600px] w-80 border-0" src={`iframe.html?id=skins-try-a-skin--${STORY_OF[fixture]}&viewMode=story&globals=skin:${name};mode:${mode}`} />
+              <iframe loading="lazy" onLoad={fit} title={`${title}, ${fixture}`} className="h-[600px] w-80 border-0" src={`iframe.html?id=skins-try-a-skin--${STORY_OF[fixture]}&viewMode=story&globals=skin:${name};mode:${mode}`} />
             </figure>
           ))}
         </div>
@@ -36,7 +42,7 @@ function Wall({ mode, fixtures }: { mode: string, fixtures: Fixture[] }) {
 export const AllSkins: Story = { parameters: { bare: true }, render: (_args, { globals }) => <Wall mode={String(globals['mode'])} fixtures={['evening']} /> }
 export const AllSkinsAllStates: Story = { parameters: { bare: true }, render: (_args, { globals }) => <Wall mode={String(globals['mode'])} fixtures={Object.keys(FIXTURES) as Fixture[]} /> }
 
-const box = 'flex min-h-12 min-w-24 items-center justify-center rounded-lg px-3 text-xs'
+const box = 'flex min-h-12 min-w-24 items-center justify-center rounded-lg px-3 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 const tonesOf = (material: Material): (Tone | undefined)[] => MATERIALS[material].toned ? Object.keys(TONES) as Tone[] : [undefined]
 
 export const Materials: Story = { parameters: { wide: true }, render: () => (

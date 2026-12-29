@@ -7,10 +7,10 @@
     "light": {
       "page": "#F3F1E4", "card": "#F3F1E4", "popover": "#FAF8EE", "fill": "#E0E6D2",
       "hover": "#D3DFC4", "well": "#FAF8EE", "veil": "#1A2A1D66", "text": "#12402A",
-      "muted": "#3F6650", "accent": "#1B6B43", "onAccent": "#F7F5EA", "accentLine": "#12402A",
+      "muted": "#52594F", "accent": "#1B6B43", "onAccent": "#F7F5EA", "accentLine": "#12402A",
       "accentPressed": "#12502F", "line": "#4A7A60", "hairline": "#B6C4AC", "thumbLine": "#F7F5EA",
       "focus": "#12402A", "error": "#9C2213", "errorFill": "#9C2213", "onError": "#FFF5F0",
-      "success": "#1B6B43", "successFill": "#DCEBD2", "successLine": "#7FA58A", "warning": "#6B4A08",
+      "success": "#5A6600", "successFill": "#E8EDC6", "successLine": "#9DB05A", "warning": "#6B4A08",
       "warningFill": "#F5E6B8", "warningLine": "#C2A04E", "shade": "#12402A", "shine": "#FFFFFF00",
       "accentShade": "#00000040", "accentShine": "#FFFFFF00", "glow": "#1B6B4333", "errorGlow": "#9C221333"
     },
@@ -20,7 +20,7 @@
       "muted": "#3CC46C", "accent": "#4CF084", "onAccent": "#061008", "accentLine": "#4CF084",
       "accentPressed": "#35B863", "line": "#2E9E55", "hairline": "#1D5A31", "thumbLine": "#061008",
       "focus": "#D6FFE3", "error": "#FF7B6B", "errorFill": "#FF7B6B", "onError": "#160503",
-      "success": "#4CF084", "successFill": "#0E2A17", "successLine": "#2E9E55", "warning": "#FFCB5C",
+      "success": "#C2EB4E", "successFill": "#212A0B", "successLine": "#86A832", "warning": "#FFCB5C",
       "warningFill": "#33280C", "warningLine": "#A8842F", "shade": "#000000", "shine": "#4CF08433",
       "accentShade": "#00000080", "accentShine": "#FFFFFF00", "glow": "#4CF08466", "errorGlow": "#FF7B6B66"
     }

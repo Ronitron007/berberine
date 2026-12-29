@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { colourOf, inks, skinTokens } from '../src/skin/compile.ts'
 import { MATERIALS, readSkin, recipesOf, TONES } from '../src/skin/contract.ts'
-import { over, ratio, resolve } from './colours.mjs'
+import { apart, over, ratio, resolve } from './colours.mjs'
 
 const SHELL = fileURLToPath(new URL('../', import.meta.url))
 const read = (path) => readFileSync(`${SHELL}${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -120,6 +120,20 @@ describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
     it.each(PAIRS)('%s', (_pair, front, back, least) => {
       expect(ratio(resolve(front, vars), resolve(back, vars)), `${front} on ${back}`).toBeGreaterThanOrEqual(least)
     })
+  })
+})
+
+const APART = 0.07
+const GROUPS = [
+  ['the series of a chart', ['--bb-chart-1', '--bb-chart-2', '--bb-chart-4', '--bb-chart-5']],
+  ['the dots of a state', ['--bb-info-text', '--bb-success-text', '--bb-warning-dot', '--dsw-alias-state-error-primary']],
+  ['the main Button and the danger Button', ['--dsw-alias-button-primary-fill', '--bb-error-fill']],
+]
+
+describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
+  it.each(GROUPS)('a person can tell %s apart', (_group, names) => {
+    const close = names.flatMap((a, at) => names.slice(at + 1).filter((b) => apart(resolve(`var(${a})`, tokens), resolve(`var(${b})`, tokens)) < APART).map((b) => `${a} and ${b}`))
+    expect(close).toEqual([])
   })
 })
 
