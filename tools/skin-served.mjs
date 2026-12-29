@@ -48,6 +48,7 @@ later.surface.plate.rest.lineStyle = 'dashed'
 later.colours.light.accent = '#8A1C7C'
 later.colours.light.onAccent = '#FFFFFF'
 const skin = readSkin(later)
+const other = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/frost.json'), 'utf8')))
 
 const PLAIN = `<p className="text-xs" data-brne="note">{props.text}</p>`
 const CSP = /WIDGET_CSP = "([^"]+)"/.exec(readFileSync(join(ROOT, 'apps/desktop/src/berberine-origin.ts'), 'utf8'))?.[1]
@@ -70,13 +71,13 @@ function serve(folder) {
     const api = /^\/api\/widgets\/[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
     if (api === 'stream') { response.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: {"type":"hello","rev":1,"programRev":1}\n\n'); return }
     if (api !== undefined) { send('application/json', JSON.stringify(answers[api])); return }
-    if (url.pathname === '/skin.css') { send('text/css', compileSkin(skin)); return }
+    if (url.pathname === '/skin.css') { send('text/css', `${compileSkin(skin)}\n${compileSkin(other)}`); return }
     const file = url.pathname.replace(`/widget/${SLUG}/`, '') || 'index.html'
     if (!readdirSync(folder, { recursive: true }).includes(file)) { response.writeHead(404).end(); return }
     const body = readFileSync(join(folder, file), extname(file) === '.html' ? 'utf8' : undefined)
     const layers = url.searchParams.get('layers')
     send(TYPES[extname(file)] ?? 'application/octet-stream', layers === null || typeof body !== 'string' ? body : body
-      .replace('<html', `<html ${attributesOf(Object.fromEntries(layers.split(',').map((layer) => [layer, skin.name])))}`)
+      .replace('<html', `<html ${attributesOf(Object.fromEntries(layers.split(',').map((layer) => layer.split(':')).map(([layer, name = skin.name]) => [layer, name])))}`)
       .replace('<head>', '<head><link rel="stylesheet" href="/skin.css">'))
   })
 }
@@ -115,7 +116,7 @@ try {
     await page.close()
     return read
   }
-  const [plain, whole, colours, surface, shape, type, dark, forced] = await Promise.all([look(), look(LAYERS), look(['colours']), look(['surface']), look(['shape']), look(['type']), look(LAYERS, { colorScheme: 'dark' }), look(LAYERS, { forcedColors: 'active' })])
+  const [plain, whole, colours, surface, shape, type, dark, forced, mixed] = await Promise.all([look(), look(LAYERS), look(['colours']), look(['surface']), look(['shape']), look(['type']), look(LAYERS, { colorScheme: 'dark' }), look(LAYERS, { forcedColors: 'active' }), look([`colours:${skin.name}`, `surface:${other.name}`])])
 
   check('the built page wears a skin that came after the build', whole.press.borderTopWidth === '3px' && whole.press.borderTopLeftRadius === '13px' && whole.press.fontFamily.includes('Courier New') && whole.press.backgroundColor === 'rgb(138, 28, 124)' && whole.press.color === 'rgb(255, 255, 255)', JSON.stringify(whole.press))
   check('a box of the author with a material follows the skin', plain.own.borderTopStyle === 'solid' && whole.own.borderTopStyle === 'dashed', JSON.stringify([plain.own, whole.own]))
@@ -124,6 +125,7 @@ try {
   check('the surface alone changes no colour, corner, or font', surface.press.borderTopWidth === '3px' && surface.press.backgroundColor === plain.press.backgroundColor && surface.press.borderTopLeftRadius === plain.press.borderTopLeftRadius && surface.press.fontFamily === plain.press.fontFamily, JSON.stringify(surface.press))
   check('the shape alone changes only the corners', shape.press.borderTopLeftRadius === '13px' && shape.press.backgroundColor === plain.press.backgroundColor && shape.press.fontFamily === plain.press.fontFamily, JSON.stringify(shape.press))
   check('the type alone changes only the letters', type.press.fontFamily.includes('Courier New') && type.press.backgroundColor === plain.press.backgroundColor && type.press.borderTopLeftRadius === plain.press.borderTopLeftRadius, JSON.stringify(type.press))
+  check('the colours of one skin go with the surface of another', mixed.press.backgroundColor === whole.press.backgroundColor && mixed.press.borderTopWidth === '1px' && mixed.press.boxShadow !== whole.press.boxShadow && mixed.press.boxShadow !== plain.press.boxShadow, JSON.stringify(mixed.press))
   check('the dark mode has colours of its own', dark.own.backgroundColor !== whole.own.backgroundColor && dark.own.color !== whole.own.color, JSON.stringify(dark.own))
   check('a class of the author does not hide an error', [plain, whole, dark].every(({ field, wrong }) => wrong.borderTopColor !== field.borderTopColor), JSON.stringify([plain.wrong, whole.wrong]))
   check('forced colours take the shadow away and keep a line, also with a class of the author', forced.wrong.boxShadow === 'none' && forced.wrong.borderTopStyle === 'solid' && forced.own.borderTopStyle === 'solid', JSON.stringify([forced.wrong, forced.own]))

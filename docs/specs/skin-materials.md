@@ -107,7 +107,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - Only the look at `rest` sets the width of the line. Thus a control keeps its size in each state.
 
-- Text is never see-through.
+- Text is never see-through. The fill of a `plate` or of an `overlay` can be glass, such as `popover/60`, but it names a full colour. With less transparency, the box, the `well`, and the `track` take that full colour.
 
 - The pointer changes only the ink of a `choice`, because its label can be apart from its body.
 
@@ -194,7 +194,7 @@ A new material, or a form that a skin picks by name, is the way out of each limi
 
 - The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app must serve the sheet to each widget page, and the header and the dock must read the same values.
 
-- A skin from another person: the import, the message for each refused value, and the preview. The contract checks the form of a skin, not its colours. It takes a palette in which the danger colour is the accent colour, or in which the focus mark has the colour of the Card. Thus the import must also run the contrast check, and refuse a danger colour that looks like the accent.
+- A skin from another person: the import, the message for each refused value, and the preview. The contract checks the form of a skin, not its colours. It takes a palette in which the danger colour is the accent colour, or in which the focus mark has the colour of the Card. It also takes many inner shadows that lie over each other. Thus the import must also run the contrast check, and refuse a danger colour that looks like the accent.
 
 - The base look and the four old names for a page from before this version.
 

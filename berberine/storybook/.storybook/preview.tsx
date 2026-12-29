@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react'
 import type { Preview } from '@storybook/react-vite'
 import { LAYERS } from '../../shell/src/skin/contract.ts'
 import { applyMode, type Mode, MODES } from './mode.ts'
-import { applySkin, BASE, type Choice, LAYER_TITLES, SAME, SKINS } from './skins.ts'
+import { applySkin, atOnce, BASE, type Choice, LAYER_TITLES, SAME, SKINS } from './skins.ts'
 import './preview.css'
 
 const mixers = Object.fromEntries(LAYERS.map((layer) => [layer, {
@@ -35,8 +35,10 @@ const preview: Preview = {
     const mode = globals['mode'] as Mode
     const { skin, colours, surface, shape, type } = globals as Choice
     useLayoutEffect(() => {
-      applySkin({ skin, colours, surface, shape, type })
-      applyMode(mode)
+      atOnce(() => {
+        applySkin({ skin, colours, surface, shape, type })
+        applyMode(mode)
+      })
     }, [skin, colours, surface, shape, type, mode])
     if (parameters['bare'] === true) return <Story />
     return (

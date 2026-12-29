@@ -52,7 +52,7 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
-const BOXES: readonly Material[] = ['plate', 'overlay']
+const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track']
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
@@ -65,7 +65,7 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
-    const solid = BOXES.includes(name) && recipe.fill?.includes('/') ? [`@media (prefers-reduced-transparency: reduce) { ${scope}.brne-${name} { ${DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe)} } }`] : []
+    const solid = SOLID.includes(name) && recipe.fill?.includes('/') ? rules(name, DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe)).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`) : []
     return [...rules(name, body), ...label, ...solid].join('\n')
   })
 }
@@ -132,7 +132,7 @@ function fixedRules(): string {
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
     `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
     `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } }`,
-    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important } ${boxed} { border: 1px solid CanvasText !important } .brne-meter { background-color: Highlight; forced-color-adjust: none } }`,
+    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important } ${boxed} { border: 1px solid CanvasText !important } .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
   ].join('\n')
 }
 

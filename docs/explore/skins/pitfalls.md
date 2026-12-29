@@ -11,6 +11,7 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | A utility class beats the skin | A leftover `border` or `bg-card` on a part hides the skin, and no error shows. | `tools/brand-classes.mjs` refuses a part that draws its own surface. |
 | A dead class | The Button had `rounded` and `rounded-md`. The order in the built sheet decided, not the order in the code. A tidy copy of the class changed 606 pixels. | The pixel check. Do not trust the class list. Look at the result. |
 | The first sheet sets the order of the layers | A page from before this work puts `brne-skin` after the utilities. Each class of the author then loses. | Each compiled skin starts with the full order, and the app puts it before the sheet of the page. |
+| Some parts animate their colours | At a change of skin they are 150 ms late, so a person sees a widget that is half in the old skin. | Storybook turns the transitions off for the change. The app must do the same. |
 | A layer below the utilities holds the error mark | `border-border` on a wrong Input hid the red line, also with forced colours. | These few rules have `!important`. In a layer, that wins over each later layer. |
 | `!important` in `brne-core` holds the colour of the page | A skin can give the page a colour, but not a pattern or a picture. | Nothing yet. A page material is a later step. |
 | The `background` shorthand in a recipe | It also removes a background image that an author set. | An author utility still wins, because it is in a later layer. |

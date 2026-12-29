@@ -19,3 +19,11 @@ export function applySkin(choice: Choice): void {
   for (const layer of LAYERS) mix[layer] = choice[layer] === SAME ? choice.skin : choice[layer]
   wear(document.documentElement, mix)
 }
+
+export function atOnce(change: () => void): void {
+  const { documentElement: page } = document
+  page.dataset['skinChanges'] = ''
+  change()
+  page.getBoundingClientRect()
+  delete page.dataset['skinChanges']
+}

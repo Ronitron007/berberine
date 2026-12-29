@@ -108,7 +108,8 @@ export type Recipe = { [Key in keyof Change]-?: Exclude<Change[Key], undefined> 
 const NO_LINE = { line: 'none', lineWidth: 0, lineStyle: 'solid', lineSides: 'all' } as const
 const NO_SHIFT = { shift: [0, 0] } as const
 const NEEDS_LINE: readonly Material[] = ['well', 'track']
-const CLEAR_INK = /^none$|\//
+const CLEAR = new RegExp(`^(?:none|tone\\.shine|tone\\.shade|${SEE_THROUGH.join('|')})$`)
+const BOXES: readonly Material[] = ['plate', 'overlay']
 
 export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional() })
 export type Looks = z.output<typeof looks>
@@ -126,7 +127,8 @@ export function recipesOf(name: Material, looks: Looks): [State, Change][] {
 }
 
 const TONE_SHOWS = /^tone\.(?:fill|hover|pressed|mark)(?:\/(?:[5-9]\d|100))?$/
-const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over ?? { stops: [] }).stops.every(({ colour }) => colour.startsWith('tone.'))
+const THIN = /\/[1-4]?\d$/
+const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || TONE_SHOWS.test(colour) || THIN.test(colour))
 
 function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{ path: string[], message: string }> {
   const { states, toned, line, shifts } = MATERIALS[name]
@@ -142,8 +144,9 @@ function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{
     if (!states.some((known) => known === state)) yield { path: [state], message: `${name} has no state ${state}` }
     for (const [key, value] of Object.entries(recipe)) {
       if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
+      if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }
       if (key === 'lineWidth' && state !== 'rest') yield { path: [state, key], message: 'only the look at rest sets the width of the line, so that a control keeps its size' }
-      if (key === 'ink' && typeof value === 'string' && CLEAR_INK.test(value)) yield { path: [state, key], message: 'text can not be see-through' }
+      if (key === 'ink' && typeof value === 'string' && (value.includes('/') || CLEAR.test(value))) yield { path: [state, key], message: 'text can not be see-through' }
       if (name === 'choice' && state === 'hover' && key !== 'ink') yield { path: [state, key], message: 'the pointer can change only the ink of a choice, because its label can be apart from its body' }
       if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }
       if (!toned && JSON.stringify(value).includes('"tone.')) yield { path: [state, key], message: `${name} has no tone, so name a colour role` }
