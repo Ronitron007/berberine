@@ -155,6 +155,7 @@ The pixel check compared 323 stories in both modes with the commit before this w
 | A row of a List | The fill became paler during a press | The row keeps its fill during a press |
 | Stage | The icon buttons were grey | They have the text colour, as each other Button |
 | Checkbox | The filled box was flat | The filled box has the inner shade of a groove |
+| Badge that is a link | The accent and the error fill became paler under the pointer | They keep their fill |
 | Button and SegmentedControl that are off | A press or the pointer still changed them | Nothing changes |
 
 ## Checks `materials.checks`

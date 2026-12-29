@@ -3,13 +3,9 @@ const LINE = 'border(?:-[xytrblse])?-(?:input|border|foreground|muted-foreground
 const SURFACE = new RegExp(`^!?(?:${FILL}|${LINE})(?:/[\\d.]+)?!?$`)
 const TEXT_SELECTION = 'selection:'
 
-export const NOT_MOVED_YET = [
-  'program/controls.tsx', 'ui/checkbox.tsx', 'ui/chip-group.tsx', 'ui/closable-tabs-item.tsx', 'ui/closable-tabs.tsx', 'ui/combobox.tsx', 'ui/date-picker.tsx', 'ui/input.tsx',
-  'ui/number-input.tsx', 'ui/progress.tsx', 'ui/segmented-control.tsx', 'ui/select.tsx', 'ui/slider.tsx', 'ui/switch.tsx', 'ui/tabs.tsx', 'ui/textarea.tsx', 'ui/toggle.tsx',
-]
-
 export const ALLOWED = [
   { file: 'ui/composer.tsx', classes: ['border-primary-border'], reason: 'the bar beside a quote is a mark, not a surface' },
+  { file: 'ui/date-picker.tsx', classes: ['data-preview:bg-primary/25', 'bg-primary/25'], reason: 'the band between the two days of a range is a mark that joins them' },
   { file: 'ui/heatmap.tsx', classes: ['border-border'], reason: 'the dashed line of a cell with no value is a mark, and the data gives each other fill' },
   { file: 'ui/image-upload.tsx', classes: ['hover:bg-accent', 'group-data-drag-accept/drop:bg-accent', 'group-data-drag-accept/drop:border-primary-border'], reason: 'the drop zone is a well, and a well has no look under the pointer or under a dragged file' },
   { file: 'ui/image-upload.tsx', classes: ['bg-foreground/12'], reason: 'a picture that loads shows the fill of a Skeleton' },
@@ -26,13 +22,9 @@ export function surfaceFindings(classesByFile, utilityOf) {
   for (const [file, classes] of classesByFile) {
     const own = classes.filter((token) => SURFACE.test(utilityOf(token)) && !token.startsWith(TEXT_SELECTION))
     const allowed = ALLOWED.filter((entry) => entry.file === file).flatMap((entry) => entry.classes)
-    if (NOT_MOVED_YET.includes(file)) {
-      if (own.length === 0) out.push(`${file}: take it out of NOT_MOVED_YET, because it draws no surface of its own`)
-      continue
-    }
     out.push(...own.filter((token) => !allowed.includes(token)).map((token) => `${file}: ${token} draws a surface; name a material and a tone of src/skin/contract.ts`))
     out.push(...allowed.filter((token) => !own.includes(token)).map((token) => `${file}: take ${token} out of ALLOWED, because the file does not have it`))
   }
-  const gone = [...new Set([...NOT_MOVED_YET, ...ALLOWED.map((entry) => entry.file)])].filter((file) => !classesByFile.has(file))
+  const gone = [...new Set(ALLOWED.map((entry) => entry.file))].filter((file) => !classesByFile.has(file))
   return [...out, ...gone.map((file) => `${file}: the list names a file that does not exist`)]
 }
