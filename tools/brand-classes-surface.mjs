@@ -1,5 +1,5 @@
-const FILL = 'bg-(?:background|card|popover|well|foreground|secondary|primary|accent|muted|destructive|destructive-text|info|info-fill|success|success-fill|warning|warning-fill)'
-const LINE = 'border(?:-[xytrblse])?-(?:input|border|foreground|muted-foreground|primary|primary-border|thumb-border|destructive|destructive-text|info|info-border|success|success-border|warning|warning-border)'
+const FILL = 'bg-(?:background|card|popover|well|foreground|secondary|primary|accent|muted|destructive|destructive-text|info|info-fill|success|success-fill|warning|warning-fill|warning-dot)'
+const LINE = 'border(?:-[xytrblse])?-(?:input|border|foreground|muted-foreground|primary|primary-border|thumb-border|destructive|destructive-text|info|info-border|success|success-border|warning|warning-border|warning-dot|warning-dot-line)'
 const SURFACE = new RegExp(`^!?(?:${FILL}|${LINE})(?:/[\\d.]+)?!?$`)
 const TEXT_SELECTION = 'selection:'
 
@@ -13,7 +13,7 @@ export const ALLOWED = [
   { file: 'ui/message.tsx', classes: ['border-input'], reason: 'the bar beside a quote is a mark, not a surface' },
   { file: 'ui/page.tsx', classes: ['bg-card', 'border-input'], reason: 'the page is the ground under the surfaces, and its two lines divide it' },
   { file: 'ui/skeleton.tsx', classes: ['bg-foreground/12'], reason: 'it stands in for text that loads, so it has no body' },
-  { file: 'ui/status-dot.tsx', classes: ['bg-info', 'bg-success', 'bg-primary', 'bg-destructive-text', 'border-muted-foreground', 'border-info', 'border-success', 'border-primary-border', 'border-destructive-text'], reason: 'a dot of 8 points is a mark' },
+  { file: 'ui/status-dot.tsx', classes: ['bg-info', 'bg-success', 'bg-warning-dot', 'bg-destructive-text', 'border-muted-foreground', 'border-info', 'border-success', 'border-warning-dot-line', 'border-destructive-text'], reason: 'a dot of 8 points is a mark' },
   { file: 'ui/table.tsx', classes: ['bg-muted/50', 'hover:bg-muted/50', 'data-[state=selected]:bg-muted'], reason: 'a row of a table has lines and no body, and a person does not press it' },
 ]
 
