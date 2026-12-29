@@ -144,6 +144,19 @@ flowchart LR
 
 - Each difference that stays is on purpose, and `materials.changed` lists it.
 
+## What changed in the default look `materials.changed`
+
+The pixel check compared 323 stories in both modes with the commit before this work. About 140 of the 1,300 pictures in each mode differ. Each difference is one of these. In each case a part had a look of its own, and now it has the look of its material.
+
+| Part | Before | Now |
+|---|---|---|
+| Toggle, the head of a Collapsible, the buttons of an ImageUpload | A press kept the look of the pointer | A press goes down, as in a Button |
+| Tabs | A tab that is not chosen had the full text colour | It has the grey text of a SegmentedControl |
+| A row of a List | The fill became paler during a press | The row keeps its fill during a press |
+| Stage | The icon buttons were grey | They have the text colour, as each other Button |
+| Checkbox | The filled box was flat | The filled box has the inner shade of a groove |
+| Button and SegmentedControl that are off | A press or the pointer still changed them | Nothing changes |
+
 ## Checks `materials.checks`
 
 | Check | It fails when |
