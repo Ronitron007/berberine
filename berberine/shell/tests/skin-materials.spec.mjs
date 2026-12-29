@@ -58,6 +58,16 @@ describe('the colour roles', () => {
   })
 })
 
+describe('the fonts of a skin', () => {
+  const type = { text: ['Menlo'], code: ['Courier New'], strong: 600, controlCase: 'none', controlSpacing: 0 }
+  const titleFont = (own) => /--bb-font-brand: ([^;]+)/.exec(compileSkin(readSkin({ version: 1, name: 'fonts', title: 'Fonts', type: { ...type, ...own } })))[1]
+
+  it('give a title the font of the text, or a font of its own', () => {
+    expect(titleFont({})).toBe('"Menlo", system-ui, sans-serif')
+    expect(titleFont({ title: ['Didot'] })).toBe('"Didot", system-ui, sans-serif')
+  })
+})
+
 describe('a skin file that a person shares', () => {
   it.each([
     ['a shadow that covers the page', (skin) => { skin.surface.raised.rest.shadow[0].spread = 9999 }, 'surface.raised.rest.shadow.0.spread'],

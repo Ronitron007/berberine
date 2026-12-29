@@ -156,6 +156,7 @@ const shape = z.strictObject({
 const font = z.string().regex(/^[A-Za-z][A-Za-z0-9 -]{0,40}$/, 'write the name of one font')
 const type = z.strictObject({
   text: z.array(font).min(1).max(6),
+  title: z.array(font).min(1).max(6).optional(),
   code: z.array(font).min(1).max(6),
   strong: z.number().int().min(400).max(800),
   controlCase: z.enum(['none', 'uppercase', 'lowercase']).default('none'),

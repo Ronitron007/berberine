@@ -106,6 +106,7 @@ const PAIRS = [
   ['Popover and Dialog: focus outline in the popup', 'var(--ring)', 'var(--popover)', NON_TEXT],
 ]
 
+const ROW = 1.09
 const FAINT_TODAY = { 'berberine, dark': { hover: 3.9 } }
 const FOLDER = 'src/skin/skins/'
 const LOOKS = readdirSync(`${SHELL}${FOLDER}`).map((file) => readSkin(JSON.parse(read(`${FOLDER}${file}`))))
@@ -157,6 +158,12 @@ describe.each(MIXES)('the colours of %s on the surface of %s', (name, _surface, 
 
   it.each(['well', 'track'])('a person can see where a %s is', (material) => {
     for (const [, recipe] of recipesOf(material, surface[material])) expect(shows(recipe, card)).toBeGreaterThanOrEqual(NON_TEXT)
+  })
+
+  it('a person can see which row of a popup the keys or the pointer are on', () => {
+    const popup = fillsOf(recipesOf('overlay', surface.overlay)[0][1], vars, card)[0]
+    const [, row] = recipesOf('flat', surface.flat).find(([state]) => state === 'hover')
+    expect(ratio(fillsOf(row, vars, popup)[0], popup)).toBeGreaterThanOrEqual(ROW)
   })
 
   it('a person can see the thumb in its track', () => {

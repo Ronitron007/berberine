@@ -40,7 +40,7 @@
     },
     "flat": {
       "rest": { "fill": "none", "ink": "inherit" },
-      "hover": { "fill": "popover/70", "ink": "text", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/18" }] },
+      "hover": { "fill": "hover", "ink": "text", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/18" }] },
       "chosen": { "fill": "popover", "ink": "text", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/22" }] }
     },
     "well": {

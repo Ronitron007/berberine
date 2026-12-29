@@ -49,12 +49,13 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
     <div
       ref={item}
       className={clsx(
-        "group/tab relative flex h-full shrink-0 text-muted-foreground has-focus-visible:z-1",
+        "group/tab relative flex h-full shrink-0 brne-choice-label text-muted-foreground has-focus-visible:z-1",
         drag === "this" && "z-2 cursor-grabbing",
         drag === "other" && "transition-transform duration-150 ease-out motion-reduce:transition-none",
       )}
       style={move === 0 ? undefined : { transform: `translateX(${String(move)}px)` }}
       data-brne="closable-tab"
+      data-chosen={active ? "" : undefined}
       data-dragging={drag === "this" ? "" : undefined}
     >
       {renaming ? <Name label={tab.label} onEnd={(label, left) => { refocus.current = !left; onRenamed(label); }} /> : (

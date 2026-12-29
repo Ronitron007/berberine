@@ -93,9 +93,10 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
     ['spacing', `${String(density * 0.25)}rem`],
   ]),
-  type: ({ text, code, strong, controlCase, controlSpacing }, scope) => [
+  type: ({ text, title, code, strong, controlCase, controlSpacing }, scope) => [
     block(`${scope} body`, [
       ['dsw-font-family', fonts(text, 'system-ui, sans-serif')],
+      ['bb-font-brand', fonts(title ?? text, 'system-ui, sans-serif')],
       ['ds-font-family-code', fonts(code, 'ui-monospace, monospace')],
       ['font-weight-semibold', String(strong)],
     ]),
