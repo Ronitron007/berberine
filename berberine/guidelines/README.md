@@ -1,0 +1,83 @@
+# @berberine/guidelines
+
+The design rules of Apple and Material in one searchable record, a checker that measures drawn parts, and the widget Guidelines that shows both.
+
+## The record
+
+`data/guidelines.jsonl` has one rule on each line, 1,133 in all. Each rule is in our own words. It has a stable id, the guide pages that it comes from, its numbers, and the addresses of the pictures of the guide. `src/record.ts` has the fields. [`CODEBOOK.md`](CODEBOOK.md) tells how a rule is written.
+
+| File | Content |
+|---|---|
+| `data/sources/` | What each agent wrote: the rules of each guide, the common rules, and the doubles |
+| `data/links.jsonl` | The common rules and the rules of each guide that they replace |
+| `data/ranks.jsonl` | The marks for look, use, and cost, and the level: `first`, `next`, `later`, `not-for-us` |
+| `data/adopted.jsonl` | What the new look does with each rule of the level `first` |
+| `data/asks.jsonl` | Questions that a person could ask to find the rule |
+| `data/vectors.bin` | The meaning of each rule as numbers |
+
+The repository is public, and the text and the pictures of the guides are not ours. Thus the record has no sentence of a guide and no picture. `scripts/check-sources.mjs` refuses a rule that repeats seven words of its source.
+
+## Search
+
+```bash
+node scripts/find.mjs "the corners look off"
+```
+
+```ts
+import { openGuidelines } from '@berberine/guidelines'
+
+const search = await openGuidelines()
+search.find('how big should a button be', { tier: 'both' }, 5)
+search.get('both.pointer-target-size')
+```
+
+The search compares the meaning of the question with each rule, and adds a small part for equal words. `src/meaning.ts` runs the model all-MiniLM-L6-v2 on this computer with no package and no network. The model file is `minilm.bin` in the cache folder. Without the file, the search compares words only.
+
+To make the model file, get `onnx/model_quantized.onnx` and `tokenizer.json` of `Xenova/all-MiniLM-L6-v2`. Then run this command.
+
+```bash
+node scripts/pack-model.mjs <model_quantized.onnx> <tokenizer.json> ~/.cache/berberine-guidelines/minilm.bin
+```
+
+`node eval/run.mjs` asks 48 questions with graded answers.
+
+| Search | A good rule is in the first three | The first rule is good |
+|---|---|---|
+| Meaning and words | 98% | 83% |
+| Words only | 83% | 71% |
+
+## Checker
+
+`scripts/look.mjs` opens the stories of a running Storybook in headless Chrome, measures each drawing, and counts the faults of 17 rules. `src/looks/rules.ts` has the rules. Each rule names its guidelines.
+
+```bash
+corepack pnpm --filter @berberine/storybook dev
+node scripts/look.mjs --only button --list
+node scripts/look.mjs --kit next
+```
+
+| Option | Effect |
+|---|---|
+| `--only <text>` | Only the stories with this text in the id |
+| `--kit today,next` | The looks to measure |
+| `--skin light,dark` | The skins to measure |
+| `--list` | One line for each fault |
+| `--sums <file>` | Write the counts, which the widget shows |
+
+## Widget
+
+`scripts/install-widget.mjs` puts the source of the widget in `~/berberine-widgets/guidelines`. Then an agent installs that folder with `widget_install`. The widget loads a picture from its guide when a person opens the rule, and keeps it in the cache folder. `scripts/prefetch.mjs` loads the pictures of one level before.
+
+## Make the record again
+
+Run the scripts in this order.
+
+1. `scripts/fetch.mjs` gets the pages of both guides.
+
+2. `scripts/extract.mjs` makes numbered text and a list of pictures from them.
+
+3. `scripts/build-record.mjs` joins the files of `data/` into `data/guidelines.jsonl`.
+
+4. `scripts/build-vectors.mjs` makes `data/vectors.bin`.
+
+The cache folder is `~/.cache/berberine-guidelines`. The variable `BERBERINE_GUIDELINES_CACHE` names another folder.

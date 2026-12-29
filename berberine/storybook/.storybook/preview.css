@@ -1,4 +1,5 @@
 @import "../../shell/src/styles.css";
+@import "../../shell/src/next/index.css";
 @source "../stories";
 @source "./preview.tsx";
 
