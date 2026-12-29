@@ -1,0 +1,57 @@
+# Pitfalls of the skins work `skins.pitfalls`
+
+This page lists what went wrong, or almost went wrong, while berberine moved its parts onto skin materials (spec `materials`). Read it before you add a material, a part, or a skin. Each row says what happens, and what holds it now.
+
+## In the style sheet `skins.pitfalls.css`
+
+| Pitfall | What happens | What holds it |
+|---|---|---|
+| A custom property that uses `var()` gets its value where it is declared | A recipe on `<html>` reads the tone of `<html>`. A danger Button then looks neutral. | The compiler writes a recipe as a rule on the element, not as a variable on the root. |
+| A tone passes to each child | A plain Button in a danger box turns red. | Each material sets the neutral tone first, with no weight. A tone class on the same element wins. |
+| A utility class beats the skin | A leftover `border` or `bg-card` on a part hides the skin, and no error shows. | `tools/brand-classes.mjs` refuses a part that draws its own surface. |
+| A dead class | The Button had `rounded` and `rounded-md`. The order in the built sheet decided, not the order in the code. A tidy copy of the class changed 606 pixels. | The pixel check. Do not trust the class list. Look at the result. |
+| The sheet of a skin loads before the sheet of the page | The first sheet sets the order of the layers, and each utility then loses. | Each compiled skin starts with the full order of the layers. |
+| `!important` in `brne-core` holds the colour of the page | A skin can give the page a colour, but not a pattern or a picture. | Nothing yet. A page material is a later step. |
+| The `background` shorthand in a recipe | It also removes a background image that an author set. | An author utility still wins, because it is in a later layer. |
+| A skin has a wider line than the base look | The content moves by a pixel, and a thumb of fixed size leaves its track. | The contract limits the line width. A part with a fixed size draws its line inside. |
+| A skin has no line | An Input with an error looks like each other Input, because the error shows on the line. | The contract refuses a `well` or a `track` with no line. |
+| A pill corner on a field with many lines | The text runs into the curve. | The corner of a field stops at 16 points. Only a thumb can be a full circle. |
+
+## In the recipes `skins.pitfalls.recipes`
+
+| Pitfall | What happens | What holds it |
+|---|---|---|
+| A recipe ignores the tone | The text of an accent box is white on white. This happened in the first draft of Frost, and the picture did not show it. | The contrast spec reads each skin, material, state, and tone. |
+| A skin names a material and leaves out a state | The rest rule of the skin beats the hover rule of the base look, so the control feels dead. | The contract asks for each state of a material that a skin names. A chosen state must change something. |
+| Small text on a new fill | A chosen row turns dark, its title turns white, and its grey note stays grey. | A material that changes its ink also gives the grey text a new value. A child does not set its own ink. |
+| A sheen under the text | The fill passes the contrast check, and the bright end of the sheen does not. | The contrast spec checks each stop of a sheen. |
+| Accent as text | A yellow accent is a good fill and bad text. | The tone has a key of its own for text, `mark`. |
+| Blur needs something behind it | A widget window has only the page behind a Card. Glass looks flat there. | Frost makes its depth from light and shadow, and uses blur only as an extra. |
+| The letter case of a control reaches a title | The title of a Card changed when the Card used the material of a control. | A Card is a `plate`. Only the control materials set the letter case. |
+
+## In the parts `skins.pitfalls.parts`
+
+| Pitfall | What happens | What holds it |
+|---|---|---|
+| Hover on a thing that no one can press | An Alert moves under the pointer. | The state table names the elements that a person can press. |
+| A popup is not inside the box of the part | A rule that starts at the wrapper of the part does not reach the list of a Select. | The skin attributes are on `<html>`. |
+| A second surface on the same element | Two materials on one element fight, and the later rule wins. | One element has one material. |
+| A widget author draws a surface by hand | The skin does not reach it. A scene is right to stay as it is. A home-made Card is not. | The author can put a material class on a box. The line in the agent guide is a later step. |
+
+## In the sharing of a skin `skins.pitfalls.sharing`
+
+| Pitfall | What happens | What holds it |
+|---|---|---|
+| Free CSS in a skin | It can hide the Remove button, or call an address on the same origin. | A skin holds data only. The contract refuses CSS, selectors, and addresses. |
+| Valid data can do harm too | A blur of 400 points stops the window. | Each number has a limit. |
+| A skin names the inside of a part | The part can never change again. GTK and MUI both had this problem. | A skin knows only materials, states, tones, and roles. |
+| A later version adds a material | An old skin has no recipe for it. | A missing recipe comes from the base look. The file has a `version`. |
+| A user skin in the hash of the shell | Each new skin makes each page stale, and each page builds again. | A skin is served, not built. The hash covers only the base look. |
+
+## In the checks `skins.pitfalls.checks`
+
+| Pitfall | What happens | What holds it |
+|---|---|---|
+| A story shows the time | Two runs of the same code differ. The first run had 200 of 1307 pictures with a difference and no change. | The pixel check has a small tolerance, and takes a different picture again. |
+| A person looks at one mode | A skin is right in light and unreadable in dark. | Each check runs in both modes. |
+| Real widgets | A page from before this work has only four of the old class names. | The skin sheet knows the old names. A page gets the rest at its next build. |

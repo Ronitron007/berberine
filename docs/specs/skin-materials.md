@@ -12,7 +12,7 @@ This spec makes a skin more than a set of colours. A skin can change the surface
 | tone | The colour family of a surface, such as `accent` or `danger`. A part names it with one class, such as `brne-tone-danger`. |
 | colour role | A colour with a job, such as `card`, `line`, or `shade` |
 | recipe | The values that a skin gives to one material in one state |
-| layer | One of the four halves of a skin that a person can mix: `colours`, `surface`, `shape`, and `type` |
+| layer | One of the four pieces of a skin that a person can mix: `colours`, `surface`, `shape`, and `type` |
 | skin | One data file with a name, a title, and one or more layers |
 | base look | The look of berberine today. A layer that a skin leaves out keeps the base look. |
 
@@ -63,7 +63,7 @@ This decision changes one line of `design.tokens`. That spec says that each part
 | `flat` | `brne-flat` | A control with no body at rest: a ghost Button, a row of a list, an item of a menu | `rest`, `hover`, `chosen` | no |
 | `well` | `brne-well` | A place that takes a value: Input, Textarea, Select | `rest` | no |
 | `track` | `brne-track` | A groove that holds something: the Switch, the Checkbox, the Slider, the bar of the Tabs | `rest`, `chosen` | no |
-| `choice` | `brne-choice` | An item in a track, such as one tab | `rest`, `chosen` | no |
+| `choice` | `brne-choice` | An item in a track, such as one tab | `rest`, `hover`, `chosen` | no |
 | `thumb` | `brne-thumb` | A thing that slides in a track | `rest`, `chosen` | no |
 | `meter` | `brne-meter` | The filled part of a track | `rest` | no |
 | `note` | `brne-note` | A label or a message with a tone: Badge, Alert, a chip | `rest`, `hover`, `chosen` | yes |
@@ -72,11 +72,13 @@ This decision changes one line of `design.tokens`. That spec says that each part
 
 - `hover` and `pressed` apply only to an element that a person can press. A `raised` box with no action shows no hover.
 
-- An agent can put a material on a box of its own. The box then follows each skin.
+- One element has one material. An agent can put a material on a box of its own. The box then follows each skin.
+
+- A child of a material does not set the colour of its text. A skin can give a chosen row another ink, and the child must follow it. The grey text follows too, because the material sets it for its children.
 
 ## Tones `materials.tones`
 
-The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives seven colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `line`, `shine`, and `shade`. Each one points at a colour role. berberine owns the tones, so a skin cannot make a danger Button look safe.
+The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives eight colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `line`, `shine`, `shade`, and `mark`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. berberine owns the tones, so a skin cannot make a danger Button look safe.
 
 A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral`, unless it names a tone.
 
@@ -99,7 +101,9 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - The file holds data: names, numbers, and hex colours. It holds no CSS, no selector, and no address. Each number has a limit.
 
-- A recipe that a skin leaves out comes from the base look.
+- A material that a skin leaves out comes from the base look. A skin that names a material gives each of its states, and a chosen state must change something.
+
+- A `well` and a `track` always have a line, because an error shows on it.
 
 ## What a skin cannot change `materials.fixed`
 
@@ -145,8 +149,9 @@ flowchart LR
 | Check | It fails when |
 |---|---|
 | The contract spec of the shell | A skin file breaks the schema, a skin gives no value for a role, or a generated file in git is old |
-| The contrast spec of the shell | A colour pair of a skin, in one of its modes, is under its limit |
+| The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
+| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin |
 
 ## Not in this version `materials.later`
