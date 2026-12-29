@@ -24,7 +24,7 @@ A comment stays when a tool, a check, or an agent reads it. `rules.mjs` has the 
 | `/** */` in `berberine/shell/src/ui/` | `berberine/shell/scripts/parts.ts`, for the component guide |
 | All comments of `berberine/mcp/widget/widget.d.ts` | Agents, in the answer of `widget_guide` |
 | All comments of the widget template and of the fixed page files of a seed widget | Agents, and the install, which compares the files |
-| All comments of `berberine/shell/src/berberine-tokens.css` | `berberine/shell/scripts/skins.ts` writes the file |
+| All comments of `berberine/shell/src/berberine-tokens.css` and `berberine/shell/src/skin/base.css` | `berberine/shell/scripts/skins.ts` writes the files |
 | `// ignore-error: <reason>`, and the reason in an empty `catch` | The slop gate (R4) |
 | `// name-check: old-name` | `tools/name-check.mjs` |
 | `// berberine-trim: <reason>`, with the old lines below it | `git grep berberine-trim` |

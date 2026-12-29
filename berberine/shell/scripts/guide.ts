@@ -93,4 +93,5 @@ for (const file of ['base.css', 'design-platform.css']) {
 for (const file of ['berberine-tokens.css', 'glass.css']) {
   copyFileSync(join(import.meta.dirname, '..', 'src', file), join(tokensOut, file))
 }
+copyFileSync(join(import.meta.dirname, '..', 'src', 'skin', 'base.css'), join(tokensOut, 'skin-base.css'))
 console.log(`guide: copied token sheets and berberine tokens into ${tokensOut}`)

@@ -1,4 +1,4 @@
-@layer ui-sdk, theme, base, components, utilities;
+@layer ui-sdk, theme, base, components, brne-skin, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -8,6 +8,7 @@
 
 @import "./berberine-tokens.css" layer(theme);
 @import "./glass.css";
+@import "./skin/base.css";
 
 @font-face {
   font-family: 'Bricolage Grotesque';
@@ -67,6 +68,7 @@
   --radius-lg: var(--dsw-radius-lg);
   --radius-xl: var(--dsw-radius-xl);
   --radius-2xl: var(--dsw-radius-panel);
+  --radius-knob: var(--bb-radius-knob, 999px);
 }
 
 body {

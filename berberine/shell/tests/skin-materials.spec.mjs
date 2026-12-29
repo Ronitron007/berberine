@@ -1,0 +1,91 @@
+// @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { compileBase, compileSkin, skinTokens } from '../src/skin/compile.ts'
+import { LAYERS, MATERIAL_NAMES, MATERIALS, readSkin, ROLES, STATES } from '../src/skin/contract.ts'
+
+const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+const FOLDER = `${SRC}skin/skins/`
+const FILES = readdirSync(FOLDER)
+const load = (file) => JSON.parse(readFileSync(`${FOLDER}${file}`, 'utf8'))
+const base = load('berberine.json')
+const change = (edit) => { const copy = structuredClone(base); edit(copy); return () => readSkin(copy) }
+
+describe.each(FILES)('the skin %s', (file) => {
+  const skin = readSkin(load(file))
+
+  it('has the name of its file', () => {
+    expect(`${skin.name}.json`).toBe(file)
+  })
+
+  it('draws each material that it names, with a rule for each state that it changes', () => {
+    const css = file === 'berberine.json' ? compileBase(skin) : compileSkin(skin)
+    for (const [material, states] of Object.entries(skin.surface ?? {})) {
+      const rules = css.split('\n').filter((line) => line.includes(`.brne-${material}`) && line.includes('background-color'))
+      expect(rules.length, material).toBeGreaterThanOrEqual(Object.values(states).filter((state) => state !== undefined).length)
+    }
+  })
+})
+
+describe('the base look', () => {
+  it('has each material, so a skin can leave any of them out', () => {
+    expect(Object.keys(base.surface).sort()).toEqual([...MATERIAL_NAMES].sort())
+    const short = structuredClone(base)
+    delete short.surface.well
+    expect(() => compileBase(readSkin(short))).toThrow('the base look has no well')
+  })
+
+  it('sets a value for each property at rest, so no state keeps a value of another skin', () => {
+    const css = compileBase(readSkin(base))
+    for (const material of MATERIAL_NAMES) {
+      const rest = css.split('\n').find((line) => line.startsWith(`.brne-${material} {`))
+      for (const property of ['background-color', 'background-image', 'color', 'box-shadow', 'backdrop-filter']) expect(rest, material).toContain(`${property}: `)
+    }
+  })
+})
+
+describe('the colour roles', () => {
+  const tokens = readFileSync(`${SRC}berberine-tokens.css`, 'utf8')
+  const dark = tokens.slice(tokens.indexOf('@media (prefers-color-scheme: dark)'))
+  const ofModes = [...dark.matchAll(/--([\w-]+):/g)].map((match) => match[1])
+
+  it('set each token that has a light and a dark value, each one time', () => {
+    const palette = Object.fromEntries(Object.keys(ROLES).map((role) => [role, '#000000']))
+    const set = skinTokens(palette).map(([name]) => name)
+    expect(new Set(set).size).toBe(set.length)
+    expect(set.sort()).toEqual([...new Set(ofModes)].sort())
+  })
+})
+
+describe('a skin file that a person shares', () => {
+  it.each([
+    ['a shadow that covers the page', (skin) => { skin.surface.raised.rest.shadow[0].spread = 9999 }, 'surface.raised.rest.shadow.0.spread'],
+    ['a line that hides the text', (skin) => { skin.surface.well.rest.lineWidth = 60 }, 'surface.well.rest.lineWidth'],
+    ['CSS in a colour', (skin) => { skin.surface.well.rest.fill = 'url(https://example.com/x)' }, 'surface.well.rest.fill'],
+    ['a colour role that does not exist', (skin) => { skin.surface.well.rest.fill = 'mauve' }, 'surface.well.rest.fill'],
+    ['a tone on a material with no tone', (skin) => { skin.surface.well.rest.fill = 'tone.fill' }, 'surface.well.rest.fill'],
+    ['a state that the material does not have', (skin) => { skin.surface.well.hover = { fill: 'hover' } }, 'surface.well'],
+    ['a part name', (skin) => { skin.surface.button = skin.surface.raised }, 'surface'],
+    ['a font with a quote', (skin) => { skin.type = { text: ['a"; } * { display: none'], code: ['Menlo'], strong: 600 } }, 'type.text.0'],
+    ['a name that leaves the selector', (skin) => { skin.name = 'x"] *' }, 'name'],
+    ['a version that this app does not know', (skin) => { skin.version = 2 }, 'version'],
+  ])('is refused with %s', (_name, edit, path) => {
+    expect(change(edit)).toThrow(path)
+  })
+
+  it('can leave out each layer', () => {
+    const empty = readSkin({ version: 1, name: 'empty', title: 'Empty' })
+    for (const layer of LAYERS) expect(empty[layer]).toBeUndefined()
+    expect(compileSkin(empty)).not.toContain('.brne-')
+  })
+})
+
+describe('the states', () => {
+  it('each material has a look at rest', () => {
+    for (const { states } of Object.values(MATERIALS)) {
+      expect(states[0]).toBe('rest')
+      expect([...states].sort((a, b) => STATES.indexOf(a) - STATES.indexOf(b))).toEqual([...states])
+    }
+  })
+})
