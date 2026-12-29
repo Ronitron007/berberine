@@ -1,0 +1,160 @@
+# Skin materials `materials`
+
+This spec makes a skin more than a set of colours. A skin can change the surface, the corners, the spacing, and the type of each part, and no part changes. The operator asked for this on 2026-12-30 (`materials.asked`). This spec extends `docs/specs/skins.md` (`skins`). That spec keeps the switch of the app, the header, the dock, and the stale pages.
+
+## Terms `materials.terms`
+
+| Term | Meaning |
+|---|---|
+| part | A component of `berberine/shell/src/ui/` |
+| material | What a surface is made of, such as `raised` or `well`. A part names it with one class, such as `brne-raised`. |
+| state | The moment of a surface: `rest`, `hover`, `pressed`, or `chosen` |
+| tone | The colour family of a surface, such as `accent` or `danger`. A part names it with one class, such as `brne-tone-danger`. |
+| colour role | A colour with a job, such as `card`, `line`, or `shade` |
+| recipe | The values that a skin gives to one material in one state |
+| layer | One of the four halves of a skin that a person can mix: `colours`, `surface`, `shape`, and `type` |
+| skin | One data file with a name, a title, and one or more layers |
+| base look | The look of berberine today. A layer that a skin leaves out keeps the base look. |
+
+## What the operator asked `materials.asked`
+
+- Scope the skins work, which was half-baked, and build a first version.
+
+- Show it in Storybook, or in something that fits better, with a control that changes the skin.
+
+- Record the pitfalls.
+
+- Study the level at which a skin works. The operator gave two examples. In the first one, a skin changes a component through its classes. In the second one, a skin brings its own component, and a fixed set of props is the contract. A better idea is welcome when it gives more customisation, more composition, and more uniformity.
+
+## The decision `materials.level`
+
+A skin works on **materials**, one level under the component.
+
+- A part says what each of its surfaces is: its material, its tone, and its state.
+
+- A skin says how each material looks.
+
+- Thus a new part costs a skin nothing, and a new skin costs a part nothing.
+
+The study built the same six parts at five levels and gave each level the same four looks. `docs/explore/skins/levels.md` has the pictures, the measured costs, and the outside systems.
+
+| Level | Why it is not the main level |
+|---|---|
+| Colours only, as today | It cannot change a shadow, a line, or a corner. Each skin is the same kit in another paint. |
+| Classes for each component, the first example of the operator | The cost is skins times pieces. shadcn does this. Each of its eight styles is about 1,840 lines, and a new part needs an edit in all eight. |
+| A component for each skin, the second example of the operator | Each skin must write the keyboard, the focus, and the screen reader support again. It is code, so a person cannot share it safely, and each page needs a new build. |
+| **Materials** | Chosen. |
+
+The two examples keep a place:
+
+- The fixed contract of the second example is right. This spec moves it from each component down to ten materials.
+
+- A class that an agent puts on a part still wins over the skin, as in the first example.
+
+This decision changes one line of `design.tokens`. That spec says that each part keeps its look in its own file, as Tailwind classes. From now on, a part keeps its layout, its size, and its text style there. Its surface comes from the material.
+
+## Materials `materials.list`
+
+| Material | Class | What it is | States | Tone |
+|---|---|---|---|---|
+| `plate` | `brne-plate` | A box that groups things, such as a Card | `rest` | yes |
+| `overlay` | `brne-overlay` | A box that floats over the page: Popover, Dialog, Tooltip, the list of a Select | `rest` | no |
+| `raised` | `brne-raised` | A control that a person presses, such as a Button or a Toggle | `rest`, `hover`, `pressed`, `chosen` | yes |
+| `flat` | `brne-flat` | A control with no body at rest: a ghost Button, a row of a list, an item of a menu | `rest`, `hover`, `chosen` | no |
+| `well` | `brne-well` | A place that takes a value: Input, Textarea, Select | `rest` | no |
+| `track` | `brne-track` | A groove that holds something: the Switch, the Checkbox, the Slider, the bar of the Tabs | `rest`, `chosen` | no |
+| `choice` | `brne-choice` | An item in a track, such as one tab | `rest`, `chosen` | no |
+| `thumb` | `brne-thumb` | A thing that slides in a track | `rest`, `chosen` | no |
+| `meter` | `brne-meter` | The filled part of a track | `rest` | no |
+| `note` | `brne-note` | A label or a message with a tone: Badge, Alert, a chip | `rest`, `hover`, `chosen` | yes |
+
+- The state comes from the attributes that the part has already, such as `aria-pressed`, `data-state`, and `data-highlighted`. One table in the contract file lists the selectors. No part writes a class for a state.
+
+- `hover` and `pressed` apply only to an element that a person can press. A `raised` box with no action shows no hover.
+
+- An agent can put a material on a box of its own. The box then follows each skin.
+
+## Tones `materials.tones`
+
+The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives seven colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `line`, `shine`, and `shade`. Each one points at a colour role. berberine owns the tones, so a skin cannot make a danger Button look safe.
+
+A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral`, unless it names a tone.
+
+## A skin `materials.skin`
+
+A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`, a `name`, a `title`, and one or more of the four layers.
+
+| Layer | What it holds |
+|---|---|
+| `colours` | One value for each colour role, for `light` and for `dark` |
+| `surface` | One recipe for each material, with the states that differ from `rest` |
+| `shape` | The five corner sizes, the corner of a thumb, and the density of the spacing |
+| `type` | The fonts, the weight of strong text, and the letter case of a control |
+
+- A person can mix layers: the colours of one skin with the surface of another.
+
+- A recipe has these properties and no other: `fill`, `sheen`, `ink`, `line`, `lineWidth`, `lineStyle`, `lineSides`, `shadow`, `blur`, and `shift`.
+
+- A recipe names colours only by role or by tone, such as `tone.fill` or `shade/40`. It holds no colour value. Thus each surface works with each palette.
+
+- The file holds data: names, numbers, and hex colours. It holds no CSS, no selector, and no address. Each number has a limit.
+
+- A recipe that a skin leaves out comes from the base look.
+
+## What a skin cannot change `materials.fixed`
+
+- The behaviour, the structure, and the order of the content.
+
+- The focus mark. A skin gives its colour, and the colour must pass the contrast check.
+
+- The looks for forced colours, for more contrast, and for less transparency. They come after each skin.
+
+- The meaning of a tone, the size of a hit area, and the look of a disabled control.
+
+- The replacement of a component. If a look needs another structure, such as folder tabs, berberine adds a form of its own, and a skin picks it by name. No look of this version needs one.
+
+## How it runs `materials.compile`
+
+```mermaid
+flowchart LR
+  A[skin file, JSON] -->|check| B[contract]
+  B --> C[compile]
+  C --> D[one style sheet]
+  D --> E[each page: layer brne-skin]
+  F[parts: material, tone, state] --> E
+```
+
+- One file, `contract.ts`, holds the materials, the states, the tones, the colour roles, and the schema. The types come from it.
+
+- `compile.ts` turns a skin into CSS. It is a pure function. The build, a test, Storybook, and later the app call the same function.
+
+- The rules go into the cascade layer `brne-skin`, between the components and the utilities. The base look is in its first part, the active skin is in the second, and the fixed looks are in the last.
+
+- The page picks a skin with four attributes on `<html>`: `data-skin-colours`, `data-skin-surface`, `data-skin-shape`, and `data-skin-type`. The mode, light or dark, stays with `prefers-color-scheme`.
+
+- A built page has the layer too. Thus the app can serve a sheet to a page that an agent built last month, and the page changes with no new build.
+
+## The base look stays `materials.base`
+
+- The default look must not change. A pixel check compares each story, in both modes, at rest, under the pointer, and pressed, with the commit before this work.
+
+- Each difference that stays is on purpose, and `materials.changed` lists it.
+
+## Checks `materials.checks`
+
+| Check | It fails when |
+|---|---|
+| The contract spec of the shell | A skin file breaks the schema, a skin gives no value for a role, or a generated file in git is old |
+| The contrast spec of the shell | A colour pair of a skin, in one of its modes, is under its limit |
+| `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
+| `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin |
+
+## Not in this version `materials.later`
+
+- The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app must serve the sheet to each widget page, and the header and the dock must read the same values.
+
+- A skin from another person: the import, the message for each refused value, and the preview.
+
+- A line in the guide for agents that names the materials.
+
+- The colours of the base look stay in `skins.tokens.json`, because Electron main reads them.
