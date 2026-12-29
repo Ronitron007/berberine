@@ -1,6 +1,7 @@
 import { action, defineComponent, useTriggerAction, type ElementNode } from '@openuidev/react-lang'
 import { Fragment, Suspense, createContext, lazy, useContext } from 'react'
 import { z } from 'zod'
+import { buttonVariants } from '../ui/button.tsx'
 import { List as UiList, ListRow as UiListRow } from '../ui/list.tsx'
 import { node, nodes } from './entries.ts'
 import type { TriggerPlan } from './value.ts'
@@ -61,7 +62,7 @@ export const ListRow = defineComponent({
 })
 
 const triggerFallback = (label: string) => (
-  <div aria-busy="true"><button type="button" disabled className="h-8 rounded-md border border-input px-3 text-sm opacity-50">{label}</button></div>
+  <div aria-busy="true"><button type="button" disabled className={buttonVariants({ variant: 'outline' })}>{label}</button></div>
 )
 
 const LazyDialog = lazy(() => import('../ui/dialog.tsx').then((module) => ({ default: module.Dialog })))

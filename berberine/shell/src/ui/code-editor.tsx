@@ -61,9 +61,9 @@ const COLOURS = HighlightStyle.define([
 ]);
 
 const LOOK = EditorView.theme({
-  "&": { color: "var(--foreground)", fontSize: "12px", borderRadius: "inherit", flex: "1 1 auto", minHeight: "0", padding: "2px" },
+  "&": { fontSize: "12px", borderRadius: "inherit", flex: "1 1 auto", minHeight: "0", padding: "2px" },
   ".cm-scroller": { fontFamily: "var(--ds-font-family-code)", lineHeight: "18px", borderRadius: "inherit" },
-  ".cm-content": { caretColor: "var(--foreground)", padding: "6px 0" },
+  ".cm-content": { caretColor: "currentColor", padding: "6px 0" },
   ".cm-line": { padding: "0 10px 0 8px" },
   ".cm-gutters": { color: "var(--muted-foreground)", backgroundColor: "var(--well)", border: "none" },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 4px 0 8px", minWidth: "28px" },
@@ -199,7 +199,7 @@ function CodeEditor({ label, value, onValueChange, language, readOnly = false, w
   useLayoutEffect(() => () => { shown.current = undefined; }, []);
 
   return (
-    <div ref={box} className={clsx("flex min-h-0 min-w-0 flex-col [:where(&)]:h-full", flush ? "bg-well" : "rounded-md border border-input brne-well", className)} data-brne="code-editor">
+    <div ref={box} className={clsx("flex min-h-0 min-w-0 flex-col [:where(&)]:h-full", "brne-well", flush ? "border-0 shadow-none" : "rounded-md", className)} data-brne="code-editor">
       {locked ? null : <span id={help} hidden>Tab indents the line. Escape and then Tab leaves the editor.</span>}
     </div>
   );

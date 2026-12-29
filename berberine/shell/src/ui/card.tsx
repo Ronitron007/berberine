@@ -13,7 +13,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={clsx(
-        "flex flex-col gap-5 rounded-lg border border-input bg-card py-5 text-card-foreground brne-raised",
+        "flex flex-col gap-5 rounded-lg py-5 brne-plate",
         className,
       )}
       {...props}

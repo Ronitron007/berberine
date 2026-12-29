@@ -5,21 +5,19 @@ import * as React from "react";
 import { clsx } from "clsx";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center-safe gap-1 h-5 overflow-hidden rounded-sm border px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus aria-invalid:border-destructive-text [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center-safe gap-1 h-5 overflow-hidden rounded-sm px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
-        default: "border-primary-border bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary: "border-input bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        destructive:
-          "border-destructive bg-destructive text-destructive-foreground [a&]:hover:bg-destructive/90",
-        outline:
-          "border-input text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        success: "border-success-border bg-success-fill text-success",
-        warning: "border-warning-border bg-warning-fill text-warning",
-        info: "border-info-border bg-info-fill text-info",
-        ghost: "border-transparent [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "border-transparent text-foreground underline-offset-4 [a&]:hover:underline",
+        default: "brne-note brne-tone-accent",
+        secondary: "brne-note brne-tone-quiet",
+        destructive: "brne-note brne-tone-danger",
+        outline: "brne-note brne-tone-clear",
+        success: "brne-note brne-tone-success",
+        warning: "brne-note brne-tone-warning",
+        info: "brne-note brne-tone-info",
+        ghost: "border border-transparent brne-flat",
+        link: "border border-transparent text-foreground underline-offset-4 [a&]:hover:underline",
       },
     },
     defaultVariants: {

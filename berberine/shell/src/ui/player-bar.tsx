@@ -105,12 +105,12 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
         data-brne="player-bar-slider"
       >
         <SliderControl className="flex h-6 w-full cursor-pointer items-center data-disabled:cursor-default">
-          <SliderTrack className="h-2 w-full rounded-sm border border-input brne-well">
-            <SliderIndicator className="rounded-xs bg-primary" />
+          <SliderTrack className="h-2 w-full rounded-sm brne-track">
+            <SliderIndicator className="rounded-xs brne-meter" />
             {fixed ? null : (
               <SliderThumb
                 aria-label="Position"
-                className="h-4 w-2 rounded-xs border border-thumb-border bg-foreground brne-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+                className="h-4 w-2 rounded-xs brne-thumb has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
                 data-brne="player-bar-thumb"
               />
             )}

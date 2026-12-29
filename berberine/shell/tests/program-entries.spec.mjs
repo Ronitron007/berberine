@@ -199,7 +199,7 @@ $made = "no"`)
   it('Badge: the variants info, success, and warning', async () => {
     const { page, errors } = await draw('root = Card([Row([Badge("i", "info"), Badge("s", "success"), Badge("w", "warning")])])')
     expect(errors).toEqual([])
-    expect([...page.querySelectorAll('[data-slot=badge]')].map((badge) => [badge.dataset.variant, badge.className.includes(`text-${badge.dataset.variant}`)])).toEqual([['info', true], ['success', true], ['warning', true]])
+    expect([...page.querySelectorAll('[data-slot=badge]')].map((badge) => [badge.dataset.variant, badge.classList.contains(`brne-tone-${badge.dataset.variant}`)])).toEqual([['info', true], ['success', true], ['warning', true]])
   })
 
   it('Table: a Node in a cell, next to values', async () => {
