@@ -41,12 +41,13 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
         value={value}
         onValueChange={(next) => { if (next !== null) onValueChange(next); }}
         disabled={disabled}
-        className="relative flex h-8 w-full min-w-0 items-stretch rounded-md border border-input brne-well p-[2px]"
+        className="relative flex h-8 w-full min-w-0 items-stretch rounded-md brne-track p-[2px]"
       >
         <SegmentedControlIndicator
+          data-chosen=""
           className={clsx(
             "absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width)",
-            "rounded-sm border border-input bg-card brne-raised opacity-0 data-visible:opacity-100 data-visible:transition-[left,width] data-visible:duration-150 motion-reduce:transition-none",
+            "rounded-sm brne-choice opacity-0 data-visible:opacity-100 data-visible:transition-[left,width] data-visible:duration-150 motion-reduce:transition-none",
           )}
         />
         {options.map((option) => (
@@ -55,8 +56,8 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
             value={option.value}
             disabled={option.disabled === true}
             className={clsx(
-              "relative inline-flex min-w-0 flex-auto items-center justify-center gap-1 rounded-sm px-1 text-xs font-semibold text-muted-foreground transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
-              "hover:text-foreground data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45",
+              "relative inline-flex min-w-0 flex-auto items-center justify-center gap-1 rounded-sm px-1 text-xs font-semibold brne-choice-label transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
+              "data-disabled:cursor-not-allowed data-disabled:opacity-45",
               "has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
             )}
             data-brne="segmented-control-item"

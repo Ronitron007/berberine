@@ -49,7 +49,7 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
     <div
       ref={item}
       className={clsx(
-        "group/tab relative flex h-full shrink-0 has-focus-visible:z-1",
+        "group/tab relative flex h-full shrink-0 text-muted-foreground has-focus-visible:z-1",
         drag === "this" && "z-2 cursor-grabbing",
         drag === "other" && "transition-transform duration-150 ease-out motion-reduce:transition-none",
       )}
@@ -65,9 +65,9 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
             aria-keyshortcuts={shortcuts}
             onPointerDown={onPress}
             onKeyDown={onKey}
+            data-chosen={drag === "this" ? "" : undefined}
             className={clsx(
-              "flex h-full max-w-44 min-w-0 items-center rounded-sm border ps-2 pe-6 text-xs font-semibold transition-colors",
-              active || drag === "this" ? "border-input bg-card text-foreground brne-raised" : "border-transparent text-muted-foreground hover:text-foreground",
+              "flex h-full max-w-44 min-w-0 items-center rounded-sm brne-choice ps-2 pe-6 text-xs font-semibold transition-colors",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
             )}
           >
@@ -90,7 +90,7 @@ function Close({ disabled, onClose }: Pick<ItemProps, "disabled" | "onClose">) {
       disabled={disabled}
       onMouseDown={(event) => { event.preventDefault(); }}
       onClick={onClose}
-      className="absolute inset-y-0 end-1 my-auto flex size-4.5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-45"
+      className="absolute inset-y-0 end-1 my-auto flex size-4.5 items-center justify-center rounded-xs brne-flat transition-colors disabled:pointer-events-none disabled:opacity-45"
       data-brne="closable-tab-close"
     >
       <XIcon className="size-3" />
@@ -180,7 +180,7 @@ function Name({ label, onEnd }: NameProps) {
         if (event.key === "Escape") onEnd(null, false);
         else end(false);
       }}
-      className="h-full max-w-44 min-w-24 rounded-sm border border-input brne-well px-2 text-xs font-semibold field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-2 text-xs font-semibold field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       data-brne="closable-tab-name"
     />
   );
