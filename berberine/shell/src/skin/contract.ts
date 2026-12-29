@@ -2,8 +2,6 @@ import { z } from 'zod'
 
 export const LAYERS = ['colours', 'surface', 'shape', 'type'] as const
 export type Layer = (typeof LAYERS)[number]
-export const MODES = ['light', 'dark'] as const
-export type Mode = (typeof MODES)[number]
 
 export const ROLES = {
   page: { reads: '--background', sets: ['dsw-alias-bg-base', 'dsw-alias-label-primary-inverted'], about: 'the window behind the boxes' },
@@ -14,7 +12,7 @@ export const ROLES = {
   well: { reads: '--well', sets: ['dsw-alias-bg-skeleton', 'bb-glass-mist'], about: 'the fill of a field and of a groove' },
   veil: { reads: '--backdrop', sets: ['bb-backdrop'], about: 'the sheet behind a Dialog' },
   text: { reads: '--foreground', sets: ['dsw-alias-label-primary', 'dsw-alias-link', 'dsw-alias-state-business-primary', 'dsw-alias-state-warn-label', 'bb-info-text'], about: 'text' },
-  muted: { reads: '--muted-foreground', sets: ['dsw-alias-label-secondary', 'dsw-alias-label-tertiary', 'dsw-alias-state-idle-primary', 'bb-chart-5'], about: 'text of less weight' },
+  muted: { reads: '--muted-foreground', sets: ['dsw-alias-label-tertiary', 'dsw-alias-label-secondary', 'dsw-alias-state-idle-primary', 'bb-chart-5'], about: 'text of less weight' },
   accent: { reads: '--primary', sets: ['dsw-alias-button-primary-fill', 'dsw-alias-brand-primary', 'bb-chart-1'], about: 'the one loud colour' },
   onAccent: { reads: '--primary-foreground', sets: ['dsw-alias-button-primary-text'], about: 'text on the accent' },
   accentLine: { reads: '--primary-border', sets: ['dsw-alias-button-primary-border', 'dsw-alias-border-l3'], about: 'the line of an accent surface' },
@@ -43,21 +41,21 @@ export type Role = keyof typeof ROLES
 const ROLE_NAMES = Object.keys(ROLES) as Role[]
 const SEE_THROUGH = ['veil', 'shade', 'shine', 'accentShade', 'accentShine', 'glow', 'errorGlow'] as const satisfies Role[]
 
-export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'line', 'shine', 'shade'] as const
+export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'line', 'mark', 'shine', 'shade'] as const
 export type ToneKey = (typeof TONE_KEYS)[number]
 export type Ref = Role | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
 
-const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, shine: Ref = 'shine', shade: Ref = 'shade'): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, shine, shade })
+const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Ref, shine: Ref = 'shine', shade: Ref = 'shade'): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, mark, shine, shade })
 export const TONES = {
-  neutral: tone('card', 'hover', 'well', 'text', 'line'),
-  quiet: tone('fill', 'fill/80', 'fill/80', 'text', 'line'),
-  accent: tone('accent', 'accent', 'accentPressed', 'onAccent', 'accentLine', 'accentShine', 'accentShade'),
-  danger: tone('errorFill', 'errorFill', 'errorFill', 'onError', 'errorFill'),
-  error: tone('card', 'card', 'card', 'error', 'error'),
-  success: tone('successFill', 'successFill', 'successFill', 'success', 'successLine'),
-  warning: tone('warningFill', 'warningFill', 'warningFill', 'warning', 'warningLine'),
-  info: tone('fill', 'fill', 'fill', 'text', 'hairline'),
-  clear: tone('none', 'hover', 'hover', 'text', 'line'),
+  neutral: tone('card', 'hover', 'well', 'text', 'line', 'text'),
+  quiet: tone('fill', 'fill/80', 'fill/80', 'text', 'line', 'text'),
+  accent: tone('accent', 'accent', 'accentPressed', 'onAccent', 'accentLine', 'accent', 'accentShine', 'accentShade'),
+  danger: tone('errorFill', 'errorFill', 'errorFill', 'onError', 'errorFill', 'error'),
+  error: tone('card', 'card', 'card', 'error', 'error', 'error'),
+  success: tone('successFill', 'successFill', 'successFill', 'success', 'successLine', 'success'),
+  warning: tone('warningFill', 'warningFill', 'warningFill', 'warning', 'warningLine', 'warning'),
+  info: tone('fill', 'fill', 'fill', 'text', 'hairline', 'text'),
+  clear: tone('none', 'hover', 'hover', 'text', 'line', 'text'),
 } as const
 export type Tone = keyof typeof TONES
 
@@ -109,6 +107,7 @@ export type Change = z.output<typeof change>
 export type Recipe = { [Key in keyof Change]-?: Exclude<Change[Key], undefined> }
 const NO_LINE = { line: 'none', lineWidth: 0, lineStyle: 'solid', lineSides: 'all' } as const
 const NO_SHIFT = { shift: [0, 0] } as const
+const NEEDS_LINE = ['well', 'track'] as const satisfies Material[]
 
 export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional() })
 export type Looks = z.output<typeof looks>
@@ -125,6 +124,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{
     if (!states.some((known) => known === state)) yield { path: [state], message: `${name} has no state ${state}` }
     for (const [key, value] of Object.entries(recipe)) {
       if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
+      if (NEEDS_LINE.some((known) => known === name) && key === 'lineWidth' && value === 0) yield { path: [state, key], message: `${name} needs a line, because an error shows on it` }
       if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }
       if (!toned && JSON.stringify(value).includes('"tone.')) yield { path: [state, key], message: `${name} has no tone, so name a colour role` }
       if (key !== 'ink' && JSON.stringify(value).includes('"inherit"')) yield { path: [state, key], message: 'only ink can be inherit' }

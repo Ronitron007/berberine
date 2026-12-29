@@ -4,7 +4,8 @@
     "composite": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "typeRoots": ["../../scripts/types", "./node_modules/@types"]
+    "typeRoots": ["../../scripts/types", "./node_modules/@types", "./node_modules"],
+    "types": ["client-build-environment", "client-assets", "vite/client"]
   },
   "include": [".storybook", "stories"]
 }

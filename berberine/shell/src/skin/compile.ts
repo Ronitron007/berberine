@@ -1,17 +1,23 @@
 import { type Change, type Layer, LAYERS, type Looks, MATERIALS, type Material, MATERIAL_NAMES, type Palette, type Recipe, type Ref, restOf, type Role, ROLES, type Skin, STATE_SELECTORS, STATES, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
 
 export const SKIN_LAYER = 'brne-skin'
+export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
+const PART_ORDER = `@layer ${SKIN_LAYER}.tone, ${SKIN_LAYER}.base, ${SKIN_LAYER}.look, ${SKIN_LAYER}.fixed;`
 const within = (part: 'tone' | 'base' | 'look' | 'fixed', css: string) => `@layer ${SKIN_LAYER}.${part} {\n${css}\n}\n`
 export const attribute = (layer: Layer) => `data-skin-${layer}`
 const chosen = (skin: Skin, layer: Layer) => `:root[${attribute(layer)}="${skin.name}"]`
 
-function colour(ref: Ref): string {
+export function colourOf(ref: Ref): string {
   if (ref === 'none') return 'transparent'
   if (ref === 'inherit') return 'inherit'
   const [name = '', strength] = ref.split('/')
   const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : `var(${ROLES[name as Role].reads})`
   return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
 }
+
+const OWN_MUTED = `var(--${ROLES.muted.sets[0]})`
+const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted', 'tone.ink', 'tone.mark']
+export const inks = (ink: Ref) => ({ ink: colourOf(ink), muted: KEEPS_MUTED.includes(ink) ? OWN_MUTED : `color-mix(in srgb, ${colourOf(ink)} 90%, transparent)` })
 
 const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
 
@@ -20,18 +26,18 @@ function sheen(value: Recipe['sheen']): string {
   const { angle, every, stops } = value
   const unit = every === undefined ? '%' : 'px'
   const place = (at: number) => `${String(every === undefined ? at : at * every / 100)}${unit}`
-  return `${every === undefined ? '' : 'repeating-'}linear-gradient(${String(angle)}deg, ${stops.map((stop) => `${colour(stop.colour)} ${place(stop.at)}`).join(', ')})`
+  return `${every === undefined ? '' : 'repeating-'}linear-gradient(${String(angle)}deg, ${stops.map((stop) => `${colourOf(stop.colour)} ${place(stop.at)}`).join(', ')})`
 }
 
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
-  fill: (value) => `background-color: ${colour(value)}`,
+  fill: (value) => `background-color: ${colourOf(value)}`,
   sheen: (value) => `background-image: ${sheen(value)}`,
-  ink: (value) => `color: ${colour(value)}`,
-  line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colour(value)}` : colour(value)}`,
+  ink: (value) => `color: ${colourOf(value)}${value === 'muted' || value === 'inherit' ? '' : `; --muted-foreground: ${inks(value).muted}`}`,
+  line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colourOf(value)}` : colourOf(value)}`,
   lineWidth: (value) => `border-width: ${px(value)}`,
   lineStyle: (value) => `border-style: ${value}`,
   lineSides: () => '',
-  shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colour(one.colour)}`).join(', ')}`,
+  shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colourOf(one.colour)}`).join(', ')}`,
   blur: (value) => `backdrop-filter: ${value === 0 ? 'none' : `blur(${px(value)})`}`,
   shift: ([x, y]) => `translate: ${x === 0 && y === 0 ? 'none' : `${px(x)} ${px(y)}`}`,
 }
@@ -48,17 +54,20 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
 
 const BUILDS_ON: Record<State, State[]> = { rest: ['rest'], hover: ['rest', 'hover'], pressed: ['rest', 'hover', 'pressed'], chosen: ['rest', 'chosen'] }
 
-function materialRules(name: Material, looks: Looks, scope: string): string[] {
+export function recipesOf(name: Material, looks: Looks): [State, Change][] {
   const recipes: Partial<Record<State, Change | undefined>> = { ...looks, rest: restOf(name, looks.rest) }
-  const states = STATES.filter((state) => recipes[state] !== undefined)
-  const moving = new Set(states.filter((state) => state !== 'rest').flatMap((state) => keysOf(recipes[state] ?? {})))
+  return STATES.filter((state) => recipes[state] !== undefined).map((state) => [state, Object.assign({}, ...BUILDS_ON[state].map((step) => recipes[step]))])
+}
+
+function materialRules(name: Material, looks: Looks, scope: string): string[] {
+  const { rest: _rest, ...changes } = looks
+  const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
   if (moving.has('lineSides')) moving.add('line')
-  return states.map((state) => {
-    const whole: Change = Object.assign({}, ...BUILDS_ON[state].map((step) => recipes[step]))
-    const body = declarations(whole, state === 'rest' ? new Set(keysOf(whole)) : moving)
+  return recipesOf(name, looks).map(([state, recipe]) => {
+    const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : moving)
     const rule = (selector: string) => `${scope}.brne-${name}${selector} { ${body} }`
     const rules = STATE_SELECTORS[state].map((selector) => selector.includes(':hover') ? `@media (hover: hover) { ${rule(selector)} }` : rule(selector))
-    const label = name === 'choice' && whole.ink !== undefined ? [`${scope}.brne-choice-label${STATE_SELECTORS[state][0] ?? ''} { ${DRAW.ink(whole.ink, whole)} }`] : []
+    const label = name === 'choice' && recipe.ink !== undefined ? [`${scope}.brne-choice-label${STATE_SELECTORS[state][0] ?? ''} { ${DRAW.ink(recipe.ink, recipe)} }`] : []
     return [...rules, ...label].join('\n')
   })
 }
@@ -99,14 +108,14 @@ export function compileSkin(skin: Skin): string {
     const value = skin[layer]
     return value === undefined ? '' : (COMPILE[layer] as (value: unknown, scope: string) => string)(value, chosen(skin, layer))
   })
-  return within('look', rules.filter((rule) => rule !== '').join('\n'))
+  return `${LAYER_ORDER}\n${PART_ORDER}\n${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
 }
 
 const all = (list: Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')
 const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].toned)
 
 function toneRules(): string {
-  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, colour(TONES[tone][key])])
+  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, colourOf(TONES[tone][key])])
   return [
     block(`:where(${all(toned)})`, values('neutral')),
     ...(Object.keys(TONES) as (keyof typeof TONES)[]).map((tone) => block(`.brne-tone-${tone}`, values(tone))),
@@ -132,7 +141,7 @@ export function compileBase(base: Skin): string {
   const missing = MATERIAL_NAMES.filter((name) => base.surface?.[name] === undefined)
   if (missing.length > 0) throw new Error(`skin: the base look has no ${missing.join(', ')}`)
   return [
-    `@layer ${SKIN_LAYER}.tone, ${SKIN_LAYER}.base, ${SKIN_LAYER}.look, ${SKIN_LAYER}.fixed;\n`,
+    `${PART_ORDER}\n`,
     within('tone', toneRules()),
     within('base', compileSurface(base.surface)),
     within('fixed', fixedRules()),

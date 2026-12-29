@@ -5,7 +5,7 @@ const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../stories/**/*.stories.tsx'],
   addons: ['@storybook/addon-docs'],
-  storySorts: [{ order: ['Press', 'Type', 'Choose', 'Move', 'Layout', 'Popups', 'State', 'Facts', 'Records', 'Charts', 'Content', 'Programs'] }],
+  storySorts: [{ order: ['Skins', 'Press', 'Type', 'Choose', 'Move', 'Layout', 'Popups', 'State', 'Facts', 'Records', 'Charts', 'Content', 'Programs'] }],
   features: { sidebarOnboardingChecklist: false },
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   typescript: { reactDocgen: 'react-docgen' },

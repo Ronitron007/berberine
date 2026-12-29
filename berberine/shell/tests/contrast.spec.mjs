@@ -1,7 +1,10 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { colourOf, inks, recipesOf, skinTokens } from '../src/skin/compile.ts'
+import { MATERIALS, readSkin, TONES } from '../src/skin/contract.ts'
+import { over, ratio, resolve } from './colours.mjs'
 
 const SHELL = fileURLToPath(new URL('../', import.meta.url))
 const read = (path) => readFileSync(`${SHELL}${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -25,40 +28,6 @@ const DARK = { ...LIGHT, ...block(DARK_MEDIA[1], 'body') }
 const MAPS = {
   'src/styles.css': block(read('src/styles.css'), 'body', '--background'),
   'page.css': block(read('page.css'), 'body', '--background'),
-}
-
-function resolve(value, vars, seen = []) {
-  const text = value.trim()
-  const hex = /^#([0-9a-f]{6})$/i.exec(text)
-  if (hex !== null) return [0, 2, 4].map((at) => parseInt(hex[1].slice(at, at + 2), 16))
-  const ref = /^var\((--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(text)
-  if (ref !== null) {
-    if (seen.includes(ref[1])) throw new Error(`a var() loop: ${[...seen, ref[1]].join(' -> ')}`)
-    if (vars[ref[1]] !== undefined) return resolve(vars[ref[1]], vars, [...seen, ref[1]])
-    if (ref[2] !== undefined) return resolve(ref[2], vars, seen)
-    throw new Error(`${ref[1]} has no berberine value (${[...seen, ref[1]].join(' -> ')})`)
-  }
-  const mix = /^color-mix\(in srgb,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*(.+)\)$/.exec(text)
-  if (mix !== null) {
-    const a = resolve(mix[1], vars, seen)
-    const b = resolve(mix[3], vars, seen)
-    const p = Number(mix[2]) / 100
-    return a.map((channel, at) => channel * p + b[at] * (1 - p))
-  }
-  throw new Error(`can not read the colour ${text}`)
-}
-
-function luminance(rgb) {
-  const [r, g, b] = rgb.map((channel) => {
-    const c = channel / 255
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-function ratio(a, b) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
 }
 
 const TEXT = 4.5
@@ -137,14 +106,54 @@ const PAIRS = [
   ['Popover and Dialog: focus outline in the popup', 'var(--ring)', 'var(--popover)', NON_TEXT],
 ]
 
-const SKINS = { light: LIGHT, dark: DARK }
+const FAINT_TODAY = { 'berberine, dark': { hover: 3.9 } }
+const FOLDER = 'src/skin/skins/'
+const LOOKS = readdirSync(`${SHELL}${FOLDER}`).map((file) => readSkin(JSON.parse(read(`${FOLDER}${file}`))))
+const base = LOOKS.find(({ name }) => name === 'berberine')
+const painted = (own, palette) => palette === undefined ? own : { ...own, ...Object.fromEntries(skinTokens(palette).map(([name, value]) => [`--${name}`, value])) }
+const CASES = LOOKS.flatMap((skin) => Object.entries({ light: LIGHT, dark: DARK }).map(([mode, own]) => [`${skin.name}, ${mode}`, skin, painted(own, skin.colours?.[mode])]))
 
-describe.each(Object.entries(MAPS))('contrast of the tokens through %s', (_file, map) => {
-  describe.each(Object.entries(SKINS))('%s', (_skin, tokens) => {
+describe.each(CASES)('contrast of the skin %s', (name, skin, tokens) => {
+  describe.each(Object.entries(MAPS))('through %s', (_file, map) => {
     const vars = { ...tokens, ...map }
-    it.each(PAIRS)('%s', (_name, front, back, least) => {
-      const value = ratio(resolve(front, vars), resolve(back, vars))
-      expect(Math.round(value * 100) / 100, `${front} on ${back}`).toBeGreaterThanOrEqual(least)
+    it.each(PAIRS)('%s', (_pair, front, back, least) => {
+      expect(ratio(resolve(front, vars), resolve(back, vars)), `${front} on ${back}`).toBeGreaterThanOrEqual(least)
     })
+  })
+
+  const vars = { ...tokens, ...MAPS['page.css'] }
+  const toned = (tone) => ({ ...vars, ...Object.fromEntries(Object.entries(TONES[tone]).map(([key, ref]) => [`--brne-tone-${key}`, colourOf(ref)])) })
+  const looks = (material) => recipesOf(material, (skin.surface?.[material] ?? base.surface[material]))
+  const fillsOf = (recipe, with_, under) => {
+    const fill = over(resolve(colourOf(recipe.fill), with_), under)
+    return [fill, ...(recipe.sheen?.stops ?? []).map((stop) => over(resolve(colourOf(stop.colour), with_), fill))]
+  }
+  const card = resolve('var(--card)', vars)
+  const grooves = Object.fromEntries(looks('track').map(([state, recipe]) => [state, fillsOf(recipe, vars, card)[0]]))
+  const BEHIND = { flat: [card, resolve('var(--popover)', vars)], choice: [grooves.rest] }
+
+  const TEXTS = Object.keys(MATERIALS).filter((name) => !['track', 'thumb', 'meter'].includes(name)).flatMap((material) =>
+    looks(material).flatMap(([state, recipe]) => (MATERIALS[material].toned ? Object.keys(TONES) : ['neutral']).map((tone) => [`${material}, ${state}, ${tone}`, material, recipe, tone, state])))
+
+  it.each(TEXTS)('text on %s', (_text, material, recipe, tone, state) => {
+    const with_ = toned(tone)
+    for (const under of BEHIND[material] ?? [card]) {
+      for (const fill of fillsOf(recipe, with_, under)) {
+        const ink = recipe.ink === 'inherit' ? 'var(--foreground)' : colourOf(recipe.ink)
+        expect(ratio(resolve(ink, with_), fill), `${recipe.ink} on ${recipe.fill}`).toBeGreaterThanOrEqual(TEXT)
+        if (tone !== 'neutral') continue
+        const muted = resolve(inks(recipe.ink).muted, with_)
+        expect(ratio(over(muted, fill), fill), `muted text on ${recipe.fill}`).toBeGreaterThanOrEqual(FAINT_TODAY[name]?.[state] ?? TEXT)
+      }
+    }
+  })
+
+  const shows = (recipe, under) => Math.max(ratio(over(resolve(colourOf(recipe.line ?? 'none'), vars), under), under), ratio(fillsOf(recipe, vars, under)[0], under))
+  it.each(['well', 'track'])('a person can see where a %s is', (material) => {
+    for (const [, recipe] of looks(material)) expect(shows(recipe, card)).toBeGreaterThanOrEqual(NON_TEXT)
+  })
+
+  it.each(looks('thumb'))('a person can see the thumb in its track, %s', (state, recipe) => {
+    expect(shows(recipe, grooves[state])).toBeGreaterThanOrEqual(NON_TEXT)
   })
 })

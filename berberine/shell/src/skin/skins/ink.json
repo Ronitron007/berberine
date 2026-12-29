@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "ink",
+  "title": "Ink",
+  "about": "Thick lines, hard shadows, loud flat colour. A control drops onto the page when it is pressed.",
+  "colours": {
+    "light": {
+      "page": "#FFFDF5", "card": "#FFFDF5", "popover": "#FFFFFF", "fill": "#D9EEFF",
+      "hover": "#FFE27A", "well": "#FFFFFF", "veil": "#11111180", "text": "#111111",
+      "muted": "#55524A", "accent": "#FFD035", "onAccent": "#111111", "accentLine": "#111111",
+      "accentPressed": "#F5B800", "line": "#111111", "hairline": "#111111", "thumbLine": "#111111",
+      "focus": "#1B4DFF", "error": "#B3001E", "errorFill": "#FF6B5E", "onError": "#111111",
+      "success": "#1E6B2E", "successFill": "#C9F2C7", "successLine": "#111111", "warning": "#7A4A00",
+      "warningFill": "#FFE9A3", "warningLine": "#111111", "shade": "#111111", "shine": "#FFFFFF",
+      "accentShade": "#11111159", "accentShine": "#FFFFFF00", "glow": "#FFD03566", "errorGlow": "#FF6B5E66"
+    },
+    "dark": {
+      "page": "#161616", "card": "#161616", "popover": "#222222", "fill": "#24324A",
+      "hover": "#4A3F10", "well": "#000000", "veil": "#000000B3", "text": "#FFFDF5",
+      "muted": "#BDB9AC", "accent": "#FFD035", "onAccent": "#111111", "accentLine": "#FFFDF5",
+      "accentPressed": "#F5B800", "line": "#FFFDF5", "hairline": "#6A675E", "thumbLine": "#111111",
+      "focus": "#8FB0FF", "error": "#FF8A80", "errorFill": "#FF6B5E", "onError": "#111111",
+      "success": "#8FE08B", "successFill": "#173A1B", "successLine": "#8FE08B", "warning": "#FFD035",
+      "warningFill": "#3D3206", "warningLine": "#FFD035", "shade": "#FFFDF5", "shine": "#FFFFFF00",
+      "accentShade": "#11111159", "accentShine": "#FFFFFF00", "glow": "#FFD03566", "errorGlow": "#FF6B5E66"
+    }
+  },
+  "surface": {
+    "plate": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 2, "shadow": [{ "x": 4, "y": 4, "colour": "shade" }] }
+    },
+    "overlay": {
+      "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 2, "shadow": [{ "x": 4, "y": 4, "colour": "shade" }] }
+    },
+    "raised": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 2, "shadow": [{ "x": 2, "y": 2, "colour": "shade" }] },
+      "hover": { "fill": "tone.hover", "shadow": [{ "x": 3, "y": 3, "colour": "shade" }], "shift": [-1, -1] },
+      "pressed": { "fill": "tone.pressed", "shadow": [], "shift": [2, 2] },
+      "chosen": { "fill": "accent", "ink": "onAccent", "shadow": [], "shift": [2, 2] }
+    },
+    "flat": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "hover", "ink": "text" },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "well": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 2 }
+    },
+    "track": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 2 },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "choice": {
+      "rest": { "fill": "none", "ink": "muted" },
+      "hover": { "ink": "text" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "line", "lineWidth": 2 }
+    },
+    "thumb": {
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 2 },
+      "chosen": { "fill": "onAccent", "line": "onAccent" }
+    },
+    "meter": {
+      "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 135, "every": 9, "stops": [{ "at": 0, "colour": "none" }, { "at": 50, "colour": "none" }, { "at": 50, "colour": "onAccent/25" }, { "at": 100, "colour": "onAccent/25" }] } }
+    },
+    "note": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 2 },
+      "hover": { "fill": "tone.hover" },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    }
+  },
+  "shape": {
+    "corners": { "xs": 3, "sm": 5, "md": 7, "lg": 9, "xl": 12, "panel": 14, "knob": 999 },
+    "density": 1
+  },
+  "type": {
+    "text": ["Avenir Next"],
+    "code": ["Menlo"],
+    "strong": 700
+  }
+}
