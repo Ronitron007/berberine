@@ -48,16 +48,16 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
       className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-45", className)}
       data-brne="slider"
     >
-      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-        <span id={labelId} className="truncate">{label}</span>
-        <SliderValue className="tabular-nums text-foreground" data-brne="slider-value" />
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span id={labelId} className="truncate text-muted-foreground">{label}</span>
+        <SliderValue className="tabular-nums" data-brne="slider-value" />
       </div>
       <SliderControl className="flex h-6 w-full cursor-pointer items-center data-disabled:cursor-not-allowed">
-        <SliderTrack className="h-2 w-full grow rounded-sm border border-input brne-well">
-          <SliderIndicator className="rounded-sm bg-primary" />
+        <SliderTrack className="h-2 w-full grow rounded-sm brne-track">
+          <SliderIndicator className="rounded-sm brne-meter" />
           <SliderThumb
             aria-labelledby={labelId}
-            className="block size-4 rounded-full border border-thumb-border bg-foreground brne-raised transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+            className="block size-4 rounded-knob brne-thumb transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
             data-brne="slider-thumb"
           />
         </SliderTrack>

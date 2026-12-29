@@ -38,7 +38,7 @@ export interface NumberInputProps {
   className?: string;
 }
 
-const STEP = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md border border-input bg-card brne-raised transition-all hover:bg-accent active:bg-well active:brne-pressed data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:size-3.5";
+const STEP = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:size-3.5";
 
 /**
  * A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`.
@@ -64,9 +64,9 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
           <NumberInputControl
             {...(placeholder === undefined ? {} : { placeholder })}
             className={clsx(
-              "h-8 w-20 min-w-0 grow rounded-md border border-input brne-well px-2.5 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
+              "h-8 w-20 min-w-0 grow rounded-md brne-well px-2.5 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
               "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-              "aria-invalid:border-destructive-text disabled:cursor-not-allowed disabled:opacity-45",
+              "disabled:cursor-not-allowed disabled:opacity-45",
             )}
             data-brne="number-input-control"
           />
