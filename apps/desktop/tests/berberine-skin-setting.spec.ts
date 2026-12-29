@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -63,8 +63,8 @@ describe('skins.switch: the skin setting of Electron main', () => {
     hosts.push(host)
     await host.start()
     const file = join(project, 'skin-answer.json')
-    await vi.waitFor(() => { if (!existsSync(file)) throw new Error('no answer yet') }, { timeout: 10_000, interval: 50 })
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ type: SKIN_MESSAGE, callId: 4, ok: true })
+    const answer: unknown = await vi.waitFor((): unknown => JSON.parse(readFileSync(file, 'utf8')), { timeout: 10_000, interval: 50 })
+    expect(answer).toEqual({ type: SKIN_MESSAGE, callId: 4, ok: true })
     expect(onSkin).toHaveBeenCalledWith('dark')
     expect(onFailure).not.toHaveBeenCalled()
   })

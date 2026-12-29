@@ -93,7 +93,12 @@ export async function signMacOSRuntime(
   })
   const results = await Promise.allSettled(workers)
   const errors = results.filter(result => result.status === 'rejected').map(result => result.reason as unknown)
-  if (errors.length > 0) throw new AggregateError(errors, 'desktop runtime: native signing failed')
+  // berberine-trim: packaged_app.release_build. The build log shows only the message, so it has each error. Old line:
+  // if (errors.length > 0) throw new AggregateError(errors, 'desktop runtime: native signing failed')
+  if (errors.length > 0) {
+    throw new AggregateError(errors, ['desktop runtime: native signing failed',
+      ...errors.map(error => error instanceof Error ? error.message : String(error))].join('\n'))
+  }
   if (cacheDirectory !== undefined) {
     pruneMacOSSignatureCache(cacheDirectory)
     console.info(`desktop macOS signing cache: ${hits} hits, ${misses} misses, ${files.length - hits - misses} uncached`)

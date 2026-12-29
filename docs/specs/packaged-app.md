@@ -221,6 +221,17 @@ The workflow uses eleven secrets. `tools/write-macos-signing-env.mjs` writes `ap
 | `R2_SECRET_ACCESS_KEY` | The secret access key of the R2 API token. |
 | `R2_BUCKET` | The name of the R2 bucket. |
 
+### The time server of Apple `packaged_app.release_build.timestamp`
+
+Each signature needs a timestamp from the time server of Apple. Sometimes the server gives no answer. On 2026-12-28 this stopped a build after some minutes. Now the build signs the same file again:
+
+| What the build signs | Waits before each new try | Code |
+|---|---|---|
+| The test signature, and each file of the app | 5, 15, 30, and 60 seconds | `apps/desktop/scripts/berberine-timestamp.mjs` |
+| The disk image | 5, 10, and 15 seconds | `patches/dmg-builder@26.17.0.patch` |
+
+Each other error of `codesign` stops the signing at once. The message of a failed signing gives the error of each file, because the build log has nothing else.
+
 ### R2 keys and the create-only rule `packaged_app.release_build.r2`
 
 `tools/upload-release-r2.mjs` puts the files in R2. It puts the image first and the receipt last. The key of a file is the key prefix and the file name.

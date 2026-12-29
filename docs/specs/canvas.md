@@ -116,6 +116,8 @@ Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle
 
 - When the seed install fails, the host writes one log line, and it does not add `canvas` to the record. The next start tries again.
 
+- When the host cannot read the seed record, or the record has no list, the host writes one log line. It installs no seed widget at this start. Else each widget that the operator removed would come back.
+
 - The seed install runs when the mode `create` is off, because the app does it, not an agent.
 
 - Reason for the path of `widget_install`: a folder that the app copies into the profile does not load by itself. It also needs the profile dependency, the bundle entry, and the link in `node_modules`. `widget_remove` needs them too. The path of `widget_install` makes all of them, so the canvas is the same as a widget of an agent.
@@ -133,6 +135,8 @@ Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle
 - A record with no hash is from an older app. The host installs that widget again, one time. This replaces the rule for a widget with no stored output types (`contract.existing`).
 
 - The rules of `skins.old_pages` stay. A seed widget that the operator removed stays removed. A widget that an agent installed from another folder stays as it is.
+
+- The host looks at a seed widget and installs it in one turn of the install queue. Thus no Remove and no install of an agent can come between the two. This is the rule since [Ronitron007/berberine#645](https://github.com/Ronitron007/berberine/pull/645). Before, a Remove during an update waited, and then the update put the widget back.
 
 - The install keeps the state, the notes, the window data, and Turn off, as each install does.
 
