@@ -4,8 +4,8 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { LIBRARY, PAGE_CATALOG, writePageWidget } from './fixtures/page-widget.mjs'
-import { appKit, gateTools } from './fixtures/page-gates.mjs'
+import { LIBRARY } from './fixtures/page-widget.mjs'
+import { appKit, gatePage } from './fixtures/page-gates.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLUG = 'kit-parts'
@@ -183,18 +183,10 @@ export function Parts() {
 `
 
 try {
-  const { runPageGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
   const plain = `<p className="text-xs" data-brne="note">{props.text}</p>`
   if (!LIBRARY.includes(plain)) throw new Error('the Note of tools/fixtures/page-widget.mjs changed')
   const gates = async (slug, files) => {
-    const outcome = await runPageGates(
-      writePageWidget(join(work, slug), slug, files),
-      { slug, program: '', catalog: PAGE_CATALOG, answers: {} },
-      gateTools(),
-      () => Promise.resolve({ ok: true, diagnostics: [], warnings: [] }),
-      { slugDir: join(work, 'profile', slug), stagingRoot: join(work, 'profile', '.page-staging') },
-      appKit(),
-    )
+    const outcome = await gatePage(work, slug, files)
     return { outcome, open: outcome.gates.filter((gate) => !gate.ok || (gate.warnings?.length ?? 0) > 0) }
   }
   const { outcome, open } = await gates(SLUG, {
