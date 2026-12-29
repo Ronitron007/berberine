@@ -51,9 +51,9 @@
       "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine", "shadow": [{ "x": 0, "y": 0, "blur": 10, "colour": "glow" }] }
     },
     "choice": {
-      "rest": { "fill": "none", "ink": "muted" },
+      "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 1 },
       "hover": { "ink": "text" },
-      "chosen": { "fill": "popover", "ink": "text", "line": "shine", "lineWidth": 1, "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -1, "colour": "shade/30" }] }
+      "chosen": { "fill": "popover", "ink": "text", "line": "shine", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -1, "colour": "shade/30" }] }
     },
     "thumb": {
       "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 2, "blur": 5, "colour": "shade/40" }] },

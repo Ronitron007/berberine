@@ -10,7 +10,8 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | A tone passes to each child | A plain Button in a danger box turns red. | Each material sets the neutral tone first, with no weight. A tone class on the same element wins. |
 | A utility class beats the skin | A leftover `border` or `bg-card` on a part hides the skin, and no error shows. | `tools/brand-classes.mjs` refuses a part that draws its own surface. |
 | A dead class | The Button had `rounded` and `rounded-md`. The order in the built sheet decided, not the order in the code. A tidy copy of the class changed 606 pixels. | The pixel check. Do not trust the class list. Look at the result. |
-| The sheet of a skin loads before the sheet of the page | The first sheet sets the order of the layers, and each utility then loses. | Each compiled skin starts with the full order of the layers. |
+| The first sheet sets the order of the layers | A page from before this work puts `brne-skin` after the utilities. Each class of the author then loses. | Each compiled skin starts with the full order, and the app puts it before the sheet of the page. |
+| A layer below the utilities holds the error mark | `border-border` on a wrong Input hid the red line, also with forced colours. | These few rules have `!important`. In a layer, that wins over each later layer. |
 | `!important` in `brne-core` holds the colour of the page | A skin can give the page a colour, but not a pattern or a picture. | Nothing yet. A page material is a later step. |
 | The `background` shorthand in a recipe | It also removes a background image that an author set. | An author utility still wins, because it is in a later layer. |
 | A skin has a wider line than the base look | The content moves by a pixel, and a thumb of fixed size leaves its track. | The contract limits the line width. A part with a fixed size draws its line inside. |
@@ -61,6 +62,8 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 |---|---|---|
 | A story shows the time | Two runs of the same code differ. The first run had 200 of 1307 pictures with a difference and no change. | The pixel check has a small tolerance, and takes a different picture again. |
 | A page that shows only the parts in use | A danger box looked like each other box in Frost, and no part showed it. | The story `materials` shows each material in each tone. The contract now refuses a recipe that hides the tone. |
+| A check has an exception | The contrast check looked at grey text only on the neutral tone. Grey text on the accent had a contrast of 1.2, and the check passed. | The check looks at each tone. Each exception that stays has a number and a name. |
+| A check reads an old build | `tools/skin-served.mjs` tested the base look of an earlier build, and passed. | The check compares the build with the source first. |
 | A person looks at one mode | A skin is right in light and unreadable in dark. | Each check runs in both modes. |
 | A story compares fills | The Badge story failed in Terminal, because Terminal shows a tone with its line and its text. | A story compares the full look, not one property of it. |
-| Real widgets | A page from before this work has only four of the old class names. | The skin sheet knows the old names. A page gets the rest at its next build. |
+| Real widgets | A page from before this work has only four of the old class names. | Nothing yet. The app must serve the base look and a map of the old names to such a page. `materials.compile` tells how. |

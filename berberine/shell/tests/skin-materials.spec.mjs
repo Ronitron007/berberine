@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin, skinTokens } from '../src/skin/compile.ts'
-import { LAYERS, MATERIAL_NAMES, MATERIALS, readSkin, ROLES, STATES } from '../src/skin/contract.ts'
+import { LAYERS, MATERIAL_NAMES, MATERIALS, readSkin, ROLES, STATE_SELECTORS, STATES } from '../src/skin/contract.ts'
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
 const FOLDER = `${SRC}skin/skins/`
@@ -22,8 +22,7 @@ describe.each(FILES)('the skin %s', (file) => {
   it('draws each material that it names, with a rule for each state that it changes', () => {
     const css = file === 'berberine.json' ? compileBase(skin) : compileSkin(skin)
     for (const [material, states] of Object.entries(skin.surface ?? {})) {
-      const rules = css.split('\n').filter((line) => line.includes(`.brne-${material}`) && line.includes('background-color'))
-      expect(rules.length, material).toBeGreaterThanOrEqual(Object.values(states).filter((state) => state !== undefined).length)
+      for (const state of Object.keys(states)) for (const selector of STATE_SELECTORS[state]) expect(css, `${material}, ${state}`).toContain(`.brne-${material}${selector} { `)
     }
   })
 })
@@ -79,6 +78,12 @@ describe('a skin file that a person shares', () => {
     ['no look for a state, so the control feels dead', (skin) => { delete skin.surface.raised.hover }, 'surface.raised.hover'],
     ['a chosen state that looks like the rest', (skin) => { skin.surface.raised.chosen = {} }, 'surface.raised.chosen'],
     ['a field with no line, so an error does not show', (skin) => { skin.surface.well.rest.lineWidth = 0 }, 'surface.well.rest.lineWidth'],
+    ['a field that leaves its line out', (skin) => { delete skin.surface.well.rest.lineWidth }, 'surface.well.rest.lineWidth'],
+    ['a line too thin to see on a field', (skin) => { skin.surface.track.rest.lineWidth = 0.01 }, 'surface.track.rest.lineWidth'],
+    ['a line that gets wider, so the control moves', (skin) => { skin.surface.choice.chosen.lineWidth = 3 }, 'surface.choice.chosen.lineWidth'],
+    ['text that a person cannot see', (skin) => { skin.surface.raised.rest.ink = 'none' }, 'surface.raised.rest.ink'],
+    ['see-through text', (skin) => { skin.surface.flat.rest.ink = 'text/10' }, 'surface.flat.rest.ink'],
+    ['a pointer look that only a part of a choice gets', (skin) => { skin.surface.choice.hover = { fill: 'text', ink: 'page' } }, 'surface.choice.hover.fill'],
     ['a danger Button that looks like each other Button', (skin) => { Object.assign(skin.surface.raised.rest, { fill: 'card', ink: 'text' }) }, 'surface.raised.rest'],
     ['a tone that is too faint to see', (skin) => { skin.surface.note.rest.fill = 'tone.fill/5' }, 'surface.note.rest'],
     ['a sheen that hides the tone under it', (skin) => { skin.surface.raised.hover = { sheen: { angle: 0, stops: [{ at: 0, colour: 'card' }, { at: 100, colour: 'card' }] } } }, 'surface.raised.hover'],

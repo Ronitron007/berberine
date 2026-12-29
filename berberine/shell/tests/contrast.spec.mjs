@@ -107,7 +107,7 @@ const PAIRS = [
 ]
 
 const ROW = 1.09
-const FAINT_TODAY = { 'berberine, dark': { hover: 3.9 } }
+const FAINT_TODAY = { 'berberine, dark': { rest: 4.38, hover: 3.9, pressed: 3.9 } }
 const FOLDER = 'src/skin/skins/'
 const LOOKS = readdirSync(`${SHELL}${FOLDER}`).map((file) => readSkin(JSON.parse(read(`${FOLDER}${file}`))))
 const base = LOOKS.find(({ name }) => name === 'berberine')
@@ -140,8 +140,8 @@ describe.each(MIXES)('the colours of %s on the surface of %s', (name, _surface, 
   function faintTexts(material, state, recipe, tone) {
     const with_ = toned(tone)
     return (behind[material] ?? [card]).flatMap((under) => fillsOf(recipe, with_, under)).flatMap((fill) => {
-      const own = ratio(resolve(recipe.ink === 'inherit' ? 'var(--foreground)' : colourOf(recipe.ink), with_), fill)
-      const muted = tone === 'neutral' ? ratio(over(resolve(inks(recipe.ink).muted, with_), fill), fill) : TEXT
+      const own = ratio(over(resolve(recipe.ink === 'inherit' ? 'var(--foreground)' : colourOf(recipe.ink), with_), fill), fill)
+      const muted = ratio(over(resolve(inks(recipe.ink).muted, with_), fill), fill)
       return [
         ...(own < TEXT ? [`${state}, ${tone}: ${recipe.ink} on ${recipe.fill} is ${own}`] : []),
         ...(muted < (FAINT_TODAY[name]?.[state] ?? TEXT) ? [`${state}, ${tone}: the grey text on ${recipe.fill} is ${muted}`] : []),

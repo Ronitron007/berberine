@@ -16,8 +16,8 @@ export function colourOf(ref: Ref): string {
 }
 
 const OWN_MUTED = `var(--${ROLES.muted.sets[0]})`
-const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted', 'tone.ink', 'tone.mark']
-export const inks = (ink: Ref) => ({ ink: colourOf(ink), muted: KEEPS_MUTED.includes(ink) ? OWN_MUTED : `color-mix(in srgb, ${colourOf(ink)} 90%, transparent)` })
+const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
+export const inks = (ink: Ref) => ({ ink: colourOf(ink), muted: ink === 'tone.ink' ? colourOf('tone.muted') : KEEPS_MUTED.includes(ink) ? OWN_MUTED : colourOf(ink) })
 
 const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
 
@@ -52,16 +52,21 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
+const BOXES: readonly Material[] = ['plate', 'overlay']
+
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
   if (moving.has('lineSides')) moving.add('line')
   return recipesOf(name, looks).map(([state, recipe]) => {
     const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : moving)
-    const rule = (selector: string) => `${scope}.brne-${name}${selector} { ${body} }`
-    const rules = STATE_SELECTORS[state].map((selector) => selector.includes(':hover') ? `@media (hover: hover) { ${rule(selector)} }` : rule(selector))
-    const label = name === 'choice' && recipe.ink !== undefined ? [`${scope}.brne-choice-label${STATE_SELECTORS[state][0] ?? ''} { ${DRAW.ink(recipe.ink, recipe)} }`] : []
-    return [...rules, ...label].join('\n')
+    const rules = (part: string, look: string) => STATE_SELECTORS[state].map((selector) => {
+      const rule = `${scope}.brne-${part}${selector} { ${look} }`
+      return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
+    })
+    const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
+    const solid = BOXES.includes(name) && recipe.fill?.includes('/') ? [`@media (prefers-reduced-transparency: reduce) { ${scope}.brne-${name} { ${DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe)} } }`] : []
+    return [...rules(name, body), ...label, ...solid].join('\n')
   })
 }
 
@@ -109,7 +114,7 @@ const all = (list: Material[], after = '') => list.map((name) => `.brne-${name}$
 const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].toned)
 
 function toneRules(): string {
-  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, colourOf(TONES[tone][key])])
+  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, TONES[tone][key] === 'muted' ? OWN_MUTED : colourOf(TONES[tone][key])])
   return [
     block(`:where(${all(toned)})`, values('neutral')),
     ...(Object.keys(TONES) as (keyof typeof TONES)[]).map((tone) => block(`.brne-tone-${tone}`, values(tone))),
@@ -121,12 +126,13 @@ const INSIDE: Material[] = ['well', 'track']
 const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
 
 function fixedRules(): string {
-  const depth = `${all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note'])}`
+  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note'])
+  const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
-    `:is(${all(['well', 'track', 'raised'])})[aria-invalid=true] { border-color: var(--destructive-text) }`,
-    `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none; backdrop-filter: none } .brne-overlay { background-color: var(--popover) } }`,
-    `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) } }`,
-    `@media (forced-colors: active) { ${depth} { box-shadow: none; background-image: none } ${all([...OUTSIDE, ...INSIDE])}, ${CHOSEN_CHOICE} { border: 1px solid CanvasText } }`,
+    `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
+    `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
+    `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } }`,
+    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important } ${boxed} { border: 1px solid CanvasText !important } .brne-meter { background-color: Highlight; forced-color-adjust: none } }`,
   ].join('\n')
 }
 

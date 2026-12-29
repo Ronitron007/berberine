@@ -78,7 +78,7 @@ This decision changes one line of `design.tokens`. That spec says that each part
 
 ## Tones `materials.tones`
 
-The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives eight colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `line`, `shine`, `shade`, and `mark`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. berberine owns the tones. The contract also refuses a skin that hides the tone of a control or of a message at rest, under the pointer, or during a press. Thus a skin cannot make a danger Button look safe.
+The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives nine colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `muted`, `line`, `shine`, `shade`, and `mark`. The colour `muted` is the grey text on the tone. On a strong fill it is the same as `ink`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. berberine owns the tones. The contract also refuses a skin that hides the tone of a control or of a message at rest, under the pointer, or during a press. Thus a skin cannot make a danger Button look safe.
 
 A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral`, unless it names a tone.
 
@@ -103,7 +103,13 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - A material that a skin leaves out comes from the base look. A skin that names a material gives each of its states, and a chosen state must change something.
 
-- A `well` and a `track` always have a line, because an error shows on it.
+- A `well` and a `track` always have a line of 1 point or more, because an error shows on it.
+
+- Only the look at `rest` sets the width of the line. Thus a control keeps its size in each state.
+
+- Text is never see-through.
+
+- The pointer changes only the ink of a `choice`, because its label can be apart from its body.
 
 ## What a skin cannot change `materials.fixed`
 
@@ -111,7 +117,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - The focus mark. A skin gives its colour, and the colour must pass the contrast check.
 
-- The looks for forced colours, for more contrast, and for less transparency. They come after each skin.
+- The mark of an error, and the looks for forced colours, for more contrast, and for less transparency. They win over each skin and over each class of a page.
 
 - The meaning of a tone, the size of a hit area, and the look of a disabled control.
 
@@ -136,7 +142,9 @@ flowchart LR
 
 - The page picks a skin with four attributes on `<html>`: `data-skin-colours`, `data-skin-surface`, `data-skin-shape`, and `data-skin-type`. The mode, light or dark, stays with `prefers-color-scheme`.
 
-- A built page has the layer too. Thus the app can serve a sheet to a page that an agent built last month, and the page changes with no new build.
+- A built page has the layer and the base look too. Thus the app can serve the sheet of a later skin, and the page changes with no new build. The sheet goes to the start of `<head>`, before the sheet of the page, so that it sets the order of the layers.
+
+- A page from before this version has no base look, and only four of the class names. The app must serve it the base look and a map of these four names, before the skin. The proof with the page of Feature requests did this in its test server. No code in the repository does it yet.
 
 ## The base look stays `materials.base`
 
@@ -168,13 +176,27 @@ The pixel check compared 323 stories in both modes with the commit before this w
 | `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin |
 
+## What this level cannot do `materials.limits`
+
+- Parts of one material change together. A skin cannot give Tabs only a line at the bottom and keep the box of a Checkbox, because both are a `track`. It cannot give an Alert a bar at its side and keep a Badge as it is, because both are a `note`.
+
+- Parts share the corner sizes. A Button as round as a pill gives a Textarea round corners too.
+
+- A `well` has no look for the pointer or for a dragged file. An ImageUpload draws these looks by itself.
+
+- A skin cannot change a size or a structure.
+
+A new material, or a form that a skin picks by name, is the way out of each limit. Add one only when a real skin needs it.
+
 ## Not in this version `materials.later`
 
 - Marks, such as brackets around the word of a Button. `skins.levels.next` tells why they are the next step.
 
 - The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app must serve the sheet to each widget page, and the header and the dock must read the same values.
 
-- A skin from another person: the import, the message for each refused value, and the preview.
+- A skin from another person: the import, the message for each refused value, and the preview. The contract checks the form of a skin, not its colours. It takes a palette in which the danger colour is the accent colour, or in which the focus mark has the colour of the Card. Thus the import must also run the contrast check, and refuse a danger colour that looks like the accent.
+
+- The base look and the four old names for a page from before this version.
 
 - A line in the guide for agents that names the materials.
 

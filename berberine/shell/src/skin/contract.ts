@@ -41,16 +41,16 @@ export type Role = keyof typeof ROLES
 const ROLE_NAMES = Object.keys(ROLES) as Role[]
 const SEE_THROUGH = ['veil', 'shade', 'shine', 'accentShade', 'accentShine', 'glow', 'errorGlow'] as const satisfies Role[]
 
-export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'line', 'mark', 'shine', 'shade'] as const
+export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'muted', 'line', 'mark', 'shine', 'shade'] as const
 export type ToneKey = (typeof TONE_KEYS)[number]
 export type Ref = Role | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
 
-const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Ref, shine: Ref = 'shine', shade: Ref = 'shade'): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, mark, shine, shade })
+const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Ref, over: Partial<Record<ToneKey, Ref>> = {}): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, mark, muted: 'muted', shine: 'shine', shade: 'shade', ...over })
 export const TONES = {
   neutral: tone('card', 'hover', 'well', 'text', 'line', 'text'),
   quiet: tone('fill', 'fill/80', 'fill/80', 'text', 'line', 'text'),
-  accent: tone('accent', 'accent', 'accentPressed', 'onAccent', 'accentLine', 'accentLine', 'accentShine', 'accentShade'),
-  danger: tone('errorFill', 'errorFill', 'errorFill', 'onError', 'errorFill', 'error'),
+  accent: tone('accent', 'accent', 'accentPressed', 'onAccent', 'accentLine', 'accentLine', { muted: 'onAccent', shine: 'accentShine', shade: 'accentShade' }),
+  danger: tone('errorFill', 'errorFill', 'errorFill', 'onError', 'errorFill', 'error', { muted: 'onError' }),
   error: tone('card', 'card', 'card', 'error', 'error', 'error'),
   success: tone('successFill', 'successFill', 'successFill', 'success', 'successLine', 'success'),
   warning: tone('warningFill', 'warningFill', 'warningFill', 'warning', 'warningLine', 'warning'),
@@ -61,7 +61,7 @@ export type Tone = keyof typeof TONES
 
 export const STATES = ['rest', 'hover', 'pressed', 'chosen'] as const
 export type State = (typeof STATES)[number]
-const PRESSABLE = ':where(button, a[href], summary, label, [role=button], [role=tab], [role=option], [role=gridcell], [role=menuitem], [role=radio], [role=checkbox], [role=switch]):where(:not([aria-disabled=true]))'
+const PRESSABLE = ':where(button, a[href], summary, label, [role=button], [role=tab], [role=option], [role=gridcell], [role=menuitem], [role=radio], [role=checkbox], [role=switch]):where(:not(:disabled, [aria-disabled=true], [data-disabled]))'
 export const STATE_SELECTORS: Record<State, readonly string[]> = {
   rest: [''],
   hover: [`${PRESSABLE}:where(:hover, :hover > [data-covers])`, ':where([data-highlighted])'],
@@ -107,7 +107,8 @@ export type Change = z.output<typeof change>
 export type Recipe = { [Key in keyof Change]-?: Exclude<Change[Key], undefined> }
 const NO_LINE = { line: 'none', lineWidth: 0, lineStyle: 'solid', lineSides: 'all' } as const
 const NO_SHIFT = { shift: [0, 0] } as const
-const NEEDS_LINE = ['well', 'track'] as const satisfies Material[]
+const NEEDS_LINE: readonly Material[] = ['well', 'track']
+const CLEAR_INK = /^none$|\//
 
 export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional() })
 export type Looks = z.output<typeof looks>
@@ -133,6 +134,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{
   for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}. Write {} when it does not change` }
   if (given.chosen !== undefined && Object.keys(given.chosen).length === 0) yield { path: ['chosen'], message: `a person must see that ${name} is chosen` }
   for (const [state, recipe] of recipesOf(name, { rest: first, ...others })) {
+    if (NEEDS_LINE.includes(name) && (recipe.lineWidth ?? 0) < 1) yield { path: [state, 'lineWidth'], message: `${name} needs a line of 1 or more, because an error shows on it` }
     if (toned && state !== 'chosen' && !showsTone(recipe)) yield { path: [state], message: `${name} must show its tone in its fill, or in its ink as tone.mark, so that a danger control does not look safe` }
   }
   for (const [state, recipe] of Object.entries(given)) {
@@ -140,7 +142,9 @@ function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{
     if (!states.some((known) => known === state)) yield { path: [state], message: `${name} has no state ${state}` }
     for (const [key, value] of Object.entries(recipe)) {
       if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
-      if (NEEDS_LINE.some((known) => known === name) && key === 'lineWidth' && value === 0) yield { path: [state, key], message: `${name} needs a line, because an error shows on it` }
+      if (key === 'lineWidth' && state !== 'rest') yield { path: [state, key], message: 'only the look at rest sets the width of the line, so that a control keeps its size' }
+      if (key === 'ink' && typeof value === 'string' && CLEAR_INK.test(value)) yield { path: [state, key], message: 'text can not be see-through' }
+      if (name === 'choice' && state === 'hover' && key !== 'ink') yield { path: [state, key], message: 'the pointer can change only the ink of a choice, because its label can be apart from its body' }
       if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }
       if (!toned && JSON.stringify(value).includes('"tone.')) yield { path: [state, key], message: `${name} has no tone, so name a colour role` }
       if (key !== 'ink' && JSON.stringify(value).includes('"inherit"')) yield { path: [state, key], message: 'only ink can be inherit' }

@@ -51,9 +51,9 @@
       "chosen": { "fill": "accent", "ink": "onAccent" }
     },
     "choice": {
-      "rest": { "fill": "none", "ink": "muted" },
+      "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 2 },
       "hover": { "ink": "text" },
-      "chosen": { "fill": "accent", "ink": "onAccent", "line": "line", "lineWidth": 2 }
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "line" }
     },
     "thumb": {
       "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 2 },

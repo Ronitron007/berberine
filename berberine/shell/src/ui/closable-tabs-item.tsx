@@ -55,7 +55,7 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
       )}
       style={move === 0 ? undefined : { transform: `translateX(${String(move)}px)` }}
       data-brne="closable-tab"
-      data-chosen={active ? "" : undefined}
+      data-chosen={active || drag === "this" ? "" : undefined}
       data-dragging={drag === "this" ? "" : undefined}
     >
       {renaming ? <Name label={tab.label} onEnd={(label, left) => { refocus.current = !left; onRenamed(label); }} /> : (
@@ -181,7 +181,7 @@ function Name({ label, onEnd }: NameProps) {
         if (event.key === "Escape") onEnd(null, false);
         else end(false);
       }}
-      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-2 text-xs font-semibold field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-2 text-xs font-semibold tracking-normal normal-case field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       data-brne="closable-tab-name"
     />
   );
