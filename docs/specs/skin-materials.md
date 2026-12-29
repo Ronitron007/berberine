@@ -90,8 +90,8 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 |---|---|
 | `colours` | One value for each colour role, for `light` and for `dark` |
 | `surface` | One recipe for each material, with the states that differ from `rest` |
-| `shape` | The five corner sizes, the corner of a thumb, and the density of the spacing |
-| `type` | The fonts, the weight of strong text, and the letter case of a control |
+| `shape` | The corner sizes `xs` to `xl`, the corner of a panel, the corner of a thumb, and the density of the spacing |
+| `type` | The font of text, of a title, and of code, the weight of strong text, and the letter case of a control |
 
 - A person can mix layers: the colours of one skin with the surface of another.
 
@@ -149,7 +149,7 @@ flowchart LR
 | Check | It fails when |
 |---|---|
 | The contract spec of the shell | A skin file breaks the schema, a skin gives no value for a role, or a generated file in git is old |
-| The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes |
+| The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
 | `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin |
