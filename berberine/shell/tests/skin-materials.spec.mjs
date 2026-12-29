@@ -84,6 +84,7 @@ describe('a skin file that a person shares', () => {
     ['text that a person cannot see', (skin) => { skin.surface.raised.rest.ink = 'none' }, 'surface.raised.rest.ink'],
     ['see-through text', (skin) => { skin.surface.flat.rest.ink = 'text/10' }, 'surface.flat.rest.ink'],
     ['text in a see-through colour', (skin) => { skin.surface.raised.rest.ink = 'tone.shine' }, 'surface.raised.rest.ink'],
+    ['text in the fill of its tone', (skin) => { Object.assign(skin.surface.note.rest, { fill: 'tone.hover', ink: 'tone.fill' }) }, 'surface.note.rest.ink'],
     ['a popup that the text below shows through', (skin) => { Object.assign(skin.surface.overlay.rest, { fill: 'veil', blur: 20 }) }, 'surface.overlay.rest.fill'],
     ['a sheen of the shade over the tone', (skin) => { skin.surface.raised.rest.sheen = { angle: 0, stops: [{ at: 0, colour: 'tone.shade' }, { at: 100, colour: 'tone.shade' }] } }, 'surface.raised.rest'],
     ['a pointer look that only a part of a choice gets', (skin) => { skin.surface.choice.hover = { fill: 'text', ink: 'page' } }, 'surface.choice.hover.fill'],

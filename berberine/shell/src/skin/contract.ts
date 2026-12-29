@@ -108,7 +108,8 @@ export type Recipe = { [Key in keyof Change]-?: Exclude<Change[Key], undefined> 
 const NO_LINE = { line: 'none', lineWidth: 0, lineStyle: 'solid', lineSides: 'all' } as const
 const NO_SHIFT = { shift: [0, 0] } as const
 const NEEDS_LINE: readonly Material[] = ['well', 'track']
-const CLEAR = new RegExp(`^(?:none|tone\\.shine|tone\\.shade|${SEE_THROUGH.join('|')})$`)
+const CLEAR = new RegExp(`^(?:none|${SEE_THROUGH.join('|')})$`)
+const NO_INK = /\/|^tone\.(?!(?:ink|muted|mark)$)/
 const BOXES: readonly Material[] = ['plate', 'overlay']
 
 export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional() })
@@ -146,7 +147,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{
       if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
       if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }
       if (key === 'lineWidth' && state !== 'rest') yield { path: [state, key], message: 'only the look at rest sets the width of the line, so that a control keeps its size' }
-      if (key === 'ink' && typeof value === 'string' && (value.includes('/') || CLEAR.test(value))) yield { path: [state, key], message: 'text can not be see-through' }
+      if (key === 'ink' && typeof value === 'string' && (NO_INK.test(value) || CLEAR.test(value))) yield { path: [state, key], message: 'text needs a full colour. Of a tone, take tone.ink, tone.muted, or tone.mark' }
       if (name === 'choice' && state === 'hover' && key !== 'ink') yield { path: [state, key], message: 'the pointer can change only the ink of a choice, because its label can be apart from its body' }
       if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }
       if (!toned && JSON.stringify(value).includes('"tone.')) yield { path: [state, key], message: `${name} has no tone, so name a colour role` }
