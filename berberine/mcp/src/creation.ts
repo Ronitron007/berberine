@@ -210,6 +210,8 @@ export function widgetTypesText(): Promise<string> {
   return readFile(tools().widgetTypes, 'utf8')
 }
 
+const givenFolder = (dir: string): SourceFolder => ({ from: 'folder', folder: dir, recorded: dir })
+
 async function requireSource(dir: string): Promise<void> {
   if (!isAbsolute(dir)) throw new CreationError('bad-source', `the folder ${JSON.stringify(dir)} is not an absolute path`)
   if (!await isWidgetSource(dir)) throw new CreationError('bad-source', `the folder ${dir} has no src/index.ts`)
@@ -717,7 +719,11 @@ export class WidgetInstaller {
   }
 
   install(dir: string, doer: Doer): Promise<InstallOutcome> {
-    return this.serial(() => this.installRecorded({ from: 'folder', folder: dir, recorded: dir }, undefined, 'refuse', doer))
+    return this.serial(() => this.installRecorded(givenFolder(dir), undefined, 'refuse', doer))
+  }
+
+  installWhen(wanted: () => Promise<boolean>, dir: string, doer: Doer): Promise<InstallOutcome | undefined> {
+    return this.serial(async () => await wanted() ? this.installRecorded(givenFolder(dir), undefined, 'refuse', doer) : undefined)
   }
 
   reload(slug: string, doer: Doer): Promise<InstallOutcome> {

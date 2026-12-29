@@ -2,6 +2,8 @@
 
 On 2026-12-19, `library_template` became a part of `widget_template`, and the mode `library` a part of `create` (`agent_library.guide.one_way`). Read each old name below as the new one.
 
+Since 0.3.8 (2026-12-19, `99958a59`), a missing key means on, for both switches. Before that, a missing key kept the old behavior.
+
 **Date:** 2026-12-18  
 **Target base commit:** `origin/main` @ `36de20914e` (includes `docs/specs/kit-in-programs.md` from `91ed8df138`)  
 **Status:** Spec v3.1 — Claude-checked (`board #36` reply `#131`, `board #37` replies `#132`–`#136`); all 3 final text fixes applied, ready for Operator approval on `Spec Board #34`  
@@ -18,13 +20,13 @@ We are building **two switchable mechanisms** so the Operator can compare them s
 1. **Ask First (`kitMatching.askFirst`):** Before writing page or program code, the agent sends a required **component brief** (what the widget is + one line per component needed). The host returns matched kit parts (purpose, import/props for pages or entry/args for OpenUI programs) or `"no part fits, make your own"` in one response.
 2. **Scan at Install (`kitMatching.scanAtInstall`):** After the 7 install gates pass on `widget_install` / `widget_reload`, a fast, **non-blocking** TypeScript AST check inspects `page/*.tsx` and returns grouped `kitHints` objects pointing to any hand-rolled control that has a kit match.
 
-### Runtime Switches & Backward-Compatible Absent-Key Rule
+### Runtime Switches & the Rule for a Missing Key
 Stored in `$DSH_HOME/berberine/settings.json` under `kitMatching: { askFirst?: boolean, scanAtInstall?: boolean }` (read at call time, no rebuild):
-- **Key absent (`undefined`):** Preserves **today's exact behavior** (full parts index in `widget_guide(mode: "library")`, `library_template` accepts `{ slug }` alone with no brief, and no `kitHints` scan). All existing checks (`widgets-mcp-library-guide.mjs`, `widgets-create`, `widgets-mcp`, `ui-sdk-parts`, `smoke-packaged-app`, `rename-migration`) continue passing untouched.
+- **Key absent (`undefined`):** The switch is **on**. With no key at all, the host does the same as in Version A: the guide lists the part names only, `library_template` needs a brief, and each install gives `kitHints`.
 - **Version A (`askFirst: true, scanAtInstall: true`):** Ask-First brief required + Scan at Install active.
 - **Version B (`askFirst: false, scanAtInstall: true`):** Agent writes freely with zero mention of search or the parts list; Scan at Install catches hand-rolled controls.
 - **Baseline (`askFirst: false, scanAtInstall: false`):** Neither active.
-- **Shipping defaults:** Intentionally **not picked in this spec**—decided by the Operator after comparing Version A vs. Version B across fresh chats using the same prompt.
+- **Shipping default:** Version A, since 0.3.8. A new install has no key, so both switches are on.
 
 ---
 
@@ -91,7 +93,7 @@ Every row below compiles directly from `@match-rule` tags in `berberine/shell/sr
 
 ## 4. User-Observable Scenarios
 
-### Scan at Install (`kitMatching.scanAtInstall === true`)
+### Scan at Install (`kitMatching.scanAtInstall` is `true` or absent)
 - **S1 — Grouped object output with every place:** After the 7 gates pass on `widget_install` or `widget_reload`, the response includes a top-level field **`kitHints`**—a list of objects keyed by `(found, use)`:
   ```json
   { "found": "<button>", "use": "button.tsx", "places": ["page/view.tsx:279:8", "page/list.tsx:41:12"] }
@@ -109,7 +111,7 @@ Every row below compiles directly from `@match-rule` tags in `berberine/shell/sr
 - **S5 — Precision bar:** Against a fixed labelled fixture set updated for the 50-part kit (including fixtures from `tracker/page/view.tsx` lines 476–477 & 978–1031 and copied-part marks), wrong hints must stay **≤ 10%**, and every part referenced by a rule must exist in `dist/parts.json`.
 
 ### Ask First (`kitMatching.askFirst`)
-- **S6 — Required component brief & matched parts (`askFirst === true`):**
+- **S6 — Required component brief & matched parts (`askFirst` is `true` or absent):**
   - `widget_guide({ mode: "library" })` lists **part names only** (replacing the full 4,625-char index) and instructs the agent to send a component brief before writing code.
   - **`library_template` REQUIRES `brief: { summary: string, needs: string[] }`** (`summary.trim().length > 0` and at least one non-empty string in `needs`). Calling `library_template` with no `brief` or an empty `brief` returns **no page files** (`ok: false`, error code `brief-required`, plus a clear `nextStep` showing the required shape).
   - With a valid `brief`, `library_template` returns **both** the page template files **and** `matches` in one response: for each need, the top matching parts (name, purpose, `@berberine/shell/ui/<part>.tsx` import, and `.d.ts` props) OR `"no part fits, make your own"`.
@@ -123,15 +125,15 @@ Every row below compiles directly from `@match-rule` tags in `berberine/shell/sr
   1. `widget_guide` tool description omits `parts` and `needs`/brief; `widget_guide({ mode: "library" })` omits the `PARTS` list and any mention of searching or `parts`.
   2. `widget_guide({ mode: "create" })` omits the sentence *"built from ready parts such as a list, a chat box, a code editor, and tabs"* (while **keeping** the OpenUI `shadcn-widgets@1` component list intact, because a program needs it to compile).
   3. `library_template` description and response accept `{ slug }` alone and mention no brief or parts.
-  - When `kitMatching.askFirst` is **absent (`undefined`)**, today's existing behavior applies unchanged.
+  - When `kitMatching.askFirst` is **absent (`undefined`)**, S6 applies.
 
 ### Single Source of Truth, Settings UI & A/B Metrics
 - **S9 — New part auto-discovery:** Adding `berberine/shell/src/ui/foo.tsx` with its purpose sentence, `@match-words`, and `@match-rule` (or `@match-none`), then running `parts.ts`, makes both Ask-First search and Scan-at-Install recognize `foo.tsx` immediately with zero edits to `berberine/mcp`. Omitting the tags or using an unknown rule key fails `parts.ts`.
 - **S10 — Settings UI switches (not in `berberine_modes`):** The desktop app's **Settings** tab shows two switches beside the MCP modes section—**`Ask first`** (`kitMatching.askFirst`) and **`Scan at install`** (`kitMatching.scanAtInstall`)—writing directly to `$DSH_HOME/berberine/settings.json`.
-  - When `kitMatching` keys are absent from `settings.json`, the Settings tab displays **"Not set"** (preserving legacy behavior).
-  - The **first change to either switch writes both keys** as explicit booleans (setting the untouched switch to `false`), so turning on only `Scan at install` cleanly activates Version B (`{ askFirst: false, scanAtInstall: true }`) without leaving `askFirst` undefined.
+  - When `kitMatching` keys are absent from `settings.json`, the Settings tab displays **"Default"** and both switches on.
+  - The **first change to either switch writes both keys** as explicit booleans, and the untouched switch stays on. Thus turning off only `Ask first` gives Version B (`{ askFirst: false, scanAtInstall: true }`).
   - Neither switch is added to `MODES` or returned by `berberine_modes` (so Version B never exposes "Ask first" in `berberine_modes`, and existing mode-list checks stay green).
-- **S11 — Host A/B measurement log:** On every passing **`widget_install` AND every passing `widget_reload`** (when `kitMatching` switches are set; skipped when both keys are absent), the host appends one JSON line to `$DSH_HOME/berberine/kit-matching-metrics.jsonl`:
+- **S11 — Host A/B measurement log:** On every passing **`widget_install` AND every passing `widget_reload`** (also when both keys are absent; skipped only when the settings file does not parse), the host appends one JSON line to `$DSH_HOME/berberine/kit-matching-metrics.jsonl`:
   - `{ ts, agentId, slug, action: "install" | "reload", switches: { askFirst, scanAtInstall }, elapsedMs, attempts, kitPartsImported: string[], rawControls: { count, kinds: string[] } }`
   - **Session & rewrite tracking:** Both `widget_install` and `widget_reload` increment `attempts` and write a log line so Version B's hint → edit → reload rewrite loop is measured end-to-end.
   - **Run reset on switch change:** The host starts a fresh run (resetting start timestamp for `elapsedMs` and `attempts`) whenever either `kitMatching` switch changes, as well as when a new `widget_guide` starts work on a different `slug`—so comparing Version A and Version B with the same `agentId`, prompt, and `slug` never shares a start time.
@@ -155,10 +157,9 @@ Included in the Implementation Plan (never breaking existing gates):
 - No paid LLM calls or network access.
 - No automatic source rewrites / codemods.
 - No new npm runtime dependencies.
-- No shipping default selection until Operator completes the Version A vs. Version B test.
 
 ### Anti-Goals
 - Blocking a widget install on a kit hint or breaking the 7-gate contract (`widgets-create.mjs`, `smoke-packaged-app.mjs`).
 - Maintaining a second hardcoded synonym or rule list in `berberine/mcp`.
-- Breaking existing checks when `kitMatching` keys are absent from `settings.json`.
+- A check that expects the old behavior when `kitMatching` keys are absent from `settings.json`.
 - Leaking the parts list or Ask-First wording when `kitMatching.askFirst === false` (Version B).

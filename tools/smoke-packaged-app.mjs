@@ -750,7 +750,7 @@ try {
   const hostWidgetDir = join(work, 'pkg-counter')
   writeHostOnlyWidget(hostWidgetDir, 'pkg-counter')
   const hostInstall = await mcp.callTool('widget_install', { dir: hostWidgetDir })
-  check('host-only widget_install succeeded (3/3 gates)', !hostInstall.isError && hostInstall.parsed?.slug === 'pkg-counter', hostInstall.text)
+  check('host-only widget_install succeeded (4/4 gates)', !hostInstall.isError && hostInstall.parsed?.slug === 'pkg-counter', hostInstall.text)
   check('host-only widget_install has 0 warnings', (hostInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(hostInstall.parsed?.warnings))
 
   const bumpCall = await mcp.callTool('widget_call', { slug: 'pkg-counter', action: 'bump', args: { step: 5 } })

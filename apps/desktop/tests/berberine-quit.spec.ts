@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -44,8 +44,7 @@ async function answerOf(onQuit: (() => void) | undefined): Promise<unknown> {
   hosts.push(host)
   await host.start()
   const file = join(runtime, 'quit-answer.json')
-  await vi.waitFor(() => { if (!existsSync(file)) throw new Error('no answer yet') }, { timeout: 10_000, interval: 50 })
-  return JSON.parse(readFileSync(file, 'utf8')) as unknown
+  return vi.waitFor((): unknown => JSON.parse(readFileSync(file, 'utf8')), { timeout: 10_000, interval: 50 })
 }
 
 afterEach(async () => {

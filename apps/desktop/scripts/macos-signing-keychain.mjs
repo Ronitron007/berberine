@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+// berberine-trim: packaged_app.release_build. Added import.
+import { signWithTimestamp } from './berberine-timestamp.mjs'
 
 /**
  * Execute a credential-bearing Apple command without exposing arguments or tool output on failure.
@@ -17,7 +19,10 @@ function execute(command, args) {
   }
   catch (error) {
     // execFile errors contain the command line, including private-key passwords.
-    throw new Error(`desktop macOS signing: ${command} ${args[0]} failed; check certificate, password, and signing access`)
+    // berberine-trim: packaged_app.release_build. codesign gets no password, so the message has its output. Old line:
+    // throw new Error(`desktop macOS signing: ${command} ${args[0]} failed; check certificate, password, and signing access`)
+    const reason = command === '/usr/bin/codesign' ? [error.code, error.stderr].map(part => String(part ?? '').trim()).filter(Boolean).join(' ') : ''
+    throw new Error(`desktop macOS signing: ${command} ${args[0]} failed; check certificate, password, and signing access${reason === '' ? '' : `: ${reason}`}`)
   }
 }
 
@@ -69,7 +74,9 @@ export async function withMacOSSigningKeychain(environment, action, run = execut
     security(['list-keychains', '-d', 'user', '-s', keychain, ...previousKeychains])
     const probe = join(directory, 'probe')
     run('/bin/cp', ['/usr/bin/true', probe])
-    run('/usr/bin/codesign', ['--force', '--sign', `Developer ID Application: ${environment.DSH_DESKTOP_MACOS_SIGNING_IDENTITY}`, '--keychain', keychain, '--timestamp', '--options', 'runtime', probe])
+    // berberine-trim: packaged_app.release_build. Sign again when Apple's time server gives no answer. Old line:
+    // run('/usr/bin/codesign', ['--force', '--sign', `Developer ID Application: ${environment.DSH_DESKTOP_MACOS_SIGNING_IDENTITY}`, '--keychain', keychain, '--timestamp', '--options', 'runtime', probe])
+    await signWithTimestamp(async () => run('/usr/bin/codesign', ['--force', '--sign', `Developer ID Application: ${environment.DSH_DESKTOP_MACOS_SIGNING_IDENTITY}`, '--keychain', keychain, '--timestamp', '--options', 'runtime', probe]))
     run('/usr/bin/codesign', ['--verify', '--strict', probe])
     const childEnvironment = { ...environment, CSC_KEYCHAIN: keychain, DSH_DESKTOP_MACOS_SIGNING_PROBE: probe }
     delete childEnvironment.CSC_LINK
