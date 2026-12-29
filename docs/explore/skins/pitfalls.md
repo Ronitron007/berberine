@@ -29,6 +29,8 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | Accent as text | A yellow accent is a good fill and bad text. | The tone has a key of its own for text, `mark`. It points at the line of the accent, which is dark enough. |
 | Blur needs something behind it | A widget window has only the page behind a Card. Glass looks flat there. | Frost makes its depth from light and shadow, and uses blur only as an extra. |
 | The letter case of a control reaches a title | The title of a Card changed when the Card used the material of a control. | A Card is a `plate`. Only the control materials set the letter case. |
+| A skin draws no fill | The main Button and a plain Button looked the same in Terminal. | The rest look of Terminal has a small tint of the tone. A person must look at each new skin, because no check finds this. |
+| The active row of a popup is only a soft shadow | In Frost, a person could not see which row the keys were on. | The contrast spec measures the active row against the popup, in each mix. |
 
 ## In the parts `skins.pitfalls.parts`
 
@@ -37,6 +39,10 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | Hover on a thing that no one can press | An Alert moves under the pointer. | The state table names the elements that a person can press. |
 | A popup is not inside the box of the part | A rule that starts at the wrapper of the part does not reach the list of a Select. | The skin attributes are on `<html>`. |
 | A second surface on the same element | Two materials on one element fight, and the later rule wins. | One element has one material. |
+| A mark lies on top of a part, but not inside it | The close mark of the chosen tab was almost invisible in Terminal. It had the ink of the page, not of the tab. | The box around both has `brne-choice-label` and says that it is chosen. |
+| A button covers a row, and the row draws the fill | The pointer is on the button, so the row shows no hover. | The button has `data-covers`, and the hover rule reads it. |
+| A control is off with `aria-disabled` | It still changed under the pointer and during a press. | The state table leaves out each control with `aria-disabled=true`. |
+| A part has a font of its own | The title of a Dialog kept the font of berberine in each skin. | The type layer sets the title font too. |
 | A widget author draws a surface by hand | The skin does not reach it. A scene is right to stay as it is. A home-made Card is not. | The author can put a material class on a box. The line in the agent guide is a later step. |
 
 ## In the sharing of a skin `skins.pitfalls.sharing`
@@ -55,4 +61,5 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 |---|---|---|
 | A story shows the time | Two runs of the same code differ. The first run had 200 of 1307 pictures with a difference and no change. | The pixel check has a small tolerance, and takes a different picture again. |
 | A person looks at one mode | A skin is right in light and unreadable in dark. | Each check runs in both modes. |
+| A story compares fills | The Badge story failed in Terminal, because Terminal shows a tone with its line and its text. | A story compares the full look, not one property of it. |
 | Real widgets | A page from before this work has only four of the old class names. | The skin sheet knows the old names. A page gets the rest at its next build. |
