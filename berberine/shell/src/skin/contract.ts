@@ -61,10 +61,10 @@ export type Tone = keyof typeof TONES
 
 export const STATES = ['rest', 'hover', 'pressed', 'chosen'] as const
 export type State = (typeof STATES)[number]
-const PRESSABLE = ':where(button, a[href], summary, label, [role=button], [role=tab], [role=option], [role=gridcell], [role=menuitem], [role=radio], [role=checkbox], [role=switch])'
+const PRESSABLE = ':where(button, a[href], summary, label, [role=button], [role=tab], [role=option], [role=gridcell], [role=menuitem], [role=radio], [role=checkbox], [role=switch]):where(:not([aria-disabled=true]))'
 export const STATE_SELECTORS: Record<State, readonly string[]> = {
   rest: [''],
-  hover: [`${PRESSABLE}:where(:hover)`, ':where([data-highlighted])'],
+  hover: [`${PRESSABLE}:where(:hover, :hover > [data-covers])`, ':where([data-highlighted])'],
   pressed: [`${PRESSABLE}:where(:active)`],
   chosen: [':where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen])'],
 }
