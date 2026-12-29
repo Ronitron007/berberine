@@ -64,6 +64,10 @@ node scripts/look.mjs --kit next
 | `--list` | One line for each fault |
 | `--sums <file>` | Write the counts, which the widget shows |
 
+## Scoring sheet for a skin framework
+
+`data/skin-sheet.jsonl` has a test for each guideline that a skin framework can carry, and a reason for each one that is out. [`SKIN-SHEET.md`](SKIN-SHEET.md) tells how to test and how the score is counted. `scripts/skin-score.mjs` prints the score of a round of answers.
+
 ## Widget
 
 `scripts/install-widget.mjs` puts the source of the widget in `~/berberine-widgets/guidelines`. Then an agent installs that folder with `widget_install`. The widget loads a picture from its guide when a person opens the rule, and keeps it in the cache folder. `scripts/prefetch.mjs` loads the pictures of one level before.
