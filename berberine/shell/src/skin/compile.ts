@@ -99,7 +99,7 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
       ['ds-font-family-code', fonts(code, 'ui-monospace, monospace')],
       ['font-weight-semibold', String(strong)],
     ]),
-    `${scope} :is(.brne-raised, .brne-choice) { text-transform: ${controlCase}; letter-spacing: ${String(controlSpacing)}em }`,
+    `${scope} :is(.brne-raised, .brne-choice, .brne-choice-label) { text-transform: ${controlCase}; letter-spacing: ${String(controlSpacing)}em }`,
   ].join('\n'),
 }
 
