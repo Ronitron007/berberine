@@ -2,6 +2,8 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
+// berberine-trim: packaged_app.release_build. Added import.
+import { signWithTimestamp } from './berberine-timestamp.mjs'
 import { resolveMacOSSigningEnvironment } from './desktop-release-environment.mjs'
 import { loadDesktopPackageEnvironment } from './desktop-package-environment.mjs'
 
@@ -117,7 +119,10 @@ function runCodeSign(args) {
 export async function signMacOSRuntimeCode(path, identifier, expected, entitlements) {
   const keychain = process.env.CSC_KEYCHAIN
   if (!keychain) throw new Error('desktop macOS signing: run through the package command to prepare the signing keychain')
-  await runAppleCommandAsync('/usr/bin/codesign', [
+  // berberine-trim: packaged_app.release_build. Sign again when Apple's time server gives no answer. Old lines:
+  // await runAppleCommandAsync('/usr/bin/codesign', [
+  // ], 'codesign')
+  await signWithTimestamp(() => runAppleCommandAsync('/usr/bin/codesign', [
     '--force',
     '--sign', expected.signingIdentity,
     '--keychain', keychain,
@@ -126,7 +131,7 @@ export async function signMacOSRuntimeCode(path, identifier, expected, entitleme
     '--options', 'runtime',
     ...(entitlements === undefined ? [] : ['--entitlements', entitlements]),
     path,
-  ], 'codesign')
+  ], 'codesign'))
 }
 
 /**
