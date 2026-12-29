@@ -35,7 +35,7 @@
     "raised": {
       "rest": { "fill": "none", "ink": "tone.mark", "line": "tone.mark/60", "lineWidth": 1 },
       "hover": { "fill": "tone.mark", "ink": "page", "line": "tone.mark" },
-      "pressed": { "fill": "tone.mark/92", "ink": "page" },
+      "pressed": { "fill": "tone.mark", "ink": "page", "line": "page", "lineStyle": "dashed" },
       "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" }
     },
     "flat": {
@@ -48,7 +48,7 @@
     },
     "track": {
       "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1 },
-      "chosen": { "fill": "fill", "line": "accent" }
+      "chosen": { "fill": "fill", "line": "accentLine" }
     },
     "choice": {
       "rest": { "fill": "none", "ink": "muted" },
@@ -57,14 +57,14 @@
     },
     "thumb": {
       "rest": { "fill": "line", "ink": "text" },
-      "chosen": { "fill": "accent" }
+      "chosen": { "fill": "accentLine" }
     },
     "meter": {
       "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 90, "every": 8, "stops": [{ "at": 0, "colour": "none" }, { "at": 75, "colour": "none" }, { "at": 75, "colour": "page" }, { "at": 100, "colour": "page" }] } }
     },
     "note": {
       "rest": { "fill": "none", "ink": "tone.mark", "line": "tone.mark/60", "lineWidth": 1, "lineStyle": "dashed" },
-      "hover": { "fill": "fill" },
+      "hover": { "line": "tone.mark", "lineStyle": "solid" },
       "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" }
     }
   },

@@ -111,49 +111,55 @@ const FOLDER = 'src/skin/skins/'
 const LOOKS = readdirSync(`${SHELL}${FOLDER}`).map((file) => readSkin(JSON.parse(read(`${FOLDER}${file}`))))
 const base = LOOKS.find(({ name }) => name === 'berberine')
 const painted = (own, palette) => palette === undefined ? own : { ...own, ...Object.fromEntries(skinTokens(palette).map(([name, value]) => [`--${name}`, value])) }
-const CASES = LOOKS.flatMap((skin) => Object.entries({ light: LIGHT, dark: DARK }).map(([mode, own]) => [`${skin.name}, ${mode}`, skin, painted(own, skin.colours?.[mode])]))
+const COLOURS = LOOKS.flatMap(({ name, colours }) => Object.entries({ light: LIGHT, dark: DARK }).map(([mode, own]) => [`${name}, ${mode}`, painted(own, colours?.[mode])]))
 
-describe.each(CASES)('contrast of the skin %s', (name, skin, tokens) => {
+describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
   describe.each(Object.entries(MAPS))('through %s', (_file, map) => {
     const vars = { ...tokens, ...map }
     it.each(PAIRS)('%s', (_pair, front, back, least) => {
       expect(ratio(resolve(front, vars), resolve(back, vars)), `${front} on ${back}`).toBeGreaterThanOrEqual(least)
     })
   })
+})
 
+const NO_TEXT = ['track', 'thumb', 'meter']
+const MIXES = COLOURS.flatMap(([name, tokens]) => LOOKS.map(({ name: surface, surface: looks }) => [name, surface, tokens, { ...base.surface, ...looks }]))
+
+describe.each(MIXES)('the colours of %s on the surface of %s', (name, _surface, tokens, surface) => {
   const vars = { ...tokens, ...MAPS['page.css'] }
   const toned = (tone) => ({ ...vars, ...Object.fromEntries(Object.entries(TONES[tone]).map(([key, ref]) => [`--brne-tone-${key}`, colourOf(ref)])) })
-  const looks = (material) => recipesOf(material, (skin.surface?.[material] ?? base.surface[material]))
   const fillsOf = (recipe, with_, under) => {
     const fill = over(resolve(colourOf(recipe.fill), with_), under)
     return [fill, ...(recipe.sheen?.stops ?? []).map((stop) => over(resolve(colourOf(stop.colour), with_), fill))]
   }
   const card = resolve('var(--card)', vars)
-  const grooves = Object.fromEntries(looks('track').map(([state, recipe]) => [state, fillsOf(recipe, vars, card)[0]]))
-  const BEHIND = { flat: [card, resolve('var(--popover)', vars)], choice: [grooves.rest] }
+  const grooves = Object.fromEntries(recipesOf('track', surface.track).map(([state, recipe]) => [state, fillsOf(recipe, vars, card)[0]]))
+  const behind = { flat: [card, resolve('var(--popover)', vars)], choice: [grooves.rest] }
 
-  const TEXTS = Object.keys(MATERIALS).filter((name) => !['track', 'thumb', 'meter'].includes(name)).flatMap((material) =>
-    looks(material).flatMap(([state, recipe]) => (MATERIALS[material].toned ? Object.keys(TONES) : ['neutral']).map((tone) => [`${material}, ${state}, ${tone}`, material, recipe, tone, state])))
-
-  it.each(TEXTS)('text on %s', (_text, material, recipe, tone, state) => {
+  function faintTexts(material, state, recipe, tone) {
     const with_ = toned(tone)
-    for (const under of BEHIND[material] ?? [card]) {
-      for (const fill of fillsOf(recipe, with_, under)) {
-        const ink = recipe.ink === 'inherit' ? 'var(--foreground)' : colourOf(recipe.ink)
-        expect(ratio(resolve(ink, with_), fill), `${recipe.ink} on ${recipe.fill}`).toBeGreaterThanOrEqual(TEXT)
-        if (tone !== 'neutral') continue
-        const muted = resolve(inks(recipe.ink).muted, with_)
-        expect(ratio(over(muted, fill), fill), `muted text on ${recipe.fill}`).toBeGreaterThanOrEqual(FAINT_TODAY[name]?.[state] ?? TEXT)
-      }
-    }
+    return (behind[material] ?? [card]).flatMap((under) => fillsOf(recipe, with_, under)).flatMap((fill) => {
+      const own = ratio(resolve(recipe.ink === 'inherit' ? 'var(--foreground)' : colourOf(recipe.ink), with_), fill)
+      const muted = tone === 'neutral' ? ratio(over(resolve(inks(recipe.ink).muted, with_), fill), fill) : TEXT
+      return [
+        ...(own < TEXT ? [`${state}, ${tone}: ${recipe.ink} on ${recipe.fill} is ${own}`] : []),
+        ...(muted < (FAINT_TODAY[name]?.[state] ?? TEXT) ? [`${state}, ${tone}: the grey text on ${recipe.fill} is ${muted}`] : []),
+      ]
+    })
+  }
+
+  it.each(Object.keys(MATERIALS).filter((material) => !NO_TEXT.includes(material)))('text on %s', (material) => {
+    const tones = MATERIALS[material].toned ? Object.keys(TONES) : ['neutral']
+    expect(recipesOf(material, surface[material]).flatMap(([state, recipe]) => tones.flatMap((tone) => faintTexts(material, state, recipe, tone))).join('; ')).toBe('')
   })
 
   const shows = (recipe, under) => Math.max(ratio(over(resolve(colourOf(recipe.line ?? 'none'), vars), under), under), ratio(fillsOf(recipe, vars, under)[0], under))
+
   it.each(['well', 'track'])('a person can see where a %s is', (material) => {
-    for (const [, recipe] of looks(material)) expect(shows(recipe, card)).toBeGreaterThanOrEqual(NON_TEXT)
+    for (const [, recipe] of recipesOf(material, surface[material])) expect(shows(recipe, card)).toBeGreaterThanOrEqual(NON_TEXT)
   })
 
-  it.each(looks('thumb'))('a person can see the thumb in its track, %s', (state, recipe) => {
-    expect(shows(recipe, grooves[state])).toBeGreaterThanOrEqual(NON_TEXT)
+  it('a person can see the thumb in its track', () => {
+    for (const [state, recipe] of recipesOf('thumb', surface.thumb)) expect(shows(recipe, grooves[state]), state).toBeGreaterThanOrEqual(NON_TEXT)
   })
 })

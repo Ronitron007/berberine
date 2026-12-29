@@ -15,7 +15,7 @@ export const ROLES = {
   muted: { reads: '--muted-foreground', sets: ['dsw-alias-label-tertiary', 'dsw-alias-label-secondary', 'dsw-alias-state-idle-primary', 'bb-chart-5'], about: 'text of less weight' },
   accent: { reads: '--primary', sets: ['dsw-alias-button-primary-fill', 'dsw-alias-brand-primary', 'bb-chart-1'], about: 'the one loud colour' },
   onAccent: { reads: '--primary-foreground', sets: ['dsw-alias-button-primary-text'], about: 'text on the accent' },
-  accentLine: { reads: '--primary-border', sets: ['dsw-alias-button-primary-border', 'dsw-alias-border-l3'], about: 'the line of an accent surface' },
+  accentLine: { reads: '--primary-border', sets: ['dsw-alias-button-primary-border', 'dsw-alias-border-l3'], about: 'the line of an accent surface, and the accent as text' },
   accentPressed: { reads: '--primary-pressed', sets: ['bb-accent-pressed', 'bb-chart-3'], about: 'the accent while it is pressed' },
   line: { reads: '--input', sets: ['dsw-alias-border-l2'], about: 'the line of a control or a box' },
   hairline: { reads: '--dsw-alias-border-l1', sets: ['dsw-alias-border-l1', 'bb-info-border'], about: 'a thin divider' },
@@ -49,7 +49,7 @@ const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Re
 export const TONES = {
   neutral: tone('card', 'hover', 'well', 'text', 'line', 'text'),
   quiet: tone('fill', 'fill/80', 'fill/80', 'text', 'line', 'text'),
-  accent: tone('accent', 'accent', 'accentPressed', 'onAccent', 'accentLine', 'accent', 'accentShine', 'accentShade'),
+  accent: tone('accent', 'accent', 'accentPressed', 'onAccent', 'accentLine', 'accentLine', 'accentShine', 'accentShade'),
   danger: tone('errorFill', 'errorFill', 'errorFill', 'onError', 'errorFill', 'error'),
   error: tone('card', 'card', 'card', 'error', 'error', 'error'),
   success: tone('successFill', 'successFill', 'successFill', 'success', 'successLine', 'success'),
