@@ -430,7 +430,8 @@
     :is([data-slot='button'], [data-slot='badge'], [data-slot='card'], [data-slot='alert'], [data-slot='tabs-list'], [data-slot='progress'], [data-slot='checkbox'], [data-slot='switch'], [data-brne='chip'], [data-brne='toggle'], [data-brne='select-trigger'], [data-brne='status-card'], [data-brne='list-row'], [data-brne$='-content'], [data-brne='tooltip']) { border: 1px solid CanvasText !important; }
     :is([data-slot='tabs-trigger'][data-state='active'], [data-brne='segmented-control-item'][data-checked], [data-brne='chip'][data-pressed], [data-brne='toggle'][data-pressed], [data-brne='list-row'][aria-current='true'], [data-brne='list-row']:has([aria-current='true'])) { outline: 2px solid Highlight; outline-offset: -2px; }
     :is([data-slot='switch-thumb'], [data-slot='progress-indicator'], [data-brne$='thumb']) { forced-color-adjust: none; background-color: Highlight !important; }
-    [data-brne='status-dot-mark'] { forced-color-adjust: none; }
+    [data-brne='status-dot-mark'] { forced-color-adjust: none; border-color: CanvasText !important; }
+    [data-brne='status-dot-mark']:not(.border-muted-foreground) { background-color: CanvasText !important; }
     [data-slot='checkbox'][data-state='checked'] { forced-color-adjust: none; background-color: Highlight !important; color: HighlightText !important; }
   }
 }
