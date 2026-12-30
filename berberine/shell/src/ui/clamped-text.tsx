@@ -46,13 +46,13 @@ function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Sh
   }, [text, lines, shown]);
 
   return (
-    <div className={clsx("flex min-w-0 flex-col items-start gap-1.5 text-sm", className)} data-brne="clamped-text">
+    <div className={clsx("flex min-w-0 flex-col items-start gap-1.5 brne-text-body", className)} data-brne="clamped-text">
       <p ref={body} className="line-clamp-(--lines) w-full whitespace-pre-line wrap-anywhere" style={{ "--lines": shown } as CSSProperties}>{text}</p>
       {cut ? (
         <button
           type="button"
           onClick={() => { setOpen(!open); }}
-          className="rounded-xs text-xs font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
+          className="rounded-xs brne-text-control-small underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
         >
           {open ? lessLabel : moreLabel}
         </button>

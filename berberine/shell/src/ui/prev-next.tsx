@@ -64,7 +64,7 @@ function PrevNext({ label, position, onPrevious, onNext, previousLabel = "Previo
   return (
     <div role="group" aria-label={label} className={clsx("inline-flex max-w-full min-w-0 items-center gap-1.5", className)} data-brne="prev-next">
       {step(previousLabel, onPrevious, <ChevronLeftIcon aria-hidden="true" />)}
-      <span className="min-w-12 flex-1 truncate text-center text-xs tabular-nums" data-brne="prev-next-position">{position}</span>
+      <span className="min-w-12 flex-1 truncate text-center brne-text-caption tabular-nums" data-brne="prev-next-position">{position}</span>
       {step(nextLabel, onNext, <ChevronRightIcon aria-hidden="true" />)}
       {onNow === undefined ? null : (
         <ButtonRoot disabled={disabled || atNow} focusableWhenDisabled onClick={() => { press(onNow); }} render={<Button variant="outline" size="sm" />} data-brne="prev-next-now">{nowLabel}</ButtonRoot>

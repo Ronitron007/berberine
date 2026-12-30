@@ -64,7 +64,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
       {head || named ? (
         <div className="flex min-w-0 flex-col gap-1" data-brne="status-card-head">
           {head ? (
-            <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5)) text-xs text-muted-foreground" data-brne="status-card-top">
+            <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5)) brne-text-caption text-muted-foreground" data-brne="status-card-top">
               {status === undefined ? null : (
                 <Badge
                   id={state}
@@ -80,14 +80,14 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
             </div>
           ) : null}
           {named ? (
-            <Heading id={name} className={clsx("m-0 text-sm leading-snug font-semibold wrap-anywhere", quiet)} data-brne="status-card-title">
+            <Heading id={name} className={clsx("m-0 brne-text-title brne-own-status wrap-anywhere", quiet)} data-brne="status-card-title">
               {title}
             </Heading>
           ) : null}
         </div>
       ) : null}
       {nothing(children) ? null : (
-        <div className={clsx("flex min-w-0 flex-col gap-1.5 text-sm wrap-anywhere", quiet)} data-brne="status-card-body">
+        <div className={clsx("flex min-w-0 flex-col gap-1.5 brne-text-body wrap-anywhere", quiet)} data-brne="status-card-body">
           {children}
         </div>
       )}

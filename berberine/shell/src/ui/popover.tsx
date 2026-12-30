@@ -47,9 +47,8 @@ function Popover({ label, children, className, trigger, triggerClassName, defaul
         collisionPadding={8}
         aria-label={label}
         className={clsx(
-          "m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md p-3 text-sm brne-overlay outline-none",
+          "m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md p-3 brne-text-body brne-overlay brne-enter outline-none",
           width ?? "w-64",
-          "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-brne="popover-content"
       >

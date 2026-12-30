@@ -34,16 +34,13 @@ function Dialog({ label, title, children, className }: DialogProps) {
           {label}
         </DialogTrigger>
       </div>
-      <DialogBackdrop className="fixed inset-0 bg-backdrop transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
+      <DialogBackdrop className="fixed inset-0 bg-backdrop brne-enter" />
       <DialogContent
-        className={clsx(
-          "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-(--brne-dialog-width,var(--container-sm)) -translate-x-1/2 -translate-y-1/2 flex-col gap-(--brne-dialog-gap,--spacing(3)) overflow-y-auto rounded-lg p-(--brne-dialog-side,--spacing(4)) brne-overlay brne-dialog outline-none",
-          "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
-        )}
+        className="fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-(--brne-dialog-width,var(--container-sm)) -translate-x-1/2 -translate-y-1/2 flex-col gap-(--brne-dialog-gap,--spacing(3)) overflow-y-auto rounded-lg p-(--brne-dialog-side,--spacing(4)) brne-overlay brne-dialog brne-enter outline-none"
         data-brne="dialog-content"
       >
         <div className="flex items-start justify-between gap-2">
-          <DialogTitle className="m-0 font-brand text-sm font-semibold">{title}</DialogTitle>
+          <DialogTitle className="m-0 brne-text-title brne-own-dialog">{title}</DialogTitle>
           <DialogClose
             aria-label="Close"
             className="group flex size-6 shrink-0 items-center justify-center rounded-sm brne-flat focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"

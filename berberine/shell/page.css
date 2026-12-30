@@ -90,6 +90,9 @@ body {
   --destructive: var(--bb-error-fill);
   --destructive-foreground: var(--bb-on-berry);
   --destructive-text: var(--dsw-alias-state-error-primary);
+  --error-note: var(--bb-error-note);
+  --error-note-line: var(--bb-error-note-line);
+  --clear-fill: var(--bb-clear-fill);
   --info: var(--bb-info-text);
   --info-fill: var(--bb-info-fill);
   --info-border: var(--bb-info-border);

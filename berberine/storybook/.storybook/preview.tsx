@@ -33,13 +33,13 @@ const preview: Preview = {
   initialGlobals: { skin: BASE, mode: 'system', ...Object.fromEntries(LAYERS.map((layer) => [layer, SAME])) },
   decorators: [function WidgetWindow(Story, { globals, parameters, viewMode }) {
     const mode = globals['mode'] as Mode
-    const { skin, colours, surface, shape, type } = globals as Choice
+    const { skin, colours, surface, shape, type, motion } = globals as Choice
     useInsertionEffect(() => {
       atOnce(() => {
-        applySkin({ skin, colours, surface, shape, type })
+        applySkin({ skin, colours, surface, shape, type, motion })
         applyMode(mode)
       })
-    }, [skin, colours, surface, shape, type, mode])
+    }, [skin, colours, surface, shape, type, motion, mode])
     if (parameters['bare'] === true) return <Story />
     return (
       <div className="bg-card p-4 text-foreground" style={{ width: parameters['wide'] === true ? 'clamp(320px, 100vw, 672px)' : 320, minHeight: viewMode === 'docs' && parameters['tall'] !== true ? undefined : 300 }}>

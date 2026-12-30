@@ -20,7 +20,7 @@ export interface TextProps {
   className?: string;
 }
 
-const SIZES = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-2xl" };
+const SIZES = { xs: "brne-text-caption", sm: "brne-text-body", base: "text-base", lg: "text-lg", xl: "text-2xl" };
 
 /**
  * Text or a heading in a few fixed sizes.

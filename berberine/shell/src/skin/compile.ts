@@ -1,5 +1,7 @@
 import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
+import { EXCEPTIONS, TEXT_NAMES, TEXTS, textClass, type TextStyle } from './text.ts'
 
 export const SKIN_LAYER = 'brne-skin'
 export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
@@ -10,7 +12,7 @@ const chosen = (skin: Skin, layer: Layer) => `:root[${attribute(layer)}="${skin.
 
 function roleValue(role: Role): string {
   const falls = fallOf(role)
-  return falls === undefined ? `var(${ROLES[role].reads})` : `var(${ROLES[role].reads}, ${roleValue(falls)})`
+  return falls === undefined ? `var(${ROLES[role].reads})` : `var(${ROLES[role].reads}, ${falls === 'none' ? 'transparent' : roleValue(falls)})`
 }
 
 export function colourOf(ref: Ref): string {
@@ -100,6 +102,49 @@ function barLayers(bar: Looks | undefined, body: string): string[] {
   return given.length === 0 ? [] : [all('1'), `@media (prefers-reduced-transparency: reduce), (forced-colors: active), print { ${all('initial')} }`]
 }
 
+const LEADING = TEXT_NAMES.filter((name) => TEXTS[name].font === 'title')
+const TITLE_FONT = 'font-family: var(--bb-font-brand)'
+const lines = (of: [property: string, value: string | undefined][]) => of.flatMap(([property, value]) => value === undefined ? [] : [`${property}: ${value}`]).join('; ')
+const em = (value: number | undefined) => value === undefined ? undefined : `${String(value)}em`
+const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', `${String(size)}px`], ['line-height', `calc(${String(line)} / ${String(size)})`], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
+
+function ownText(): string {
+  const rem = (size: number) => `${String(size / 16)}rem`
+  return [
+    ...TEXT_NAMES.map((name) => {
+      const { size, line, strong } = { line: undefined, strong: false, ...TEXTS[name].own }
+      return `.${textClass(name)} { ${lines([['font-size', rem(size)], ['line-height', line === undefined ? undefined : `calc(${String(line)} / ${String(size)})`], ['font-weight', strong ? 'var(--font-weight-semibold, 600)' : undefined]])} }`
+    }),
+    ...Object.entries(EXCEPTIONS).map(([part, own]) => {
+      const { size, line, weight, spacing, font } = { size: undefined, line: undefined, weight: undefined, spacing: undefined, font: undefined, ...own }
+      return `.brne-own-${part} { ${[...(font === undefined ? [] : [TITLE_FONT]), lines([['font-size', typeof size === 'number' ? rem(size) : size], ['line-height', line === undefined ? undefined : String(line)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])].filter((rule) => rule !== '').join('; ')} }`
+    }),
+  ].join('\n')
+}
+
+const ms = (time: number) => `${String(time)}ms`
+const bezier = (curve: Curve) => `cubic-bezier(${curve.join(', ')})`
+const TODAY = { time: ms(100), curve: bezier([0.4, 0, 0.2, 1]) }
+const AWAY = ':where([data-starting-style], [data-ending-style])'
+const FROM_ITS_CONTROL = { bottom: [0, -1], top: [0, 1], right: [-1, 0], left: [1, 0] } as const
+
+function ownMotion(): string {
+  const pace = (step: 'panel' | 'leave') => `transition-duration: var(--brne-${step}-time, ${TODAY.time}); transition-timing-function: var(--brne-${step}-curve, ${TODAY.curve})`
+  return [
+    `.brne-enter { transition-property: opacity, transform; ${pace('panel')} }`,
+    `.brne-enter:where([data-ending-style]) { ${pace('leave')} }`,
+    `.brne-enter${AWAY} { opacity: 0 }`,
+  ].join('\n')
+}
+
+function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
+  const popup = `${scope} .brne-overlay.brne-enter`
+  if (entry.kind === 'fade') return []
+  if (entry.kind === 'grow') return [`${popup} { transform-origin: var(--transform-origin, center) }`, `${popup}${AWAY} { transform: scale(${String(entry.from)}) }`]
+  const from = ([x, y]: readonly [number, number]) => `transform: translate(${px(x * entry.by)}, ${px(y * entry.by)})`
+  return [`${popup}${AWAY} { ${from([0, 1])} }`, ...Object.entries(FROM_ITS_CONTROL).map(([side, away]) => `${popup}${AWAY}:where([data-side=${side}]) { ${from(away)} }`)]
+}
+
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
   colours: ({ light, dark }, scope) => [
     block(`${scope} body`, skinTokens(light)),
@@ -111,7 +156,7 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     ['spacing', `${String(density * 0.25)}rem`],
     ...lengths(sizes, 'brne'),
   ]),
-  type: ({ text, title, code, strong, controlCase, controlSpacing }, scope) => [
+  type: ({ text, title, code, strong, controlCase, controlSpacing, styles = {} }, scope) => [
     block(`${scope} body`, [
       ['dsw-font-family', fonts(text, 'system-ui, sans-serif')],
       ['bb-font-brand', fonts(title ?? text, 'system-ui, sans-serif')],
@@ -119,6 +164,16 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
       ['font-weight-semibold', String(strong)],
     ]),
     `${scope} :is(.brne-raised, .brne-choice, .brne-choice-label) { text-transform: ${controlCase}; letter-spacing: ${String(controlSpacing)}em }`,
+    `${scope} :is(${LEADING.map((name) => `.${textClass(name)}`).join(', ')}) { ${TITLE_FONT} }`,
+    ...TEXT_NAMES.flatMap((name) => styles[name] === undefined ? [] : [`${name === 'body' ? `${scope} body, ` : ''}${scope} .${textClass(name)} { ${styleLines(styles[name])} }`]),
+  ].join('\n'),
+  motion: ({ control, panel, leave }, scope) => [
+    block(`${scope} body`, [
+      ['default-transition-duration', ms(control.time)],
+      ['default-transition-timing-function', bezier(control.curve)],
+      ...Object.entries({ control, panel, leave }).flatMap(([name, { time, curve }]): [string, string][] => [[`brne-${name}-time`, ms(time)], [`brne-${name}-curve`, bezier(curve)]]),
+    ]),
+    ...entryRules(panel.entry, scope),
   ].join('\n'),
 }
 
@@ -151,6 +206,7 @@ function fixedRules(): string {
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
+    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition: none !important; transform: none !important } }`,
     `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
     `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
     `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
@@ -165,7 +221,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', compileSurface(base.surface)),
+    within('base', [compileSurface(base.surface), ownText(), ownMotion()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

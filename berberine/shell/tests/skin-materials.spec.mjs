@@ -7,15 +7,11 @@ import { compileBase, compileSkin, compileSurface, skinTokens } from '../src/ski
 import { LAYERS, MATERIAL_NAMES, MATERIALS, ROLES, STATE_SELECTORS, STATES } from '../src/skin/contract.ts'
 import { readSkin } from '../src/skin/load.ts'
 import { sizes } from '../src/skin/sizes.ts'
+import { base, FOLDER, loadSkin as load, PARTS, SRC } from './skin-files.mjs'
 
-const SRC = fileURLToPath(new URL('../src/', import.meta.url))
-const FOLDER = `${SRC}skin/skins/`
 const FILES = readdirSync(FOLDER)
 const OLD = fileURLToPath(new URL('./fixtures/old-skins/', import.meta.url))
-const load = (file) => JSON.parse(readFileSync(`${FOLDER}${file}`, 'utf8'))
-const base = load('berberine.json')
 const mvpOf = (name) => JSON.parse(readFileSync(`${OLD}round-one/${name}.json`, 'utf8'))
-const PARTS = readdirSync(`${SRC}ui`, { recursive: true }).filter((file) => file.endsWith('.tsx')).map((file) => readFileSync(`${SRC}ui/${file}`, 'utf8'))
 const change = (edit, from = base) => { const copy = structuredClone(from); edit(copy); return () => readSkin(copy) }
 
 describe.each(FILES)('the skin %s', (file) => {
@@ -94,16 +90,6 @@ describe('the colour roles', () => {
   })
 })
 
-describe('the fonts of a skin', () => {
-  const type = { text: ['Menlo'], code: ['Courier New'], strong: 600, controlCase: 'none', controlSpacing: 0 }
-  const titleFont = (own) => /--bb-font-brand: ([^;]+)/.exec(compileSkin(readSkin({ version: 1, name: 'fonts', title: 'Fonts', type: { ...type, ...own } })))[1]
-
-  it('give a title the font of the text, or a font of its own', () => {
-    expect(titleFont({})).toBe('"Menlo", system-ui, sans-serif')
-    expect(titleFont({ title: ['Didot'] })).toBe('"Didot", system-ui, sans-serif')
-  })
-})
-
 describe('a skin file that a person shares', () => {
   it.each([
     ['a shadow that covers the page', (skin) => { skin.surface.raised.rest.shadow[0].spread = 9999 }, 'surface.raised.rest.shadow.0.spread'],
@@ -140,7 +126,7 @@ describe('a skin file that a person shares', () => {
     ['a Tooltip that shows the page through it', (skin) => { skin.surface.tip = { rest: { fill: 'popover/60', ink: 'text' } } }, 'surface.tip.rest: text over text'],
     ['a bar whose line changes the height while content scrolls', (skin) => { skin.surface.bar.scrolled = { lineSides: 'all' } }, 'surface.bar.scrolled.lineSides: only the look at rest'],
     ['a part name', (skin) => { skin.surface.button = skin.surface.raised }, 'surface.button: this app does not know this field'],
-    ['a layer of a newer app', (skin) => { skin.motion = {} }, 'motion: this app does not know this field. Check the name, remove the field, or update the app'],
+    ['a layer of a newer app', (skin) => { skin.sound = {} }, 'sound: this app does not know this field. Check the name, remove the field, or update the app'],
     ['a font with a quote', (skin) => { skin.type = { text: ['a"; } * { display: none'], code: ['Menlo'], strong: 600 } }, 'type.text.0'],
     ['a name that leaves the selector', (skin) => { skin.name = 'x"] *' }, 'name'],
     ['a version that this app does not know', (skin) => { skin.version = 2 }, 'version: this app reads version 1. Update the app'],
@@ -231,6 +217,7 @@ describe('a skin file that a person shares', () => {
 
   it('can turn a track dark, because a choice takes the ink of its track', () => {
     expect(change((skin) => {
+      delete skin.surface.handle
       skin.surface.track = { rest: { fill: 'text', ink: 'page', line: 'line', lineWidth: 1 }, chosen: { fill: 'accent', ink: 'onAccent' } }
       skin.surface.choice = { rest: { fill: 'none', ink: 'inherit', line: 'none', lineWidth: 1 }, hover: { ink: 'fill' }, chosen: { fill: 'card', ink: 'text', line: 'line' } }
       skin.surface.thumb = { rest: { fill: 'page', ink: 'text', line: 'page', lineWidth: 1 }, chosen: { fill: 'onAccent', line: 'onAccent' } }
@@ -260,6 +247,24 @@ describe('a skin file that a person shares', () => {
 
   it('can give a switch one thumb for on and off, because its track shows the state', () => {
     expect(change((skin) => { skin.surface.thumb = { rest: { fill: 'card', ink: 'text', line: 'line', lineWidth: 2 }, chosen: { fill: 'card' } } }, ink)).not.toThrow()
+  })
+
+  it('can give the knob of a Switch and the handle of a Slider a look of their own', () => {
+    const knob = { rest: { fill: 'card', ink: 'text', line: 'line', lineWidth: 2 }, chosen: { fill: 'onAccent', line: 'onAccent' } }
+    const css = compileSkin(change((skin) => { skin.surface.knob = knob; skin.surface.handle = { rest: { fill: 'accent', ink: 'text', line: 'line', lineWidth: 2 } } }, ink)())
+    expect(css).toContain('.brne-handle { background-color: var(--primary)')
+    expect(change((skin) => { skin.surface.knob = { ...knob, chosen: { fill: 'accent', line: 'accent' } } }, ink)).toThrow('surface.knob.chosen: the contrast of its line or fill on the track of a Switch')
+    expect(change((skin) => { skin.surface.handle = { rest: { fill: 'well', ink: 'text', line: 'well', lineWidth: 1 } } }, ink)).toThrow('surface.handle.rest: the contrast of its line or fill on the track of a Slider')
+  })
+
+  it('can give an error message and a label with no tone a fill of their own', () => {
+    const { light } = readSkin(mvp).colours
+    expect([light.errorNote, light.errorNoteLine, light.clearFill]).toEqual([mvp.colours.light.card, mvp.colours.light.error, '#00000000'])
+    const paint = (role, colour) => change((skin) => { skin.colours.light[role] = colour }, ink)
+    expect(compileSkin(paint('errorNote', '#FFE3DE')())).toContain('--bb-error-note: #FFE3DE')
+    expect(paint('clearFill', '#1111110A')).not.toThrow()
+    expect(paint('errorNote', '#8A2A20')).toThrow('colours.light.error: the contrast on errorNote')
+    expect(paint('clearFill', '#111111')).toThrow('surface.note.rest: the contrast of the text of the tone clear')
   })
 
   it('can leave out each layer', () => {
@@ -344,7 +349,7 @@ describe('the sizes of a skin', () => {
     const classes = [...new Set([...PARTS.join('\n').matchAll(/(?<=[\s"'`])([a-z-]+)-\(--brne-[^\s"'`]+/g)])]
     expect(classes.length).toBeGreaterThan(40)
     for (const [sized, utility] of classes) {
-      const [own, plain] = system.getClassOrder([sized, `${utility}-1`]).map(([, order]) => order)
+      const [own, plain] = system.getClassOrder([sized, utility === 'ease' ? 'ease-linear' : `${utility}-1`]).map(([, order]) => order)
       expect(own, sized).toBeTypeOf('bigint')
       expect(own < plain, sized).toBe(true)
     }

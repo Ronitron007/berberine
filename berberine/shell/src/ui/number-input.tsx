@@ -50,7 +50,7 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
   const invalid = error !== undefined && error !== "";
   return (
     <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="number-input">
-      <FieldLabel className={hideLabel ? "sr-only" : "text-[11px] text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
+      <FieldLabel className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
       <NumberInputRoot
         value={value}
         onValueChange={(next) => { onValueChange(next); }}
@@ -64,21 +64,21 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
           <NumberInputControl
             {...(placeholder === undefined ? {} : { placeholder })}
             className={clsx(
-              "h-(--brne-field-height,--spacing(8)) w-20 min-w-0 grow rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
+              "h-(--brne-field-height,--spacing(8)) w-20 min-w-0 grow rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) brne-text-field tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
               "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
               "disabled:cursor-not-allowed disabled:opacity-45",
             )}
             data-brne="number-input-control"
           />
-          {unit === undefined ? null : <FieldDescription className="m-0 min-w-0 text-xs wrap-anywhere text-muted-foreground data-disabled:opacity-45">{unit}</FieldDescription>}
+          {unit === undefined ? null : <FieldDescription className="m-0 min-w-0 brne-text-caption wrap-anywhere text-muted-foreground data-disabled:opacity-45">{unit}</FieldDescription>}
           <div className="flex gap-(--brne-group-gap,--spacing(1.5))">
             <NumberInputDecrement aria-label={`Decrease ${label}`} className={STEP}><MinusIcon aria-hidden="true" /></NumberInputDecrement>
             <NumberInputIncrement aria-label={`Increase ${label}`} className={STEP}><PlusIcon aria-hidden="true" /></NumberInputIncrement>
           </div>
         </NumberInputGroup>
       </NumberInputRoot>
-      {help === undefined ? null : <FieldDescription className="m-0 text-[11px] text-muted-foreground">{help}</FieldDescription>}
-      {invalid ? <FieldError className="text-[11px] text-destructive-text">{error}</FieldError> : null}
+      {help === undefined ? null : <FieldDescription className="m-0 brne-text-label text-muted-foreground">{help}</FieldDescription>}
+      {invalid ? <FieldError className="brne-text-label text-destructive-text">{error}</FieldError> : null}
     </Field>
   );
 }

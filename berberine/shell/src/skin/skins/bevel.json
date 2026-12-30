@@ -12,7 +12,8 @@
       "focus": "#000000", "error": "#8B0000", "errorFill": "#8B0000", "onError": "#FFFFFF",
       "success": "#004D00", "successFill": "#C8E0C8", "successLine": "#006400", "warning": "#553800",
       "warningFill": "#FFF2B3", "warningLine": "#806000", "shade": "#000000", "shine": "#FFFFFF",
-      "accentShade": "#000000", "accentShine": "#8A8AE0", "glow": "#00008033", "errorGlow": "#8B000033"
+      "accentShade": "#000000", "accentShine": "#8A8AE0", "glow": "#00008033", "errorGlow": "#8B000033",
+      "errorNote": "#F2D0D0", "errorNoteLine": "#8B0000", "clearFill": "#FFFFFF"
     },
     "dark": {
       "page": "#3A3A3A", "card": "#3A3A3A", "popover": "#3F3F3F", "fill": "#4A4A4A",
@@ -22,7 +23,8 @@
       "focus": "#FFFFFF", "error": "#FFA8A0", "errorFill": "#A32020", "onError": "#FFFFFF",
       "success": "#9AD69A", "successFill": "#234023", "successLine": "#5E9A5E", "warning": "#F0CF7A",
       "warningFill": "#4C3F13", "warningLine": "#A88B3A", "shade": "#000000", "shine": "#8A8A8A",
-      "accentShade": "#000000", "accentShine": "#8FA3F0", "glow": "#3C5BD033", "errorGlow": "#A3202033"
+      "accentShade": "#000000", "accentShine": "#8FA3F0", "glow": "#3C5BD033", "errorGlow": "#A3202033",
+      "errorNote": "#4A2626", "errorNoteLine": "#C96A62", "clearFill": "#2E2E2E"
     }
   },
   "surface": {
@@ -58,6 +60,10 @@
     "thumb": {
       "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 1, "y": 1, "colour": "shine", "inset": true }, { "x": -1, "y": -1, "colour": "shade/45", "inset": true }] },
       "chosen": { "fill": "card", "line": "thumbLine" }
+    },
+    "knob": {
+      "rest": { "fill": "line", "ink": "text" },
+      "chosen": { "fill": "onAccent" }
     },
     "meter": {
       "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 90, "every": 10, "stops": [{ "at": 0, "colour": "none" }, { "at": 80, "colour": "none" }, { "at": 80, "colour": "well" }, { "at": 100, "colour": "well" }] } }
@@ -96,6 +102,25 @@
   "type": {
     "text": ["Tahoma", "Geneva"],
     "code": ["Courier New"],
-    "strong": 700
+    "strong": 700,
+    "styles": {
+      "title": { "size": 13, "line": 16, "weight": 700 },
+      "heading": { "size": 12, "line": 16, "weight": 700 },
+      "body": { "size": 12, "line": 16 },
+      "caption": { "size": 11, "line": 14 },
+      "label": { "size": 11, "line": 14 },
+      "field": { "size": 12, "line": 16 },
+      "control": { "size": 12, "line": 16, "weight": 400 },
+      "controlSmall": { "size": 11, "line": 14, "weight": 400 },
+      "tag": { "size": 11, "line": 14, "weight": 400 },
+      "number": { "size": 22, "line": 26, "weight": 700 },
+      "numberLarge": { "size": 32, "line": 36, "weight": 700 },
+      "numberHero": { "size": 52, "line": 60, "weight": 700 }
+    }
+  },
+  "motion": {
+    "control": { "time": 0, "curve": [0, 0, 1, 1] },
+    "panel": { "time": 0, "curve": [0, 0, 1, 1], "entry": { "kind": "fade" } },
+    "leave": { "time": 0, "curve": [0, 0, 1, 1] }
   }
 }

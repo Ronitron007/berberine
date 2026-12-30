@@ -1,6 +1,15 @@
-import type { SyntheticEvent } from 'react'
+import { type SyntheticEvent, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { MATERIALS, type Material, MATERIAL_NAMES, type Tone } from '../../shell/src/skin/contract.ts'
+import { TEXT_NAMES, TEXTS, textClass } from '../../shell/src/skin/text.ts'
+import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
+import { Dialog } from '@berberine/shell/ui/dialog.tsx'
+import { Popover } from '@berberine/shell/ui/popover.tsx'
+import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
+import { Select } from '@berberine/shell/ui/select.tsx'
+import { Slider } from '@berberine/shell/ui/slider.tsx'
+import { Switch } from '@berberine/shell/ui/switch.tsx'
+import { Text } from '@berberine/shell/ui/text.tsx'
 import { SKINS } from '../.storybook/skins.ts'
 import { Bench } from './skins.bench.tsx'
 import { type Fixture, FIXTURES } from './skins.fixtures.ts'
@@ -61,3 +70,39 @@ export const Materials: Story = { parameters: { wide: true }, render: () => (
     ))}
   </div>
 ) }
+
+const isNumber = (name: string) => name.startsWith('number')
+
+export const TextStyles: Story = { parameters: { wide: true }, render: () => (
+  <dl className="flex flex-col gap-5">
+    {TEXT_NAMES.map((name) => (
+      <div key={name} className="flex flex-col gap-1">
+        <dt className="text-xs text-muted-foreground">{name}: {TEXTS[name].about}</dt>
+        <dd className={`${textClass(name)} m-0 truncate`}>{isNumber(name) ? '1,284' : 'Lights in the hall go off at eleven'}</dd>
+      </div>
+    ))}
+  </dl>
+) }
+
+const ROOMS = [{ value: 'hall', label: 'Hall' }, { value: 'attic', label: 'Attic' }, { value: 'garden', label: 'Garden' }]
+
+function Movements() {
+  const [room, setRoom] = useState('hall')
+  const [on, setOn] = useState(false)
+  const [light, setLight] = useState(40)
+  return (
+    <div className="flex flex-col gap-4">
+      <SegmentedControl label="Room" options={ROOMS} value={room} onValueChange={setRoom} />
+      <label className="flex items-center justify-between gap-2">Lights <Switch checked={on} onCheckedChange={setOn} /></label>
+      <Slider label="Brightness" min={0} max={100} value={light} onValueCommit={setLight} />
+      <Select label="Room, as a list" options={ROOMS} value={room} onValueChange={setRoom} />
+      <div className="flex gap-2">
+        <Popover label="Popover"><Text>A box beside its button.</Text></Popover>
+        <Dialog label="Dialog" title="Turn off each light?"><Text>A box over the page.</Text></Dialog>
+      </div>
+      <Collapsible title="Schedule"><Text>The lights go off at eleven.</Text></Collapsible>
+    </div>
+  )
+}
+
+export const Motion: Story = { render: () => <Movements /> }

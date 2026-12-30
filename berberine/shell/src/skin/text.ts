@@ -1,0 +1,64 @@
+import { z } from 'zod'
+import { type Range, size } from './sizes.ts'
+
+interface Own { size: number, line?: number, strong?: boolean }
+interface About { about: string, font: 'text' | 'title', bounds: { size: Range, line: Range }, own: Own }
+const reads = (about: string, bounds: About['bounds'], own: Own): About => ({ about, font: 'text', bounds, own })
+const leads = (about: string, bounds: About['bounds'], own: Own): About => ({ about, font: 'title', bounds, own: { ...own, strong: true } })
+
+export const TEXTS = {
+  title: leads('the title of a box: Card, StatusCard, Dialog, Empty', { size: [12, 24], line: [14, 32] }, { size: 14, line: 20 }),
+  heading: reads('a small title in a box: Alert, Message, the month of a DatePicker', { size: [11, 17], line: [14, 24] }, { size: 12, line: 16, strong: true }),
+  body: reads('the text that a person reads, and the text of the page itself', { size: [12, 18], line: [16, 28] }, { size: 14, line: 20 }),
+  caption: reads('a quiet line beside the body: the note of a List row, the label of a Stat, a Tooltip', { size: [10, 15], line: [12, 22] }, { size: 12, line: 16 }),
+  label: reads('the label, the help, and the error of a field', { size: [10, 14], line: [12, 20] }, { size: 11 }),
+  field: reads('the value in a field, and the options of its list', { size: [12, 17], line: [14, 22] }, { size: 14, line: 20 }),
+  control: reads('the words on a Button, and the head of a Collapsible', { size: [12, 17], line: [14, 22] }, { size: 14, line: 20, strong: true }),
+  controlSmall: reads('the words on a small Button, a tab, a Toggle, and a chip', { size: [11, 14], line: [12, 18] }, { size: 12, line: 16, strong: true }),
+  tag: reads('a Badge', { size: [10, 12], line: [12, 16] }, { size: 11, line: 16, strong: true }),
+  number: leads('the number of a Stat', { size: [18, 36], line: [20, 44] }, { size: 24, line: 32 }),
+  numberLarge: leads('the number of a large Stat', { size: [24, 52], line: [28, 64] }, { size: 36, line: 40 }),
+  numberHero: leads('the number of the biggest Stat', { size: [36, 80], line: [40, 96] }, { size: 60, line: 75 }),
+} satisfies Record<string, About>
+export type TextName = keyof typeof TEXTS
+export const TEXT_NAMES = Object.keys(TEXTS) as TextName[]
+export const textClass = (name: TextName) => `brne-text-${name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
+
+interface Exception { size?: number | 'inherit', line?: number, weight?: number, spacing?: number, font?: 'title' }
+export const EXCEPTIONS = {
+  card: { size: 'inherit', line: 1 },
+  status: { line: 1.375 },
+  dialog: { font: 'title' },
+  empty: { weight: 500 },
+  alert: { weight: 500, spacing: -0.025 },
+  tip: { size: 11, line: 16 / 11 },
+  hint: { line: 16 / 11 },
+  option: { size: 12, line: 16 / 12 },
+  chip: { size: 11 },
+} satisfies Record<string, Exception>
+
+const LONG: readonly TextName[] = ['body', 'caption']
+const RISING: readonly (readonly [smaller: TextName, bigger: TextName])[] = [['body', 'title'], ['caption', 'body'], ['label', 'body'], ['controlSmall', 'control'], ['number', 'numberLarge'], ['numberLarge', 'numberHero']]
+const LIGHTEST = { text: 400, title: 200 } as const
+
+const styleOf = ({ font, bounds }: About) => z.strictObject({
+  size: size(...bounds.size),
+  line: size(...bounds.line),
+  weight: size(LIGHTEST[font], 800).optional(),
+  spacing: size(-0.05, 0.12).optional(),
+})
+export type TextStyle = z.output<ReturnType<typeof styleOf>>
+
+export const styles = z.strictObject(Object.fromEntries(TEXT_NAMES.map((name) => [name, styleOf(TEXTS[name]).optional()])) as Record<TextName, z.ZodOptional<ReturnType<typeof styleOf>>>).superRefine((given, context) => {
+  for (const name of TEXT_NAMES) {
+    const style = given[name]
+    if (style === undefined) continue
+    const least = style.size * (LONG.includes(name) ? 1.2 : 1)
+    if (style.line < least) context.addIssue({ code: 'custom', path: [name, 'line'], message: `the lines are too near to each other. Write ${String(Math.ceil(least))} or more for a size of ${String(style.size)}` })
+  }
+  for (const [smaller, bigger] of RISING) {
+    if (given[smaller] === undefined && given[bigger] === undefined) continue
+    const [low, high] = [smaller, bigger].map((name) => given[name]?.size ?? TEXTS[name].own.size) as [number, number]
+    if (low > high) context.addIssue({ code: 'custom', path: [given[bigger] === undefined ? smaller : bigger, 'size'], message: `${bigger} (${String(high)}) can not be smaller than ${smaller} (${String(low)}). Give both` })
+  }
+})

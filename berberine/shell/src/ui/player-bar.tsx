@@ -78,7 +78,7 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
   const total = length === null ? "–" : clockText(Math.floor(length));
   const fixed = disabled || length === null || length === 0;
   const time = (text: string, widest: string, name: string) => (
-    <span aria-hidden={!fixed} data-widest={widest} className="shrink-0 text-[11px] tabular-nums text-muted-foreground before:invisible before:block before:h-0 before:content-[attr(data-widest)] last:text-end" data-brne={name}>{text}</span>
+    <span aria-hidden={!fixed} data-widest={widest} className="shrink-0 brne-text-label tabular-nums text-muted-foreground before:invisible before:block before:h-0 before:content-[attr(data-widest)] last:text-end" data-brne={name}>{text}</span>
   );
   return (
     <div className={clsx("flex min-w-0 grow-999 basis-64 items-center gap-2.5", disabled && "opacity-45")}>

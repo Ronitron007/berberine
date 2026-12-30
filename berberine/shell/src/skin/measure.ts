@@ -17,6 +17,7 @@ const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
   { least: TEXT, front: ['text', 'muted'], back: ['page', 'card', 'control', 'popover', 'well', 'fill', 'chosen'] },
   { least: TEXT, front: ['text'], back: ['hover'] },
   { least: TEXT, front: ['error', 'success', 'warning'], back: ['page', 'card', 'popover'] },
+  { least: TEXT, front: ['error', 'muted'], back: ['errorNote'] },
   { least: TEXT, front: ['success', 'muted'], back: ['successFill'] },
   { least: TEXT, front: ['warning', 'muted'], back: ['warningFill'] },
   { least: TEXT, front: ['onAccent'], back: ['accent'] },
@@ -77,8 +78,8 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
   }
 }
 
-const NO_TEXT: readonly Material[] = ['track', 'check', 'thumb', 'meter']
-const BY_ITS_TRACK: readonly Material[] = ['thumb']
+const NO_TEXT: readonly Material[] = ['track', 'check', 'thumb', 'knob', 'handle', 'meter']
+const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']
 const PLAIN = ['raised', 'note'] as const satisfies Material[]
 const MUST_SHOW = ['hover', 'chosen'] as const satisfies State[]
 
@@ -133,9 +134,10 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   }
   const { chosen: on = mark.rest } = mark
   yield { path: at(markName, 'chosen'), what: `the contrast of the tick of a Checkbox in the ${mode} mode`, score: faintest(inkOn(on, card), on, card.colour), least: MARK }
-  const thumb = wear('thumb', surface.thumb)
-  for (const [name, groove, state] of [['a Slider', track, 'rest'], ['a Switch', mark, 'rest'], ['a Switch', mark, 'chosen']] as const) {
-    yield { path: at('thumb', state), what: `the contrast of its line or fill on the track of ${name} in the ${mode} mode`, score: sees(thumb[state] ?? thumb.rest, fill(groove[state] ?? groove.rest, card.colour)), least: MARK }
+  const thumbOf = (finer: 'knob' | 'handle') => ({ material: surface[finer] === undefined ? 'thumb' as const : finer, thumb: own(finer) ?? wear('thumb', surface.thumb) })
+  for (const [name, finer, groove, state] of [['a Slider', 'handle', track, 'rest'], ['a Switch', 'knob', mark, 'rest'], ['a Switch', 'knob', mark, 'chosen']] as const) {
+    const { material, thumb } = thumbOf(finer)
+    yield { path: at(material, state), what: `the contrast of its line or fill on the track of ${name} in the ${mode} mode`, score: sees(thumb[state] ?? thumb.rest, fill(groove[state] ?? groove.rest, card.colour)), least: MARK }
   }
   const groove = fill(track.rest, card.colour)
   yield { path: at('meter', 'rest'), what: `the distance from the fill of the track in the ${mode} mode`, score: apart(fill(wear('meter', surface.meter).rest, groove), groove), least: APART }

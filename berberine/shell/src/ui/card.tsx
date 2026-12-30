@@ -38,7 +38,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-title"
-      className={clsx("leading-none font-semibold", className)}
+      className={clsx("brne-text-title brne-own-card", className)}
       {...props}
     />
   );
@@ -48,7 +48,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={clsx("text-sm text-muted-foreground", className)}
+      className={clsx("brne-text-body text-muted-foreground", className)}
       {...props}
     />
   );

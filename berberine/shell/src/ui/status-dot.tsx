@@ -32,7 +32,7 @@ const TONES = {
  */
 function StatusDot({ label, showLabel = false, tone = "default", pulse = false, className }: StatusDotProps) {
   return (
-    <span className={clsx("relative inline-flex min-w-0 max-w-full gap-1.5 align-middle text-xs", className)} data-brne="status-dot">
+    <span className={clsx("relative inline-flex min-w-0 max-w-full gap-1.5 align-middle brne-text-caption", className)} data-brne="status-dot">
       <span aria-hidden="true" title={showLabel ? undefined : label} className="flex h-4 shrink-0 items-center">
         <span className="relative flex size-2">
           {pulse ? <span className={clsx("absolute inset-0 animate-ping rounded-full border motion-reduce:hidden", TONES[tone])} data-brne="status-dot-pulse" /> : null}

@@ -46,7 +46,7 @@ function Picture({ ref, image, picture, real, onRealChange }: PictureProps) {
         data-brne="image-upload-picture"
       >
         {gone ? (
-          <span className="m-auto flex flex-col items-center gap-2 text-xs text-muted-foreground">
+          <span className="m-auto flex flex-col items-center gap-2 brne-text-caption text-muted-foreground">
             <ImageOffIcon aria-hidden="true" className="size-6" />
             This image is gone.
           </span>
@@ -65,7 +65,7 @@ function View({ images, pictureOf, open, onOpenChange }: ViewProps) {
   const go = (to: number) => images[to] === undefined ? undefined : () => { onOpenChange(images[to]?.id ?? null); };
   return (
     <Dialog open={image !== undefined} onOpenChange={(next) => { if (next) return; setReal(null); onOpenChange(null); }}>
-      <DialogBackdrop className="fixed inset-0 bg-backdrop transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
+      <DialogBackdrop className="fixed inset-0 bg-backdrop brne-enter" />
       <DialogContent
         initialFocus={() => picture.current}
         onKeyDown={(event) => {
@@ -75,14 +75,11 @@ function View({ images, pictureOf, open, onOpenChange }: ViewProps) {
           event.preventDefault();
           move();
         }}
-        className={clsx(
-          "fixed inset-2 m-auto flex h-auto max-h-none w-auto max-w-5xl flex-col rounded-lg p-0 brne-overlay overflow-hidden outline-none",
-          "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
-        )}
+        className="fixed inset-2 m-auto flex h-auto max-h-none w-auto max-w-5xl flex-col rounded-lg p-0 brne-overlay brne-enter overflow-hidden outline-none"
         data-brne="image-upload-view"
       >
         <div className="flex min-w-0 shrink-0 items-center gap-2 p-1.5 ps-3">
-          <DialogTitle className="m-0 min-w-0 flex-1 truncate text-xs font-semibold">{image?.name}</DialogTitle>
+          <DialogTitle className="m-0 min-w-0 flex-1 truncate brne-text-heading">{image?.name}</DialogTitle>
           {images.length < 2 ? null : <PrevNext label="Image" position={`${String(at + 1)} / ${String(images.length)}`} onPrevious={go(at - 1)} onNext={go(at + 1)} />}
           <Tooltip text="Close"><DialogClose render={<Button variant="ghost" size="icon-sm" />}><XIcon aria-hidden="true" /></DialogClose></Tooltip>
         </div>

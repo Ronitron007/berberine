@@ -21,7 +21,7 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="brne-thumb pointer-events-none block aspect-square h-full rounded-knob transition-transform data-[state=checked]:translate-x-[calc(var(--brne-switch-width,--spacing(8))-var(--brne-switch-height,--spacing(4.5)))]"
+        className="brne-thumb brne-knob pointer-events-none block aspect-square h-full rounded-knob transition-transform data-[state=checked]:translate-x-[calc(var(--brne-switch-width,--spacing(8))-var(--brne-switch-height,--spacing(4.5)))]"
       />
     </SwitchPrimitive.Root>
   );

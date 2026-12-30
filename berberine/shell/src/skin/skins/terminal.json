@@ -61,6 +61,9 @@
       "rest": { "fill": "line", "ink": "text" },
       "chosen": { "fill": "onAccent" }
     },
+    "handle": {
+      "rest": { "fill": "accent", "ink": "onAccent" }
+    },
     "meter": {
       "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 90, "every": 8, "stops": [{ "at": 0, "colour": "none" }, { "at": 75, "colour": "none" }, { "at": 75, "colour": "page" }, { "at": 100, "colour": "page" }] } }
     },
@@ -99,6 +102,23 @@
     "text": ["Menlo"],
     "code": ["Menlo"],
     "strong": 600,
-    "controlCase": "lowercase"
+    "controlCase": "lowercase",
+    "styles": {
+      "title": { "size": 13, "line": 18, "weight": 600 },
+      "heading": { "size": 12, "line": 18, "weight": 600 },
+      "body": { "size": 13, "line": 18 },
+      "field": { "size": 13, "line": 18 },
+      "control": { "size": 13, "line": 18, "weight": 400 },
+      "controlSmall": { "size": 12, "line": 16, "weight": 400 },
+      "tag": { "size": 11, "line": 16, "weight": 400 },
+      "number": { "size": 24, "line": 30, "weight": 400 },
+      "numberLarge": { "size": 36, "line": 42, "weight": 400 },
+      "numberHero": { "size": 56, "line": 64, "weight": 400 }
+    }
+  },
+  "motion": {
+    "control": { "time": 0, "curve": [0, 0, 1, 1] },
+    "panel": { "time": 90, "curve": [0, 0, 1, 1], "entry": { "kind": "slide", "by": 4 } },
+    "leave": { "time": 0, "curve": [0, 0, 1, 1] }
   }
 }

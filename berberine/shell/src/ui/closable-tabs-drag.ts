@@ -52,9 +52,12 @@ function glide(list: HTMLElement, change: () => void) {
   const was = itemsOf(list).map((one) => [one, one.getBoundingClientRect().left] as const);
   flushSync(change);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const pace = getComputedStyle(list);
+  const time = pace.getPropertyValue("--brne-control-time");
+  const timing = { duration: time === "" ? 150 : Number.parseFloat(time), easing: pace.getPropertyValue("--brne-control-curve") || "ease-out" };
   for (const [one, left] of was) {
     const by = left - one.getBoundingClientRect().left;
-    if (by !== 0) one.animate([{ transform: `translateX(${String(by)}px)` }, { transform: "none" }], { duration: 150, easing: "ease-out" });
+    if (by !== 0) one.animate([{ transform: `translateX(${String(by)}px)` }, { transform: "none" }], timing);
   }
 }
 
