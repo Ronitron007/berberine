@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "name": "plain",
+  "title": "Plain",
+  "about": "The proposed look of the guidelines work, as far as a skin can say it.",
+  "colours": {
+    "light": {
+      "page": "#FFFFFF",
+      "card": "#F4F5F6",
+      "popover": "#FFFFFF",
+      "fill": "#D5D6D8",
+      "hover": "#E1E2E4",
+      "well": "#FFFFFF",
+      "veil": "#0A0A0B66",
+      "text": "#0A0A0B",
+      "muted": "#5C5C61",
+      "accent": "#FFC41F",
+      "onAccent": "#0A0A0B",
+      "accentLine": "#8A6608",
+      "accentPressed": "#C99A0E",
+      "line": "#DDDEE0",
+      "hairline": "#DDDEE0",
+      "thumbLine": "#0A0A0B",
+      "focus": "#8A6608",
+      "error": "#8E1D1D",
+      "errorFill": "#EDDBDA",
+      "onError": "#8E1D1D",
+      "success": "#5C6B24",
+      "successFill": "#EEF1E2",
+      "successLine": "#C9D29E",
+      "warning": "#6E5206",
+      "warningFill": "#FFF4D1",
+      "warningLine": "#F0D68A",
+      "shade": "#00000024",
+      "shine": "#FFFFFFB3",
+      "accentShade": "#00000059",
+      "accentShine": "#FFFFFF2E",
+      "glow": "#01010061",
+      "errorGlow": "#01000029"
+    },
+    "dark": {
+      "page": "#28282C",
+      "card": "#1A1A1D",
+      "popover": "#323237",
+      "fill": "#4A4A4E",
+      "hover": "#3C3C40",
+      "well": "#151517",
+      "veil": "#0A0A0B66",
+      "text": "#E8E2D2",
+      "muted": "#A8A499",
+      "accent": "#FFC41F",
+      "onAccent": "#0A0A0B",
+      "accentLine": "#C99A0E",
+      "accentPressed": "#C99A0E",
+      "line": "#343438",
+      "hairline": "#343438",
+      "thumbLine": "#0A0A0B",
+      "focus": "#FFC41F",
+      "error": "#FF9A90",
+      "errorFill": "#432A2A",
+      "onError": "#FF9A90",
+      "success": "#9DAF4A",
+      "successFill": "#1C200F",
+      "successLine": "#3D4620",
+      "warning": "#C99A0E",
+      "warningFill": "#211A07",
+      "warningLine": "#5C4708",
+      "shade": "#0000008C",
+      "shine": "#FFFFFF0D",
+      "accentShade": "#00000059",
+      "accentShine": "#FFFFFF2E",
+      "glow": "#01010024",
+      "errorGlow": "#00000000"
+    }
+  },
+  "surface": {
+    "plate": {
+      "rest": {
+        "fill": "page",
+        "ink": "text",
+        "line": "none",
+        "lineWidth": 0,
+        "shadow": []
+      }
+    },
+    "overlay": {
+      "rest": {
+        "fill": "popover/82",
+        "ink": "text",
+        "line": "none",
+        "lineWidth": 0,
+        "blur": 24,
+        "shadow": [
+          {
+            "x": 0,
+            "y": 0,
+            "spread": 0.5,
+            "colour": "text/14"
+          },
+          {
+            "x": 0,
+            "y": 2,
+            "blur": 6,
+            "colour": "shade/40"
+          },
+          {
+            "x": 0,
+            "y": 12,
+            "blur": 32,
+            "colour": "shade"
+          }
+        ]
+      }
+    },
+    "raised": {
+      "rest": {
+        "fill": "tone.fill",
+        "ink": "tone.ink",
+        "line": "none",
+        "lineWidth": 0,
+        "shadow": [],
+        "sheen": {
+          "angle": 0,
+          "stops": [
+            {
+              "at": 0,
+              "colour": "text/6"
+            },
+            {
+              "at": 100,
+              "colour": "text/6"
+            }
+          ]
+        }
+      },
+      "hover": {
+        "sheen": {
+          "angle": 0,
+          "stops": [
+            {
+              "at": 0,
+              "colour": "text/10"
+            },
+            {
+              "at": 100,
+              "colour": "text/10"
+            }
+          ]
+        }
+      },
+      "pressed": {
+        "sheen": {
+          "angle": 0,
+          "stops": [
+            {
+              "at": 0,
+              "colour": "text/15"
+            },
+            {
+              "at": 100,
+              "colour": "text/15"
+            }
+          ]
+        }
+      },
+      "chosen": {
+        "fill": "accent/34",
+        "ink": "text",
+        "sheen": null
+      }
+    },
+    "flat": {
+      "rest": {
+        "fill": "none",
+        "ink": "inherit"
+      },
+      "hover": {
+        "fill": "text/10"
+      },
+      "chosen": {
+        "fill": "accent/34",
+        "ink": "text"
+      }
+    },
+    "well": {
+      "rest": {
+        "fill": "well",
+        "ink": "text",
+        "line": "text/50",
+        "lineWidth": 1,
+        "shadow": []
+      }
+    },
+    "track": {
+      "rest": {
+        "fill": "text/7",
+        "ink": "text",
+        "line": "none",
+        "lineWidth": 1,
+        "shadow": []
+      },
+      "chosen": {
+        "fill": "accent",
+        "ink": "onAccent"
+      }
+    },
+    "choice": {
+      "rest": {
+        "fill": "none",
+        "ink": "muted",
+        "line": "none",
+        "lineWidth": 0,
+        "shadow": []
+      },
+      "hover": {
+        "ink": "text"
+      },
+      "chosen": {
+        "fill": "page",
+        "ink": "text",
+        "shadow": [
+          {
+            "x": 0,
+            "y": 0,
+            "spread": 0.5,
+            "colour": "text/6"
+          },
+          {
+            "x": 0,
+            "y": 1,
+            "blur": 3,
+            "colour": "text/12"
+          }
+        ]
+      }
+    },
+    "thumb": {
+      "rest": {
+        "fill": "text",
+        "ink": "text",
+        "line": "none",
+        "lineWidth": 0,
+        "shadow": []
+      },
+      "chosen": {
+        "fill": "onAccent"
+      }
+    },
+    "meter": {
+      "rest": {
+        "fill": "accent",
+        "ink": "onAccent"
+      }
+    },
+    "note": {
+      "rest": {
+        "fill": "tone.fill",
+        "ink": "tone.ink",
+        "line": "none",
+        "lineWidth": 0,
+        "shadow": []
+      },
+      "hover": {
+        "fill": "tone.hover"
+      },
+      "chosen": {
+        "fill": "accent/34",
+        "ink": "text"
+      }
+    }
+  },
+  "shape": {
+    "corners": {
+      "xs": 4,
+      "sm": 6,
+      "md": 8,
+      "lg": 12,
+      "xl": 12,
+      "panel": 16,
+      "knob": 999
+    },
+    "density": 1
+  },
+  "type": {
+    "text": [
+      "SF Pro Text"
+    ],
+    "title": [
+      "Bricolage Grotesque"
+    ],
+    "code": [
+      "SF Mono"
+    ],
+    "strong": 600
+  }
+}
