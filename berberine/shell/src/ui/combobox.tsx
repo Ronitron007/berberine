@@ -66,7 +66,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
           />
           <ComboboxTrigger
             aria-label={`Open ${label}`}
-            className="absolute right-1 flex size-6 items-center justify-center rounded-sm brne-flat focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:opacity-45"
+            className="absolute right-1 flex size-6 brne-reach items-center justify-center rounded-sm brne-flat focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:opacity-45"
             data-brne="combobox-trigger"
           >
             <ChevronDownIcon className="size-4" aria-hidden="true" />

@@ -90,8 +90,8 @@ describe('the motion of a skin', () => {
   const entering = (entry) => moving((copy) => { copy.panel.entry = entry })().split('\n').filter((line) => line.includes('.brne-enter'))
 
   it('sets the time of each control through the variables that the classes of the parts read', () => {
-    const css = moving((copy) => { copy.control = { time: 90, curve: [0, 0, 1, 1] } })()
-    expect(css).toContain('--default-transition-duration: 90ms; --default-transition-timing-function: cubic-bezier(0, 0, 1, 1)')
+    const css = moving((copy) => { copy.control = { time: 90, curve: [0.3, 0, 0, 1] } })()
+    expect(css).toContain('--default-transition-duration: 90ms; --default-transition-timing-function: cubic-bezier(0.3, 0, 0, 1)')
   })
 
   it('has a rule for each way in, and only the fade needs none', () => {

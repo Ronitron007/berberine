@@ -1,4 +1,5 @@
 import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, BUILDS_ON, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
 import { EXCEPTIONS, ratioOf, TEXT_NAMES, TEXTS, textClass, type TextStyle } from './text.ts'
@@ -35,7 +36,7 @@ function sheen(value: Recipe['sheen']): string {
   const { angle, every, stops } = value
   const unit = every === undefined ? '%' : 'px'
   const place = (at: number) => `${String(every === undefined ? at : at * every / 100)}${unit}`
-  return `${every === undefined ? '' : 'repeating-'}linear-gradient(${String(angle)}deg, ${stops.map((stop) => `${colourOf(stop.colour)} ${place(stop.at)}`).join(', ')})`
+  return `${every === undefined ? '' : 'repeating-'}linear-gradient(${String(angle)}deg in srgb, ${stops.map((stop) => `${colourOf(stop.colour)} ${place(stop.at)}`).join(', ')})`
 }
 
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
@@ -89,7 +90,7 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
-    const full = !SOLID.includes(name) ? '' : recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : recipe.fill === 'none' && (recipe.sheen ?? null) !== null ? DRAW.sheen(null, recipe) : ''
+    const full = SOLID.includes(name) && recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : ''
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
     return [...rules(name, body), ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
@@ -171,6 +172,7 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     ...lengths(sizes, 'brne'),
   ]),
   type: ({ text, title, code, strong, controlCase, controlSpacing, styles = {} }, scope) => [
+    ...fontFaces([...text, ...title ?? [], ...code]),
     block(`${scope} body`, [
       ['dsw-font-family', fonts(text, 'system-ui, sans-serif')],
       ['bb-font-brand', fonts(title ?? text, 'system-ui, sans-serif')],
@@ -215,6 +217,9 @@ const INSIDE: Material[] = ['well', 'track']
 const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
 const CHOSEN_ROW = `.brne-flat${STATE_SELECTORS.chosen[0] ?? ''}`
 
+const LEAST_TARGET = 24
+const reach = `.brne-reach::before { content: ""; position: absolute; inset: min(0px, (100% - ${px(LEAST_TARGET)}) / 2) }`
+
 const flatWithoutGlass = `@media (prefers-reduced-transparency: reduce) { ${all([...OUTSIDE, ...INSIDE])} { box-shadow: none } }`
 
 function fixedRules(): string {
@@ -238,7 +243,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', [compileSurface(base.surface), flatWithoutGlass, ownText(), ownMotion()].join('\n')),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

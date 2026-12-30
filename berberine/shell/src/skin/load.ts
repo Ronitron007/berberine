@@ -9,7 +9,7 @@ const TODAY = { colours: { light: paletteOf('light'), dark: paletteOf('dark') },
 const EACH_LOOK = { ...TODAY, surface: Object.fromEntries(MATERIAL_NAMES.map((name) => [name, lookOf(TODAY.surface, name)])) as WholeSurface }
 
 const keyOf = ({ path, what }: Measure) => `${path.join('.')} ${what}`
-const shown = (score: number) => String(Math.floor(score * 100) / 100)
+const shown = (score: number) => String(Math.floor(score * 1000 + 1e-6) / 1000)
 
 export function faultsOf({ colours, surface }: Pick<Skin, 'colours' | 'surface'>): string[] {
   const worn = { colours: colours ?? TODAY.colours, surface: { ...TODAY.surface, ...surface } }

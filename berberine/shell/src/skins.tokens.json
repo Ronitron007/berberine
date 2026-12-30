@@ -245,7 +245,7 @@
       "bb-font-brand": {
         "$type": "fontFamily",
         "$value": "'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif",
-        "$description": "The wordmark and heading face (docs/brand/README.md, Wordmark). styles.css loads it; an agent page falls back."
+        "$description": "The wordmark and heading face (docs/brand/README.md, Wordmark). styles.css loads it. An agent page loads it only when its skin names it."
       },
       "bb-focus-width": {
         "$type": "dimension",

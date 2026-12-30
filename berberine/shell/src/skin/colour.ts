@@ -27,22 +27,40 @@ export function over([red, green, blue, alpha]: Colour, back: Colour): Colour {
   return [mix(red, back[0]), mix(green, back[1]), mix(blue, back[2]), 1]
 }
 
+export function between(one: Colour, two: Colour, share: number): Colour {
+  const alpha = one[3] * (1 - share) + two[3] * share
+  if (alpha === 0) return CLEAR
+  const mix = (at: 0 | 1 | 2) => (one[at] * one[3] * (1 - share) + two[at] * two[3] * share) / alpha
+  return [mix(0), mix(1), mix(2), alpha]
+}
+
 function linear(channel: number): number {
   const part = channel / 255
   return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4
 }
 
-function oklab([red, green, blue]: Colour): readonly [number, number, number] {
-  const [r, g, b] = [linear(red), linear(green), linear(blue)]
+export const GLARE = 0.01
+
+function oklab([red, green, blue]: Colour, glare = 0): readonly [number, number, number] {
+  const lit = (channel: number) => (linear(channel) + glare) / (1 + glare)
+  const [r, g, b] = [lit(red), lit(green), lit(blue)]
   const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b)
   const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b)
   const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b)
   return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s]
 }
 
-export function apart(one: Colour, two: Colour): number {
-  const [a, b] = [oklab(one), oklab(two)]
+export function apart(one: Colour, two: Colour, glare = 0): number {
+  const [a, b] = [oklab(one, glare), oklab(two, glare)]
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+}
+
+const REDS = [-25, 50] as const
+
+export function redness(colour: Colour): number {
+  const [, green, yellow] = oklab(colour)
+  const hue = Math.atan2(yellow, green) * 180 / Math.PI
+  return Math.hypot(green, yellow) * (hue >= REDS[0] && hue <= REDS[1] ? 1 : -1)
 }
 
 export const luminance = ([red, green, blue]: Colour): number => 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)

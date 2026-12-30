@@ -7,6 +7,9 @@ const TIME_ZONE = { light: 'Pacific/Kiritimati', dark: 'Pacific/Pago_Pago' }
 const LOCALE = { light: 'en-US', dark: 'de-DE' }
 const MOTION = { light: 'no-preference', dark: 'reduce' }
 
+const LEAST_TARGET = 24
+const LEAST_DENSITY = 0.875
+
 const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, skin: { type: 'string', default: 'berberine' }, url: { type: 'string', default: 'http://localhost:6016' } } })
 if (values.shots !== undefined) mkdirSync(values.shots, { recursive: true })
 const { entries } = await (await fetch(`${values.url}/index.json`)).json()
@@ -75,6 +78,26 @@ function movements(page) {
   })
 }
 
+function smallTargets(page) {
+  return page.evaluate(([least, density]) => {
+    document.body.style.setProperty('--spacing', `${density * 0.25}rem`)
+    const small = new Set()
+    for (const control of document.querySelectorAll(':is(#storybook-root, [popover], [role=dialog]) :is(button, summary, input:not([type=hidden]), [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], [role=switch], [role=radio])')) {
+      control.scrollIntoView({ block: 'center', inline: 'center' })
+      const { left, top, width, height } = control.getBoundingClientRect()
+      const [x, y] = [left + width / 2, top + height / 2]
+      const label = control.closest('label') ?? (control.id === '' ? null : document.querySelector(`label[for="${CSS.escape(control.id)}"]`))
+      const own = (across, down) => { const at = document.elementFromPoint(across, down); return at !== null && (control.contains(at) || label?.contains(at) === true) }
+      if (width < 2 || height < 2 || !own(x, y)) continue
+      const steps = (across, down) => { let far = 0; while (far < least && own(x + across * (far + 0.25), y + down * (far + 0.25))) far += 0.5; return far }
+      const [wide, high] = [steps(-1, 0) + steps(1, 0), steps(0, -1) + steps(0, 1)]
+      if (wide < least - 1 || high < least - 1) small.add(`${control.getAttribute('data-brne') ?? control.getAttribute('data-slot') ?? control.tagName.toLowerCase()} takes a click on ${wide} by ${high} points only`)
+    }
+    document.body.style.removeProperty('--spacing')
+    return [...small]
+  }, [LEAST_TARGET, LEAST_DENSITY])
+}
+
 const browser = await chromium.launch({ channel: 'chrome' })
 const failures = []
 for (const colorScheme of ['light', 'dark']) {
@@ -113,7 +136,7 @@ for (const colorScheme of ['light', 'dark']) {
     await tabIn(page)
     if (values.shots !== undefined) await page.screenshot({ path: join(values.shots, `${id}.${colorScheme}.png`) })
     if (MOTION[colorScheme] === 'reduce') problems.push(...await movements(page))
-    problems.push(...await focusMarks(page))
+    problems.push(...await focusMarks(page), ...await smallTargets(page))
     if (problems.length > 0) failures.push(`${id} (${colorScheme}): ${problems.join(' | ').slice(0, 400)}`)
     await page.close()
   }

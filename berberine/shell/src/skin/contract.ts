@@ -140,7 +140,7 @@ const NO_INK = /\/|^tone\.(?!(?:ink|muted|mark)$)/
 export const POPUPS = ['overlay', 'dialog', 'tip'] as const satisfies Material[]
 const BOXES: readonly Material[] = ['plate', ...POPUPS]
 const SOFT = 8
-const HALF = 50
+export const HALF = 50
 
 export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional(), scrolled: change.optional() })
 export type Looks = z.output<typeof looks>
@@ -163,7 +163,7 @@ const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.t
 
 const MAY_STAY: readonly State[] = ['scrolled']
 export const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']
-const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
+export const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
 
