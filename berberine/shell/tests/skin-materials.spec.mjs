@@ -45,6 +45,15 @@ describe('the base look', () => {
   })
 })
 
+describe('the class of a material', () => {
+  const sheets = readdirSync(SRC, { recursive: true }).filter((file) => file.endsWith('.css') && file !== 'skin/base.css')
+
+  it.each([...sheets.map((file) => [`src/${file}`, `${SRC}${file}`]), ['page.css', `${SRC}../page.css`]])('is not in %s, so no other rule can hide a part', (_name, file) => {
+    const css = readFileSync(file, 'utf8')
+    expect(MATERIAL_NAMES.filter((name) => new RegExp(`\\.brne-${name}(?![\\w-])`).test(css))).toEqual([])
+  })
+})
+
 describe('the colour roles', () => {
   const tokens = readFileSync(`${SRC}berberine-tokens.css`, 'utf8')
   const dark = tokens.slice(tokens.indexOf('@media (prefers-color-scheme: dark)'))

@@ -15,7 +15,7 @@ export async function checkPanelScroll() {
     if (list.scrollTop === start || positions() !== before || window.scrollY) return 'the list must scroll independently'
     if (system) return null
     if (list.offsetWidth !== list.clientWidth) return 'reserved scrollbar gutter'
-    const thumb = document.querySelector('.brne-thumb-visible')
+    const thumb = document.querySelector('.brne-scroll-thumb-visible')
     if (!thumb || getComputedStyle(thumb).width !== '3px') return `missing 3px thumb (${document.visibilityState}, ${thumb?.style.cssText ?? 'absent'}, ${list.clientWidth}/${list.scrollWidth})`
     await pause(800)
     if (getComputedStyle(thumb).opacity !== '0') return 'the thumb stayed visible'
