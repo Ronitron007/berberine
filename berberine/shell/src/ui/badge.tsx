@@ -3,6 +3,7 @@ import { Slot } from "@radix-ui/react-slot";
 import * as React from "react";
 
 import { clsx } from "clsx";
+import { TriangleAlertIcon } from "lucide-react";
 
 const badgeVariants = cva(
   "inline-flex w-fit shrink-0 items-center justify-center-safe gap-1 h-5 overflow-hidden rounded-sm px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus [&>svg]:pointer-events-none [&>svg]:size-3",
@@ -27,7 +28,7 @@ const badgeVariants = cva(
 );
 
 /**
- * A small label with a tone, such as "Draft" or "Failed".
+ * A small label with a tone, such as "Draft" or "Failed". `warning` shows its own icon, unless you give one.
  * @match-words badge, label tag, status label, pill label
  * @match-none no tag, role, or type marks a small label; it is a plain styled span.
  * @program Badge
@@ -36,17 +37,17 @@ function Badge({
   className,
   variant = "default",
   asChild = false,
+  children,
   ...props
 }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot : "span";
+  const look = { "data-slot": "badge", "data-variant": variant, className: clsx(badgeVariants({ variant }), className), ...props };
+  if (asChild) return <Slot {...look}>{children}</Slot>;
 
   return (
-    <Comp
-      data-slot="badge"
-      data-variant={variant}
-      className={clsx(badgeVariants({ variant }), className)}
-      {...props}
-    />
+    <span {...look}>
+      {variant === "warning" ? <TriangleAlertIcon aria-hidden="true" className="shrink-0 [&:has(~svg)]:hidden" /> : null}
+      {children}
+    </span>
   );
 }
 

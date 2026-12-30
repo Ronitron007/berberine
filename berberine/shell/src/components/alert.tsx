@@ -2,7 +2,7 @@
 
 import { AlertDescription, AlertTitle, Alert as ShadcnAlert } from "../ui/alert.tsx";
 import { defineComponent } from "@openuidev/react-lang";
-import { AlertCircle, CheckCircle2, Info, TriangleAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { z } from "zod";
 
 const AlertSchema = z.object({
@@ -16,7 +16,7 @@ const iconMap = {
   destructive: AlertCircle,
   info: Info,
   success: CheckCircle2,
-  warning: TriangleAlert,
+  warning: null,
 };
 
 export const Alert = defineComponent({
