@@ -4,6 +4,7 @@ import { compileBase, compileSurface } from '../src/skin/compile.ts'
 import { lookOf, MATERIAL_NAMES, ROLE_NAMES, ROLES } from '../src/skin/contract.ts'
 import { readSkin } from '../src/skin/load.ts'
 import { MODES, surfaceMeasures } from '../src/skin/measure.ts'
+import { tokens } from '../src/skin/today.js'
 import { base, loadSkin } from './skin-files.mjs'
 
 const skinWith = (name, edit) => { const copy = structuredClone(loadSkin(`${name}.json`)); edit(copy); return () => readSkin(copy) }
@@ -60,7 +61,9 @@ describe('a state that a person can not see is refused', () => {
   })
 
   it('when only the plain button has a hover, and the main button has none', () => {
-    expect(raised({ rest: { fill: 'tone.fill', ink: 'tone.ink', line: 'tone.line', lineWidth: 1 }, hover: { fill: 'tone.fill', line: 'accentLine' } })).toThrow('surface.raised.hover: the change from the look at rest')
+    const accentLineOnHover = (line) => raised({ rest: { fill: 'tone.fill', ink: 'tone.ink', line, lineWidth: 1 }, hover: { fill: 'tone.fill', line: 'accent' } })
+    expect(accentLineOnHover('tone.line')).not.toThrow()
+    expect(accentLineOnHover('tone.fill')).toThrow('surface.raised.hover: the change from the look at rest')
   })
 })
 
@@ -83,13 +86,18 @@ describe('a button and a message that say something', () => {
 })
 
 describe('the default look', () => {
+  const paletteOf = (mode) => Object.fromEntries(ROLE_NAMES.map((role) => [role, tokens[mode][ROLES[role].sets[0]]]))
   const surface = Object.fromEntries(MATERIAL_NAMES.map((name) => [name, lookOf(readSkin(base).surface, name)]))
 
-  it.each(MODES)('has text that a person can read on each material in the %s mode, also on a hovered row', async (mode) => {
-    const { tokens } = await import('../src/skin/today.js')
-    const palette = Object.fromEntries(ROLE_NAMES.map((role) => [role, tokens[mode][ROLES[role].sets[0]]]))
-    const faint = [...surfaceMeasures(surface, palette, mode)].filter(({ what, score, least }) => what.includes('text') && score < least)
+  it.each(MODES)('has text that a person can read on each material in the %s mode, also on a hovered row', (mode) => {
+    const faint = [...surfaceMeasures(surface, paletteOf(mode), mode)].filter(({ what, score, least }) => what.includes('text') && score < least)
     expect(faint.map(({ path, what }) => `${path.join('.')} ${what}`)).toEqual([])
+  })
+
+  it.each(MODES)('shows the hover and the press of each Button in the %s mode', (mode) => {
+    const still = [...surfaceMeasures(surface, paletteOf(mode), mode)].filter(({ path, what }) => path[1] === 'raised' && what.startsWith('the change from the look'))
+    expect(still.length).toBeGreaterThan(2)
+    for (const { path, score, least } of still) expect(score, path.join('.')).toBeGreaterThanOrEqual(least)
   })
 })
 

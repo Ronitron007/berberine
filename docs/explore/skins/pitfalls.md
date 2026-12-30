@@ -48,11 +48,16 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | Accent as text | A yellow accent is a good fill and bad text. | The tone has a key of its own for text, `mark`. It points at the line of the accent, which is dark enough. |
 | Blur needs something behind it | A widget window has only the page behind a Card. Glass looks flat there. | Frost makes its depth from light and shadow, and uses blur only as an extra. |
 | The letter case of a control reaches a title | The title of a Card changed when the Card used the material of a control. | A Card is a `plate`. Only the control materials set the letter case. |
-| A skin draws no fill | The main Button and a plain Button looked the same in Terminal. | The rest look of Terminal has a small tint of the tone. A person must look at each new skin, because no check finds this. |
+| A skin draws no fill | The main Button and a plain Button looked the same in Terminal. | The rest look of Terminal has a small tint of the tone, and the line of the tone. The loader measures the main Button against a plain one. |
 | One fill for two jobs | The plain Button had the colour of the Card. On a Card it had only its line, and in a dark skin with no line it was invisible. | The role `control` is the fill of a plain control. The loader measures a plain control against the Card and against each popup. |
 | One line for two jobs | A field needs a line that a person can find, and the divider of a list had the same colour. Thus no skin could have a quiet divider. The check of the field made this visible. | The role `divider` is the line between rows. Without it, the divider has the colour of the field. |
 | A glass bar over text | The text of the bar lies over the text of the page. The contrast on the Card passes. | The loader measures the bar over a ground with the colour of the text, the worst that can scroll by. It also asks for a blur and a strength. |
 | A check counts a change that nobody sees | A blur behind a full fill, or a shadow at 1%, passed as a hover look. The chosen row of Frost was a shadow that no eye finds on the colours of berberine. | The loader drops what is not visible before it compares two looks. |
+| Two readers of one variable | A material changes the grey for the text in it. The role `muted` read the same variable, so a grey Dialog drew its fill in the colour of its own text. The loader measured the palette and passed it. | A role reads a variable that no material changes. A test compares the two lists. |
+| A control is measured only on a Card | It also stands on the page, on a popup, and on a bar. Random skins had 636 texts that nobody could read. | The loader measures a control on each ground. A script makes random skins and reads each text in Chrome. |
+| A shift moves the control from the pointer | In Ink, 4 of 12 slow clicks near an edge did not arrive. | The control keeps the place that it left with an empty box. The loader allows 4 points between two looks. |
+| A hover works only in the plain tone | The main Button had no hover, also in the default look, because its hover fill was its fill. | The loader measures each tone of a Button. |
+| Paler is not always a change | A quiet Button on a popup has the fill of the popup, so a paler fill is the same fill. | A hover adds a thin layer of the text colour. It shows on each fill. |
 | A chosen item borrows the warning colour | A skin with an orange warning had an orange chosen row. | The role `chosen` is the quiet fill of a chosen item. The loader refuses the fill of a warning there. |
 | The active row of a popup is only a soft shadow | In Frost, a person could not see which row the keys were on. | The contrast spec measures the active row against the popup, in each mix. |
 
@@ -86,7 +91,7 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | A skin names the inside of a part | The part can never change again. GTK and MUI both had this problem. | A skin knows only materials, states, tones, and roles. |
 | A later version adds a material | An old skin has no recipe for it. | A missing recipe comes from the base look. The file has a `version`. |
 | A field that an older app does not know | The strict check refuses the whole skin with a message for a programmer. | The message names the field and asks for an update of the app. |
-| A new rule refuses an old skin | A skin that a person has worn for a month stops at an update. | The skins of each round are frozen, and a test loads each of them. |
+| A new rule refuses an old skin | A skin that a person has worn for a month stops at an update. | The skins of each round are frozen, and a test loads each of them. Make a check strict before the first skin is shared. After that, it needs a new `version`. |
 | A rule of the loader has a cost | The contrast rule for a field made a quiet divider impossible, until the divider had a role of its own. | Build a real skin after each new rule. This one was found so. |
 | A user skin in the hash of the shell | Each new skin makes each page stale, and each page builds again. | A skin is served, not built. The hash covers only the base look. |
 

@@ -185,7 +185,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - A skin names only the kinds that it changes, and gives each field of that kind.
 
-- A size is exact. The density moves only the sizes that the skin does not give.
+- A size is exact. The density moves only the sizes that the skin does not give. If the density also moved a size of the skin, a height of 36 points could become 32.4 points, and its edge would be between two pixels.
 
 - The default stays in the class of the part. Thus a new kind changes no part until a skin names it.
 
@@ -280,9 +280,12 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 | It refuses | Limit |
 |---|---|
-| Text or grey text with too little contrast on a surface, in each state, tone, and mode, also at each stop of a sheen | 4.5 |
+| Text or grey text with too little contrast on a surface, in each state, tone, and mode, also at each stop of a sheen. A control is measured on the page, on a Card, on each popup, and on a bar. | 4.5 |
 | A focus mark, a field, a Checkbox, its tick, or a thumb that a person cannot find | 3 |
-| A hover or a chosen look that is the same as the look at rest. A blur, a shadow, a sheen, or a line that nobody can see does not count. | A change of the colour, the line, or the depth |
+| A hover or a chosen look that is the same as the look at rest, or a press that is the same as the hover. A blur, a shadow, a sheen, or a line that nobody can see does not count. A Button is measured in each of its tones. | A distance of 0.03, or another depth |
+| A control that moves between two pixels, or that moves away from the pointer | Whole points, and at most 4 points between two looks |
+| A main Button or a danger Button that looks like a plain one | A distance of 0.07 for the fill, the line, and the text together |
+| A message with the tone `error`, `success`, or `warning` that shows no frame on a Card or on a popup | A distance of 0.07 for the fill, the line, and the shadow together |
 | A plain control or a message that is the same as the Card or the popup below it | The same change |
 | Two state dots, or two series of a chart, with almost the same colour | A distance of 0.07 in OKLab |
 | A warning with the colour of the accent | The same distance |
@@ -305,7 +308,11 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - Each addition says what a skin without it gets: the wider material, the role in `falls`, or the class of the part.
 
-- The skins of each round are frozen in `berberine/shell/tests/fixtures/old-skins/`. A test loads each of them. A change that refuses one of them needs a new `version`.
+- The skins of each round are frozen in `berberine/shell/tests/fixtures/old-skins/`. A test loads each of them.
+
+- No skin can leave the repository yet. Until that day, a new check may refuse a frozen skin for a fault that a person sees. The test names each of these skins and its fault. Today they are the first Frost and the first two versions of Terminal.
+
+- After that day, a change that refuses a frozen skin needs a new `version`.
 
 - An older app that reads a newer skin tells which fields it does not know, and asks for an update. It does not drop them without a word.
 
@@ -315,7 +322,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | More states | One entry in the list of states, as `scrolled` |
 | More text styles | One entry in the list of styles, with its default |
 | Motion of one part | A finer entry in `motion`, as with the materials |
-| More colour roles | One entry in the list of roles, with `falls` |
+| More colour roles | One entry in the list of roles, with `falls`. The next ones are the text on a full success fill, and the fifth series of a chart. Today `success` is the text of a success message, so its fill must stay pale. The fifth series and the text of an axis share `muted`. |
 | Icons | The size in `shape.sizes`, and the set in `arrangement` |
 
 ## How it runs `materials.compile`
@@ -375,11 +382,16 @@ The second improvement round changes the default look only in these cases.
 |---|---|---|
 | Each control, with Reduce Motion | The knob of a Switch, the bar of a Progress, the mark of a SegmentedControl, and a pressed Button moved slowly | They jump to their place |
 | A text class of an agent on a part, such as `text-lg` on a Button | It could lose against the text of the part | It wins |
+| The main Button and the danger Button | They had no hover look | A thin layer of the colour of their text lies over the fill, at 10%. Material Design does the same. |
+| The quiet Button, `secondary` | Its fill became paler under the pointer, and on a popup nothing changed | A thin layer of the colour of the text lies over the fill, at 8% |
+| Grey text in the dark mode | `#8A8578`. On a hovered row the contrast was 3.99. | `#948E80`, with a contrast of 4.5 |
+| A pressed Button | It moves down by 1 point, and a click on its top edge could miss it | It keeps the place that it left, so the click arrives |
 
 ## Checks `materials.checks`
 
 | Check | It fails when |
 |---|---|
+| The loader spec of the shell, `tests/skin-loader-holes.spec.mjs` | A role reads a property that a material changes, or a fault that a person sees loads. The faults are a grey popup with a control that nobody can read, a control that leaves the pointer, a state that does not show, a main Button that looks plain, and a message with no frame. |
 | The contract spec of the shell | A skin file breaks the schema, a skin of an earlier round does not load, a refusal does not fire, a size loses against the wrong class, or a generated file in git is old |
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
 | The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, or a material can still move with Reduce Motion |
