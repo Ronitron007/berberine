@@ -53,7 +53,7 @@
       "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1 }
     },
     "track": {
-      "rest": { "fill": "shade/14", "ink": "text", "line": "none", "lineWidth": 0, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/12" }] },
+      "rest": { "fill": "shade/14", "ink": "text", "line": "none", "lineWidth": 0, "shadow": [{ "x": 0, "y": 0, "spread": 1, "colour": "divider" }] },
       "chosen": { "fill": "accent", "ink": "onAccent", "shadow": [] }
     },
     "check": {
