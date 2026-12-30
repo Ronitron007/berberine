@@ -2,6 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 import { clsx } from "clsx";
+import { TriangleAlertIcon } from "lucide-react";
 
 const alertVariants = cva(
   "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md px-(--brne-notice-side,--spacing(3)) py-(--brne-notice-ends,--spacing(2)) text-xs has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-(--brne-notice-gap,--spacing(2.5)) [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
@@ -23,7 +24,7 @@ const alertVariants = cva(
 );
 
 /**
- * A short message in a box, such as an error with its reason.
+ * A short message in a box, such as an error with its reason. `warning` shows its own icon, unless you give one.
  * @match-words alert, error box, warning box, error message
  * @match-rule role=alert
  * @program Alert
@@ -31,6 +32,7 @@ const alertVariants = cva(
 function Alert({
   className,
   variant,
+  children,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
   return (
@@ -39,7 +41,10 @@ function Alert({
       role="alert"
       className={clsx(alertVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {variant === "warning" ? <TriangleAlertIcon aria-hidden="true" className="shrink-0 [&:has(~svg)]:hidden" /> : null}
+      {children}
+    </div>
   );
 }
 

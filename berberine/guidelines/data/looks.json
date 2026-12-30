@@ -1,0 +1,135 @@
+{
+ "drawings": 658,
+ "rows": [
+  {
+   "id": "target-size",
+   "name": "Click area",
+   "today": 108,
+   "next": 4
+  },
+  {
+   "id": "text-contrast",
+   "name": "Text contrast",
+   "today": 0,
+   "next": 0
+  },
+  {
+   "id": "text-size",
+   "name": "Smallest text",
+   "today": 171,
+   "next": 0
+  },
+  {
+   "id": "few-sizes",
+   "name": "Few text sizes",
+   "today": 0,
+   "next": 0
+  },
+  {
+   "id": "window-margin",
+   "name": "Window margin",
+   "today": 62,
+   "next": 4
+  },
+  {
+   "id": "corner-in-corner",
+   "name": "Corner in corner",
+   "today": 28,
+   "next": 0
+  },
+  {
+   "id": "one-main-button",
+   "name": "One main button",
+   "today": 2,
+   "next": 0
+  },
+  {
+   "id": "outlines",
+   "name": "No box in a box in a box",
+   "today": 4,
+   "next": 2
+  },
+  {
+   "id": "cut-text",
+   "name": "Cut text",
+   "today": 6,
+   "next": 6
+  },
+  {
+   "id": "control-gap",
+   "name": "Space between controls",
+   "today": 338,
+   "next": 84
+  },
+  {
+   "id": "same-height",
+   "name": "Same height in a row",
+   "today": 8,
+   "next": 8
+  },
+  {
+   "id": "almost-aligned",
+   "name": "Almost aligned",
+   "today": 6,
+   "next": 6
+  },
+  {
+   "id": "line-height",
+   "name": "Room between lines",
+   "today": 6,
+   "next": 0
+  },
+  {
+   "id": "line-length",
+   "name": "Line length",
+   "today": 0,
+   "next": 0
+  },
+  {
+   "id": "one-space-scale",
+   "name": "One scale of spaces",
+   "today": 365,
+   "next": 2
+  },
+  {
+   "id": "no-sideways",
+   "name": "No scroll to the side",
+   "today": 0,
+   "next": 0
+  },
+  {
+   "id": "fast-controls",
+   "name": "Fast controls",
+   "today": 0,
+   "next": 0
+  },
+  {
+   "id": "did-not-draw",
+   "name": "Did not draw",
+   "today": 0,
+   "next": 0
+  }
+ ],
+ "loud": [
+  {
+   "name": "outlines",
+   "today": "2.3",
+   "next": "1.1"
+  },
+  {
+   "name": "shadows",
+   "today": "1.7",
+   "next": "0.1"
+  },
+  {
+   "name": "sizes",
+   "today": "1.6",
+   "next": "1.3"
+  },
+  {
+   "name": "corners",
+   "today": "2.0",
+   "next": "2.1"
+  }
+ ]
+}

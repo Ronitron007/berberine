@@ -1,0 +1,24 @@
+{
+  "name": "@berberine/guidelines",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/library.ts",
+    "./looks": "./src/looks/rules.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@berberine/mcp": "workspace:*"
+  },
+  "devDependencies": {
+    "playwright-core": "1.61.1"
+  },
+  "scripts": {
+    "find": "node scripts/find.mjs",
+    "look": "node scripts/look.mjs",
+    "eval": "node eval/run.mjs",
+    "test": "vitest run"
+  }
+}

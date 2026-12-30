@@ -1,0 +1,1133 @@
+{"id":"both.one-prominent-button","look":3,"use":3,"cost":2,"lives_in":"page","level":"first","why":"Our Button is filled unless told otherwise, so agents fill every one."}
+{"id":"both.same-size-in-set","look":2,"use":3,"cost":1,"lives_in":"part","level":"first","why":"Mixed heights in one row look careless at a glance."}
+{"id":"both.destructive-not-filled","look":2,"use":2,"cost":1,"lives_in":"part","level":"first","why":"Our delete button is a solid red block, the loudest thing on screen."}
+{"id":"both.icon-button-tooltip","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Icon buttons need it, but it takes a prop on each one."}
+{"id":"both.familiar-icon-meaning","look":1,"use":2,"cost":3,"lives_in":"words","level":"next","why":"Only the author can pick a known symbol, so the guide must teach it."}
+{"id":"both.button-label-short","look":2,"use":3,"cost":3,"lives_in":"words","level":"next","why":"Shorter labels calm every row, but authors write them by hand."}
+{"id":"both.button-label-one-line","look":2,"use":3,"cost":0,"lives_in":"part","level":"next","why":"Buttons already refuse to wrap, so only cut labels need a check."}
+{"id":"both.button-stands-apart","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Softer button fills must stay findable, so the limit comes with them."}
+{"id":"both.icon-inner-padding","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Our icon buttons already have the padding, and bare icons do not."}
+{"id":"both.binary-toggle-two-icons","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Helps toggles read at once, but each icon needs a partner drawing."}
+{"id":"both.limit-button-count","look":3,"use":3,"cost":3,"lives_in":"page","level":"first","why":"Rows of equal buttons are the clearest sign of an old utility panel."}
+{"id":"both.emphasis-by-style-or-size","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Follows by itself once button heights are the same."}
+{"id":"both.button-pressed-state","look":1,"use":3,"cost":1,"lives_in":"part","level":"first","why":"The press look must be drawn again once the sunken shadow goes."}
+{"id":"both.no-thin-weights","look":1,"use":3,"cost":0,"lives_in":"token","level":"next","why":"Lighter small labels are coming, and they must stop at regular."}
+{"id":"both.weight-size-colour-hierarchy","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Flat text ranks make every widget look like a settings form."}
+{"id":"both.base-text-size","look":3,"use":3,"cost":0,"lives_in":"token","level":"first","why":"One Mac sized base makes widgets sit naturally beside Mac apps."}
+{"id":"both.line-height-long-text","look":2,"use":2,"cost":0,"lives_in":"token","level":"first","why":"One value lets notes and messages breathe."}
+{"id":"both.readable-custom-font","look":3,"use":3,"cost":0,"lives_in":"token","level":"first","why":"The system typeface alone removes much of the foreign web look."}
+{"id":"both.match-optical-size","look":1,"use":3,"cost":0,"lives_in":"token","level":"later","why":"The browser does this unless somebody turns it off."}
+{"id":"both.truncate-last-resort","look":2,"use":3,"cost":2,"lives_in":"part","level":"first","why":"Cut text is everywhere at 320 points, and list rows cut by default."}
+{"id":"both.stack-when-text-grows","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Prevents broken rows, but it needs container rules in several parts."}
+{"id":"both.capitals-in-labels","look":2,"use":3,"cost":2,"lives_in":"words","level":"first","why":"Mixed capitals show in every label, and a lint can catch them."}
+{"id":"both.ellipsis-opens-more","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"A fine Mac habit that few widget buttons ever need."}
+{"id":"both.no-we-in-messages","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Widget text is short, so this seldom comes up."}
+{"id":"both.possessives-in-labels","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"A small wording detail that changes little on screen."}
+{"id":"both.plain-simple-words","look":1,"use":3,"cost":3,"lives_in":"words","level":"next","why":"Every widget has words, but only the guide can carry this."}
+{"id":"both.address-people-as-you","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Full sentences are rare in a widget."}
+{"id":"both.no-idioms-or-slang","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Matters mainly once widgets are translated."}
+{"id":"both.text-contrast-minimum","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Quieter greys are coming, and this limit keeps them readable."}
+{"id":"both.more-than-colour","look":2,"use":2,"cost":2,"lives_in":"part","level":"first","why":"A status dot with a hidden label says nothing to many people."}
+{"id":"both.pointer-target-size","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"One control height of 28 sets the scale of every widget."}
+{"id":"both.space-between-targets","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Toolbar gaps of 6 points look cramped and invite wrong clicks."}
+{"id":"both.enlarge-target-not-picture","look":0,"use":3,"cost":1,"lives_in":"part","level":"next","why":"Lets controls look small and still catch the click."}
+{"id":"both.keyboard-reaches-everything","look":0,"use":3,"cost":2,"lives_in":"part","level":"next","why":"The base libraries give most of it, our own parts need a check."}
+{"id":"both.tab-focus-on-buttons","look":0,"use":3,"cost":0,"lives_in":"part","level":"later","why":"Browsers already behave the way we picked."}
+{"id":"both.visible-focus-ring","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"The one state that keyboard people cannot work without."}
+{"id":"both.arrow-keys-inside-group","look":0,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Tabs have it, lists and chip sets do not."}
+{"id":"both.escape-cancels","look":0,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Overlays obey already, inline edits still need it."}
+{"id":"both.shortcut-with-modifier","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Few widgets define a shortcut of their own."}
+{"id":"both.gesture-never-only-way","look":0,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Protects drag and hover features when we add more of them."}
+{"id":"both.hover-reveal-has-backup","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Quiet rows hide actions, and this keeps those actions reachable."}
+{"id":"both.hand-cursor-for-links","look":1,"use":3,"cost":0,"lives_in":"token","level":"next","why":"The arrow over buttons removes a web page feel for one value."}
+{"id":"both.cursor-tells-action","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Fields do it already, and movable edges are rare."}
+{"id":"both.hover-tint-not-motion","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"One shared tint replaces a different hover in each part."}
+{"id":"both.hover-shows-interactive","look":2,"use":3,"cost":1,"lives_in":"part","level":"first","why":"With borders gone, hover must tell what can be clicked."}
+{"id":"both.translucent-drag-image","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Dragging is rare in widgets this small."}
+{"id":"both.mark-valid-drop-target","look":1,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Reordering and image drops are guesswork without it."}
+{"id":"both.refused-drop-feedback","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Too few widgets take drops from elsewhere."}
+{"id":"both.drag-has-menu-path","look":0,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Waits for a row menu that the kit does not have."}
+{"id":"both.label-icon-controls","look":0,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Unseen, but an unnamed icon is a dead end for screen readers."}
+{"id":"both.describe-meaningful-images","look":0,"use":1,"cost":2,"lives_in":"part","level":"next","why":"A required prop settles it, though few widgets hold pictures."}
+{"id":"both.alt-not-repeat-caption","look":0,"use":0,"cost":2,"lives_in":"words","level":"later","why":"Captioned pictures hardly occur in widgets."}
+{"id":"both.summarise-chart-in-words","look":0,"use":1,"cost":2,"lives_in":"part","level":"next","why":"A chart is empty space to a screen reader without it."}
+{"id":"both.headings-describe-sections","look":1,"use":3,"cost":2,"lives_in":"part","level":"next","why":"The page part can set real headings once, for everybody."}
+{"id":"both.mirror-for-right-to-left","look":0,"use":0,"cost":2,"lives_in":"part","level":"later","why":"No right-to-left users yet, though logical sides cost little."}
+{"id":"both.never-mirror-clocks","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Matters only after layouts can mirror."}
+{"id":"both.mirror-progress-direction","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Waits for right-to-left support."}
+{"id":"both.text-grows-double","look":1,"use":1,"cost":3,"lives_in":"part","level":"next","why":"A hard test that finds fixed heights in many parts."}
+{"id":"both.focus-reading-order","look":0,"use":2,"cost":3,"lives_in":"page","level":"later","why":"Normal markup order gives it unless an author reorders by hand."}
+{"id":"both.align-to-scan","look":3,"use":3,"cost":2,"lives_in":"page","level":"first","why":"Ragged left edges make a small window look thrown together."}
+{"id":"both.hide-secondary-until-needed","look":3,"use":3,"cost":3,"lives_in":"page","level":"first","why":"Showing everything at once is why widgets look like control panels."}
+{"id":"both.bottom-edge-actions","look":1,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Useful advice for authors, but windows this short show their bottom anyway."}
+{"id":"both.layout-by-window-width","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"People resize widgets, and the page part can offer the query."}
+{"id":"both.same-features-each-size","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Depends on an overflow menu that must come first."}
+{"id":"both.more-space-more-content","look":2,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Stops wide widgets from looking blown up, author by author."}
+{"id":"both.limit-line-length","look":1,"use":1,"cost":0,"lives_in":"token","level":"next","why":"Wide widgets run a note across the full window, one value stops it."}
+{"id":"both.comfortable-density","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Row and field padding decide how tidy or cramped everything feels."}
+{"id":"both.one-look-per-function","look":2,"use":3,"cost":3,"lives_in":"page","level":"next","why":"Agents still restyle parts by hand, and a lint must stop it."}
+{"id":"both.group-by-space-first","look":3,"use":3,"cost":2,"lives_in":"page","level":"first","why":"Boxes around every group are the core of the old look."}
+{"id":"both.adapt-while-resizing","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"Broken middle sizes look cheap, but each part needs a test."}
+{"id":"both.colour-by-role","look":2,"use":3,"cost":2,"lives_in":"token","level":"first","why":"A new look reaches every widget only when all read the same roles."}
+{"id":"both.colour-roles-in-pairs","look":1,"use":3,"cost":1,"lives_in":"token","level":"first","why":"New soft fills need their own text colours from the start."}
+{"id":"both.light-and-dark-both","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Half of all people see the other theme all day."}
+{"id":"both.stronger-contrast-variant","look":1,"use":1,"cost":2,"lives_in":"token","level":"next","why":"Soft edges need a strong version for people who ask for it."}
+{"id":"both.accent-for-main-action","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Amber on badges, bars, and buttons at once looks like a warning sign."}
+{"id":"both.tinted-secondary-controls","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Quiet grey fills in place of outlined boxes change the look most."}
+{"id":"both.status-colour-one-meaning","look":2,"use":2,"cost":1,"lives_in":"token","level":"first","why":"Amber is both our accent and our warning, so roles must split."}
+{"id":"both.quiet-secondary-text","look":3,"use":3,"cost":0,"lives_in":"token","level":"first","why":"Two clear text levels give order to every row for one value."}
+{"id":"both.follow-user-colour-setting","look":2,"use":3,"cost":0,"lives_in":"system","level":"next","why":"It works today, and the new look must not lose it."}
+{"id":"both.controls-on-colourful-content","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Only players and pictures have this case."}
+{"id":"both.separate-overlapping-layers","look":3,"use":2,"cost":1,"lives_in":"token","level":"first","why":"Our menus share the card colour and a hard line, so they melt together."}
+{"id":"both.glass-or-tone","look":3,"use":2,"cost":1,"lives_in":"token","level":"first","why":"Says where glass goes, before it spreads to every card."}
+{"id":"both.few-depth-effects","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Today nearly every part has a bevel, which dates the whole kit."}
+{"id":"both.raised-surface-in-dark","look":2,"use":2,"cost":0,"lives_in":"token","level":"first","why":"Shadows vanish on dark, so a lighter tone must do the work."}
+{"id":"both.no-nested-boxes","look":3,"use":2,"cost":2,"lives_in":"page","level":"first","why":"A box in a box in a window wastes space and looks bureaucratic."}
+{"id":"both.divider-quiet-colour","look":3,"use":2,"cost":0,"lives_in":"token","level":"first","why":"Dividers use the same dark grey as field borders today."}
+{"id":"both.reduced-motion-fades","look":1,"use":2,"cost":1,"lives_in":"token","level":"first","why":"New motion must ship with its off switch, not get one later."}
+{"id":"both.motion-with-purpose","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Guides which parts deserve motion after the timings are fixed."}
+{"id":"both.bouncy-controls","look":1,"use":2,"cost":0,"lives_in":"token","level":"first","why":"Settles the one motion character before anybody writes a curve."}
+{"id":"both.short-animations","look":2,"use":2,"cost":0,"lives_in":"token","level":"first","why":"Shared short timings make the kit feel quick everywhere."}
+{"id":"both.leave-way-it-came","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our popovers only fade, so there is no direction to match."}
+{"id":"both.interruptible-motion","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Fast clicks must never wait, once parts move more."}
+{"id":"both.placeholder-while-loading","look":2,"use":2,"cost":2,"lives_in":"part","level":"first","why":"A blank flash and a jump make a widget feel broken."}
+{"id":"both.known-length-shows-amount","look":2,"use":1,"cost":2,"lives_in":"part","level":"next","why":"The kit has a bar but no spinner, so unknown waits look stuck."}
+{"id":"both.switch-to-amount-when-known","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Few tasks learn their length halfway."}
+{"id":"both.honest-progress","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A promise by the author that no part can check."}
+{"id":"both.progress-fill-direction","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The bar fills this way already."}
+{"id":"both.spinner-in-small-space","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Buttons have no busy state of their own today."}
+{"id":"both.keep-working-while-loading","look":1,"use":2,"cost":3,"lives_in":"page","level":"next","why":"A frozen widget feels broken, but authors decide what waits."}
+{"id":"both.say-what-is-loading","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"A nice detail once loading looks right."}
+{"id":"both.same-progress-same-place","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Most widgets have a single place that loads."}
+{"id":"both.spinner-never-becomes-bar","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Rare in practice, and easy to avoid."}
+{"id":"both.progress-after-delay","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Stops flicker on quick work, but needs a timer inside the parts."}
+{"id":"both.simple-icon-shapes","look":2,"use":3,"cost":0,"lives_in":"part","level":"next","why":"The kit set is simple already, only custom drawings need a check."}
+{"id":"both.one-icon-style","look":2,"use":3,"cost":1,"lives_in":"part","level":"first","why":"One foreign icon among kit icons is seen at once."}
+{"id":"both.icon-weight-matches-text","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Thin icons beside semibold words look unrelated today."}
+{"id":"both.align-icons-by-eye","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Small nudges that people feel more than notice."}
+{"id":"both.filled-icon-when-selected","look":2,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Clear for toggles, but the kit set has few filled drawings."}
+{"id":"both.icons-across-cultures","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"The common icons in use travel well."}
+{"id":"both.text-on-image-needs-backing","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Unreadable when broken, though few widgets put words on pictures."}
+{"id":"both.badge-counts-only-unread","look":2,"use":1,"cost":2,"lives_in":"words","level":"next","why":"Too many coloured badges are a habit of agents."}
+{"id":"both.badge-clears-when-seen","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Each author must wire it, and few widgets have unread items."}
+{"id":"both.tooltip-one-line","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Agents write whole sentences into tooltips, and a type can limit them."}
+{"id":"both.tooltip-not-visible-label","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Harmless noise when it happens."}
+{"id":"both.warning-not-in-popover","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Hardly anybody would do this in a small widget."}
+{"id":"both.one-popover-at-once","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base library closes the first one already."}
+{"id":"both.popover-beside-trigger","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Holds for the kit popover, custom ones must follow."}
+{"id":"both.notification-leads-with-news","look":1,"use":0,"cost":3,"lives_in":"words","level":"later","why":"Widgets rarely send notifications."}
+{"id":"both.notification-without-app-name","look":0,"use":0,"cost":3,"lives_in":"words","level":"later","why":"Waits until widgets send notifications often."}
+{"id":"both.notifications-can-be-off","look":0,"use":0,"cost":3,"lives_in":"system","level":"later","why":"The app would own this switch, not a part."}
+{"id":"both.no-ads-in-notifications","look":0,"use":0,"cost":3,"lives_in":"words","level":"later","why":"Nobody advertises here today."}
+{"id":"both.dialogs-only-when-needed","look":2,"use":1,"cost":3,"lives_in":"page","level":"next","why":"A dialog covers a whole small window, so each one must earn it."}
+{"id":"both.interruption-fits-importance","look":2,"use":1,"cost":2,"lives_in":"page","level":"next","why":"Gives alerts, status lines, and dialogs a clear order of use."}
+{"id":"both.stacked-buttons-main-first","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Two short buttons nearly always fit beside each other."}
+{"id":"both.button-names-the-result","look":1,"use":1,"cost":2,"lives_in":"words","level":"next","why":"OK tells nothing, and a required label prop fixes it."}
+{"id":"both.few-dialog-actions","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Three buttons do not fit at this width anyway."}
+{"id":"both.decision-has-cancel","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"The dialog part can always bring its own way out."}
+{"id":"both.dialog-title-says-what","look":1,"use":1,"cost":3,"lives_in":"words","level":"next","why":"A good title saves the body text in a tight dialog."}
+{"id":"both.one-dialog-at-once","look":2,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Hard to reach in widgets with one job."}
+{"id":"both.one-task-per-dialog","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The small window forces it already."}
+{"id":"both.confirm-unsaved-loss","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Widgets should save by themselves, which removes the question."}
+{"id":"both.confirm-only-permanent-loss","look":1,"use":1,"cost":2,"lives_in":"page","level":"next","why":"Fewer questions, as long as undo exists."}
+{"id":"both.undo-after-small-delete","look":1,"use":1,"cost":3,"lives_in":"page","level":"next","why":"Kinder than asking, but it needs a new pattern."}
+{"id":"both.dim-behind-modal","look":2,"use":1,"cost":0,"lives_in":"token","level":"next","why":"One value, and dialogs are few."}
+{"id":"both.dialog-without-scroll","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"A dialog in a 300 point window soon gets too tall."}
+{"id":"both.side-panel-stays-usable","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"There is no room for a second panel in a small widget."}
+{"id":"both.messages-stay-until-closed","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our alerts stay already, and there is no timed toast."}
+{"id":"both.feedback-beside-its-cause","look":2,"use":2,"cost":2,"lives_in":"part","level":"first","why":"The answer to a click must show where the eye already is."}
+{"id":"both.remember-last-layout","look":1,"use":2,"cost":2,"lives_in":"page","level":"next","why":"Widgets reload often, and a reset view annoys daily."}
+{"id":"both.confirm-button-trailing","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"One order for every dialog, set by the part."}
+{"id":"both.dialog-title-two-lines","look":1,"use":1,"cost":1,"lives_in":"words","level":"later","why":"A short question fits without a rule."}
+{"id":"both.visible-close-control","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Our dialog has a cross, but popovers have no visible way out."}
+{"id":"both.menu-dims-unavailable","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Select does this already."}
+{"id":"both.context-menu-unavailable","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Waits for the context menu itself."}
+{"id":"both.menu-groups-with-lines","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Select has no groups yet, and long menus need them."}
+{"id":"both.context-menu-secondary-click","look":0,"use":2,"cost":3,"lives_in":"part","level":"next","why":"Mac people right-click a row by habit, and the kit has no menu."}
+{"id":"both.check-mark-selected-item","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"The mark exists, but at the wrong end of the row."}
+{"id":"both.multi-choice-stays-open","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"No kit menu takes several choices yet."}
+{"id":"both.frequent-steps-without-motion","look":1,"use":2,"cost":0,"lives_in":"token","level":"next","why":"Tabs and menus should answer at once, and most do."}
+{"id":"both.menu-three-groups","look":1,"use":0,"cost":2,"lives_in":"page","level":"later","why":"Widget menus are far shorter than this."}
+{"id":"both.menu-saves-space","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Five visible options covers the same choice better."}
+{"id":"both.five-visible-options","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"Agents reach for a dropdown too soon, and it hides the choice."}
+{"id":"both.one-or-many-control","look":1,"use":1,"cost":3,"lives_in":"page","level":"next","why":"A wrong control misleads, but only the guide can teach it."}
+{"id":"both.mixed-parent-checkbox","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Nested checkboxes are rare in small windows."}
+{"id":"both.checkboxes-for-related-group","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A fine distinction that few people notice."}
+{"id":"both.on-state-seen-at-once","look":3,"use":2,"cost":1,"lives_in":"part","level":"first","why":"Our off switch has a sunken bevel and a dark knob, like old toolkits."}
+{"id":"both.switch-has-clear-label","look":1,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Our switch has no label of its own, so rows differ."}
+{"id":"both.segments-equal-width","look":2,"use":2,"cost":0,"lives_in":"part","level":"first","why":"Our segments follow the length of their words, so they come out uneven."}
+{"id":"both.segments-text-or-icons","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"A mixed row looks unfinished, and a type can forbid it."}
+{"id":"both.choices-named-with-nouns","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Wording advice that authors mostly follow already."}
+{"id":"both.labels-without-articles","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Agents seldom add articles to labels."}
+{"id":"both.slider-grows-to-right","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The slider works this way already."}
+{"id":"both.slider-changes-live","look":2,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Ours reports only on release, so the preview lags behind."}
+{"id":"both.slider-with-number-field","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Useful for exact work, which few widgets do."}
+{"id":"both.slider-shows-its-value","look":2,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The value stands beside our label already."}
+{"id":"both.slider-ends-explained","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Nice for vague scales, not needed when the number shows."}
+{"id":"both.slider-marks-for-steps","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Stepped sliders with few stops are rare here."}
+{"id":"both.field-label-always-visible","look":2,"use":2,"cost":1,"lives_in":"part","level":"first","why":"Input has no label of its own, so agents use placeholders."}
+{"id":"both.long-text-gets-area","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Textarea and composer cover it already."}
+{"id":"both.field-width-fits-content","look":2,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Short number fields look tidier than full width ones."}
+{"id":"both.fields-stacked-evenly","look":2,"use":1,"cost":1,"lives_in":"page","level":"next","why":"Forms are not common, but uneven ones look poor."}
+{"id":"both.required-fields-marked","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Widget forms are too short to need marks."}
+{"id":"both.clear-button-in-field","look":1,"use":1,"cost":2,"lives_in":"part","level":"next","why":"A small comfort that search and filter fields lack today."}
+{"id":"both.search-hint-names-scope","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"A small gain in the few widgets with search."}
+{"id":"both.search-results-while-typing","look":1,"use":1,"cost":2,"lives_in":"part","level":"next","why":"People expect live results, and local lists make it easy."}
+{"id":"both.search-close-to-content","look":2,"use":1,"cost":1,"lives_in":"page","level":"later","why":"A small window leaves hardly another place for it."}
+{"id":"both.search-results-filtered","look":1,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Small lists do not need a second filter."}
+{"id":"both.search-results-grouped","look":1,"use":0,"cost":2,"lives_in":"page","level":"later","why":"Widgets search one kind of thing."}
+{"id":"both.typed-items-become-chips","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Few widgets collect tags or names."}
+{"id":"both.picker-beside-field","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our pickers open in place already."}
+{"id":"both.wider-steps-in-pickers","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A detail for time fields only."}
+{"id":"both.open-trigger-stays-pressed","look":1,"use":1,"cost":0,"lives_in":"part","level":"next","why":"One style line ties the menu to its button."}
+{"id":"both.segments-at-most-five","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"More than four squeeze the words, and a type can warn."}
+{"id":"both.segment-labels-similar-length","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Equal widths hide most of the difference."}
+{"id":"both.segments-switch-close-views","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A fine line between two parts that people hardly see."}
+{"id":"both.search-field-icon","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Makes a search field known at a glance."}
+{"id":"both.recent-searches-first","look":1,"use":0,"cost":3,"lives_in":"part","level":"later","why":"Widget searches are short and local."}
+{"id":"both.start-with-likely-choice","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Good sense that authors mostly show already."}
+{"id":"both.row-text-short","look":2,"use":2,"cost":2,"lives_in":"part","level":"first","why":"Rows with three lines of prose turn a list into a wall."}
+{"id":"both.lists-for-text","look":2,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Agents build card grids from plain text far too often."}
+{"id":"both.picture-leads-the-row","look":2,"use":2,"cost":0,"lives_in":"part","level":"first","why":"A steady icon column gives a list its order."}
+{"id":"both.row-selection-second-cue","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Our side stripe should become a mark."}
+{"id":"both.nested-rows-expand","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Trees hardly fit a widget."}
+{"id":"both.circle-means-person","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Our avatars are square, so people look like files."}
+{"id":"both.tiles-of-one-size","look":3,"use":2,"cost":2,"lives_in":"part","level":"first","why":"Uneven stat tiles are the messiest thing in number widgets."}
+{"id":"both.cut-off-shows-more","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"Hidden scroll bars need another sign that more follows."}
+{"id":"both.dates-typed-or-picked","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The date picker takes typing already."}
+{"id":"both.date-field-opens-calendar","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Ours is a field with a calendar already."}
+{"id":"both.short-lists-in-a-menu","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Follows from choosing the right control in general."}
+{"id":"both.hint-shows-format","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Only date and number fields gain from it."}
+{"id":"both.check-field-after-typing","look":1,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Red text during typing feels rude."}
+{"id":"both.error-beside-field","look":2,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Input shows a red border but has no place for the reason."}
+{"id":"both.chart-data-strongest","look":3,"use":2,"cost":1,"lives_in":"part","level":"first","why":"Loud axes and grid lines make a chart look like an old spreadsheet."}
+{"id":"both.dates-follow-region","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"A wrong date order confuses, and a kit formatter can own it."}
+{"id":"both.error-says-how-to-fix","look":1,"use":1,"cost":3,"lives_in":"words","level":"next","why":"The words matter more than the red."}
+{"id":"both.no-apology-in-errors","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"A tone detail for a rare moment."}
+{"id":"both.tabs-limited-number","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"A fifth tab breaks the row at 320 points."}
+{"id":"both.tabs-same-level","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Few widgets have steps that could go wrong this way."}
+{"id":"both.tab-labels-short-nouns","look":1,"use":1,"cost":3,"lives_in":"words","level":"next","why":"Long tab names are what breaks tab rows first."}
+{"id":"both.tabs-inset-from-edges","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"One margin, and it only matters where tabs exist."}
+{"id":"both.too-many-tabs-menu","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"A widget with this many views should be two widgets."}
+{"id":"both.toolbars-act-tabs-navigate","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Hard to break in a widget with few buttons."}
+{"id":"both.current-place-marked","look":2,"use":2,"cost":1,"lives_in":"part","level":"first","why":"One clear filled tab or row replaces our bevel and stripe."}
+{"id":"both.navigation-icons-need-words","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our tabs hold text by default."}
+{"id":"both.icons-for-all-or-none","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"A gap in an icon column looks like a mistake."}
+{"id":"both.sidebar-can-hide","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"A window of 320 points has no sidebar to hide."}
+{"id":"both.sidebar-leading-side","look":1,"use":0,"cost":0,"lives_in":"page","level":"not-for-us","why":"A window of 320 points has no sidebar to place."}
+{"id":"both.no-sidebar-when-narrow","look":2,"use":0,"cost":2,"lives_in":"page","level":"later","why":"Already true, since no kit part draws one."}
+{"id":"both.sidebar-group-titles-short","look":1,"use":0,"cost":3,"lives_in":"words","level":"not-for-us","why":"A window of 320 points has no sidebar with groups."}
+{"id":"both.list-beside-detail","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Split view handles it for the rare large widget."}
+{"id":"both.toolbar-few-items","look":2,"use":1,"cost":2,"lives_in":"page","level":"next","why":"Six icons in a 320 point bar look like an editor."}
+{"id":"both.toolbar-overflow-menu","look":1,"use":1,"cost":3,"lives_in":"part","level":"next","why":"Needs a menu part, which other rules wait for too."}
+{"id":"both.toolbar-one-filled-action","look":2,"use":1,"cost":2,"lives_in":"page","level":"later","why":"One prominent button for each window says this already."}
+{"id":"both.back-at-leading-end","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Everybody puts it there already."}
+{"id":"both.title-names-the-content","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The window header owns the title."}
+{"id":"both.window-title-short","look":1,"use":1,"cost":1,"lives_in":"system","level":"later","why":"The header cuts long titles already."}
+{"id":"both.bar-separates-on-scroll","look":2,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Page draws hard lines above and below the content all the time."}
+{"id":"both.nested-corners-concentric","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Corners that follow each other look designed, equal ones look stacked."}
+{"id":"both.window-margin-sixteen","look":3,"use":3,"cost":0,"lives_in":"token","level":"first","why":"The page pads 12 today, and more air changes every widget."}
+{"id":"both.divider-one-point","look":1,"use":2,"cost":0,"lives_in":"token","level":"later","why":"Our lines are this thin already."}
+{"id":"both.scroll-bar-shows-more","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A permanent bar steals width from narrow content."}
+{"id":"both.no-colon-after-labels","look":1,"use":2,"cost":2,"lives_in":"words","level":"next","why":"The check that finds wrong capitals can find colons too."}
+{"id":"both.no-period-in-labels","look":1,"use":2,"cost":2,"lives_in":"words","level":"next","why":"Stray full stops go with the same text check as capitals."}
+{"id":"both.few-exclamation-marks","look":1,"use":1,"cost":2,"lives_in":"words","level":"next","why":"Agents cheer in empty states, and a text check finds it."}
+{"id":"both.messages-never-take-focus","look":0,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our alert leaves the focus alone."}
+{"id":"both.controls-near-their-content","look":1,"use":2,"cost":3,"lives_in":"page","level":"next","why":"In a small window most things are near, bars are the exception."}
+{"id":"both.familiar-standard-controls","look":2,"use":3,"cost":3,"lives_in":"page","level":"next","why":"Agents invent controls that the kit already has."}
+{"id":"both.important-things-at-top","look":2,"use":3,"cost":3,"lives_in":"page","level":"first","why":"The first line decides if one glance is enough."}
+{"id":"both.return-runs-main-button","look":0,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Expected in every small form, and missing outside a real form."}
+{"id":"both.space-plays-and-pauses","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Only the player needs it."}
+{"id":"both.drag-selects-many","look":0,"use":0,"cost":3,"lives_in":"part","level":"later","why":"Widgets rarely act on many rows at once."}
+{"id":"both.links-say-where-they-go","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Few widgets hold links in text."}
+{"id":"both.tabs-above-content","look":1,"use":1,"cost":0,"lives_in":"page","level":"later","why":"Our tabs part puts them there already."}
+{"id":"both.navigation-stays-visible","look":1,"use":1,"cost":1,"lives_in":"page","level":"next","why":"Tabs inside the page scroll away today."}
+{"id":"both.toolbar-at-top","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The top slot of the page invites it already."}
+{"id":"both.toolbar-neutral-colour","look":1,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Holds if nobody tints the bar, one value guards it."}
+{"id":"both.one-subject-per-card","look":2,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Overfull cards look heavy, but authors decide the content."}
+{"id":"both.lists-can-be-reordered","look":0,"use":1,"cost":3,"lives_in":"part","level":"next","why":"People expect it from their own lists, and the kit has nothing."}
+{"id":"both.few-things-move-at-once","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Little moves in the kit so far."}
+{"id":"both.pictures-reach-window-edge","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Cover art to the edge looks modern, and Page has a flush mode."}
+{"id":"hig.button-clear-space","look":2,"use":3,"cost":1,"lives_in":"token","level":"later","why":"Our 8 point gap between controls settles this with a number."}
+{"id":"hig.button-text-over-icon","look":1,"use":2,"cost":3,"lives_in":"words","level":"later","why":"The familiar icon rule sends unclear pictures to words already."}
+{"id":"hig.button-label-verb","look":1,"use":3,"cost":2,"lives_in":"words","level":"not-for-us","why":"Asks for title capitals, and our capitals pick is sentence style."}
+{"id":"hig.button-destructive-red","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our delete pick has the red text, only quieter."}
+{"id":"hig.button-return-default","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The Return rule of both guides covers it."}
+{"id":"hig.button-busy-inside","look":1,"use":2,"cost":2,"lives_in":"part","level":"later","why":"The small spinner pick puts it there already."}
+{"id":"hig.button-busy-label","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"A changing word shifts the button width, a spinner does not."}
+{"id":"hig.button-tall-only-if-needed","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"One height for each row leaves nothing more to decide."}
+{"id":"hig.square-button-near-view","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Follows from keeping controls close to their content."}
+{"id":"hig.square-button-symbol-only","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Icon buttons have no visible words in the kit anyway."}
+{"id":"hig.help-button-one","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"A widget that needs a help button is too hard."}
+{"id":"hig.help-button-place","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"Widgets have no dialogs with a help corner."}
+{"id":"hig.image-button-padding","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The icon padding pick has the same number."}
+{"id":"hig.image-button-label-below","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Picture buttons with captions are rare here."}
+{"id":"hig.layout-controls-above-content","look":2,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The glass pick covers the few bars that float."}
+{"id":"hig.layout-resize-stable","look":1,"use":2,"cost":3,"lives_in":"page","level":"later","why":"Same functions at each size says it more exactly."}
+{"id":"hig.layout-test-extremes","look":0,"use":2,"cost":3,"lives_in":"page","level":"later","why":"A test habit, not something the parts can show."}
+{"id":"hig.layout-text-growth","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Stacking for larger text covers this already."}
+{"id":"hig.layout-artwork-scale","look":1,"use":0,"cost":0,"lives_in":"part","level":"later","why":"Few widgets have background art."}
+{"id":"hig.layout-consistent-spacing","look":2,"use":2,"cost":1,"lives_in":"page","level":"next","why":"Uneven gaps between equal items look careless, and a list part fixes it."}
+{"id":"hig.layout-titled-row-space","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Space above a heading ties it to its own group."}
+{"id":"hig.layout-buttons-in-row","look":2,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Our own button limit is already this strict."}
+{"id":"hig.type-thin-custom-larger","look":1,"use":0,"cost":1,"lives_in":"token","level":"not-for-us","why":"Text stays in the system font, so no thin custom face appears."}
+{"id":"hig.type-hierarchy-tools","look":2,"use":3,"cost":1,"lives_in":"token","level":"later","why":"Same idea as the rank rule of both guides."}
+{"id":"hig.type-few-typefaces","look":2,"use":1,"cost":2,"lives_in":"token","level":"later","why":"One system typeface leaves nothing to mix."}
+{"id":"hig.type-scale-content-not-chrome","look":1,"use":0,"cost":3,"lives_in":"token","level":"later","why":"A fine step for text zoom, which must work first."}
+{"id":"hig.type-mac-body-13-16","look":2,"use":3,"cost":0,"lives_in":"token","level":"first","why":"Adds the 16 point line that Google leaves out for this size."}
+{"id":"hig.type-mac-headline","look":2,"use":2,"cost":0,"lives_in":"token","level":"next","why":"Section titles at body size stay calm in a small window."}
+{"id":"hig.type-mac-titles","look":3,"use":3,"cost":0,"lives_in":"token","level":"first","why":"Gives exact title steps for the Mac, where Google scales for phones."}
+{"id":"hig.type-mac-small-styles","look":2,"use":3,"cost":0,"lives_in":"token","level":"first","why":"Fixes the line heights of small labels, which only Apple gives here."}
+{"id":"hig.type-tight-leading-limit","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Our two line heights already keep long text open."}
+{"id":"hig.type-tracking-by-size","look":1,"use":3,"cost":0,"lives_in":"token","level":"later","why":"The live system font spaces its letters by itself."}
+{"id":"hig.type-system-font-mac","look":2,"use":3,"cost":0,"lives_in":"token","level":"later","why":"Our font pick already chooses the system face."}
+{"id":"hig.type-rounded-variant","look":2,"use":1,"cost":1,"lives_in":"token","level":"later","why":"A nice voice for a timer or a game, not a default."}
+{"id":"hig.type-custom-legible","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Only one display face exists, and only for a large title."}
+{"id":"hig.type-icons-scale-with-text","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Matters only when text zoom works."}
+{"id":"hig.color-light-dark-contrast-variants","look":1,"use":3,"cost":2,"lives_in":"token","level":"later","why":"Two rules of both guides split this work already."}
+{"id":"hig.color-adjust-near-artwork","look":1,"use":0,"cost":3,"lives_in":"part","level":"not-for-us","why":"Made for maps that fill the window, not for widgets."}
+{"id":"hig.color-system-picker","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Few widgets ask for a colour."}
+{"id":"hig.color-low-contrast-content","look":2,"use":3,"cost":1,"lives_in":"token","level":"later","why":"The contrast numbers of both guides say it better."}
+{"id":"hig.color-culture-red-green","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Good to know for stock widgets, nothing for the kit now."}
+{"id":"hig.color-label-ranks","look":2,"use":3,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our quiet text pick allows two text levels, not four."}
+{"id":"hig.color-background-ranks","look":1,"use":2,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our no nested boxes pick has one card level, so rank three is useless."}
+{"id":"hig.color-separate-state-roles","look":2,"use":3,"cost":1,"lives_in":"token","level":"next","why":"One border grey does five jobs today, and that is why all looks boxed."}
+{"id":"hig.color-selection-inactive-window","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Widgets are seldom the active window, so the change would hardly show."}
+{"id":"hig.glass-tint-background","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Only a few floating bars have glass at all."}
+{"id":"hig.color-brand-accent-on-mono","look":2,"use":3,"cost":0,"lives_in":"token","level":"later","why":"Amber on neutral greys is the plan already."}
+{"id":"hig.color-rest-state-contrast","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Matters only for bars that float over content."}
+{"id":"hig.glass-text-adapts","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Our glass keeps the tone of the theme, so text stays readable."}
+{"id":"hig.glass-large-more-opaque","look":1,"use":0,"cost":1,"lives_in":"token","level":"not-for-us","why":"A small widget has no large glass area."}
+{"id":"hig.color-in-bold-large","look":2,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Coloured thin text looks weak, which our change figures show."}
+{"id":"hig.color-background-informs","look":2,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Agents love tinted backgrounds that mean nothing."}
+{"id":"hig.color-system-blue-green-red","look":3,"use":2,"cost":0,"lives_in":"token","level":"next","why":"Our olive and maroon look muddy, but the brand owner must agree first."}
+{"id":"hig.color-high-contrast-darker","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Useful values for later, when the strong contrast set is made."}
+{"id":"hig.color-gray-steps","look":2,"use":3,"cost":0,"lives_in":"token","level":"later","why":"Our own greys have similar steps and suit the brand."}
+{"id":"hig.dark-switch-live","look":2,"use":1,"cost":0,"lives_in":"system","level":"later","why":"The theme follows the system live already."}
+{"id":"hig.dark-check-with-settings","look":0,"use":1,"cost":2,"lives_in":"token","level":"later","why":"A test for the contrast set, once it exists."}
+{"id":"hig.dark-not-inverted","look":2,"use":3,"cost":1,"lives_in":"token","level":"next","why":"Our dark set needs brighter text and softer fills of its own."}
+{"id":"hig.dark-contrast-ratio","look":1,"use":3,"cost":1,"lives_in":"token","level":"later","why":"The first number equals our contrast pick, the higher aim can wait."}
+{"id":"hig.dark-dim-white-images","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"White pictures are rare in widgets."}
+{"id":"hig.dark-icon-outline","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Our icons take the text colour, so they never vanish."}
+{"id":"hig.dark-image-variants","look":1,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Work for each picture, and few widgets carry any."}
+{"id":"hig.mac-desktop-tint-neutral","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"See-through neutral fills give nearly the same look."}
+{"id":"hig.glass-active-knob","look":1,"use":1,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our glass pick keeps controls inside the page solid."}
+{"id":"hig.glass-regular-for-text","look":2,"use":1,"cost":1,"lives_in":"token","level":"next","why":"Tells which strength of glass our popovers should take."}
+{"id":"hig.glass-clear-over-media","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our glass pick has one kind, for popovers and floating bars."}
+{"id":"hig.glass-clear-dim-35","look":1,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"We use no clear glass, so nothing needs this layer."}
+{"id":"hig.material-by-purpose","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Two surface kinds leave little to choose."}
+{"id":"hig.material-vibrant-foreground","look":1,"use":1,"cost":2,"lives_in":"token","level":"later","why":"A subtle gain that only native materials give fully."}
+{"id":"hig.material-thick-for-fine-text","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"The regular glass rule wins, as it gives the same result."}
+{"id":"hig.material-no-faint-text-on-thin","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"The contrast limit catches this case."}
+{"id":"hig.material-blend-mode","look":1,"use":0,"cost":2,"lives_in":"system","level":"not-for-us","why":"Only a native window can choose this."}
+{"id":"hig.motion-optional","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Too little moves in the kit for this to fail."}
+{"id":"hig.motion-fade-relocate","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Useful when lists learn to reorder."}
+{"id":"hig.motion-no-slow-oscillation","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"Our pulses are small and stop under reduced motion."}
+{"id":"hig.list-middle-ellipsis","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Good for file names, which few widgets list."}
+{"id":"hig.table-heading-nouns","look":1,"use":1,"cost":2,"lives_in":"words","level":"not-for-us","why":"Wants title capitals, against our sentence style pick."}
+{"id":"hig.list-single-column-title","look":1,"use":2,"cost":1,"lives_in":"part","level":"later","why":"Most lists sit under a heading already."}
+{"id":"hig.list-chevron-vs-info","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A row that opens something gives no sign of it now."}
+{"id":"hig.table-sort-heading","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Small tables are read, not sorted."}
+{"id":"hig.table-resize-columns","look":1,"use":0,"cost":3,"lives_in":"part","level":"not-for-us","why":"Column work needs a large window, not a widget."}
+{"id":"hig.table-zebra","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Stripes help wide tables, and ours have two or three columns."}
+{"id":"hig.list-limit-relevant","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"Five good rows beat fifty in a window this short."}
+{"id":"hig.field-placeholder-and-label","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The visible label rule covers the part that matters."}
+{"id":"hig.field-secure","look":1,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"A widget must never ask for a password."}
+{"id":"hig.field-stack-even","look":1,"use":1,"cost":1,"lives_in":"page","level":"later","why":"The even stack rule of both guides has the numbers."}
+{"id":"hig.field-validate-time","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Checking after typing covers the usual case."}
+{"id":"hig.field-number-format","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The shared region rule covers the format, and a number field exists."}
+{"id":"hig.field-overflow-choice","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Cutting at the end works for nearly all short fields."}
+{"id":"hig.field-clear-button","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The clear button rule of both guides says the same."}
+{"id":"hig.field-icon-ends","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Only the search field needs an icon for now."}
+{"id":"hig.field-combo-when-list","look":0,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The combobox part exists for exactly this."}
+{"id":"hig.toggle-two-states","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Choosing the right control is taught by broader rules."}
+{"id":"hig.toggle-button-background","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The clear on state rule asks for the fill already."}
+{"id":"hig.switch-on-color","look":2,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Our on state pick takes the accent."}
+{"id":"hig.toggle-not-in-toolbar","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Seldom happens in bars with three buttons."}
+{"id":"hig.switch-for-emphasis","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A fine distinction for long settings pages."}
+{"id":"hig.switch-mini-in-rows","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"One switch size is simpler, and ours is small."}
+{"id":"hig.checkbox-hierarchy","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Dependent settings are rare in widgets."}
+{"id":"hig.checkbox-single-setting","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"The kit has no radio buttons to confuse it with."}
+{"id":"hig.checkbox-three-states","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The first two states exist, the dash is rare."}
+{"id":"hig.checkbox-label-trailing","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Our checkbox has no label, so its side changes from widget to widget."}
+{"id":"hig.checkbox-group-label","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Small groups explain themselves."}
+{"id":"hig.radio-row-equal-width","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Segments take the place of radio rows here."}
+{"id":"hig.segmented-related-choices","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The number of options is the more useful test."}
+{"id":"hig.segmented-one-kind","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our segments can only select, so this cannot break."}
+{"id":"hig.segmented-noun-labels","look":1,"use":1,"cost":3,"lives_in":"words","level":"not-for-us","why":"Title capitals go against our sentence style pick."}
+{"id":"hig.segmented-multi","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our control choice pick keeps segments for exactly one option."}
+{"id":"hig.segmented-icon-help","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The tooltip rule for icon buttons covers segments too."}
+{"id":"hig.menu-verb-labels","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Verb labels are taught for buttons already."}
+{"id":"hig.menu-title-case","look":1,"use":1,"cost":2,"lives_in":"words","level":"not-for-us","why":"Our capitals pick saves title style for native Mac menus."}
+{"id":"hig.menu-disabled-visible","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Select dims its items already."}
+{"id":"hig.menu-ellipsis","look":1,"use":0,"cost":2,"lives_in":"words","level":"later","why":"One ellipsis rule for all labels is enough."}
+{"id":"hig.menu-icons-sparing","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Our menus hold plain words anyway."}
+{"id":"hig.menu-frequent-first","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Short menus need no clever order."}
+{"id":"hig.menu-group-separator","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The menu line rule of both guides has the spacing."}
+{"id":"hig.menu-length","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Widget menus rarely grow long."}
+{"id":"hig.menu-submenu-one-level","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"A submenu has no room beside a menu this close to the edge."}
+{"id":"hig.menu-submenu-for-repeats","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Submenus do not fit a window this narrow."}
+{"id":"hig.menu-no-indent","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Nothing in our menus is indented."}
+{"id":"hig.menu-toggle-label","look":1,"use":0,"cost":2,"lives_in":"words","level":"later","why":"A check mark shows the state with less confusion."}
+{"id":"hig.menu-checkmark","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The check mark rule of both guides names the same side."}
+{"id":"hig.menu-clear-all","look":0,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Needs menus with several choices, and we have none yet."}
+{"id":"hig.popover-small-task","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Small windows keep popovers small by themselves."}
+{"id":"hig.popover-arrow-position","look":2,"use":1,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our popover pick is a small gap below the trigger, with no arrow."}
+{"id":"hig.popover-close-button","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Clicks outside close ours already."}
+{"id":"hig.popover-autosave","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Right in principle, but each author must wire it."}
+{"id":"hig.popover-one","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The rule of both guides says this in full."}
+{"id":"hig.popover-one-click-switch","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A small comfort in bars with many popovers."}
+{"id":"hig.popover-size-content","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Ours is always 256 wide, which nearly covers the window."}
+{"id":"hig.popover-animate-resize","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Popovers hardly change size once open."}
+{"id":"hig.popover-not-in-narrow","look":2,"use":1,"cost":3,"lives_in":"part","level":"not-for-us","why":"Our picker pick keeps popovers at 320 points, sheets are for phones."}
+{"id":"hig.popover-detach","look":1,"use":0,"cost":3,"lives_in":"part","level":"not-for-us","why":"A widget is a floating panel itself."}
+{"id":"hig.sheet-long-flow-window","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Long tasks do not belong in a widget at all."}
+{"id":"hig.sheet-done-with-cancel","look":0,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Sheets with steps do not appear in a widget."}
+{"id":"hig.sheet-cancel-leading-done-trailing","look":1,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our dialog pick puts both buttons at the bottom right."}
+{"id":"hig.sheet-done-disabled","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Sheets with steps do not appear in a widget."}
+{"id":"hig.sheet-card-look","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our dialog is a floating card over a dimmed page already."}
+{"id":"hig.sheet-default-size","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Dialog size follows its content already."}
+{"id":"hig.sheet-centered","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The dialog part centres itself."}
+{"id":"hig.window-new-sparingly","look":0,"use":0,"cost":3,"lives_in":"system","level":"not-for-us","why":"The app opens one window for each widget by design."}
+{"id":"hig.window-standard-chrome","look":2,"use":3,"cost":3,"lives_in":"system","level":"not-for-us","why":"Our windows have their own quiet header on purpose."}
+{"id":"hig.window-inactive-look","look":1,"use":3,"cost":2,"lives_in":"system","level":"later","why":"Widgets float without focus nearly all day, so dimming would harm them."}
+{"id":"hig.window-bottom-bar-small","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The bottom edge rule covers what may stand there."}
+{"id":"hig.window-min-max","look":1,"use":2,"cost":1,"lives_in":"system","level":"later","why":"The window layer sets the limits, parts need nothing."}
+{"id":"hig.window-initial-no-empty","look":2,"use":3,"cost":2,"lives_in":"system","level":"next","why":"Many widgets open with a third of the window blank."}
+{"id":"hig.widget-one-purpose","look":3,"use":3,"cost":3,"lives_in":"page","level":"first","why":"Only Apple speaks of widgets, and one idea sets how full they look."}
+{"id":"hig.widget-fresh-content","look":1,"use":2,"cost":3,"lives_in":"page","level":"later","why":"A choice of topic, not of design."}
+{"id":"hig.widget-size-adds-layers","look":2,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Gives a wide widget something better to do than stretch."}
+{"id":"hig.widget-density","look":2,"use":3,"cost":3,"lives_in":"page","level":"next","why":"Agents fill every point, and this tells them to draw or enlarge instead."}
+{"id":"hig.widget-brand-quiet","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Agents rarely add logos."}
+{"id":"hig.widget-sign-in-hint","look":1,"use":0,"cost":2,"lives_in":"words","level":"not-for-us","why":"The agent holds the accounts, a widget has no sign-in."}
+{"id":"hig.widget-last-updated","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Live data without a time makes people doubt it."}
+{"id":"hig.widget-stale-over-placeholder","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"Old numbers beat a grey flash each time a widget wakes."}
+{"id":"hig.widget-update-animation-2s","look":1,"use":2,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our short motion pick ends at 200 ms, far below this."}
+{"id":"hig.widget-simple-actions","look":2,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Agents copy whole apps into a window made for one glance."}
+{"id":"hig.widget-target-size","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"Target size and spacing have numbers of their own."}
+{"id":"hig.widget-text-min-11","look":2,"use":3,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our text size pick allows 10, with 11 for secondary text."}
+{"id":"hig.widget-real-text","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Parts draw real text, only odd charts would not."}
+{"id":"hig.widget-color-behind-content","look":2,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The rule on tinted backgrounds is easier to test."}
+{"id":"hig.widget-full-color-images","look":1,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Few widgets show photos, and those need them large."}
+{"id":"hig.widget-placeholder-shapes","look":2,"use":2,"cost":1,"lives_in":"part","level":"later","why":"Our skeleton has bars and circles already."}
+{"id":"hig.widget-description","look":0,"use":0,"cost":2,"lives_in":"words","level":"not-for-us","why":"Written for the widget gallery of the system."}
+{"id":"hig.widget-family-sizes","look":2,"use":0,"cost":2,"lives_in":"system","level":"not-for-us","why":"These fixed squares are for the system gallery, ours resize freely."}
+{"id":"hig.widget-far-near","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Made for a phone or TV that is read from afar."}
+{"id":"hig.widget-configure-or-auto","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The agent sets the content in the chat."}
+{"id":"hig.widget-deep-link","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Our widget is the place itself, there is no app behind it."}
+{"id":"hig.widget-delight","look":2,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Charm comes after the basics look right."}
+{"id":"hig.chart-bar-compare","look":2,"use":1,"cost":3,"lives_in":"page","level":"next","why":"The wrong chart kind misleads, and agents need the hint."}
+{"id":"hig.chart-line-trend","look":2,"use":1,"cost":3,"lives_in":"page","level":"next","why":"Pairs with the bar rule to cover nearly all widget charts."}
+{"id":"hig.chart-point-relation","look":2,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Scatter charts are rare in small windows."}
+{"id":"hig.chart-line-plus-points","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"A hover marker gives single values with less ink."}
+{"id":"hig.chart-fixed-axis","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Useful for gauges, which have their own part."}
+{"id":"hig.chart-dynamic-axis","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The chart library does this by itself."}
+{"id":"hig.chart-bar-zero","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Cut bars lie, and one axis default prevents it."}
+{"id":"hig.chart-round-ticks","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Odd axis numbers look like a machine made them."}
+{"id":"hig.chart-few-gridlines","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The strong data rule of both guides covers quiet lines."}
+{"id":"hig.chart-message-title","look":2,"use":1,"cost":3,"lives_in":"words","level":"next","why":"A title that states the news makes the chart useful at once."}
+{"id":"hig.chart-max-plot-width","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Axis labels eat a fifth of a 320 point chart."}
+{"id":"hig.chart-no-hidden-key-data","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The main number normally stands above the chart."}
+{"id":"hig.chart-scrub-whole-plot","look":1,"use":1,"cost":2,"lives_in":"part","level":"next","why":"Thin marks are hard to hit, and the library can do it."}
+{"id":"hig.chart-keyboard-path","look":0,"use":1,"cost":3,"lives_in":"part","level":"later","why":"The words beside a chart come first for access."}
+{"id":"hig.chart-change-noticed","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Data changes are small and mostly slow."}
+{"id":"hig.chart-align-leading","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"A chart that starts further in breaks the shared left edge."}
+{"id":"hig.chart-shape-plus-color","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The general rule on colour covers series too."}
+{"id":"hig.chart-stack-gaps","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"One thin gap makes stacked bars look current."}
+{"id":"hig.chart-label-each-or-group","look":0,"use":1,"cost":3,"lives_in":"part","level":"later","why":"One spoken summary is enough for now."}
+{"id":"hig.chart-label-words","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"A detail of spoken labels that do not exist yet."}
+{"id":"hig.chart-when","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Agents pick charts when the user asks for one."}
+{"id":"hig.chart-simple-first","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The size of the window keeps charts simple."}
+{"id":"hig.chart-common-types","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The program offers only bars and lines anyway."}
+{"id":"hig.chart-size-by-role","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"One window size leaves little to decide."}
+{"id":"hig.chart-consistent-style","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The shared chart frame gives this."}
+{"id":"hig.pointer-reveal-controls","look":2,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Actions that wait for the pointer give lists a much calmer face."}
+{"id":"hig.pointer-padding-12-24","look":0,"use":2,"cost":1,"lives_in":"part","level":"later","why":"Our 28 point clickable box is the simpler number."}
+{"id":"hig.pointer-contiguous-bar","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A small gain in bars with three buttons."}
+{"id":"hig.pointer-hover-in-bar","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The shared hover tint works inside bars too."}
+{"id":"hig.pointer-hover-standalone","look":2,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our hover pick is a tint, with no lift and no growth."}
+{"id":"hig.pointer-shadow-needs-scale","look":1,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"We add neither on hover, as our tint pick says."}
+{"id":"hig.pointer-effect-useful","look":1,"use":2,"cost":1,"lives_in":"part","level":"later","why":"One shared hover token gives this for free."}
+{"id":"hig.pointer-value-annotation","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"A chart tooltip does the same job."}
+{"id":"hig.pointer-cursor-drag","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Only canvases and boards are dragged by hand."}
+{"id":"hig.pointer-cursor-resize","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Movable dividers live in split view only."}
+{"id":"hig.pointer-cursor-drop","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Too few drops happen inside widgets."}
+{"id":"hig.pointer-secondary-click-menu","look":0,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Waits for the menu part, like all right-click rules."}
+{"id":"hig.hidden-control-touch-reveal","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"No Mac with a touch display is in our plan."}
+{"id":"hig.input-modes-same","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Parts treat click and key alike already."}
+{"id":"hig.focus-system-look","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our focus pick has its own accent ring."}
+{"id":"hig.focus-list-colors","look":2,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"White on our amber fails the text contrast pick."}
+{"id":"hig.focus-no-jump","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Kit parts never grab the focus on their own."}
+{"id":"hig.focus-custom-shape","look":1,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A square or clipped ring spoils a rounded part."}
+{"id":"hig.focus-primary-item","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base library picks a sensible first item."}
+{"id":"hig.states-five","look":1,"use":3,"cost":2,"lives_in":"part","level":"later","why":"Separate rules define each of these states."}
+{"id":"hig.write-clear-short","look":1,"use":3,"cost":3,"lives_in":"words","level":"later","why":"The plain words rule of both guides says it."}
+{"id":"hig.write-plain-no-jargon","look":1,"use":2,"cost":3,"lives_in":"words","level":"later","why":"Doubles the plain words advice."}
+{"id":"hig.write-tone-to-context","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Short labels carry little tone."}
+{"id":"hig.write-one-idea","look":2,"use":1,"cost":3,"lives_in":"page","level":"later","why":"One purpose for each widget settles this earlier."}
+{"id":"hig.write-flow-labels","look":1,"use":0,"cost":2,"lives_in":"words","level":"not-for-us","why":"Flows of several steps do not fit one small window."}
+{"id":"hig.write-few-possessives","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Both guides share a fuller version."}
+{"id":"hig.write-empty-state","look":2,"use":2,"cost":2,"lives_in":"part","level":"next","why":"New widgets start empty, so this is their first impression."}
+{"id":"hig.write-error-fix","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The shared rule on error text covers it."}
+{"id":"hig.write-setting-on-only","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Widget settings are few and short."}
+{"id":"hig.write-link-to-setting","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Few widgets depend on a system setting."}
+{"id":"hig.write-click-not-tap","look":0,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Instructions are rare in good widgets."}
+{"id":"hig.write-word-list","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"One author writes a whole widget, so words agree."}
+{"id":"hig.access-increase-contrast","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"The strong contrast set of both guides includes this."}
+{"id":"hig.access-simple-gestures","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Our parts need only clicks and simple drags."}
+{"id":"hig.access-keyboard-all","look":0,"use":3,"cost":2,"lives_in":"part","level":"later","why":"Same demand as the keyboard rule of both guides."}
+{"id":"hig.access-autoplay-controls","look":0,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Widgets play no sound or video by themselves."}
+{"id":"hig.access-reduce-motion","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"The reduced motion rule of both guides has the details."}
+{"id":"hig.access-sound-plus-visual","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Our widgets make no sound."}
+{"id":"hig.access-captions","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Video with speech belongs to larger players."}
+{"id":"hig.action-sheet-for-choices","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The confirm button covers the common case."}
+{"id":"hig.action-sheet-one-line-title","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Short dialog titles are asked for already."}
+{"id":"hig.action-sheet-destructive-top","look":1,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our stacking pick puts the main action on top, not the red one."}
+{"id":"hig.alert-not-at-start","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Widgets open quietly and never raise alerts."}
+{"id":"hig.alert-three-buttons","look":1,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our dialog pick stops at two buttons."}
+{"id":"hig.alert-title-specific","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The dialog title rule of both guides covers it."}
+{"id":"hig.alert-title-case-rule","look":1,"use":1,"cost":2,"lives_in":"words","level":"not-for-us","why":"Splits capitals two ways, against our one sentence style."}
+{"id":"hig.alert-direct-tone","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Tone matters less than the fix itself."}
+{"id":"hig.alert-button-words","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Buttons that name their result are asked for already."}
+{"id":"hig.alert-cancel-word","look":1,"use":1,"cost":0,"lives_in":"words","level":"later","why":"Our dialog picks use the word Cancel already."}
+{"id":"hig.alert-button-order","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The shared order rule covers row and stack."}
+{"id":"hig.alert-destructive-unplanned","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Red text for each delete is simpler to teach."}
+{"id":"hig.alert-no-default-to-slow","look":1,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our delete pick gives the safe choice the filled style."}
+{"id":"hig.alert-escape-cancels","look":0,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Works in our dialogs today."}
+{"id":"hig.alert-caution-symbol-rare","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Good restraint, though alerts are few."}
+{"id":"hig.alert-suppress","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"No widget repeats an alert today."}
+{"id":"hig.alert-no-button-explainer","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Dialog text is too short for this mistake."}
+{"id":"hig.box-title","look":1,"use":2,"cost":2,"lives_in":"words","level":"later","why":"Capitals and full stops have rules already."}
+{"id":"hig.box-title-above","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A title outside the box makes the box lighter, as in Mac settings."}
+{"id":"hig.box-look","look":2,"use":2,"cost":1,"lives_in":"part","level":"later","why":"The soft card border is the version that we take."}
+{"id":"hig.brand-font-headlines","look":2,"use":1,"cost":0,"lives_in":"token","level":"later","why":"Our font pick allows one large title in another face."}
+{"id":"hig.grid-padding-hover","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our hover pick never grows a tile, so nothing gets covered."}
+{"id":"hig.list-animate-changes","look":2,"use":2,"cost":3,"lives_in":"part","level":"next","why":"Rows that jump in feel old, but lists need new code for it."}
+{"id":"hig.layout-no-surprise-change","look":1,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Agents write into open widgets, and a jump under the pointer annoys."}
+{"id":"hig.color-well-behavior","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"There is no colour field in the kit yet."}
+{"id":"hig.combo-label-colon","look":1,"use":1,"cost":1,"lives_in":"words","level":"not-for-us","why":"Our label pick leaves the colon out."}
+{"id":"hig.combo-list-width","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The list takes the width of its field already."}
+{"id":"hig.context-menu-relevant","look":1,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Advice for a menu that the kit cannot draw yet."}
+{"id":"hig.context-menu-also-elsewhere","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Waits for context menus."}
+{"id":"hig.context-menu-everywhere","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Waits for context menus."}
+{"id":"hig.context-menu-nearest-first","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Order hardly matters in a menu of four items."}
+{"id":"hig.context-menu-no-shortcuts","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"No shortcuts to hide yet."}
+{"id":"hig.context-menu-destructive-last","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Waits for a menu part, then it is one style."}
+{"id":"hig.menu-height-in-window","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our menus scroll inside the window already."}
+{"id":"hig.control-title-value","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Good for home controls, which few widgets have."}
+{"id":"hig.control-live-state","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Actions take time over the agent bridge, so parts need a working state."}
+{"id":"hig.principle-only-needed","look":3,"use":3,"cost":3,"lives_in":"page","level":"next","why":"The best test for each element, though only authors can run it."}
+{"id":"hig.mac-density-few-levels","look":1,"use":2,"cost":3,"lives_in":"page","level":"later","why":"A widget has one level already."}
+{"id":"hig.disclosure-triangle-direction","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The trailing arrow of our collapsible wins, triangles wait for trees."}
+{"id":"hig.disclosure-label","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The collapsible has a required title."}
+{"id":"hig.disclosure-button-direction","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our collapsible turns its arrow this way already."}
+{"id":"hig.disclosure-button-near","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"The part holds its button and content together."}
+{"id":"hig.drag-support","look":0,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Paste works in fields, drops are a feature of their own."}
+{"id":"hig.drag-move-or-copy","look":0,"use":0,"cost":3,"lives_in":"part","level":"not-for-us","why":"A widget has a single container, so nothing moves between two."}
+{"id":"hig.drag-undo","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Needs drag and undo first."}
+{"id":"hig.drag-autoscroll","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Comes with reorderable lists."}
+{"id":"hig.drag-drop-progress","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Image upload shows its progress already."}
+{"id":"hig.drag-count-badge","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Dragging many items belongs to file windows."}
+{"id":"hig.drag-from-inactive","look":0,"use":0,"cost":3,"lives_in":"system","level":"not-for-us","why":"Our widgets hold little that people drag into other apps."}
+{"id":"hig.copy-static-text","look":0,"use":3,"cost":1,"lives_in":"part","level":"next","why":"People expect to copy a number that they see."}
+{"id":"hig.edit-no-extra-buttons","look":1,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our feedback pick builds on a visible copy button."}
+{"id":"hig.entry-prefill","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The likely choice rule says it for all controls."}
+{"id":"hig.entry-choice-over-typing","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Agents offer choices readily."}
+{"id":"hig.feedback-success-rare","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Loud success messages are rare so far."}
+{"id":"hig.feedback-why-not","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Helpful, but it takes a reason from each author."}
+{"id":"hig.save-auto","look":0,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Nobody looks for a Save button in a desktop widget."}
+{"id":"hig.save-unsaved-dot","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Widgets save by themselves, so nothing stays unsaved."}
+{"id":"hig.gauge-labels","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The kit has no gauge yet."}
+{"id":"hig.gauge-gradient","look":2,"use":0,"cost":1,"lives_in":"part","level":"later","why":"A gauge look for later, when the part exists."}
+{"id":"hig.gauge-segments-or-bar","look":2,"use":1,"cost":2,"lives_in":"part","level":"later","why":"A useful second form of progress, not urgent."}
+{"id":"hig.gauge-level-colors","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Handy for battery widgets only."}
+{"id":"hig.ai-say-where","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Agents write these widgets, so people should know what is a guess."}
+{"id":"hig.ai-retry-undo-near","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"People correct the agent in the chat, not in the widget."}
+{"id":"hig.ai-confirm-big-actions","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"The agent app asks for consent, not the widget."}
+{"id":"hig.ai-example-prompts","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Open prompts belong to the chat app."}
+{"id":"hig.ai-blocked-coach","look":0,"use":0,"cost":3,"lives_in":"words","level":"not-for-us","why":"Refusals happen in the chat app."}
+{"id":"hig.ai-feedback-thumbs","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Nobody here collects ratings of answers."}
+{"id":"hig.gesture-live-feedback","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Our slider follows the hand already."}
+{"id":"hig.icon-simple","look":2,"use":3,"cost":0,"lives_in":"part","level":"later","why":"The kit set meets it, and both guides share the rule."}
+{"id":"hig.icon-same-weight-set","look":2,"use":3,"cost":1,"lives_in":"part","level":"later","why":"One icon style is a first rule of both guides."}
+{"id":"hig.icon-weight-match-text","look":2,"use":3,"cost":1,"lives_in":"token","level":"later","why":"Counted in the shared rule on icon weight."}
+{"id":"hig.icon-selected-background","look":2,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our selected icon pick changes the drawing as well as the fill."}
+{"id":"hig.icon-vector","look":1,"use":3,"cost":0,"lives_in":"part","level":"later","why":"All kit icons are SVG."}
+{"id":"hig.icon-alt-text","look":0,"use":2,"cost":2,"lives_in":"part","level":"later","why":"The label rule for icon controls covers it."}
+{"id":"hig.icon-standard-set","look":2,"use":3,"cost":2,"lives_in":"part","level":"next","why":"One fixed picture for each common action ends the guessing."}
+{"id":"hig.icon-margin-ten","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The kit set has this margin built in."}
+{"id":"hig.icon-small-less-detail","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Our icons keep their lines clean at 16 points."}
+{"id":"hig.image-click-is-button","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Hover states make clickable pictures clear."}
+{"id":"hig.image-well","look":1,"use":0,"cost":3,"lives_in":"part","level":"later","why":"Few widgets take pictures."}
+{"id":"hig.image-2x","look":2,"use":0,"cost":1,"lives_in":"page","level":"later","why":"Pictures from the web mostly come large enough."}
+{"id":"hig.photo-over-initials","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our avatar works this way."}
+{"id":"hig.people-generic-figure","look":1,"use":0,"cost":0,"lives_in":"part","level":"later","why":"A small choice for one fallback icon."}
+{"id":"hig.keyboard-standard-shortcuts","look":0,"use":1,"cost":2,"lives_in":"system","level":"later","why":"The app owns the standard Mac keys."}
+{"id":"hig.keyboard-few-custom","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared shortcut rule is enough."}
+{"id":"hig.keyboard-modifier-order","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"One formatter for a hint that few widgets show."}
+{"id":"hig.launch-fast","look":1,"use":3,"cost":3,"lives_in":"system","level":"later","why":"A matter of host speed, which has its own work."}
+{"id":"hig.modal-only-with-benefit","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared dialog rule is stricter."}
+{"id":"hig.modal-dismiss-clear","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A visible close control is asked for already."}
+{"id":"hig.modal-title-task","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The shared dialog title rule covers it."}
+{"id":"hig.modal-close-loss","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared rule on unsaved input covers it."}
+{"id":"hig.task-finish-in-background","look":0,"use":1,"cost":2,"lives_in":"system","level":"later","why":"The host runs actions while a window is hidden."}
+{"id":"hig.pause-on-leave","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Matters for games and timers only."}
+{"id":"hig.notify-sparingly","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Widgets hardly notify at all."}
+{"id":"hig.live-insert-quietly","look":1,"use":2,"cost":3,"lives_in":"page","level":"later","why":"The rule against surprise changes covers the visible half."}
+{"id":"hig.badge-up-to-date","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared badge rule says the same."}
+{"id":"hig.tip-popover-or-inline","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"A widget that needs tips should be simpler."}
+{"id":"hig.tip-short","look":1,"use":0,"cost":2,"lives_in":"words","level":"not-for-us","why":"We show no tips, so their length does not matter."}
+{"id":"hig.tip-rare","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"We show no tips, so nothing needs spacing out."}
+{"id":"hig.tooltip-verb-first","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Included in our tooltip pick for icon buttons."}
+{"id":"hig.tooltip-sentence-case","look":1,"use":1,"cost":1,"lives_in":"words","level":"later","why":"Same as our tooltip and capitals picks."}
+{"id":"hig.tooltip-by-state","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"A toggle tooltip can come after plain ones work."}
+{"id":"hig.onboard-by-doing","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"The agent explains the widget in the chat."}
+{"id":"hig.onboard-short-optional","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"A single purpose widget has no introduction to skip."}
+{"id":"hig.outline-first-column","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Tree tables need a much larger window."}
+{"id":"hig.outline-keep-expanded","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Remembering the last layout includes open sections."}
+{"id":"hig.outline-option-click","look":0,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Deep trees belong to file windows."}
+{"id":"hig.list-long-search","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Long lists are better cut short here."}
+{"id":"hig.page-dots-ten","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Our step buttons show a count instead."}
+{"id":"hig.panel-purpose","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Speaks of helper panels for a document window, which we lack."}
+{"id":"hig.panel-sliders-not-typing","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Offering choices before typing is close enough."}
+{"id":"hig.panel-title-noun","look":1,"use":1,"cost":1,"lives_in":"system","level":"not-for-us","why":"Wants title capitals, and our header owns the title."}
+{"id":"hig.panel-show-hide","look":0,"use":1,"cost":2,"lives_in":"system","level":"not-for-us","why":"Our widgets stay without their app and do minimise."}
+{"id":"hig.hud-when","look":2,"use":0,"cost":2,"lives_in":"token","level":"not-for-us","why":"Our panels follow the light or dark setting of the Mac."}
+{"id":"hig.hud-sparse-color","look":1,"use":0,"cost":2,"lives_in":"token","level":"not-for-us","why":"There is no dark see-through panel in our design."}
+{"id":"hig.path-bar","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"File paths belong to file windows."}
+{"id":"hig.picker-medium-lists","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Our count of visible options sets the border more clearly."}
+{"id":"hig.picker-predictable-order","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Agents sort short lists sensibly."}
+{"id":"hig.picker-minute-steps","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"The wider steps rule has the numbers."}
+{"id":"hig.date-picker-style","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our date field with its calendar serves both uses."}
+{"id":"hig.video-aspect","look":2,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Video belongs to larger windows."}
+{"id":"hig.video-spinner-after-2s","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Video belongs to larger windows."}
+{"id":"hig.video-poster","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Video belongs to larger windows."}
+{"id":"hig.popup-one-choice","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our Select does this, and the action menu is missing."}
+{"id":"hig.popup-label","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Every Select has a visible label already."}
+{"id":"hig.popup-custom-option","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"A rare need in short option lists."}
+{"id":"hig.privacy-ask-in-moment","look":0,"use":0,"cost":3,"lives_in":"system","level":"not-for-us","why":"The app and the Mac ask for access, not a widget."}
+{"id":"hig.privacy-reason-sentence","look":0,"use":0,"cost":3,"lives_in":"words","level":"not-for-us","why":"The app and the Mac ask for access, not a widget."}
+{"id":"hig.table-click-to-edit","look":0,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Editing cells belongs to a spreadsheet."}
+{"id":"hig.progress-keep-moving","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Stalled work is rare in quick widgets."}
+{"id":"hig.progress-spinner-no-label","look":1,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our loading pick names the thing that loads."}
+{"id":"hig.progress-cancel","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Few widget tasks run long enough."}
+{"id":"hig.refresh-auto","look":1,"use":2,"cost":3,"lives_in":"page","level":"next","why":"A widget that needs a refresh click is not a widget."}
+{"id":"hig.pulldown-min-three","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Waits for the menu part."}
+{"id":"hig.pulldown-not-primary","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The limit on visible buttons draws the same line."}
+{"id":"hig.pulldown-confirm-destructive","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Waits for the menu part."}
+{"id":"hig.rating-inline","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Star ratings belong to shops and media libraries."}
+{"id":"hig.rtl-mirror","look":0,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The shared mirror rule holds the details."}
+{"id":"hig.rtl-no-mirror","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Waits for right-to-left support."}
+{"id":"hig.rtl-digits-order","look":0,"use":0,"cost":0,"lives_in":"part","level":"later","why":"Browsers keep digits in order."}
+{"id":"hig.paragraph-align-by-language","look":0,"use":0,"cost":1,"lives_in":"token","level":"later","why":"Waits for right-to-left support."}
+{"id":"hig.scroll-no-nesting","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"A list that scrolls inside a scrolling page traps the wheel."}
+{"id":"hig.scroll-into-view","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Lists hardly scroll by themselves yet."}
+{"id":"hig.scroll-edge-effect","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The bar rule of both guides decides on the soft edge."}
+{"id":"hig.scroll-edge-one","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"One pane has one edge."}
+{"id":"hig.scrollbar-small-panel","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"The kit has thin scroll bars already."}
+{"id":"hig.search-suggestions","look":1,"use":0,"cost":3,"lives_in":"part","level":"later","why":"The shared rule on recent terms covers it."}
+{"id":"hig.search-best-first","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The data source decides the order."}
+{"id":"hig.search-place-mac","look":1,"use":1,"cost":2,"lives_in":"page","level":"not-for-us","why":"Our search pick puts the field on top of its list."}
+{"id":"hig.search-one-place","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"A widget has one thing to search."}
+{"id":"hig.settings-few-good-defaults","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"One purpose keeps settings few."}
+{"id":"hig.settings-in-place","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A small window leaves no other place."}
+{"id":"hig.settings-no-duplicates","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Widgets do not copy system settings so far."}
+{"id":"hig.settings-no-toolbar-button","look":1,"use":1,"cost":2,"lives_in":"page","level":"not-for-us","why":"A widget has no app menu that could hold its settings."}
+{"id":"hig.settings-last-pane","look":0,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"A widget has no settings window with panes."}
+{"id":"hig.symbol-depth-by-opacity","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"A charming touch that our line icons do not need."}
+{"id":"hig.symbol-two-colors","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"One colour for each icon keeps the page calmer."}
+{"id":"hig.symbol-level-fill","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Nice for battery or signal, seldom needed."}
+{"id":"hig.symbol-enclosed-small","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our badges carry small icons already."}
+{"id":"hig.symbol-slash-off","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The icon set has such pairs where they matter."}
+{"id":"hig.symbol-three-scales","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"One icon size for each text size is simpler."}
+{"id":"hig.symbol-gradient-large","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Gradients on icons date fast."}
+{"id":"hig.symbol-bounce-once","look":1,"use":1,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our calm motion pick leaves bounce out."}
+{"id":"hig.symbol-pulse-ongoing","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The status dot has a pulse already."}
+{"id":"hig.symbol-replace","look":1,"use":2,"cost":2,"lives_in":"part","level":"next","why":"A soft swap makes Copy to Copied feel finished."}
+{"id":"hig.symbol-wiggle","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Shaking icons go against our calm motion pick."}
+{"id":"hig.symbol-badge-align","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A detail for icon columns with badges."}
+{"id":"hig.sidebar-two-levels","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"No sidebar fits a window of 320 points."}
+{"id":"hig.sidebar-hide","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"There is no sidebar to fold."}
+{"id":"hig.sidebar-icon-accent","look":2,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our accent pick is for the main action and active states only."}
+{"id":"hig.slider-fill","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"A slim handle on a filled track replaces our beaded knob."}
+{"id":"hig.slider-circular","look":1,"use":0,"cost":3,"lives_in":"part","level":"later","why":"A dial would be a new part for few widgets."}
+{"id":"hig.slider-ticks","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The shared rule on marks says the same."}
+{"id":"hig.slider-label","look":1,"use":1,"cost":0,"lives_in":"words","level":"not-for-us","why":"Our label pick drops the colon."}
+{"id":"hig.snippet-max-height","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"Most of our windows are shorter than this limit."}
+{"id":"hig.snippet-no-repeat","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Useful against double titles, but hard to check."}
+{"id":"hig.snippet-buttons","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The shared dialog order covers it."}
+{"id":"hig.split-pane-limits","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Two movable panes do not fit a small widget."}
+{"id":"hig.split-reveal-ways","look":0,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Hidden panes belong to large document windows."}
+{"id":"hig.stepper-show-value","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our number field shows it already."}
+{"id":"hig.stepper-with-field","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our stepper is a field already."}
+{"id":"hig.stepper-shift-click","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A small extra for exact work."}
+{"id":"hig.tabs-keep-visible","look":1,"use":1,"cost":1,"lives_in":"page","level":"later","why":"The shared navigation rule covers the scroll case."}
+{"id":"hig.tabs-no-disable","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Disabled tabs are rare."}
+{"id":"hig.tabs-label-one-word","look":1,"use":1,"cost":3,"lives_in":"words","level":"not-for-us","why":"Title capitals again, against our sentence style."}
+{"id":"hig.tabs-badge-critical","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Few tabs have news to count."}
+{"id":"hig.tabs-max-six","look":2,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our tab pick stops at four in a small window."}
+{"id":"hig.tabs-over-popup","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Two to four views become tabs anyway."}
+{"id":"hig.tabs-pane-self-contained","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Good sense that small widgets keep by nature."}
+{"id":"hig.tabs-inset","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The shared inset rule sets the margin."}
+{"id":"hig.menubar-extra-symbol","look":1,"use":0,"cost":1,"lives_in":"system","level":"not-for-us","why":"The app has one menu bar icon, widgets have none."}
+{"id":"hig.menubar-extra-menu","look":1,"use":0,"cost":2,"lives_in":"system","level":"not-for-us","why":"Belongs to the app, whose panel is decided."}
+{"id":"hig.menubar-extra-user-choice","look":0,"use":0,"cost":2,"lives_in":"system","level":"not-for-us","why":"An app setting, far from any part."}
+{"id":"hig.undo-name-action","look":0,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Comes with the undo line itself."}
+{"id":"hig.undo-show-result","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Short lists show the change anyway."}
+{"id":"hig.undo-many-steps","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A history needs state work in each widget."}
+{"id":"hig.token-suggest-delay","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"No kit field turns words into chips yet."}
+{"id":"hig.token-menu","look":0,"use":0,"cost":3,"lives_in":"part","level":"not-for-us","why":"Our chips are simple filters, not objects with commands."}
+{"id":"hig.toolbar-three-groups","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Our bar holds three or four buttons, too few for groups."}
+{"id":"hig.toolbar-zones","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"This order fills a wide document window."}
+{"id":"hig.toolbar-symbols-not-text","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The familiar icon rule decides between picture and word."}
+{"id":"hig.toolbar-no-icon-circles","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Bare icons in a bar look lighter than a row of boxes."}
+{"id":"hig.toolbar-text-apart","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Too fine for a bar of three buttons."}
+{"id":"hig.toolbar-nav-apart","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Back and forward beside tools need a wider window."}
+{"id":"hig.toolbar-overflow","look":1,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Waits for the menu part."}
+{"id":"hig.toolbar-plain-background","look":2,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The soft edge on scroll includes a bare bar at rest."}
+{"id":"hig.toolbar-title-15","look":1,"use":1,"cost":1,"lives_in":"system","level":"later","why":"The shared title rule has the same limit."}
+{"id":"hig.toolbar-back-close-symbol","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Agents use these two symbols already."}
+{"id":"hig.voiceover-labels","look":0,"use":3,"cost":2,"lives_in":"part","level":"later","why":"The shared label rule for controls holds the work."}
+{"id":"hig.voiceover-groups","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"A gain for later screen reader work."}
+{"id":"hig.voiceover-announce","look":0,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Agents change open widgets silently, and nobody hears it."}
+{"id":"m3.spacing-base-eight","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Apple names no spacing scale, and random gaps are why rows never line up."}
+{"id":"m3.spacing-small-steps","look":1,"use":3,"cost":0,"lives_in":"token","level":"next","why":"The tight steps matter once the main scale is in use."}
+{"id":"m3.spacing-scale-top","look":0,"use":0,"cost":0,"lives_in":"token","level":"not-for-us","why":"A gap of 72 is a quarter of our window."}
+{"id":"m3.padding-gap-before-margin","look":0,"use":2,"cost":2,"lives_in":"part","level":"later","why":"A code habit that nobody sees."}
+{"id":"m3.padding-grows-with-size","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our button sizes do this already."}
+{"id":"m3.gap-named-by-neighbours","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"One scale of steps is enough for small parts."}
+{"id":"m3.density-changes-vertical-space","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Gives dense rows a method that keeps text readable."}
+{"id":"m3.density-user-opt-in","look":1,"use":1,"cost":3,"lives_in":"page","level":"not-for-us","why":"Our density pick starts dense in lists and offers no switch."}
+{"id":"m3.density-low-for-message","look":2,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Free space around one message comes with the empty state work."}
+{"id":"m3.group-by-boundary","look":2,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Our grouping pick uses a line or card only as a last step."}
+{"id":"m3.actions-near-content","look":1,"use":2,"cost":3,"lives_in":"page","level":"later","why":"The shared rule on near controls says the same."}
+{"id":"m3.equal-spacing-rhythm","look":2,"use":1,"cost":1,"lives_in":"page","level":"later","why":"The Apple rule on even spacing wins, as it covers all items."}
+{"id":"m3.similar-items-same-size","look":2,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Equal tiles are a first rule of both guides."}
+{"id":"m3.negative-space-emphasis","look":3,"use":2,"cost":3,"lives_in":"page","level":"next","why":"Air around one thing looks modern, but only authors can leave it."}
+{"id":"m3.compact-window-margin","look":2,"use":3,"cost":0,"lives_in":"token","level":"later","why":"The shared margin rule has the same 16 points."}
+{"id":"m3.wide-window-margin","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"Speaks of windows twice the size of ours."}
+{"id":"m3.breakpoint-widths","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Our smallest step is 320, these steps start at 600."}
+{"id":"m3.compact-single-pane","look":2,"use":0,"cost":2,"lives_in":"page","level":"later","why":"One pane is the natural state at our size."}
+{"id":"m3.medium-two-panes-light","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"A window that wide is no longer a widget."}
+{"id":"m3.medium-panes-half","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"For tablets, not for small desktop windows."}
+{"id":"m3.expanded-two-panes","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Our widgets never get this wide."}
+{"id":"m3.fixed-pane-width","look":1,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"The pane alone is wider than a whole widget."}
+{"id":"m3.max-three-panes","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"Even two panes are too many here."}
+{"id":"m3.supporting-pane-third","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"There is no side pane in a small window."}
+{"id":"m3.supporting-pane-below","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"The step to two panes lies far above our widths."}
+{"id":"m3.adapt-five-questions","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"More room for more content is the part that we need."}
+{"id":"m3.list-reveals-detail-wider","look":2,"use":1,"cost":2,"lives_in":"part","level":"later","why":"A second step after lists keep their text whole."}
+{"id":"m3.button-hug-or-span","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Full width buttons look like phone forms, so hugging should be normal."}
+{"id":"m3.desktop-no-stretch","look":2,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our field pick fills the width up to 400 points."}
+{"id":"m3.desktop-cap-center","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"Our widgets never grow wide enough to need a cap."}
+{"id":"m3.button-content-stays-together","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our button centres its icon and label already."}
+{"id":"m3.resizable-pane-handle","look":1,"use":0,"cost":3,"lives_in":"part","level":"not-for-us","why":"Pane handles need a window with panes."}
+{"id":"m3.pane-snap-widths","look":0,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"These stops are wider than a widget."}
+{"id":"m3.task-floats-above","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A small window has only the space above its content."}
+{"id":"m3.overlay-focus-return","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base library moves the focus back already."}
+{"id":"m3.nonmodal-focus-passes","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base library handles it."}
+{"id":"m3.back-only-single-pane","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"About windows that switch between one and two panes."}
+{"id":"m3.selected-row-two-pane","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"List and detail do not stand side by side here."}
+{"id":"m3.detail-empty-placeholder","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"No detail pane, so nothing to fill."}
+{"id":"m3.keep-scroll-position","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Included in our pick on remembering the layout."}
+{"id":"m3.feed-stack-narrow","look":2,"use":1,"cost":1,"lives_in":"page","level":"later","why":"One column is all that fits anyway."}
+{"id":"m3.mirror-for-rtl","look":0,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The shared mirror rule names the same sides."}
+{"id":"m3.rtl-icons-mirror","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Waits for right-to-left support."}
+{"id":"m3.rtl-progress-fill","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Waits for right-to-left support."}
+{"id":"m3.rtl-media-controls","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Waits for right-to-left support."}
+{"id":"m3.rtl-ltr-tokens","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Waits for right-to-left support."}
+{"id":"m3.desktop-fast-small-motion","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"Our 200 ms limit gives this already."}
+{"id":"m3.desktop-hover-focus-visible","look":2,"use":3,"cost":1,"lives_in":"token","level":"later","why":"Hover and focus are first rules of both guides."}
+{"id":"m3.desktop-density-more","look":2,"use":2,"cost":3,"lives_in":"page","level":"later","why":"The shared density rule has the useful detail."}
+{"id":"m3.context-menu-secondary","look":0,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Waits for the menu part."}
+{"id":"m3.drag-state-translucent","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The two shared drag rules hold these looks."}
+{"id":"m3.multi-select-keys","look":0,"use":0,"cost":3,"lives_in":"part","level":"later","why":"Picking many rows is rare in widgets."}
+{"id":"m3.zoom-buttons","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Only the canvas zooms."}
+{"id":"m3.refresh-button","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Refresh by itself wins, as the Apple rule asks."}
+{"id":"m3.desktop-dialog-for-decision","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared dialog rule decides when to interrupt."}
+{"id":"m3.target-size-pointer","look":2,"use":3,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our target pick is 28 points, and 40 looks like a phone."}
+{"id":"m3.state-layer-focus-press","look":1,"use":3,"cost":0,"lives_in":"token","level":"first","why":"Gives the press tint a number, which Apple leaves open."}
+{"id":"m3.state-layer-drag","look":1,"use":0,"cost":0,"lives_in":"token","level":"later","why":"One more tint for a rare state."}
+{"id":"m3.state-layer-single","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Tints that replace each other never stack."}
+{"id":"m3.state-layer-size","look":1,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"A 40 point halo is touch design, our targets are 28."}
+{"id":"m3.disabled-low-contrast","look":2,"use":1,"cost":1,"lives_in":"token","level":"next","why":"Fading a whole part also fades its fill, a flat grey is cleaner."}
+{"id":"m3.disabled-no-reaction","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our parts ignore the pointer when disabled."}
+{"id":"m3.disabled-not-containers","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Nobody disables a whole dialog here."}
+{"id":"m3.hover-soft-fade","look":1,"use":3,"cost":0,"lives_in":"token","level":"next","why":"One duration makes the pointer feel smooth over rows."}
+{"id":"m3.hover-items-not-bar","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our bars never react as a whole."}
+{"id":"m3.states-combine","look":1,"use":2,"cost":1,"lives_in":"token","level":"next","why":"A selected row must still answer the pointer."}
+{"id":"m3.pressed-strong-feedback","look":1,"use":3,"cost":1,"lives_in":"token","level":"later","why":"The shared press rule needs a tint only, no ripple."}
+{"id":"m3.wheel-scrolls-under-pointer","look":0,"use":1,"cost":0,"lives_in":"system","level":"later","why":"The browser does this."}
+{"id":"m3.mouse-drag-selects-text","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The Apple rule on copying text wins and covers more."}
+{"id":"m3.escape-keeps-text","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our Escape pick keeps the typed text."}
+{"id":"m3.drag-to-reorder","look":0,"use":1,"cost":3,"lives_in":"part","level":"later","why":"The shared reorder rule is on the next list."}
+{"id":"m3.gesture-real-time","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The slider follows the pointer already."}
+{"id":"m3.selected-visible-change","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The second cue for chosen rows covers it."}
+{"id":"m3.selection-one-indicator","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The mark for the current place covers tabs."}
+{"id":"m3.selection-checkbox-visible","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Lists for selecting are rare in widgets."}
+{"id":"m3.selection-checkbox-hover","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Bulk selection belongs to mail and file apps."}
+{"id":"m3.one-primary-task","look":3,"use":3,"cost":3,"lives_in":"page","level":"later","why":"The Apple rule wins, because it is written for widgets."}
+{"id":"m3.few-expressive-tactics","look":2,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Our problem is flatness of rank, not too many effects."}
+{"id":"m3.subtle-group-containers","look":2,"use":2,"cost":2,"lives_in":"page","level":"next","why":"Headed groups make settings and forms look calm."}
+{"id":"m3.color-roles-split-action-data","look":2,"use":2,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our chart pick gives the data the accent."}
+{"id":"m3.uniform-metric-containers","look":2,"use":2,"cost":2,"lives_in":"part","level":"later","why":"Equal tiles of both guides cover figures."}
+{"id":"m3.key-number-large","look":3,"use":2,"cost":0,"lives_in":"part","level":"first","why":"One large figure gives a widget its face, and Apple gives no such rule."}
+{"id":"m3.elevation-few-levels","look":2,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"Six levels are double what our depth pick allows."}
+{"id":"m3.elevation-heights","look":1,"use":1,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our depth pick needs one shadow, not a ladder of heights."}
+{"id":"m3.elevation-rest-max-three","look":1,"use":1,"cost":0,"lives_in":"token","level":"not-for-us","why":"Resting shadows go against our flat cards."}
+{"id":"m3.elevation-flat-default","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Names each part that must lose its bevel, where Apple stays vague."}
+{"id":"m3.elevation-overlays","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"One floating level is enough for menus and dialogs."}
+{"id":"m3.elevation-hover-plus-one","look":2,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our hover pick is a tint without any lift."}
+{"id":"m3.tone-before-shadow","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Tone instead of bevel is the largest step, and Apple never ranks the two."}
+{"id":"m3.shadow-softness-distance","look":3,"use":1,"cost":0,"lives_in":"token","level":"first","why":"Apple gives no shadow values, and ours is a tight 3 points from 2012."}
+{"id":"m3.corner-scale","look":2,"use":3,"cost":0,"lives_in":"token","level":"first","why":"Apple gives no radii for Mac parts, and ours are too tight for fills."}
+{"id":"m3.corner-dense-content","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"Our card corners are moderate already."}
+{"id":"m3.corner-inner-group","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A fine detail for joined buttons."}
+{"id":"m3.shape-abstract-sparing","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Showcase shapes do not appear in our design."}
+{"id":"m3.shape-no-fixed-meaning","look":0,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"We use no special shapes."}
+{"id":"m3.shape-change-shows-state","look":1,"use":1,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our calm motion pick keeps the shape of controls still."}
+{"id":"m3.type-five-roles","look":2,"use":3,"cost":1,"lives_in":"token","level":"next","why":"Five named roles help agents choose, once the sizes are set."}
+{"id":"m3.type-few-sizes","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Agents mix sizes one point apart, and Apple does not limit them."}
+{"id":"m3.type-body-anchor","look":2,"use":3,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our base size pick is 13 with Mac steps, not 14 with a ratio."}
+{"id":"m3.type-tabular-figures","look":2,"use":2,"cost":0,"lives_in":"token","level":"first","why":"Numbers that jump as they change look cheap, and only Google asks for this."}
+{"id":"m3.type-display-short","look":2,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Only the hero size of our figure part is this large."}
+{"id":"m3.type-title-sections","look":2,"use":2,"cost":1,"lives_in":"token","level":"later","why":"The five roles include it."}
+{"id":"m3.type-label-in-controls","look":1,"use":3,"cost":1,"lives_in":"token","level":"later","why":"The five roles include it."}
+{"id":"m3.type-emphasis-by-weight","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Marks the open or unread row with no extra colour."}
+{"id":"m3.type-no-heavy-small","look":2,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Our small labels are semibold everywhere, and Apple leaves this open."}
+{"id":"m3.type-dark-mode-lighter","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"A subtle gain after the dark colours are right."}
+{"id":"m3.type-emphasis-no-reflow","look":1,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Tabs must not shift when the chosen one turns bolder."}
+{"id":"m3.type-narrow-tight-space","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Short labels are better than narrow letters."}
+{"id":"m3.type-script-height","look":1,"use":0,"cost":2,"lives_in":"token","level":"later","why":"Waits for widgets in other scripts."}
+{"id":"m3.link-underlined","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Colour alone does not show a link beside our amber."}
+{"id":"m3.text-default-color","look":2,"use":3,"cost":0,"lives_in":"token","level":"later","why":"The quiet text rule of both guides sets the two levels."}
+{"id":"m3.editorial-type-moments","look":2,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Showcase type needs a poster, not a widget."}
+{"id":"m3.icon-standard-size","look":2,"use":3,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our icon picks are drawn for 16 points beside 13 point text."}
+{"id":"m3.icon-dense-size","look":2,"use":3,"cost":0,"lives_in":"token","level":"not-for-us","why":"Even the dense size is too large for our 16 point pick."}
+{"id":"m3.icon-small-needs-label","look":2,"use":2,"cost":3,"lives_in":"words","level":"not-for-us","why":"Our tooltip pick lets 16 point icons stand without words."}
+{"id":"m3.icon-alone-caution","look":1,"use":2,"cost":3,"lives_in":"words","level":"later","why":"The familiar icon rule of both guides says it."}
+{"id":"m3.icon-stroke-weight","look":2,"use":3,"cost":0,"lives_in":"token","level":"later","why":"The kit set is drawn this way already."}
+{"id":"m3.icon-min-weight","look":1,"use":3,"cost":0,"lives_in":"token","level":"later","why":"Our strokes are far above this limit."}
+{"id":"m3.icon-simple-front","look":1,"use":3,"cost":0,"lives_in":"part","level":"later","why":"The kit set is flat and frontal."}
+{"id":"m3.icon-dark-lighter","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"A fine correction that few people see."}
+{"id":"m3.icon-on-pixel","look":1,"use":3,"cost":1,"lives_in":"part","level":"later","why":"Mac screens are sharp enough to hide half pixels."}
+{"id":"m3.icon-corner-match","look":2,"use":3,"cost":0,"lives_in":"part","level":"later","why":"Our icon set has rounded ends already."}
+{"id":"m3.icon-culture-check","look":0,"use":1,"cost":2,"lives_in":"words","level":"later","why":"The shared rule on icons across cultures says the same."}
+{"id":"m3.color-pair-contrast","look":2,"use":3,"cost":1,"lives_in":"token","level":"later","why":"Our text and icon limits are at least this strict."}
+{"id":"m3.color-container-not-text","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Pairs of colour roles prevent this mistake."}
+{"id":"m3.color-tertiary-small-accent","look":1,"use":1,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our accent pick allows one accent, and the rest stays neutral."}
+{"id":"m3.color-semantic-harmonised","look":2,"use":2,"cost":0,"lives_in":"token","level":"next","why":"A slight shift can fit status hues to amber without the mud."}
+{"id":"m3.color-success-role","look":2,"use":1,"cost":1,"lives_in":"token","level":"later","why":"The kit has fill, border, and text for success."}
+{"id":"m3.color-neutral-surfaces","look":3,"use":3,"cost":0,"lives_in":"token","level":"later","why":"Our surfaces are neutral, and the glass pick keeps them so."}
+{"id":"m3.color-five-surface-tones","look":2,"use":2,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our depth pick has three levels, not five."}
+{"id":"m3.color-surface-defaults","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"Three levels need no table of defaults."}
+{"id":"m3.color-regions-stable","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"No part changes its colour with the width."}
+{"id":"m3.color-outline-strong","look":2,"use":2,"cost":1,"lives_in":"token","level":"first","why":"Apple gives no border contrast, and fields must differ from grey filled buttons."}
+{"id":"m3.color-outline-soft","look":3,"use":3,"cost":1,"lives_in":"token","level":"first","why":"Apple names no edge strength for cards, and our strong one dates us most."}
+{"id":"m3.color-outline-soft-target","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"Buttons lose their border, so the exception is not needed."}
+{"id":"m3.color-inverse-for-toast","look":2,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our messages pick keeps news in the page, with no toast."}
+{"id":"m3.color-fixed-avoid","look":1,"use":2,"cost":1,"lives_in":"token","level":"later","why":"Our amber is the same in both themes, but its black text reads well."}
+{"id":"m3.color-contrast-levels","look":1,"use":1,"cost":2,"lives_in":"token","level":"not-for-us","why":"Our contrast pick adds one strong set, not three."}
+{"id":"m3.color-high-contrast-content","look":1,"use":1,"cost":1,"lives_in":"token","level":"later","why":"A detail for the strong contrast set."}
+{"id":"m3.color-two-schemes-max","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Widgets use one theme."}
+{"id":"m3.color-from-content","look":2,"use":0,"cost":3,"lives_in":"part","level":"later","why":"A lovely effect for a player, once it matters."}
+{"id":"m3.color-tone-distance","look":1,"use":3,"cost":1,"lives_in":"token","level":"later","why":"The contrast ratio is the test that we run."}
+{"id":"m3.motion-exit-faster","look":1,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our short motion pick stops at 200 ms, and this enters at 400."}
+{"id":"m3.motion-small-control-timing","look":1,"use":2,"cost":0,"lives_in":"token","level":"later","why":"Our limit for controls is the same 200 ms."}
+{"id":"m3.motion-medium-range","look":2,"use":1,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our short motion pick ends where this range starts."}
+{"id":"m3.motion-ambient-long","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our motion pick leaves out all motion without a purpose."}
+{"id":"m3.motion-standard-pairs","look":1,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"Slower than our pick of 200 ms at most."}
+{"id":"m3.motion-emphasized-pairs","look":2,"use":0,"cost":1,"lives_in":"token","level":"not-for-us","why":"Half a second is for full phone screens."}
+{"id":"m3.motion-curve-standard","look":1,"use":2,"cost":0,"lives_in":"token","level":"first","why":"Gives one exact curve for all parts, which Apple never states."}
+{"id":"m3.motion-enter-decelerate","look":1,"use":1,"cost":0,"lives_in":"token","level":"next","why":"A panel that settles gently feels better, for one more value."}
+{"id":"m3.motion-exit-accelerate","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"Exits are so short that the standard curve wins."}
+{"id":"m3.motion-exit-temporary","look":1,"use":0,"cost":0,"lives_in":"token","level":"not-for-us","why":"No panel slides away and returns in a widget."}
+{"id":"m3.motion-always-eased","look":1,"use":2,"cost":0,"lives_in":"token","level":"later","why":"One named curve gives this for free."}
+{"id":"m3.motion-not-too-fast","look":1,"use":1,"cost":0,"lives_in":"token","level":"later","why":"Our timings are short but can be followed."}
+{"id":"m3.motion-two-spring-kinds","look":1,"use":2,"cost":2,"lives_in":"token","level":"not-for-us","why":"Overshoot goes against our pick of calm controls."}
+{"id":"m3.motion-spring-web-fast","look":1,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"350 ms is too slow for our 200 ms limit."}
+{"id":"m3.motion-spring-web-default","look":2,"use":1,"cost":0,"lives_in":"token","level":"not-for-us","why":"Half a second goes far past our motion limit."}
+{"id":"m3.motion-scheme-by-product","look":1,"use":2,"cost":0,"lives_in":"token","level":"later","why":"Our calm scheme is chosen in the shared rule."}
+{"id":"m3.motion-interruptible","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The shared rule on interruption is clearer."}
+{"id":"m3.motion-expand-container","look":2,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Beautiful, but costly for a small window."}
+{"id":"m3.motion-tabs-slide-together","look":2,"use":1,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our pick lets tabs switch at once, with no slide."}
+{"id":"m3.motion-top-level-fade","look":1,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our pick lets frequent switches happen without a fade."}
+{"id":"m3.motion-drill-direction","look":2,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Helps list and detail in one pane, after more basic work."}
+{"id":"m3.motion-overlay-unfolds","look":1,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our menus appear at once or fade, they do not unfold."}
+{"id":"m3.motion-enter-from-home","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"The shared rule on leaving the way it came covers it."}
+{"id":"m3.motion-one-direction","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Our parts move one thing at a time."}
+{"id":"m3.motion-fade-in-sequence","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Content swaps are too short for two steps."}
+{"id":"m3.motion-no-slow-overlay-fade","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our overlays fade in 100 ms already."}
+{"id":"m3.motion-no-jump-cut","look":1,"use":1,"cost":2,"lives_in":"page","level":"not-for-us","why":"Our pick lets frequent steps happen at once."}
+{"id":"m3.motion-same-pattern","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The parts own the motion, so it stays equal."}
+{"id":"m3.skeleton-pulse","look":1,"use":2,"cost":1,"lives_in":"part","level":"later","why":"Our softer pulse is good enough for short waits."}
+{"id":"m3.button-emphasis-order","look":2,"use":3,"cost":1,"lives_in":"part","level":"first","why":"Tells agents which of our five styles ranks where, Apple gives no order."}
+{"id":"m3.button-outlined-beside-filled","look":2,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our secondary pick is a grey fill, not an outline."}
+{"id":"m3.button-icon-leading","look":1,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Agents and the kit do this by habit."}
+{"id":"m3.button-one-icon","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Two icons in a button are rare."}
+{"id":"m3.button-height-default","look":2,"use":3,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our target pick is 28 points, 40 is for fingers."}
+{"id":"m3.button-side-padding","look":2,"use":3,"cost":0,"lives_in":"token","level":"later","why":"Our 12 points suit a smaller button."}
+{"id":"m3.button-corner-radius","look":2,"use":3,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our nested corners pick gives buttons 8 points."}
+{"id":"m3.button-press-squarer","look":1,"use":3,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our press pick changes the tint, not the shape."}
+{"id":"m3.toggle-shape-swap","look":2,"use":1,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our on state pick is an accent fill, not a new shape."}
+{"id":"m3.toggle-only-with-state","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Few agents make this mistake."}
+{"id":"m3.toggle-label-stable","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Two label toggles are rare."}
+{"id":"m3.button-not-beside-chips","look":1,"use":1,"cost":1,"lives_in":"page","level":"later","why":"Outlined buttons are leaving the kit anyway."}
+{"id":"m3.button-outlined-plain-ground","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Buttons on pictures belong to the player only."}
+{"id":"m3.button-shadow-rare","look":2,"use":3,"cost":0,"lives_in":"part","level":"later","why":"The flat default rule removes these shadows already."}
+{"id":"m3.text-button-no-underline","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"A quiet button without a line is our ghost style."}
+{"id":"m3.button-space-enter","look":0,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Real buttons do this by nature."}
+{"id":"m3.button-name-matches-label","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The kit adds words after the label, which is allowed."}
+{"id":"m3.button-rapid-click-motion","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Clicks answer in 120 ms, so nothing piles up."}
+{"id":"m3.button-group-gap","look":2,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our gap pick is 8 between framed buttons, not 12."}
+{"id":"m3.connected-group-gap","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"A moving thumb needs no gaps between segments."}
+{"id":"m3.connected-group-corners","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Nested corners set these radii."}
+{"id":"m3.button-group-same-size","look":2,"use":2,"cost":1,"lives_in":"part","level":"later","why":"The same size rule of both guides comes first."}
+{"id":"m3.button-group-no-wrap","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"Our toolbar breaks into two lines, which looks like a fault."}
+{"id":"m3.button-group-overflow","look":1,"use":1,"cost":3,"lives_in":"part","level":"later","why":"Waits for the menu part."}
+{"id":"m3.button-group-narrower","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Fewer buttons are better than thinner ones."}
+{"id":"m3.button-group-container-style","look":2,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Bare icon buttons win, as our toolbar and secondary picks stay quiet."}
+{"id":"m3.connected-group-for-choice","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our segments can only select."}
+{"id":"m3.connected-group-one-style","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our segments have one style."}
+{"id":"m3.connected-group-width","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Ours fills its row already."}
+{"id":"m3.segmented-sizes","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"40 high with an outline goes against our 28 point pick."}
+{"id":"m3.segmented-short-labels","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The shared label rule covers it."}
+{"id":"m3.segmented-check-selected","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The raised thumb shows the choice well enough."}
+{"id":"m3.icon-button-sizes","look":2,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"These heights are for touch, our target pick is 28."}
+{"id":"m3.icon-button-familiar-few","look":1,"use":2,"cost":3,"lives_in":"page","level":"later","why":"Two shared rules hold both halves."}
+{"id":"m3.icon-button-fill-on-busy","look":2,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Buttons on pictures are rare."}
+{"id":"m3.icon-button-bare-quiet","look":3,"use":2,"cost":0,"lives_in":"part","level":"first","why":"Empty space around bare icons looks current, and Apple gives no rest state."}
+{"id":"m3.icon-contrast","look":2,"use":3,"cost":1,"lives_in":"token","level":"later","why":"Our contrast pick has 3 to 1 for icons."}
+{"id":"m3.split-button-use","look":1,"use":0,"cost":3,"lives_in":"part","level":"not-for-us","why":"Too wide a control for this window."}
+{"id":"m3.split-button-gap","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"We have no split button, it is too wide."}
+{"id":"m3.split-button-chevron","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"We have no split button, it is too wide."}
+{"id":"m3.split-button-label-short","look":1,"use":0,"cost":2,"lives_in":"words","level":"not-for-us","why":"We have no split button, it is too wide."}
+{"id":"m3.menu-gap-from-button","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our popups open at this distance already."}
+{"id":"m3.floating-action-one","look":2,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"A floating round button is a phone habit."}
+{"id":"m3.floating-action-positive","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"We have no floating button."}
+{"id":"m3.floating-action-corner","look":2,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"Our pick keeps main actions away from the bottom edge."}
+{"id":"m3.floating-action-not-in-card","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"We have no floating button."}
+{"id":"m3.floating-not-over-focus","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Little floats over a widget page."}
+{"id":"m3.floating-action-hide-unavailable","look":1,"use":0,"cost":1,"lives_in":"page","level":"not-for-us","why":"We have no floating button."}
+{"id":"m3.card-corner","look":2,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our nested corners pick gives a card 16 points."}
+{"id":"m3.card-padding","look":2,"use":2,"cost":0,"lives_in":"part","level":"first","why":"Our card pads 24, too much here, and Apple gives no number."}
+{"id":"m3.card-gap","look":2,"use":2,"cost":0,"lives_in":"token","level":"next","why":"A tight gap ties cards together, once card edges are soft."}
+{"id":"m3.card-text-start","look":2,"use":2,"cost":0,"lives_in":"part","level":"later","why":"The shared alignment rule covers cards."}
+{"id":"m3.card-not-needed","look":3,"use":2,"cost":3,"lives_in":"page","level":"next","why":"The best card is often no card, but authors must see that."}
+{"id":"m3.card-style-emphasis","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A filled card without a line should become the normal one."}
+{"id":"m3.card-text-over-image","look":2,"use":0,"cost":1,"lives_in":"part","level":"later","why":"The shared rule on text over pictures covers it."}
+{"id":"m3.card-click-or-buttons","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Our rows mix both safely, cards are seldom pressed."}
+{"id":"m3.card-overflow-corner","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Waits for the menu part."}
+{"id":"m3.card-same-level","look":2,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Flat cards all have one level."}
+{"id":"m3.card-filter-outside","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Few widgets filter cards."}
+{"id":"m3.card-divider-width","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Space takes the place of most lines in a card."}
+{"id":"m3.card-grow-not-scroll","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The rule against nested scrolling wins."}
+{"id":"m3.card-size-from-content","look":1,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Cards do this by default."}
+{"id":"m3.card-to-list-narrow","look":2,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Lists for text gives the same result at our size."}
+{"id":"m3.card-tab-stops","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Clickable cards are rare."}
+{"id":"m3.list-row-heights","look":2,"use":2,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our density pick needs rows half this tall."}
+{"id":"m3.list-align-tall-rows","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Rows of three lines are discouraged anyway."}
+{"id":"m3.list-row-padding","look":2,"use":2,"cost":0,"lives_in":"part","level":"not-for-us","why":"The page margin holds the space, so rows stay dense as we picked."}
+{"id":"m3.list-segment-corners","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A distinct look that only fits filled rows."}
+{"id":"m3.list-logical-order","look":1,"use":2,"cost":3,"lives_in":"page","level":"later","why":"The data decides the order in most widgets."}
+{"id":"m3.list-same-positions","look":2,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Our row has fixed slots already."}
+{"id":"m3.list-supporting-lines","look":1,"use":2,"cost":1,"lives_in":"part","level":"later","why":"Our row pick stops at one quiet line."}
+{"id":"m3.list-trailing-icon-status","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Buttons and status look different by hover already."}
+{"id":"m3.list-trailing-meta","look":2,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Our row has a slot for this."}
+{"id":"m3.list-trailing-actions","look":2,"use":2,"cost":2,"lives_in":"part","level":"next","why":"Three icons on each row are noise, and a number helps agents."}
+{"id":"m3.list-gaps-before-dividers","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A second row style after plain rows lose their lines."}
+{"id":"m3.list-selection-control","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared rule on one or many covers it."}
+{"id":"m3.list-row-selects-whole","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our chosen row is tinted in full."}
+{"id":"m3.list-text-area-widest","look":2,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Our row gives the text all free width."}
+{"id":"m3.list-focus-on-selected","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Comes with arrow keys inside lists."}
+{"id":"m3.field-side-padding","look":1,"use":2,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our dense pick and 28 point height suit 10, not 16."}
+{"id":"m3.field-corner","look":2,"use":2,"cost":0,"lives_in":"token","level":"not-for-us","why":"Our nested corners pick gives fields 8 points."}
+{"id":"m3.field-filled-default","look":2,"use":2,"cost":1,"lives_in":"part","level":"later","why":"The clear field line wins, as grey fills mean buttons here."}
+{"id":"m3.field-one-style","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The kit has one field style."}
+{"id":"m3.field-label-one-line","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our labels are short and cut off when too long."}
+{"id":"m3.field-required-marked","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The shared rule on required fields covers it."}
+{"id":"m3.field-units-prefix-suffix","look":1,"use":1,"cost":2,"lives_in":"part","level":"next","why":"A unit inside the field saves words in a tight form."}
+{"id":"m3.field-help-one-line","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The place for error text will hold help as well."}
+{"id":"m3.field-length-counter","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Few widget fields have a limit."}
+{"id":"m3.field-error-icon","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our error pick has an icon already."}
+{"id":"m3.field-read-only-marked","look":1,"use":0,"cost":2,"lives_in":"words","level":"later","why":"Plain text shows a fixed value better."}
+{"id":"m3.field-clear-button","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The shared rule on clear buttons covers it."}
+{"id":"m3.field-image-height","look":1,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"For payment cards, which widgets never take."}
+{"id":"m3.field-group-max-three","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Joined fields belong to payment and address forms."}
+{"id":"m3.field-error-announced","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Comes with the place for error text."}
+{"id":"m3.switch-size","look":2,"use":2,"cost":0,"lives_in":"part","level":"not-for-us","why":"A switch 32 high is larger than our 28 point controls."}
+{"id":"m3.switch-handle-grows","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A handle that grows makes on and off differ in shape too."}
+{"id":"m3.switch-immediate","look":0,"use":2,"cost":3,"lives_in":"page","level":"later","why":"Actions in our widgets apply at once by nature."}
+{"id":"m3.switch-not-opposites","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The number of options leads agents to segments."}
+{"id":"m3.switch-not-with-save","look":0,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Widgets have no Save step."}
+{"id":"m3.switch-not-as-button","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Nobody has made this mistake so far."}
+{"id":"m3.switch-no-inner-text","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our switch has no room for words."}
+{"id":"m3.checkbox-size","look":1,"use":2,"cost":1,"lives_in":"part","level":"later","why":"The corners look sharp and the halo is for touch."}
+{"id":"m3.checkbox-label-clickable","look":0,"use":2,"cost":1,"lives_in":"part","level":"next","why":"A click on the words must work, and our part has no label."}
+{"id":"m3.checkbox-parent-mixed","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The shared rule on mixed boxes says it."}
+{"id":"m3.control-label-color-steady","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our labels keep their colour already."}
+{"id":"m3.radio-size","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Segments and selects replace radio buttons here."}
+{"id":"m3.radio-preselected-vertical","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Segments and selects replace radio buttons here."}
+{"id":"m3.radio-way-out","look":0,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"Segments and selects replace radio buttons here."}
+{"id":"m3.slider-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"A handle 44 high fills a sixth of the window."}
+{"id":"m3.slider-larger-sizes","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"These tracks are for thumbs on a phone."}
+{"id":"m3.slider-start-point","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Values below zero are rare."}
+{"id":"m3.slider-with-field","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The shared rule on a number field covers it."}
+{"id":"m3.slider-end-visible","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The end number tells the same without a dot."}
+{"id":"m3.slider-handle-press","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"A small charm for after the new handle."}
+{"id":"m3.slider-track-click","look":0,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The base slider does this."}
+{"id":"m3.slider-keys","look":0,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The base slider does this."}
+{"id":"m3.slider-inset-icon","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our track is far too thin to hold an icon."}
+{"id":"m3.slider-range-horizontal","look":1,"use":0,"cost":0,"lives_in":"part","level":"later","why":"The kit has no slider with two handles yet."}
+{"id":"m3.tabs-height","look":2,"use":2,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our target pick keeps tabs near 28 points."}
+{"id":"m3.tabs-indicator","look":2,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our pick for the current place is a filled tab, not a line."}
+{"id":"m3.tabs-active-two-cues","look":2,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our filled tab replaces the underline, as we picked for the current place."}
+{"id":"m3.tabs-equal-width","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Equal tabs match our equal segments, for one style line."}
+{"id":"m3.tabs-max-four","look":1,"use":1,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our overflow pick is a menu, not a strip that scrolls."}
+{"id":"m3.tabs-scroll-offset","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our tabs never scroll, as we picked."}
+{"id":"m3.tabs-label-short","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The shared rule on tab names says it."}
+{"id":"m3.tabs-divider-below","look":2,"use":1,"cost":0,"lives_in":"part","level":"later","why":"A filled tab row needs no line below it."}
+{"id":"m3.tabs-no-swipe-conflict","look":0,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Tabs do not change by a swipe on the desktop."}
+{"id":"m3.tabs-sub-level","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"A second row of tabs has no room here."}
+{"id":"m3.menu-width","look":1,"use":1,"cost":0,"lives_in":"part","level":"next","why":"A cap of 280 keeps menus inside the smallest window."}
+{"id":"m3.menu-item-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Items 48 high are for touch, against our density pick."}
+{"id":"m3.menu-divider-spacing","look":1,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our menu pick leaves 4 points around a line, not 8."}
+{"id":"m3.menu-temporary-actions","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The overflow rule makes the same split."}
+{"id":"m3.menu-group-related","look":1,"use":0,"cost":2,"lives_in":"page","level":"later","why":"The shared rule on menu groups covers it."}
+{"id":"m3.menu-flips-at-edge","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our popups flip already."}
+{"id":"m3.menu-submenu-beside","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"There is no room beside a menu at this width."}
+{"id":"m3.menu-item-one-action","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our menu items hold only text."}
+{"id":"m3.menu-first-focus","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base library does this."}
+{"id":"m3.menu-keys","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base library does this."}
+{"id":"m3.menu-disabled-focusable","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"A small gain for few menus."}
+{"id":"m3.menu-trigger-pressed","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The shared rule on open triggers covers it."}
+{"id":"m3.combobox-filter","look":0,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our combobox filters already."}
+{"id":"m3.dialog-size","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our dialog fills the small window, less its margins."}
+{"id":"m3.dialog-corner","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"28 is rounder than the window, against our nested corners pick."}
+{"id":"m3.dialog-padding","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"16 is enough where every point counts."}
+{"id":"m3.dialog-inner-gaps","look":1,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Two exact gaps bring order to a tight dialog."}
+{"id":"m3.dialog-icon-centers","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Our dialogs carry no icon so far."}
+{"id":"m3.dialog-single-acknowledge","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared rule on button names has this case."}
+{"id":"m3.dialog-confirm-disabled","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A detail for forms inside dialogs."}
+{"id":"m3.dialog-errors-inline","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The shared rule on field errors covers it."}
+{"id":"m3.dialog-fully-visible","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our dialog stays inside the window already."}
+{"id":"m3.dialog-focus-cycle","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base library does this."}
+{"id":"m3.tooltip-size","look":1,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Ours has this size already."}
+{"id":"m3.tooltip-rich-padding","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Long tooltips are discouraged."}
+{"id":"m3.tooltip-distance","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our tooltip stands this close already."}
+{"id":"m3.tooltip-below-in-toolbar","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The tooltip flips by itself at the top."}
+{"id":"m3.tooltip-lingers","look":1,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our pick makes tooltips come and go at once."}
+{"id":"m3.tooltip-on-focus","look":0,"use":2,"cost":0,"lives_in":"part","level":"later","why":"The base library shows it on focus."}
+{"id":"m3.toolbar-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"A bar 64 high takes a fifth of the window."}
+{"id":"m3.toolbar-floating-margin","look":1,"use":0,"cost":0,"lives_in":"part","level":"later","why":"Few of our bars float."}
+{"id":"m3.toolbar-hugs-items","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Few of our bars float."}
+{"id":"m3.toolbar-few-controls","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"The shared toolbar limit is stricter."}
+{"id":"m3.toolbar-one-emphasis","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The rule of one filled button covers bars."}
+{"id":"m3.toolbar-round-with-round","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Our bars have no round ends so far."}
+{"id":"m3.toolbar-docked-straight","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our fixed bars are straight already."}
+{"id":"m3.toolbar-no-vertical-narrow","look":1,"use":0,"cost":2,"lives_in":"page","level":"not-for-us","why":"Nobody builds a standing toolbar at this width."}
+{"id":"m3.toolbar-shadow-if-needed","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Few of our bars float."}
+{"id":"m3.progress-one-per-group","look":2,"use":1,"cost":3,"lives_in":"page","level":"next","why":"A column of spinners looks like a broken page."}
+{"id":"m3.progress-known-or-not","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Two shared rules hold both halves."}
+{"id":"m3.progress-line-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"first","why":"Our bar is a boxed 8 points, and Apple gives no thickness."}
+{"id":"m3.progress-line-min-width","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Nobody draws bars this short."}
+{"id":"m3.progress-circle-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our spinner pick is as small as the icon beside it."}
+{"id":"m3.progress-placement","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The shared rule on one place covers it."}
+{"id":"m3.progress-in-empty-space","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Few lists load more rows on the way down."}
+{"id":"m3.progress-in-button","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The shared small spinner rule covers buttons."}
+{"id":"m3.progress-first-dot","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Short tasks pass the first percent at once."}
+{"id":"m3.progress-named","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The shared rule on naming the load includes it."}
+{"id":"m3.loading-never-decoration","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"Nobody has used a spinner as decoration."}
+{"id":"m3.loading-container-over-content","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Placeholders stand in the content, so little loads on top of it."}
+{"id":"m3.chip-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"Our chips follow the 28 point control height."}
+{"id":"m3.chip-corners","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Chips share the button corners for now."}
+{"id":"m3.chip-gap","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The shared gap between controls is the same 8."}
+{"id":"m3.chip-label-length","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Chips cut long words already."}
+{"id":"m3.chip-for-secondary","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Agents use chips as filters already."}
+{"id":"m3.chip-check-selected","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The tint shows a chosen chip well enough."}
+{"id":"m3.chip-one-behaviour","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Two chip sets in one widget are rare."}
+{"id":"m3.chip-set-not-single","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"A single option becomes a toggle."}
+{"id":"m3.chip-overflow","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our chips wrap already."}
+{"id":"m3.chip-remove-icon","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Waits for typed chips."}
+{"id":"m3.chip-flat-on-page","look":2,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The flat default rule names chips already."}
+{"id":"m3.badge-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"next","why":"Our badge is 20 high, a slimmer one looks less like a button."}
+{"id":"m3.badge-four-characters","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Large counts are rare in widgets."}
+{"id":"m3.badge-position","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Badges stand in rows here, not on icons."}
+{"id":"m3.badge-dot-when-tight","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"The status dot serves this case."}
+{"id":"m3.badge-dot-vs-number","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"A fine line that few widgets need."}
+{"id":"m3.divider-thin-few","look":2,"use":2,"cost":0,"lives_in":"part","level":"later","why":"The two shared rules on dividers say more."}
+{"id":"m3.divider-inset","look":2,"use":2,"cost":0,"lives_in":"part","level":"later","why":"Lines around groups win, so few row lines remain to inset."}
+{"id":"m3.divider-around-groups","look":3,"use":2,"cost":1,"lives_in":"part","level":"first","why":"Our list rules off every row like a table, Apple sets no limit here."}
+{"id":"m3.toast-one-at-a-time","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our messages pick keeps news in the page, with no toast."}
+{"id":"m3.toast-one-action","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Our undo pick puts the line where the row was."}
+{"id":"m3.toast-short-plain","look":1,"use":0,"cost":2,"lives_in":"words","level":"not-for-us","why":"There is no toast, as our messages stay in the page."}
+{"id":"m3.toast-bottom-inset","look":2,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our messages pick has no toast that could float there."}
+{"id":"m3.search-bar-size","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"This bar is wider than our whole window."}
+{"id":"m3.search-near-content","look":1,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The shared search place rule says it."}
+{"id":"m3.search-trailing-max","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Search fields here have one icon at most."}
+{"id":"m3.search-fill-contrast","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"The field line marks a search field too."}
+{"id":"m3.search-query-stays","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Fields keep their text by nature."}
+{"id":"m3.top-bar-one-action","look":2,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The shared toolbar limits cover the top row."}
+{"id":"m3.top-bar-title-complete","look":2,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The window header holds the title and cuts it itself."}
+{"id":"m3.no-title-case-anywhere","look":2,"use":3,"cost":2,"lives_in":"words","level":"first","why":"Also bans small all-capitals headings, which no shared rule mentions."}
+{"id":"m3.say-consequence","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The dialog title rule carries the main part."}
+{"id":"m3.headings-scannable","look":1,"use":2,"cost":3,"lives_in":"words","level":"later","why":"Widgets have few headings, mostly clear ones."}
+{"id":"m3.spell-out-words","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Tight space often needs the short form."}
+{"id":"m3.no-final-period","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"The shared rule on periods covers it."}
+{"id":"m3.use-contractions","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"A matter of voice, not of design."}
+{"id":"m3.number-commas","look":1,"use":2,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our region pick takes the separators from the system."}
+{"id":"m3.number-millions-short","look":2,"use":2,"cost":1,"lives_in":"part","level":"next","why":"Long numbers overflow small tiles, and short ones read faster."}
+{"id":"m3.no-colon-heading","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"The shared colon rule is wider."}
+{"id":"m3.no-aside-parentheses","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Rare in short widget text."}
+{"id":"m3.and-not-ampersand","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"A tiny detail of spelling."}
+{"id":"m3.no-em-dash","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"A text lint could take it later."}
+{"id":"m3.range-en-dash","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"One time formatter could do this later."}
+{"id":"m3.italics-rare","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"Agents seldom use italics in widgets."}
+{"id":"m3.short-sentences","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The plain words rule covers it."}
+{"id":"m3.room-for-translation","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"No translated widgets yet."}
+{"id":"m3.repeat-the-noun","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"A fine detail of error text."}
+{"id":"m3.no-please-sorry","look":1,"use":1,"cost":2,"lives_in":"words","level":"later","why":"The shared rule on apologies covers the worst."}
+{"id":"m3.plain-words","look":1,"use":3,"cost":3,"lives_in":"words","level":"later","why":"The plain words rule of both guides says it."}
+{"id":"m3.no-local-references","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Examples in widgets are made for one person."}
+{"id":"m3.notification-next-step","look":0,"use":0,"cost":3,"lives_in":"words","level":"later","why":"Widgets rarely send notifications."}
+{"id":"m3.weekday-not-tomorrow","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Live text says today correctly."}
+{"id":"m3.emoji-adds-only","look":2,"use":2,"cost":2,"lives_in":"words","level":"next","why":"Agents put emoji in headings, which looks childish at once."}
+{"id":"m3.useful-over-funny","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"Jokes are rare in widget text."}
+{"id":"m3.image-alt-short","look":0,"use":0,"cost":3,"lives_in":"words","level":"later","why":"The shared rule on describing images comes first."}
+{"id":"m3.image-alt-not-caption","look":0,"use":0,"cost":3,"lives_in":"words","level":"later","why":"The shared rule on captions says the same."}
+{"id":"m3.chart-alt-takeaway","look":0,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The shared chart summary rule includes it."}
+{"id":"m3.chart-point-tooltip","look":2,"use":1,"cost":2,"lives_in":"part","level":"next","why":"A small chart has no room for numbers, so hover must show them."}
+{"id":"m3.no-text-in-image","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Widgets hardly use pictures with words."}
+{"id":"m3.scroll-one-direction","look":1,"use":2,"cost":2,"lives_in":"page","level":"later","why":"The Apple rule on nested scrolling wins, being more exact."}
+{"id":"m3.cluster-fill-contrast","look":2,"use":2,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our pale grey buttons rely on label contrast, as we picked."}
+{"id":"m3.landmark-labels","look":0,"use":2,"cost":2,"lives_in":"part","level":"later","why":"One page with one region needs few names."}
+{"id":"m3.name-generic-buttons","look":0,"use":1,"cost":2,"lives_in":"part","level":"later","why":"Our confirm button takes a subject already."}
+{"id":"m3.start-focus-main-task","look":0,"use":1,"cost":2,"lives_in":"page","level":"later","why":"A widget that grabs the caret disturbs other work."}
+{"id":"m3.shortcuts-two-keys","look":0,"use":1,"cost":2,"lives_in":"page","level":"later","why":"The shared shortcut rule is stricter."}
+{"id":"m3.shortcuts-listed","look":0,"use":0,"cost":3,"lives_in":"page","level":"later","why":"Few widgets have any shortcut."}
+{"id":"m3.tokens-not-values","look":1,"use":3,"cost":2,"lives_in":"token","level":"next","why":"Parts still carry fixed sizes, which blocks a change of scale."}
+{"id":"m3.token-by-role","look":0,"use":3,"cost":2,"lives_in":"token","level":"later","why":"Colours have role names, sizes can wait."}
+{"id":"m3.scroll-field-digits","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Number wheels are for phones."}
+{"id":"m3.scroll-field-typing","look":0,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"We have no number wheels or dials."}
+{"id":"m3.number-fields-labelled","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Our number field has a label already."}
+{"id":"m3.picker-inline-first","look":1,"use":1,"cost":2,"lives_in":"part","level":"later","why":"The shared picker rule puts it in a popover."}
+{"id":"m3.date-far-typed","look":0,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Our date field takes typing."}
+{"id":"m3.date-format-after-entry","look":0,"use":1,"cost":1,"lives_in":"part","level":"later","why":"The base date field reads several forms."}
+{"id":"m3.date-range-look","look":2,"use":0,"cost":1,"lives_in":"part","level":"later","why":"Date ranges are rare in widgets."}
+{"id":"m3.date-today-vs-selected","look":2,"use":1,"cost":1,"lives_in":"part","level":"next","why":"A calendar is unclear when both days look alike."}
+{"id":"m3.date-picker-fixed-size","look":1,"use":1,"cost":0,"lives_in":"part","level":"later","why":"Our calendar has its own size."}
+{"id":"m3.side-panel-size","look":1,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"The panel is wider than the window."}
+{"id":"m3.side-panel-edge","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"A small window has no side panel."}
+{"id":"m3.side-panel-pushes","look":1,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"There is no main content left to shrink."}
+{"id":"m3.sheet-corner","look":1,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"We have no side or bottom sheets."}
+{"id":"m3.carousel-items-peek","look":1,"use":0,"cost":1,"lives_in":"part","level":"later","why":"The shared rule on cut off items covers it."}
+{"id":"m3.carousel-spacing","look":1,"use":0,"cost":0,"lives_in":"part","level":"not-for-us","why":"Picture rows with 28 point corners belong to phones."}
+{"id":"m3.carousel-show-all","look":0,"use":0,"cost":2,"lives_in":"part","level":"not-for-us","why":"Sideways picture rows belong to phones."}
+{"id":"m3.one-navigation","look":1,"use":1,"cost":3,"lives_in":"page","level":"later","why":"Few widgets have even one."}
+{"id":"m3.nav-frequent-first","look":1,"use":0,"cost":3,"lives_in":"page","level":"not-for-us","why":"There is no list of places to go in a widget."}
+{"id":"m3.nav-label-one-word","look":1,"use":1,"cost":3,"lives_in":"words","level":"later","why":"The shared rule on tab names covers it."}
+{"id":"m3.badge-color-stands-out","look":1,"use":1,"cost":1,"lives_in":"token","level":"not-for-us","why":"Our status pick keeps red for errors and deletion."}
+{"id":"m3.toast-solid-size","look":1,"use":0,"cost":1,"lives_in":"part","level":"not-for-us","why":"Our messages pick keeps news in the page, with no toast."}
+{"id":"m3.chip-group-introduced","look":1,"use":1,"cost":1,"lives_in":"part","level":"later","why":"Our chip set has a required label."}
+{"id":"m3.search-status-shown","look":1,"use":0,"cost":2,"lives_in":"part","level":"later","why":"Local filtering shows its result by itself."}
+{"id":"m3.toolbar-item-gap","look":2,"use":1,"cost":0,"lives_in":"part","level":"not-for-us","why":"32 between items is wide, our gap pick is 8."}

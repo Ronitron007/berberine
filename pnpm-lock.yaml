@@ -1425,6 +1425,16 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
 
+  berberine/guidelines:
+    dependencies:
+      '@berberine/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+    devDependencies:
+      playwright-core:
+        specifier: 1.61.1
+        version: 1.61.1
+
   berberine/kit:
     dependencies:
       '@berberine/shell':
