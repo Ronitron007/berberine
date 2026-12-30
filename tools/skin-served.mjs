@@ -136,15 +136,38 @@ try {
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve) })
   browser = await chromium.launch({ channel: 'chrome' })
   const errors = []
-  const look = async (layers, media = {}) => {
+  const open = async (layers, media = {}) => {
     const page = await browser.newPage({ viewport: { width: 400, height: 500 }, colorScheme: 'light', ...media })
     page.on('console', (message) => { if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text()) })
     page.on('pageerror', (error) => { errors.push(String(error)) })
     await page.goto(`http://127.0.0.1:${String(server.address().port)}/widget/${SLUG}/?slug=${SLUG}${layers === undefined ? '' : `&layers=${layers.join(',')}`}`)
     await page.locator('#press').waitFor({ timeout: 15_000 })
+    return page
+  }
+  const look = async (layers, media) => {
+    const page = await open(layers, media)
     const read = await page.evaluate(READ)
     await page.close()
     return read
+  }
+  const missedAtTheEdge = async (layers) => {
+    const page = await open(layers)
+    const { x, y, width, height } = await page.locator('#press').boundingBox()
+    await page.evaluate(() => { document.getElementById('press').addEventListener('click', ({ currentTarget }) => { currentTarget.dataset.clicks = String(Number(currentTarget.dataset.clicks ?? 0) + 1) }) })
+    const missed = []
+    for (const [edge, across, down] of [['top', width / 2, 0.6], ['bottom', width / 2, height - 0.6], ['left', 0.6, height / 2], ['right', width - 0.6, height / 2]]) {
+      await page.mouse.move(1, 1)
+      await page.waitForTimeout(400)
+      const before = await page.locator('#press').getAttribute('data-clicks')
+      await page.mouse.move(x + across, y + down)
+      await page.waitForTimeout(400)
+      await page.mouse.down()
+      await page.waitForTimeout(400)
+      await page.mouse.up()
+      if (await page.locator('#press').getAttribute('data-clicks') === before) missed.push(edge)
+    }
+    await page.close()
+    return missed
   }
   const [plain, whole, colours, surface, shape, type, dark, forced, mixed, motion] = await Promise.all([look(), look(LAYERS), look(['colours']), look(['surface']), look(['shape']), look(['type']), look(LAYERS, { colorScheme: 'dark' }), look(LAYERS, { forcedColors: 'active' }), look([`colours:${skin.name}`, `surface:${other.name}`]), look(['motion'])])
 
@@ -166,6 +189,8 @@ try {
   check('the dark mode has colours of its own', dark.own.backgroundColor !== whole.own.backgroundColor && dark.own.color !== whole.own.color, JSON.stringify(dark.own))
   check('a class of the author does not hide an error', [plain, whole, dark].every(({ field, wrong }) => wrong.borderTopColor !== field.borderTopColor), JSON.stringify([plain.wrong, whole.wrong]))
   check('forced colours take the shadow away and keep a line, also with a class of the author', forced.wrong.boxShadow === 'none' && forced.wrong.borderTopStyle === 'solid' && forced.own.borderTopStyle === 'solid', JSON.stringify([forced.wrong, forced.own]))
+  const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
+  check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   check('the page shows no error, also none of the content security policy', errors.length === 0, JSON.stringify(errors))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))

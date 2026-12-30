@@ -1,4 +1,4 @@
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, reachOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
 import { EXCEPTIONS, ratioOf, TEXT_NAMES, TEXTS, textClass, type TextStyle } from './text.ts'
@@ -19,12 +19,13 @@ export function colourOf(ref: Ref): string {
   if (ref === 'none') return 'transparent'
   if (ref === 'inherit') return 'inherit'
   const [name = '', strength] = ref.split('/')
+  const [below, top] = name.split('+') as Role[]
+  if (below !== undefined && top !== undefined) return `color-mix(in srgb, ${roleValue(top)} ${String(strength)}%, ${roleValue(below)})`
   const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : roleValue(name as Role)
   return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
 }
 
-const OWN_MUTED = `var(--${ROLES.muted.sets[0]})`
-const mutedInk = (ink: Ref) => mutedOf(ink) === 'muted' ? OWN_MUTED : colourOf(mutedOf(ink))
+const MUTED_AROUND = 'var(--muted-foreground)'
 
 const facing = (width: string) => `calc(var(--brne-faces-start, 0) * ${width}) 0 calc(var(--brne-faces-end, 0) * ${width})`
 const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
@@ -40,7 +41,9 @@ function sheen(value: Recipe['sheen']): string {
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
   fill: (value) => `background-color: ${colourOf(value)}`,
   sheen: (value) => `background-image: ${sheen(value)}`,
-  ink: (value, { fill = 'none' }) => `color: ${value === 'muted' && fill !== 'none' ? OWN_MUTED : colourOf(value)}; --muted-foreground: ${value === 'inherit' || (value === 'muted' && fill === 'none') ? 'inherit' : mutedInk(value)}`,
+  ink: (value, { fill = 'none' }) => value === 'inherit' || (value === 'muted' && fill === 'none')
+    ? `color: ${value === 'muted' ? MUTED_AROUND : 'inherit'}; --muted-foreground: inherit`
+    : `color: ${colourOf(value)}; --muted-foreground: ${colourOf(mutedOf(value))}`,
   line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colourOf(value)}` : colourOf(value)}`,
   lineWidth: (value, { lineSides }) => `border-width: ${lineSides === 'facing' ? facing(`${String(value)}px`) : px(value)}; --brne-line: ${String(value)}px`,
   lineStyle: (value) => `border-style: ${value}`,
@@ -64,6 +67,15 @@ const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
 const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
 
+function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Change): [look: string, inside: string][] {
+  if (reachOf(name, looks, 'pressed').every((reach) => reach === 0)) return []
+  if (state === 'chosen') return [['content: none', '::after']]
+  const [across = 0, down = 0] = reachOf(name, looks, state)
+  if (across === 0 && down === 0) return []
+  const beyond = (reach: number) => `calc(${String(-reach)}px - var(--brne-line, 0px))`
+  return [...(shift.every((step) => step === 0) ? [['translate: 0 0', ''] as [string, string]] : []), [`content: ""; position: absolute; inset: ${beyond(down)} ${beyond(across)}`, '::after']]
+}
+
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
@@ -71,14 +83,15 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
   return recipesOf(name, looks).map(([state, recipe]) => {
     const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : recipe.ink === 'muted' && moving.has('fill') ? new Set([...moving, 'ink'] as const) : moving)
     const { outermost } = MATERIALS[name]
-    const rules = (part: string, look: string) => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
-      const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector} { ${look} }`
+    const rules = (part: string, look: string, inside = '') => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
+      const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector}${inside} { ${look} }`
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
-    const solid = SOLID.includes(name) && recipe.fill?.includes('/') ? rules(name, DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe)).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`) : []
+    const full = !SOLID.includes(name) ? '' : recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : recipe.fill === 'none' && (recipe.sheen ?? null) !== null ? DRAW.sheen(null, recipe) : ''
+    const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
-    return [...rules(name, body), ...room, ...label, ...solid].join('\n')
+    return [...rules(name, body), ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
   }).filter((rule) => rule !== '')
 }
 
@@ -189,7 +202,7 @@ const all = (list: readonly Material[], after = '') => list.map((name) => `.brne
 const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].tones.length > 1)
 
 function toneRules(): string {
-  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, TONES[tone][key] === 'muted' ? OWN_MUTED : colourOf(TONES[tone][key])])
+  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, colourOf(TONES[tone][key])])
   return [
     block(`:where(${all(toned)})`, values('neutral')),
     ...(Object.keys(TONES) as (keyof typeof TONES)[]).map((tone) => block(`.brne-tone-${tone}`, values(tone))),
@@ -206,7 +219,7 @@ function fixedRules(): string {
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
-    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition: none !important; transform: none !important } }`,
+    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } }`,
     `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
     `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
     `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,

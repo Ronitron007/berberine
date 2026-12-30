@@ -135,9 +135,19 @@ describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
   })
 })
 
-describe.each(LOOKS)('the colours of $name', ({ colours }) => {
-  it.each(LOOKS)('a person can read and use them on the surface of $name', ({ surface }) => {
+const TOO_PALE_A_TINT = { colours: 'ink', surface: 'terminal' }
+
+describe.each(LOOKS)('the colours of $name', ({ name, colours }) => {
+  const refused = (surface) => name === TOO_PALE_A_TINT.colours && surface === TOO_PALE_A_TINT.surface
+
+  it.each(LOOKS.filter((look) => !refused(look.name)))('a person can read and use them on the surface of $name', ({ surface }) => {
     expect(faultsOf({ colours, surface })).toEqual([])
+  })
+
+  it.each(LOOKS.filter((look) => refused(look.name)))('do not make a main button on the surface of $name, and the loader says so', ({ surface }) => {
+    const faults = faultsOf({ colours, surface })
+    expect(faults).not.toEqual([])
+    for (const fault of faults) expect(fault).toContain('the distance of the tone accent from the tone')
   })
 })
 

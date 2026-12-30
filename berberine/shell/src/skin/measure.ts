@@ -42,24 +42,33 @@ export function* colourMeasures(palette: Palette, mode: Mode): Generator<Measure
   }
 }
 
+const EDGES = [[0, -1], [0, 1], [-1, 0], [1, 0]].flatMap(([x = 0, y = 0]) => [0.5, 2.5, 6.5].map((away) => [x, y, away] as const))
+const covered = (gap: number, blur: number) => blur === 0 ? Number(gap < 0) : 1 / (1 + Math.exp(3.4 * gap / blur))
+
 function painter(palette: Palette, tone: Tone = 'neutral') {
   const colour = (ref: Ref): Colour => {
     if (ref === 'none') return readColour('transparent')
     if (ref === 'inherit') return colour('text')
     const [name = '', strength = '100'] = ref.split('/')
+    const [below, top] = name.split('+') as Role[]
+    if (below !== undefined && top !== undefined) return over(fade(readColour(palette[top]), Number(strength) / 100), readColour(palette[below]))
     const full = name.startsWith('tone.') ? colour(TONES[tone][name.slice('tone.'.length) as ToneKey]) : readColour(palette[name as Role])
     return fade(full, Number(strength) / 100)
   }
   const fill = (recipe: Change, under: Colour) => over(colour(recipe.fill ?? 'none'), under)
   const fills = (recipe: Change, under: Colour) => [fill(recipe, under), ...(recipe.sheen?.stops ?? []).map((stop) => over(colour(stop.colour), fill(recipe, under)))]
   const line = (recipe: Change, under: Colour) => over(colour((recipe.lineWidth ?? 0) > 0 ? recipe.line ?? 'none' : 'none'), under)
-  const inkOn = ({ ink = 'inherit' }: Change, ground: Ground) => ink === 'inherit' ? ground.ink : ink
+  const inkOn = ({ ink = 'inherit', fill: own = 'none' }: Change, ground: Ground) => ink === 'inherit' ? ground.ink : ink === 'muted' && own === 'none' ? mutedOf(ground.ink) : ink
   const visible = (front: Colour, back: Colour) => apart(over(front, back), back) >= CHANGE
+  const edges = ({ shadow = [], ...recipe }: Change, under: Colour) => [true, false].flatMap((inside) => EDGES.map(([x, y, away]) => shadow.filter(({ inset }) => inset === inside).reduceRight((back, one) => {
+    const moved = one.x * x + one.y * y
+    return over(fade(colour(one.colour), covered(away - one.spread + (inside ? moved : -moved), one.blur)), back)
+  }, inside ? fill(recipe, under) : under)))
+  const shades = (one: Change, two: Change, under: Colour) => { const others = edges(two, under); return Math.max(...edges(one, under).map((edge, at) => apart(edge, others[at] ?? edge))) }
   const depth = (recipe: Change, under: Colour) => {
-    const { shadow = [], sheen, shift = [0, 0], line: edge = 'none', lineWidth = 0, lineStyle, lineSides } = recipe
+    const { sheen, shift = [0, 0], line: edge = 'none', lineWidth = 0, lineStyle, lineSides } = recipe
     const body = fill(recipe, under)
     return JSON.stringify([
-      shadow.map(({ colour: of, ...place }) => ({ ...place, of: colour(of) })).filter(({ of, x, y, blur, spread, inset }) => visible(of, inset ? body : under) && (x !== 0 || y !== 0 || blur > 0 || spread > 0)),
       sheen?.stops.some((stop) => visible(colour(stop.colour), body)) === true ? { ...sheen, stops: sheen.stops.map((stop) => ({ at: stop.at, of: visible(colour(stop.colour), body) ? colour(stop.colour) : null })) } : null,
       shift, lineWidth > 0 && [body, under].some((back) => visible(colour(edge), back)) ? [lineStyle, lineSides] : null,
     ])
@@ -71,17 +80,22 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
     change: (from: Change, to: Change, ground: Ground) => depth(from, ground.colour) !== depth(to, ground.colour) ? 1 : Math.max(
       apart(fill(from, ground.colour), fill(to, ground.colour)),
       apart(line(from, ground.colour), line(to, ground.colour)),
+      shades(from, to, ground.colour),
       apart(over(colour(inkOn(from, ground)), ground.colour), over(colour(inkOn(to, ground)), ground.colour)),
     ),
+    parts: (recipe: Change, { colour: under, ink }: Ground) => [fill(recipe, under), line(recipe, under), over(colour(inkOn(recipe, { colour: under, ink })), under)],
+    frame: (recipe: Change, under: Colour) => apart(fill(recipe, under), under) + apart(line(recipe, under), under) + shades({}, recipe, under),
     sees: (recipe: Change, under: Colour) => Math.max(ratio(fill(recipe, under), under), ratio(line(recipe, under), under)),
-    shows: (recipe: Change, under: Colour) => depth({}, under) !== depth({ ...recipe, lineWidth: 0 }, under) ? 1 : Math.max(apart(fill(recipe, under), under), apart(line(recipe, under), under)),
+    shows: (recipe: Change, under: Colour) => depth({}, under) !== depth({ ...recipe, lineWidth: 0 }, under) ? 1 : Math.max(apart(fill(recipe, under), under), apart(line(recipe, under), under), shades({}, recipe, under)),
   }
 }
 
 const NO_TEXT: readonly Material[] = ['track', 'check', 'thumb', 'knob', 'handle', 'meter']
 const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']
 const PLAIN = ['raised', 'note'] as const satisfies Material[]
-const MUST_SHOW = ['hover', 'chosen'] as const satisfies State[]
+const TOLD_APART = [['accent', 'neutral'], ['accent', 'quiet'], ['accent', 'danger'], ['danger', 'neutral'], ['danger', 'quiet']] as const satisfies [Tone, Tone][]
+const MESSAGES = ['error', 'success', 'warning'] as const satisfies Tone[]
+const MUST_SHOW = [['hover', 'rest'], ['pressed', 'hover'], ['chosen', 'rest']] as const satisfies [State, State][]
 
 type Worn = Partial<Record<State, Change>> & { rest: Change }
 const wear = (name: Material, looks: Looks) => Object.fromEntries(recipesOf(name, looks)) as Worn
@@ -93,18 +107,16 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const given = MATERIAL_NAMES.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ material, looks }] })
   const card: Ground = { colour: readColour(palette.card), ink: 'text' }
   const page = readColour(palette.page)
-  const groundOf = (recipe: Change): Ground => ({ colour: fill(recipe, card.colour), ink: recipe.ink === undefined || recipe.ink === 'inherit' ? card.ink : recipe.ink })
+  const groundOf = (recipe: Change, below = card): Ground => ({ colour: fill(recipe, below.colour), ink: inkOn(recipe, below) })
   const popups = POPUPS.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ material, ground: groundOf(looks.rest) }] })
   const boxes = popups.filter(({ material }) => material !== 'tip').map(({ ground }) => ground)
   const bar = wear('bar', surface.bar)
   const track = wear('track', surface.track)
   const mark = own('check') ?? track
   const markName = surface.check === undefined ? 'track' : 'check'
-  const grounds: Partial<Record<Material, Ground[]>> = {
-    flat: [card, ...boxes, groundOf(bar.rest), groundOf(bar.scrolled ?? bar.rest)],
-    choice: [groundOf(track.rest)],
-  }
-  const groundsOf = (material: Material) => grounds[material] ?? [card]
+  const around = [{ colour: page, ink: 'text' as const }, card, groundOf(wear('plate', surface.plate).rest), ...boxes, groundOf(bar.rest), groundOf(bar.scrolled ?? bar.rest)]
+  const grounds: Partial<Record<Material, Ground[]>> = { overlay: [card], dialog: [card], tip: [card], bar: [card], plate: [card, ...boxes], choice: around.map((below) => groundOf(track.rest, below)) }
+  const groundsOf = (material: Material) => grounds[material] ?? around
 
   for (const { material, looks } of given) {
     const { tones } = MATERIALS[material]
@@ -118,15 +130,27 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
         yield { path: at(material, state), what: `the contrast of the muted text${which} in the ${mode} mode`, score: least(recipe, mutedOf), least: TEXT }
       }
     }
-    for (const state of MUST_SHOW) {
+    for (const [state, before] of MUST_SHOW) {
       const recipe = looks[state]
       if (recipe === undefined || BY_ITS_TRACK.includes(material)) continue
-      yield { path: at(material, state), what: `the change from the look at rest in the ${mode} mode`, score: Math.min(...groundsOf(material).map((ground) => change(looks.rest, recipe, ground))), least: CHANGE }
+      const from = looks[before] ?? looks.rest
+      const seen = material === 'raised' && state !== 'chosen' ? tones.map((tone) => painter(palette, tone).change) : [change]
+      yield { path: at(material, state), what: `the change from the look at ${before} in the ${mode} mode`, score: Math.min(...groundsOf(material).flatMap((ground) => seen.map((see) => see(from, recipe, ground)))), least: CHANGE }
     }
+  }
+  const { rest: button } = wear('raised', surface.raised)
+  for (const [one, two] of TOLD_APART) {
+    const [mine, other] = [painter(palette, one).parts, painter(palette, two).parts]
+    const between = (ground: Ground) => { const others = other(button, ground); return mine(button, ground).reduce((sum, part, at) => sum + apart(part, others[at] ?? part), 0) }
+    yield { path: at('raised', 'rest'), what: `the distance of the tone ${one} from the tone ${two} in the ${mode} mode`, score: Math.min(...around.map(between)), least: APART }
   }
   for (const material of PLAIN) {
     const { rest } = wear(material, surface[material])
     yield { path: at(material, 'rest'), what: `the distance of a plain one from the card or the popup below it in the ${mode} mode`, score: Math.min(...[card, ...boxes].map(({ colour }) => shows(rest, colour))), least: CHANGE }
+  }
+  for (const tone of MESSAGES) {
+    const { frame } = painter(palette, tone)
+    yield { path: at('note', 'rest'), what: `the distance of a message of the tone ${tone} from the card or the popup below it in the ${mode} mode`, score: Math.min(...[card, ...boxes].map(({ colour }) => frame(wear('note', surface.note).rest, colour))), least: APART }
   }
   for (const [material, looks] of [['well', wear('well', surface.well)], [markName, mark]] as const) for (const state of STATES) {
     const recipe = looks[state]

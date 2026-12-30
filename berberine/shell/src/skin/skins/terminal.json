@@ -32,10 +32,10 @@
       "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1, "lineStyle": "dashed" }
     },
     "overlay": {
-      "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 1 }
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1 }
     },
     "raised": {
-      "rest": { "fill": "tone.fill/10", "ink": "tone.mark", "line": "tone.mark/60", "lineWidth": 1 },
+      "rest": { "fill": "tone.fill/10", "ink": "tone.mark", "line": "tone.line", "lineWidth": 1 },
       "hover": { "fill": "tone.mark", "ink": "page", "line": "tone.mark" },
       "pressed": { "fill": "tone.mark", "ink": "page", "line": "page", "lineStyle": "dashed" },
       "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" }

@@ -126,6 +126,6 @@ describe('the motion of a skin', () => {
     for (const name of MATERIAL_NAMES) expect(rule).toMatch(new RegExp(`\\.brne-${name}[,\\s]`))
     const [, kept] = /transition-property: ([^!]+) !important/.exec(rule)
     expect(kept.split(', ').filter((property) => !/color|shadow|fill|stroke/.test(property))).toEqual([])
-    expect(rule).toContain('.brne-enter { transition: none !important; transform: none !important }')
+    expect(rule).toContain('.brne-enter { transition-property: none !important; transform: none !important }')
   })
 })

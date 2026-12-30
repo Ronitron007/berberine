@@ -317,8 +317,20 @@ describe('the states', () => {
 })
 
 describe('a skin that a person made with an older app', () => {
-  it.each(readdirSync(OLD, { recursive: true }).filter((file) => file.endsWith('.json')))('%s still loads', (file) => {
-    expect(() => readSkin(JSON.parse(readFileSync(`${OLD}${file}`, 'utf8')))).not.toThrow()
+  const NOW_REFUSED = {
+    'round-one/frost.json': 'surface.flat.chosen: the change from the look at rest in the dark mode is 0.01',
+    'round-one/terminal.json': 'surface.raised.rest: the distance of the tone accent from the tone neutral in the light mode is 0.04',
+    'round-two/terminal.json': 'surface.raised.rest: the distance of the tone accent from the tone neutral in the light mode is 0.04',
+  }
+  const files = readdirSync(OLD, { recursive: true }).filter((file) => file.endsWith('.json'))
+  const read = (file) => () => readSkin(JSON.parse(readFileSync(`${OLD}${file}`, 'utf8')))
+
+  it.each(files.filter((file) => !(file in NOW_REFUSED)))('%s still loads', (file) => {
+    expect(read(file)).not.toThrow()
+  })
+
+  it.each(Object.entries(NOW_REFUSED))('%s is refused for a fault that a person sees', (file, fault) => {
+    expect(read(file)).toThrow(fault)
   })
 })
 
