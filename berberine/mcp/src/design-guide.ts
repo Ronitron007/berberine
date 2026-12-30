@@ -49,7 +49,7 @@ The user answers with buttons, a Slot, or typed text in a Composer. Keep widget_
 
 ## Look at it, then score it
 
-Use test data: widget_call sets a state, widget_screenshot gives the image. When the widget holds user data, install a copy with another slug, and remove it at the end. Look at loading and long text. Then score these five states, with an image before and after each action:
+Use test data: widget_call sets a state, widget_screenshot gives the image. For user data, install a copy with another slug, and remove it after. On images, check the rules above, loading, and long text. Then score these five states, with an image before and after each action:
 
 1. Empty, or nothing waits.
 2. The main action.
