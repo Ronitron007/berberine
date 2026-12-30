@@ -22,7 +22,7 @@
       "focus": "#FFC41F", "error": "#FF9A90", "errorFill": "#3A2323", "onError": "#FF9A90",
       "success": "#B2C45E", "successFill": "#1C200F", "successLine": "#3D4620", "warning": "#FFA257",
       "warningFill": "#45290F", "warningLine": "#7A4517", "shade": "#000000", "shine": "#FFFFFF0D",
-      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#FFC41F24", "errorGlow": "#FF9A9024"
+      "accentShade": "#000000", "accentShine": "#FFFFFF59", "glow": "#FFC41F24", "errorGlow": "#FF9A9024"
     }
   },
   "surface": {
@@ -53,8 +53,8 @@
       "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1 }
     },
     "track": {
-      "rest": { "fill": "shade/14", "ink": "text", "line": "none", "lineWidth": 0, "shadow": [{ "x": 0, "y": 0, "spread": 1, "colour": "divider" }] },
-      "chosen": { "fill": "accent", "ink": "onAccent", "shadow": [] }
+      "rest": { "fill": "fill/45", "ink": "text", "line": "none", "lineWidth": 0 },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
     },
     "check": {
       "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1.5 },
@@ -63,7 +63,7 @@
     "choice": {
       "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 0 },
       "hover": { "ink": "text" },
-      "chosen": { "fill": "popover", "ink": "text", "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/6" }, { "x": 0, "y": 1, "blur": 3, "colour": "shade/30" }] }
+      "chosen": { "fill": "popover", "ink": "text", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "accentShine/28" }, { "at": 100, "colour": "accentShine/28" }] }, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/6" }, { "x": 0, "y": 1, "blur": 3, "colour": "shade/30" }] }
     },
     "thumb": {
       "rest": { "fill": "text", "ink": "text", "line": "none", "lineWidth": 0 },
