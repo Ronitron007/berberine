@@ -91,6 +91,18 @@ describe('a line that a person can not see', () => {
   })
 })
 
+describe('a popup with a sheen', () => {
+  const shaded = (colour) => skinWith('frost', ({ surface }) => { surface.overlay.rest.sheen = { angle: 180, stops: [{ at: 0, colour }, { at: 100, colour }] } })
+
+  it('shows the hover of a row on each part of the sheen', () => {
+    expect(shaded('hover')).toThrow('surface.flat.hover: the contrast of its fill on the sheen of a popup')
+  })
+
+  it('is not darker than the page in the dark mode', () => {
+    expect(shaded('shade/70')).toThrow('surface.overlay.rest: the light of a popup')
+  })
+})
+
 describe('a field', () => {
   it('is measured on a popup too, because a form can be in a Dialog', () => {
     expect(skinWith('ink', ({ surface }) => {
@@ -108,8 +120,27 @@ describe('a groove', () => {
     expect(track({ sheen: { angle: 180, stops: [{ at: 0, colour: 'text' }, { at: 100, colour: 'text' }] } })).toThrow('surface.choice.rest: the contrast of the')
   })
 
+  it('is measured without its sheen too when it has no fill, because less transparency takes the sheen away', () => {
+    expect(skinWith('ink', ({ surface }) => {
+      surface.track.rest = { fill: 'none', ink: 'card', line: 'line', lineWidth: 2, sheen: { angle: 180, stops: [{ at: 0, colour: 'text' }, { at: 100, colour: 'text' }] } }
+      surface.choice.rest = { ...surface.choice.rest, fill: 'none', ink: 'inherit' }
+    })).toThrow('surface.choice.rest: the contrast of the text')
+  })
+
+  it('shows how full it is on each part of its sheen', () => {
+    expect(track({ sheen: { angle: 180, stops: [{ at: 0, colour: 'accent' }, { at: 100, colour: 'accent' }] } })).toThrow('surface.meter.rest: the distance from the fill of the track')
+  })
+
   it('shows the state of a Switch, so its knob can stay the same', () => {
     expect(skinWith('ink', ({ surface }) => { surface.knob = { rest: { fill: 'card', ink: 'text', line: 'line', lineWidth: 2 }, chosen: {} } })).not.toThrow()
+  })
+})
+
+describe('a control in a Card that has a colour of its own', () => {
+  it('is measured on that colour', () => {
+    expect(skinWith('ink', ({ surface }) => {
+      for (const box of [surface.plate.rest, surface.well.rest]) Object.assign(box, { fill: 'text', ink: 'card' })
+    })).toThrow('surface.well.rest: the contrast of its line or fill on a card or a popup')
   })
 })
 
@@ -150,7 +181,7 @@ describe('the default look', () => {
 describe('forced colours', () => {
   it('draw a frame around a chosen row, because they take its fill and its shadow', () => {
     const forced = compileBase(readSkin(base)).split('\n').find((line) => line.startsWith('@media (forced-colors: active) { .brne-plate'))
-    expect(forced).toMatch(/\.brne-flat:where\([^{]*\[data-chosen\]\) \{ outline: 1px solid CanvasText; outline-offset: -1px \}/)
+    expect(forced).toMatch(/\.brne-flat:where\([^{]*\[data-chosen\]\):not\(:focus-visible\) \{ outline: 1px solid CanvasText !important; outline-offset: -1px !important \}/)
   })
 })
 

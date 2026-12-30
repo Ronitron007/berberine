@@ -268,7 +268,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - The focus mark. A skin gives its colour, and the colour must pass the contrast check.
 
-- The mark of an error, and the looks for forced colours, for more contrast, for less transparency, and for less motion. They win over each skin and over each class of a page.
+- The mark of an error, and the looks for forced colours, for more contrast, for less transparency, and for less motion. They win over each skin and over each class of a page. There is one exception. With less transparency, a skin keeps its shadows, because a shadow can be the edge of a button or the mark of a chosen row. The glass and the see-through fills go.
 
 - The meaning of a tone, the least size of a control, and the look of a disabled control.
 
@@ -292,13 +292,14 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | Two state dots, or two series of a chart, with almost the same colour | A distance of 0.07 in OKLab |
 | A warning with the colour of the accent | The same distance |
 | A chosen item with the fill of a warning | A distance of 0.03 |
+| A row whose hover does not show on a popup | A contrast of 1.09 on its fill, and 1.05 on each stop of its sheen |
 | In the dark mode, a popup that is darker than the page and the Card below it | Not darker |
 | A text style whose lines lie over each other, or a body or a caption with lines that are too near | A line of 1 time the size, and 1.2 for `body` and `caption` |
 | A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
 | A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
-- The loader does not find each fault. A sheen with all its stops at one point draws nothing, and it counts as a change today.
+- The loader does not find each fault. A sheen with all its stops at one point draws nothing, and it counts as a change today. A full sheen in the colour of the Card can hide an empty track.
 
 - A skin with no colours is measured with the colours of the base look. A skin with no surface is measured with the surface of the base look.
 

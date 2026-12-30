@@ -10,6 +10,7 @@ interface Ground { colour: Colour, ink: Ref }
 const TEXT = 4.5
 const MARK = 3
 const ROW = 1.09
+const ROW_ON_A_SHEEN = 1.05
 const APART = 0.07
 const CHANGE = 0.03
 
@@ -77,7 +78,7 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
   }
   return {
     fill,
-    seen: (recipe: Change, under: Colour) => (recipe.sheen ?? null) === null ? [fill(recipe, under)] : fills(recipe, under).slice(1),
+    seen: (recipe: Change, under: Colour) => fills(recipe, under).slice((recipe.sheen ?? null) === null || (recipe.fill ?? 'none') === 'none' ? 0 : 1),
     faintest: (ink: Ref, recipe: Change, under: Colour) => Math.min(...fills(recipe, under).map((ground) => ratio(over(colour(ink), ground), ground))),
     inkOn,
     change: (from: Change, to: Change, ground: Ground) => depth(from, ground.colour) !== depth(to, ground.colour) ? 1 : Math.max(
@@ -109,14 +110,16 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const given = MATERIAL_NAMES.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ material, looks }] })
   const card: Ground = { colour: readColour(palette.card), ink: 'text' }
   const page = readColour(palette.page)
+  const plate = wear('plate', surface.plate).rest
   const groundsIn = (recipe: Change, below = card): Ground[] => seen(recipe, below.colour).map((colour) => ({ colour, ink: inkOn(recipe, below) }))
   const popups = POPUPS.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ material, body: fill(looks.rest, card.colour), grounds: groundsIn(looks.rest) }] })
   const boxes = popups.filter(({ material }) => material !== 'tip').flatMap(({ grounds }) => grounds)
+  const below = [card, ...groundsIn(plate), ...boxes].map(({ colour }) => colour)
   const bar = wear('bar', surface.bar)
   const track = wear('track', surface.track)
   const mark = own('check') ?? track
   const markName = surface.check === undefined ? 'track' : 'check'
-  const around = [{ colour: page, ink: 'text' as const }, card, ...groundsIn(wear('plate', surface.plate).rest), ...boxes, ...groundsIn(bar.rest), ...groundsIn(bar.scrolled ?? bar.rest)]
+  const around = [{ colour: page, ink: 'text' as const }, card, ...groundsIn(plate), ...boxes, ...groundsIn(bar.rest), ...groundsIn(bar.scrolled ?? bar.rest)]
   const grounds: Partial<Record<Material, Ground[]>> = { overlay: [card], dialog: [card], tip: [card], bar: [card], plate: [card, ...boxes], choice: around.flatMap((below) => groundsIn(track.rest, below)) }
   const groundsOf = (material: Material) => grounds[material] ?? around
 
@@ -148,17 +151,17 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   }
   for (const material of PLAIN) {
     const { rest } = wear(material, surface[material])
-    yield { path: at(material, 'rest'), what: `the distance of a plain one from the card or the popup below it in the ${mode} mode`, score: Math.min(...[card, ...boxes].map(({ colour }) => shows(rest, colour))), least: CHANGE }
+    yield { path: at(material, 'rest'), what: `the distance of a plain one from the card or the popup below it in the ${mode} mode`, score: Math.min(...below.map((colour) => shows(rest, colour))), least: CHANGE }
   }
   for (const tone of MESSAGES) {
     const { frame } = painter(palette, tone)
-    yield { path: at('note', 'rest'), what: `the distance of a message of the tone ${tone} from the card or the popup below it in the ${mode} mode`, score: Math.min(...[card, ...boxes].map(({ colour }) => frame(wear('note', surface.note).rest, colour))), least: APART }
+    yield { path: at('note', 'rest'), what: `the distance of a message of the tone ${tone} from the card or the popup below it in the ${mode} mode`, score: Math.min(...below.map((colour) => frame(wear('note', surface.note).rest, colour))), least: APART }
   }
   for (const [material, looks] of [['well', wear('well', surface.well)], [markName, mark]] as const) for (const state of STATES) {
     const recipe = looks[state]
-    if (recipe !== undefined) yield { path: at(material, state), what: `the contrast of its line or fill on a card or a popup in the ${mode} mode`, score: Math.min(...[card, ...boxes].map(({ colour }) => sees(recipe, colour))), least: MARK }
+    if (recipe !== undefined) yield { path: at(material, state), what: `the contrast of its line or fill on a card or a popup in the ${mode} mode`, score: Math.min(...below.map((colour) => sees(recipe, colour))), least: MARK }
   }
-  yield { path: at('track', 'rest'), what: `the distance of an empty one from the card or the popup below it in the ${mode} mode`, score: Math.min(...[card, ...boxes].map(({ colour }) => shows(track.rest, colour))), least: CHANGE }
+  yield { path: at('track', 'rest'), what: `the distance of an empty one from the card or the popup below it in the ${mode} mode`, score: Math.min(...below.map((colour) => shows(track.rest, colour))), least: CHANGE }
   const { chosen: on = mark.rest } = mark
   yield { path: at(markName, 'chosen'), what: `the contrast of the tick of a Checkbox in the ${mode} mode`, score: faintest(inkOn(on, card), on, card.colour), least: MARK }
   const thumbOf = (finer: 'knob' | 'handle') => ({ material: surface[finer] === undefined ? 'thumb' as const : finer, thumb: own(finer) ?? wear('thumb', surface.thumb) })
@@ -166,13 +169,16 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     const { material, thumb } = thumbOf(finer)
     yield { path: at(material, state), what: `the contrast of its line or fill on the track of ${name} in the ${mode} mode`, score: Math.min(...seen(groove[state] ?? groove.rest, card.colour).map((under) => sees(thumb[state] ?? thumb.rest, under))), least: MARK }
   }
-  const groove = fill(track.rest, card.colour)
-  yield { path: at('meter', 'rest'), what: `the distance from the fill of the track in the ${mode} mode`, score: apart(fill(wear('meter', surface.meter).rest, groove), groove), least: APART }
+  const grooves = seen(track.rest, card.colour)
+  yield { path: at('meter', 'rest'), what: `the distance from the fill of the track in the ${mode} mode`, score: Math.min(...grooves.map((groove) => apart(fill(wear('meter', surface.meter).rest, groove), groove))), least: APART }
   const row = wear('flat', surface.flat).hover
-  if (row !== undefined) yield { path: at('flat', 'hover'), what: `the contrast of its fill on a popup in the ${mode} mode`, score: Math.min(...popups.filter(({ material }) => material !== 'tip').map(({ body }) => ratio(fill(row, body), body))), least: ROW }
+  const lists = popups.filter(({ material }) => material !== 'tip')
+  for (const [where, grounds, least] of [['a popup', lists.map(({ body }) => body), ROW], ['the sheen of a popup', boxes.map(({ colour }) => colour), ROW_ON_A_SHEEN]] as const) {
+    if (row !== undefined) yield { path: at('flat', 'hover'), what: `the contrast of its fill on ${where} in the ${mode} mode`, score: Math.min(...grounds.map((ground) => ratio(fill(row, ground), ground))), least }
+  }
   if (mode === 'dark') {
-    const ground = Math.max(luminance(fill(wear('plate', surface.plate).rest, page)), luminance(page))
-    for (const { material, body } of popups) yield { path: at(material, 'rest'), what: 'the light of a popup against the light of the page and the card below it in the dark mode', score: (luminance(body) + 0.05) / (ground + 0.05), least: 1 }
+    const ground = Math.max(luminance(fill(plate, page)), luminance(page))
+    for (const { material, body, grounds: shaded } of popups) yield { path: at(material, 'rest'), what: 'the light of a popup against the light of the page and the card below it in the dark mode', score: (Math.min(luminance(body), Math.max(...shaded.map(({ colour }) => luminance(colour)))) + 0.05) / (ground + 0.05), least: 1 }
   }
   const over = [{ path: at('bar', 'scrolled'), recipe: bar.scrolled ?? bar.rest }, ...POPUPS.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ path: at(material, 'rest'), recipe: looks.rest }] })]
   for (const { path, recipe } of over) {
