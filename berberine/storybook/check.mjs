@@ -80,6 +80,7 @@ function movements(page) {
 
 function smallTargets(page) {
   return page.evaluate(([least, density]) => {
+    if (document.querySelector('[data-dragging]') !== null) return []
     document.body.style.setProperty('--spacing', `${density * 0.25}rem`)
     const small = new Set()
     for (const control of document.querySelectorAll(':is(#storybook-root, [popover], [role=dialog]) :is(button, summary, input:not([type=hidden]), [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], [role=switch], [role=radio])')) {

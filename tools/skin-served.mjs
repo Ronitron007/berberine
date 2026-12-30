@@ -43,7 +43,7 @@ export function Parts() {
       <Checkbox id="mark" aria-label="Done" />
       <Input id="field" aria-label="Name" />
       <Input id="wrong" aria-label="Wrong" aria-invalid="true" className="border-border shadow-sm" />
-      <div className="relative h-10"><Button id="placed" size="icon-xs" aria-label="Close" className="absolute top-1 right-2">x</Button></div>
+      <div className="relative h-10"><Button id="placed" size="icon-xs" aria-label="Close" className="absolute top-1 right-2"><span id="inside">x</span></Button></div>
       <div id="own" className="brne-plate p-2">A box of the author</div>
     </div>
   )
@@ -109,6 +109,7 @@ function serve(folder) {
 }
 
 const READ = () => {
+  const hitOf = (id) => { document.getElementById(id).scrollIntoView({ block: 'center' }); const { left, top, width, height } = document.getElementById(id).getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + height / 2)?.id }
   const of = (id) => {
     const style = getComputedStyle(document.getElementById(id))
     return Object.fromEntries(['backgroundColor', 'color', 'height', 'paddingLeft', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'transitionDuration', 'position'].map((key) => [key, style[key]]))
@@ -124,7 +125,7 @@ const READ = () => {
   const olderLabel = of('label')
   const olderAlert = of('alert')
   for (const name of newer) document.body.style.removeProperty(name)
-  return { plain, older, label, olderLabel, alert, olderAlert, large: of('large'), placed: of('placed'), title: of('title'), mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
+  return { plain, older, label, olderLabel, alert, olderAlert, large: of('large'), placed: of('placed'), underPointer: hitOf('inside'), title: of('title'), mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
 }
 
 const sheet = (path) => readFileSync(join(ROOT, 'berberine/shell', path), 'utf8')
@@ -209,6 +210,7 @@ try {
   check('a text class of the author wins against the skin', [plain, whole].every(({ large }) => large.fontSize === '18px' && large.fontWeight === '400'), JSON.stringify([plain.large, whole.large]))
   const faces = [await titleFaces(), await titleFaces([`type:${titled.name}`])]
   check('a place class of the author wins against the click box of a Button', [plain, whole].every(({ placed, press }) => placed.position === 'absolute' && press.position === 'relative'), JSON.stringify([plain.placed, whole.placed]))
+  check('the pointer reaches the content of a Button, not the empty box around it', [plain, whole].every(({ underPointer }) => underPointer === 'inside'), JSON.stringify([plain.underPointer, whole.underPointer]))
   check('the title font of a skin loads from the app, and a page with no skin loads none', JSON.stringify(faces) === '[[],["loaded"]]', JSON.stringify(faces))
   check('the motion alone changes only the time', motion.press.transitionDuration === '0.21s' && plain.press.transitionDuration === '0.15s' && JSON.stringify({ ...motion.press, transitionDuration: '' }) === JSON.stringify({ ...plain.press, transitionDuration: '' }), JSON.stringify([plain.press, motion.press]))
   check('a Checkbox has a look of its own', whole.mark.borderTopStyle === 'dotted' && whole.field.borderTopStyle === 'solid' && plain.mark.borderTopStyle === 'solid', JSON.stringify(whole.mark))

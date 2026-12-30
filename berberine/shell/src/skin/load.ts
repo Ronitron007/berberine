@@ -15,7 +15,7 @@ export function faultsOf({ colours, surface }: Pick<Skin, 'colours' | 'surface'>
   const worn = { colours: colours ?? TODAY.colours, surface: { ...TODAY.surface, ...surface } }
   const against = (measure: (from: typeof TODAY) => Measure[]) => {
     const floors = new Map(colours === undefined ? [EACH_LOOK, TODAY].flatMap(measure).map((one) => [keyOf(one), one.score]) : [])
-    return measure(worn).filter((one) => one.score < Math.min(one.least, floors.get(keyOf(one)) ?? one.least)).map((one) => `${one.path.join('.')}: ${one.what} is ${shown(one.score)}. It must be ${String(one.least)} or more`)
+    return measure(worn).filter((one) => !(one.score >= Math.min(one.least, floors.get(keyOf(one)) ?? one.least))).map((one) => `${one.path.join('.')}: ${one.what} is ${shown(one.score)}. It must be ${String(one.least)} or more`)
   }
   const inColours = against((from) => MODES.flatMap((mode) => [...colourMeasures(from.colours[mode], mode)]))
   return inColours.length > 0 ? inColours : against((from) => MODES.flatMap((mode) => [...surfaceMeasures(from.surface, from.colours[mode], mode)]))

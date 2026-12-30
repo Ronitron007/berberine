@@ -65,6 +65,7 @@ const EDGES = [[0, -1], [0, 1], [-1, 0], [1, 0]].flatMap(([x = 0, y = 0]) => [0.
 const DOUBLE_NEEDS = 3
 const LINE_LEFT = { solid: 1, double: 2 / 3, dashed: 3 / 5, dotted: 1 / 2 } as const
 const covered = (gap: number, blur: number) => blur === 0 ? Number(gap < 0) : 1 / (1 + Math.exp(3.4 * gap / blur))
+const farthest = (from: readonly Colour[], to: readonly Colour[], glare = 0) => Math.max(...to.map((one, at) => apart(one, from[at] ?? one, glare)))
 const rootMean = (of: readonly number[]) => Math.sqrt(of.reduce((sum, one) => sum + one * one, 0) / Math.max(of.length, 1))
 
 function painter(palette: Palette, tone: Tone = 'neutral') {
@@ -92,22 +93,23 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
     const left = lineWidth === 0 ? 0 : lineStyle === 'double' && lineWidth < DOUBLE_NEEDS ? 1 : LINE_LEFT[lineStyle]
     return over(fade(colour(of), left), fill(recipe, under))
   }
+  const edges = (recipe: Change, under: Colour) => (['bottom', 'facing', 'other'] as const).map((side) => [side, 'all'].includes(recipe.lineSides ?? 'all') ? edge(recipe, under) : fill(recipe, under))
   const inkOn = ({ ink = 'inherit', fill: own = 'none' }: Change, ground: Ground) => ink === 'inherit' ? ground.ink : ink === 'muted' && own === 'none' ? mutedOf(ground.ink) : ink
   const shadesAt = (shadow: Change['shadow'], body: Change, under: Colour) => [true, false].flatMap((inside) => EDGES.map(([x, y, away]) => (shadow ?? []).filter(({ inset }) => inset === inside).reduceRight((back, one) => {
     const moved = one.x * x + one.y * y
     return over(fade(colour(one.colour), covered(away - one.spread + (inside ? moved : -moved), one.blur)), back)
   }, inside ? over(sheenOf(body)?.at(BOX.across / 2 + x * (BOX.across / 2 - away), BOX.down / 2 + y * (BOX.down / 2 - away)) ?? readColour('transparent'), fill(body, under)) : under)))
-  const shades = (from: Change, to: Change, under: Colour, glare = 0) => { const others = shadesAt(from.shadow, to, under); return Math.max(...shadesAt(to.shadow, to, under).map((one, at) => apart(one, others[at] ?? one, glare))) }
-  const grain = (recipe: Change, body: Colour) => {
+  const shades = (from: Change, to: Change, under: Colour, glare = 0) => farthest(shadesAt(from.shadow, to, under), shadesAt(to.shadow, to, under), glare)
+  const grain = (recipe: Change, body: Colour, glare: number) => {
     const shown = (sheenOf(recipe)?.pattern ?? []).map((one) => over(one, body))
-    return rootMean(shown.map((one) => apart(one, average(shown))))
+    return rootMean(shown.map((one) => apart(one, average(shown), glare)))
   }
   const bodies = (from: Change, to: Change, under: Colour, glare = 0) => {
     const [before, after] = [fill(from, under), fill(to, under)]
     const [mine, others] = [sheenOf(from), sheenOf(to)]
     if (mine === undefined && others === undefined) return apart(before, after, glare)
     const patch = (of: DrawnSheen | undefined, at: number, body: Colour) => { const part = of?.patches[at]; return part === undefined ? body : over(part, body) }
-    return Math.max(rootMean(Array.from({ length: PATCHES }, (_, at) => apart(patch(mine, at, before), patch(others, at, after), glare))), Math.abs(grain(from, before) - grain(to, after)))
+    return Math.max(rootMean(Array.from({ length: PATCHES }, (_, at) => apart(patch(mine, at, before), patch(others, at, after), glare))), Math.abs(grain(from, before, glare) - grain(to, after, glare)))
   }
   const moves = ({ shift: [x, y] = [0, 0] }: Change, { shift: [across, down] = [0, 0] }: Change) => x !== across || y !== down
   return {
@@ -117,7 +119,7 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
     inkOn,
     change: (from: Change, to: Change, ground: Ground) => moves(from, to) ? 1 : Math.max(
       bodies(from, to, ground.colour),
-      apart(edge(from, ground.colour), edge(to, ground.colour)),
+      farthest(edges(from, ground.colour), edges(to, ground.colour)),
       shades(from, to, ground.colour),
       apart(over(colour(inkOn(from, ground)), ground.colour), over(colour(inkOn(to, ground)), ground.colour)),
     ),
@@ -177,7 +179,8 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     }
   }
   const { rest: button } = wear('raised', surface.raised)
-  for (const tone of strengthOf(button.fill ?? 'none') < HALF ? [] : ['neutral', 'quiet'] as const) {
+  const toned = [button.fill ?? 'none', ...(button.sheen?.stops ?? []).map(({ colour }) => colour)].some((ref) => ref.startsWith('tone.') && strengthOf(ref) >= HALF)
+  for (const tone of toned ? ['neutral', 'quiet'] as const : []) {
     const [loud, other] = [painter(palette, 'accent').seen, painter(palette, tone).seen]
     yield { path: at('raised', 'rest'), what: `the distance of the fill of the tone ${tone} from the fill of the tone accent in the ${mode} mode`, score: Math.min(...around.map((ground) => apart(average(loud(button, ground.colour)), average(other(button, ground.colour))))), least: LOUD }
   }
@@ -192,7 +195,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   }
   for (const tone of MESSAGES) {
     const { shows } = painter(palette, tone)
-    yield { path: at('note', 'rest'), what: `the distance of a message of the tone ${tone} from the card or the popup below it in the ${mode} mode`, score: Math.min(...below.map((colour) => shows(wear('note', surface.note).rest, colour, GLARE))), least: MESSAGE }
+    yield { path: at('note', 'rest'), what: `the distance of a message of the tone ${tone} from the window, the card, or the popup below it in the ${mode} mode`, score: Math.min(...[page, ...below].map((colour) => shows(wear('note', surface.note).rest, colour, GLARE))), least: MESSAGE }
   }
   for (const [material, looks] of [['well', wear('well', surface.well)], [markName, mark]] as const) for (const state of STATES) {
     const recipe = looks[state]

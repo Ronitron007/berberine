@@ -26,6 +26,11 @@ describe('a sheen is measured between its stops too', () => {
     expect(tip([{ at: 0, colour: 'text' }, { at: 50, colour: 'text' }, { at: 50, colour: 'page' }, { at: 100, colour: 'page' }])).toEqual([])
   })
 
+  it('and a pattern needs a length, because a browser paints one flat colour without it', () => {
+    const pattern = (every, last) => starts(refusals('ink', ({ surface }) => { surface.meter.rest.sheen = { angle: 90, every, stops: [{ at: 50, colour: 'none' }, { at: last, colour: 'text/20' }] } }))
+    expect([pattern(10, 50), pattern(10, 60), pattern(10, 70)]).toEqual([['surface.meter.rest.sheen'], ['surface.meter.rest.sheen'], []])
+  })
+
   it('and the browser mixes the colours in the way that the loader does', () => {
     expect(compileSurface({ plate: { rest: { fill: 'card', sheen: { angle: 90, stops: [{ at: 0, colour: 'text' }, { at: 100, colour: 'page' }] } } } })).toContain('linear-gradient(90deg in srgb, ')
   })
@@ -46,6 +51,11 @@ describe('a state must look different, not only have other data', () => {
 
   it('and a sheen that turns over is seen', () => {
     expect(hover({ ...REST, angle: 0 })).toEqual([])
+  })
+
+  it('and a line that goes from one side to each side is seen', () => {
+    const line = { line: 'tone.mark', lineWidth: 2 }
+    expect(refusals('bevel', ({ surface: { note } }) => { Object.assign(note.rest, line, { lineSides: 'bottom' }); note.hover = { lineSides: 'all' } })).toEqual([])
   })
 })
 
@@ -75,6 +85,7 @@ describe('the title font of a skin', () => {
   it('is not loaded for a font of the computer', () => {
     expect(fontFaces(['SF Pro Text', 'Menlo'])).toEqual([])
     expect(fontFaces(['Bricolage Grotesque', 'Bricolage Grotesque'])).toHaveLength(1)
+    expect(fontFaces(['bricolage grotesque'])).toHaveLength(1)
   })
 })
 
@@ -84,7 +95,15 @@ describe('a skin with a colour that does the wrong job is refused', () => {
   it('when a message almost has the colour of the window in the dark mode', () => {
     const found = refusals('plain', ({ colours }) => { colours.dark.successFill = '#1C200F' })
     expect(found).toHaveLength(1)
-    expect(found[0]).toMatch(/^surface\.note\.rest: the distance of a message of the tone success from the card .* in the dark mode/)
+    expect(found[0]).toMatch(/^surface\.note\.rest: the distance of a message of the tone success from the window.* in the dark mode/)
+  })
+
+  it('when a message has the colour of the window, and only a Card or a popup shows it', () => {
+    const found = refusals('ink', ({ colours, surface }) => {
+      surface.note = { ...surface.note, rest: { fill: 'tone.fill', ink: 'text' } }
+      colours.dark.successFill = colours.dark.page
+    })
+    expect(found.filter((line) => line.includes('a message of the tone success'))).toHaveLength(1)
   })
 
   it('when the muted text is as strong as the text', () => {
@@ -118,6 +137,17 @@ describe('a skin with a colour that does the wrong job is refused', () => {
     expect(light('plain', { control: loadSkin('plain.json').colours.light.accent }).join()).toContain('the distance of the fill of the tone neutral from the fill of the tone accent')
   })
 
+  it('when a sheen gives a plain Button the fill of the main Button', () => {
+    const sheen = { angle: 180, stops: [{ at: 0, colour: 'tone.fill' }, { at: 100, colour: 'tone.fill' }] }
+    const found = refusals('plain', ({ colours, surface }) => { colours.light.control = colours.light.accent; Object.assign(surface.raised.rest, { fill: 'none', ink: 'tone.mark', line: 'tone.line', lineWidth: 1, sheen }) })
+    expect(found.join()).toContain('the distance of the fill of the tone neutral from the fill of the tone accent')
+  })
+
+  it('but not when each Button has the fill of the Card, and its line and its text tell the tone', () => {
+    const found = refusals('ink', ({ surface }) => { Object.assign(surface.raised.rest, { fill: 'card', ink: 'tone.mark', line: 'tone.mark', lineWidth: 2 }) })
+    expect(found.join()).not.toContain('the distance of the fill of the tone')
+  })
+
   it('when a divider is stronger than the text', () => {
     expect(starts(light('plain', { text: '#3A3A3D', divider: '#000000' }))).toEqual(['colours.light.divider'])
   })
@@ -132,6 +162,10 @@ describe('a thing that moves', () => {
     expect(moving({ panel: { time: 120, curve: STRAIGHT, entry: { kind: 'slide', by: 4 } } })).toEqual(['motion.panel.curve'])
   })
 
+  it('and a soft curve on both ends is no straight one', () => {
+    expect(moving({ control: { time: 180, curve: [0.25, 0, 0.75, 1] } })).toEqual([])
+  })
+
   it('has any curve when it takes no time, or when a popup only fades', () => {
     expect(moving({ control: { time: 0, curve: [0, 0, 1, 1] } })).toEqual([])
     expect(moving({ panel: { time: 120, curve: STRAIGHT, entry: { kind: 'fade' } } })).toEqual([])
@@ -140,6 +174,6 @@ describe('a thing that moves', () => {
 
 describe('the click box of a control', () => {
   it('is 24 points or more, also when the skin draws the control smaller', () => {
-    expect(compileBase(readSkin(base))).toContain('.brne-reach::before { content: ""; position: absolute; inset: min(0px, (100% - 24px) / 2) }')
+    expect(compileBase(readSkin(base))).toContain('.brne-reach::before { content: ""; position: absolute; z-index: -1; inset: min(0px, (100% - 24px) / 2) }')
   })
 })

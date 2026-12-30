@@ -149,7 +149,7 @@ describe('a button and a message that say something', () => {
   })
 
   it('are refused when a red message has no frame on a card, and load with a line or a fill of its own', () => {
-    expect(redNote(() => ({}))).toThrow('surface.note.rest: the distance of a message of the tone error from the card')
+    expect(redNote(() => ({}))).toThrow('surface.note.rest: the distance of a message of the tone error from the window')
     expect(redNote(({ error }) => ({ errorNoteLine: error }))).not.toThrow()
     const { light, dark } = loadSkin('ink.json').colours
     expect(redNote((mine) => ({ errorNote: (mine.card === light.card ? light : dark).errorNote }))).not.toThrow()

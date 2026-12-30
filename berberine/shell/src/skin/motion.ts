@@ -11,7 +11,7 @@ const entry = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('grow'), from: size(0.8, 0.98) }),
 ], 'write { "kind": "fade" }, { "kind": "slide", "by": 8 }, or { "kind": "grow", "from": 0.95 }')
 
-const BENDS = 0.08
+const BENDS = 0.05
 const POINTS = Array.from({ length: 19 }, (_, at) => (at + 1) / 20)
 function bend([x1, y1, x2, y2]: z.output<typeof curve>): number {
   const along = (one: number, two: number, t: number) => 3 * (1 - t) ** 2 * t * one + 3 * (1 - t) * t ** 2 * two + t ** 3

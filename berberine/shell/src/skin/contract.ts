@@ -116,7 +116,9 @@ const REF = new RegExp(`^(?:none|inherit|(?:${ROLE_NAMES.join('|')}|tone\\.(?:${
 const ref = z.custom<Ref>((value) => typeof value === 'string' && REF.test(value), 'name a colour role or a tone, such as card, shade/40, or tone.fill')
 const shadow = z.strictObject({ x: size(-8, 8), y: size(-8, 16), blur: size(0, 40).default(0), spread: size(-8, 4).default(0), colour: ref, inset: z.boolean().default(false) })
 const FARTHEST = 4
-const sheen = z.strictObject({ angle: size(0, 360), every: size(2, 40).optional(), stops: z.array(z.strictObject({ at: size(0, 100), colour: ref })).min(2).max(6) })
+const FINEST = 2
+const sheen = z.strictObject({ angle: size(0, 360), every: size(FINEST, 40).optional(), stops: z.array(z.strictObject({ at: size(0, 100), colour: ref })).min(2).max(6) })
+  .refine(({ every, stops }) => every === undefined || every * (Math.max(...stops.map(({ at }) => at)) - (stops[0]?.at ?? 0)) / 100 >= FINEST, `a pattern repeats from its first stop to its last one. Put them ${String(FINEST)} points or more apart`)
 const step = size(-FARTHEST, FARTHEST).refine(Number.isInteger, 'write a whole number, so that no edge is between two pixels')
 const change = z.strictObject({
   fill: ref,

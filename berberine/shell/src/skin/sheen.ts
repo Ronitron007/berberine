@@ -52,6 +52,6 @@ export function drawn({ angle, every, stops: given }: Sheen): DrawnSheen {
     const [left, top] = [index % (BOX.across / PATCH) * PATCH, Math.floor(index / (BOX.across / PATCH)) * PATCH]
     return average(upTo(PATCH * PATCH).map((point) => at(left + point % PATCH + 0.5, top + Math.floor(point / PATCH) + 0.5)))
   }
-  const fine = every !== undefined && every <= PATCH ? average(pattern) : undefined
+  const fine = every !== undefined && every * period / 100 <= PATCH ? average(pattern) : undefined
   return { shades: shadesOf(stops), patches: upTo(PATCHES).map((index) => fine ?? patch(index)), pattern, at }
 }

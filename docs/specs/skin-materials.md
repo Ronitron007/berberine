@@ -191,7 +191,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - A class that an agent puts on a part wins over a size of the skin.
 
-- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. The class `brne-reach` gives a part an empty box of that size around its middle. The day of a DatePicker and the row of a Slider have a least height of 24 points in place of it, because their neighbours are near.
+- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. The class `brne-reach` gives a part an empty box of that size around its middle. The day of a DatePicker and the row of a Slider have a least height of 24 points in place of it, because their neighbours are near. The box lies below the content of the control, so a tooltip of an icon in a Button still works. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls adds up to 4 points to the length of that box.
 
 - `sizes.ts` holds the bounds. Three relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 
@@ -291,7 +291,8 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | A hover or a chosen look that is the same as the look at rest, or a press that is the same as the hover. A blur, a shadow, a sheen, or a line that nobody can see does not count. A sheen that turns by one degree does not count, because the loader compares what a person sees and not the data. A Button is measured in each of its tones. | A distance of 0.03, or another place |
 | A control that moves between two pixels, or that moves away from the pointer | Whole points, and at most 4 points between two looks |
 | A main Button or a danger Button that looks like a plain one | A distance of 0.07 for the fill, the line, and the text together |
-| A plain Button or a quiet Button with a full fill in the colour of the main Button, also when its line is different | A distance of 0.1 between the fills |
+| A plain Button or a quiet Button with a full fill in the colour of the main Button, also when its line is different. A skin whose Buttons all have one fill, and whose line and text tell the tone, is right. | A distance of 0.1 between the fills |
+| A pattern (`sheen.every`) whose first and last stops are almost at one place, because a browser paints one flat colour for it | 2 points from the first stop to the last one |
 | A message with the tone `error`, `success`, or `warning` that a person cannot find on the window, on a Card, or on a popup | A distance of 0.028 for the fill, the line, or the shadow. The loader adds the light that a screen reflects, because two dark colours look more alike on a real screen. |
 | A plain control or a message that is the same as the Card or the popup below it | A distance of 0.03 |
 | Grey text that is as strong as the main text | The contrast of the text is 1.2 times the contrast of the grey text |
@@ -305,11 +306,11 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | In the dark mode, a popup that is darker than the page and the Card below it | Not darker |
 | A text style whose lines lie over each other, or a body or a caption with lines that are too near | A line of 1 time the size, and 1.2 for `body` and `caption` |
 | A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
-| A thing that moves at one speed: a control, or a popup that slides or grows | The curve bends by 0.08 or more. With the time 0, or for a popup that only fades, each curve is right. |
+| A thing that moves at one speed: a control, or a popup that slides or grows | The curve bends by 0.05 or more. With the time 0, or for a popup that only fades, each curve is right. |
 | A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
-- The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. On a much bigger box, a pattern with small steps can look different.
+- The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. On a much bigger box, a pattern with small steps can look different. It refuses a hover that only turns a pattern with steps of 8 points or less, because it compares the mean colour of such a pattern.
 
 - The loader does not refuse a small click box. Each part takes a click on 24 by 24 points or more, also when the skin draws it smaller (`materials.sizes`).
 
