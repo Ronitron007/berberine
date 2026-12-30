@@ -57,7 +57,7 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
           <SliderIndicator className="rounded-sm brne-meter" />
           <SliderThumb
             aria-labelledby={labelId}
-            className="block h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(4)) rounded-knob brne-thumb transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+            className="block h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(4)) min-w-[calc(var(--brne-line,0px)*2+4px)] rounded-knob brne-thumb transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
             data-brne="slider-thumb"
           />
         </SliderTrack>

@@ -110,7 +110,7 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
             {fixed ? null : (
               <SliderThumb
                 aria-label="Position"
-                className="h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(2)) rounded-xs brne-thumb has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+                className="h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(2)) min-w-[calc(var(--brne-line,0px)*2+4px)] rounded-xs brne-thumb has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
                 data-brne="player-bar-thumb"
               />
             )}

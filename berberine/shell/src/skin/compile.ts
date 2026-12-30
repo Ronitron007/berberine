@@ -67,7 +67,7 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
   if (moving.has('lineSides')) for (const key of ['line', 'lineWidth'] as const) moving.add(key)
   return recipesOf(name, looks).map(([state, recipe]) => {
-    const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : moving)
+    const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : recipe.ink === 'muted' && moving.has('fill') ? new Set([...moving, 'ink'] as const) : moving)
     const { outermost } = MATERIALS[name]
     const rules = (part: string, look: string) => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
       const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector} { ${look} }`
@@ -91,12 +91,21 @@ export function skinTokens(palette: Palette): [string, string][] {
 const block = (selector: string, pairs: [string, string][]) => `${selector} { ${pairs.map(([name, value]) => `--${name}: ${value}`).join('; ')} }`
 const fonts = (list: string[], last: string) => [...list.map((name) => `"${name}"`), last].join(', ')
 
+function barLayers(bar: Looks | undefined, body: string): string[] {
+  if (bar === undefined) return []
+  const under = seesThrough(lastOf(bar))
+  const over = under || [bar.rest, lastOf(bar)].some(({ shadow = [] }) => shadow.some(({ inset }) => !inset))
+  const given = [...(over ? ['--brne-bar-over'] : []), ...(under ? ['--brne-bar-under'] : [])]
+  const all = (value: string) => `${body} { ${given.map((name) => `${name}: ${value}`).join('; ')} }`
+  return given.length === 0 ? [] : [all('1'), `@media (prefers-reduced-transparency: reduce), (forced-colors: active), print { ${all('initial')} }`]
+}
+
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
   colours: ({ light, dark }, scope) => [
     block(`${scope} body`, skinTokens(light)),
     `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
   ].join('\n'),
-  surface: (value, scope) => [compileSurface(value, `${scope} `), ...(value.bar !== undefined && seesThrough(lastOf(value.bar)) ? [`${scope} body { --brne-bar-under: 1 }`, `@media (prefers-reduced-transparency: reduce), (forced-colors: active) { ${scope} body { --brne-bar-under: initial } }`] : [])].join('\n'),
+  surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`)].join('\n'),
   shape: ({ corners, density, sizes = {} }, scope) => block(`${scope} body`, [
     ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
     ['spacing', `${String(density * 0.25)}rem`],
@@ -138,7 +147,7 @@ const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
 
 function fixedRules(): string {
   const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
-  const edge = (colour: string) => `.brne-bar:where(:not(.brne-bar *)) { border-width: ${facing('max(var(--brne-line, 0px), 1px)')} !important; border-style: solid !important; border-color: ${colour} !important }`
+  const edge = (colour: string) => `.brne-bar:where([data-brne=page-top], [data-brne=page-bottom]) { border-width: ${facing('max(var(--brne-line, 0px), 1px)')} !important; border-style: solid !important; border-color: ${colour} !important }`
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
