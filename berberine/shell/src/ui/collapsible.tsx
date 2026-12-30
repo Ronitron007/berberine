@@ -37,7 +37,7 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
     >
       <CollapsibleTrigger
         className={clsx(
-          "group flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-sm font-semibold brne-raised transition-colors",
+          "group flex h-(--brne-field-height,--spacing(8)) w-full min-w-0 items-center gap-2 rounded-md px-(--brne-field-side,--spacing(2.5)) text-sm font-semibold brne-raised transition-colors",
           "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
         )}
         data-brne="collapsible-trigger"
@@ -51,7 +51,7 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
         className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none"
         data-brne="collapsible-panel"
       >
-        <div className="px-2.5 pt-2 pb-1.5 text-sm">{children}</div>
+        <div className="px-(--brne-field-side,--spacing(2.5)) pt-2 pb-1.5 text-sm">{children}</div>
       </CollapsiblePanel>
     </CollapsibleRoot>
   );

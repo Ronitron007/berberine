@@ -43,6 +43,7 @@ export const AllSkins: Story = { parameters: { bare: true }, render: (_args, { g
 export const AllSkinsAllStates: Story = { parameters: { bare: true }, render: (_args, { globals }) => <Wall mode={String(globals['mode'])} fixtures={Object.keys(FIXTURES) as Fixture[]} /> }
 
 const box = 'flex min-h-12 min-w-24 items-center justify-center rounded-lg px-3 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+const classOf = (material: Material) => [MATERIALS[material].of, material].flatMap((name) => name === undefined ? [] : [`brne-${name}`]).join(' ')
 const tonesOf = (material: Material): readonly (Tone | undefined)[] => MATERIALS[material].tones.length > 1 ? MATERIALS[material].tones : [undefined]
 
 export const Materials: Story = { parameters: { wide: true }, render: () => (
@@ -52,8 +53,9 @@ export const Materials: Story = { parameters: { wide: true }, render: () => (
         <h2 className="text-sm font-semibold">{material}</h2>
         <p className="text-xs text-muted-foreground">{MATERIALS[material].about}</p>
         <div className="flex flex-wrap gap-3">
-          {tonesOf(material).map((tone) => <button key={tone ?? material} type="button" className={`${box} brne-${material} ${tone === undefined ? '' : `brne-tone-${tone}`}`}>{tone ?? 'rest'}</button>)}
-          {MATERIALS[material].states.some((state) => state === 'chosen') ? <button type="button" aria-pressed className={`${box} brne-${material}`}>chosen</button> : null}
+          {tonesOf(material).map((tone) => <button key={tone ?? material} type="button" className={`${box} ${classOf(material)} ${tone === undefined ? '' : `brne-tone-${tone}`}`}>{tone ?? 'rest'}</button>)}
+          {MATERIALS[material].states.some((state) => state === 'chosen') ? <button type="button" aria-pressed className={`${box} ${classOf(material)}`}>chosen</button> : null}
+          {MATERIALS[material].states.some((state) => state === 'scrolled') ? <div data-scrolled="" className={`${box} ${classOf(material)}`}>scrolled</div> : null}
         </div>
       </section>
     ))}

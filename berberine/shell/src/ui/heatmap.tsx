@@ -61,7 +61,7 @@ function Heatmap({ label, hideLabel = false, rows, columns, values, unit, classN
                   const value = typeof found === "number" && Number.isFinite(found) ? found : null;
                   return (
                     <td key={c} title={words(row, column, value, unit)}
-                      className={clsx("size-4 min-w-4 rounded-xs p-0", value === null && "border border-dashed border-border")}
+                      className={clsx("size-4 min-w-4 rounded-xs p-0", value === null && "border border-dashed border-input")}
                       style={value === null ? undefined : { backgroundColor: shade(value, low, high) }} data-brne="heatmap-cell">
                       <span className="sr-only">{value === null ? "no value" : String(value)}</span>
                     </td>

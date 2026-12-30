@@ -1,20 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-
-type Fade = 'none' | 'top' | 'bottom' | 'both'
-
-function fadeOf(element: HTMLElement): Fade {
-  const top = element.scrollTop > 1
-  const bottom = element.scrollTop + element.clientHeight < element.scrollHeight - 1
-  return top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : 'none'
-}
+import { type ScrollEnds, scrollEnds } from '../ui/scroll-ends.ts'
 
 export function ScrollRegion({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [fade, setFade] = useState<Fade>('none')
+  const [fade, setFade] = useState<ScrollEnds>('none')
   useLayoutEffect(() => {
     const element = ref.current
     if (element === null) return
-    const update = (): void => { setFade(fadeOf(element)) }
+    const update = (): void => { setFade(scrollEnds(element)) }
     update()
     element.addEventListener('scroll', update, { passive: true })
     window.addEventListener('resize', update)

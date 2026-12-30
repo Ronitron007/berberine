@@ -44,6 +44,10 @@
       "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "tone.line", "lineWidth": 1 },
       "hover": { "fill": "tone.hover" },
       "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine" }
+    },
+    "bar": {
+      "rest": { "fill": "none", "ink": "inherit", "line": "divider", "lineWidth": 1, "lineSides": "facing" },
+      "scrolled": {}
     }
   }
 }

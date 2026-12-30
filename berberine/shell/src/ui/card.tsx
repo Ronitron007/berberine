@@ -13,7 +13,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={clsx(
-        "flex flex-col gap-5 rounded-lg py-5 brne-plate",
+        "flex flex-col gap-(--brne-card-gap,--spacing(5)) rounded-lg py-(--brne-card-ends,--spacing(5)) brne-plate",
         className,
       )}
       {...props}
@@ -65,14 +65,14 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-content" className={clsx("px-6", className)} {...props} />;
+  return <div data-slot="card-content" className={clsx("px-(--brne-card-side,--spacing(6))", className)} {...props} />;
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={clsx("flex items-center px-6 [.border-t]:pt-6", className)}
+      className={clsx("flex items-center px-(--brne-card-side,--spacing(6)) [.border-t]:pt-6", className)}
       {...props}
     />
   );

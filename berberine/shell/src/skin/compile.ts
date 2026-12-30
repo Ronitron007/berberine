@@ -1,4 +1,5 @@
-import { type Change, type Layer, LAYERS, type Looks, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { lengths } from './sizes.ts'
 
 export const SKIN_LAYER = 'brne-skin'
 export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
@@ -7,11 +8,16 @@ const within = (part: 'tone' | 'base' | 'look' | 'fixed', css: string) => `@laye
 export const attribute = (layer: Layer) => `data-skin-${layer}`
 const chosen = (skin: Skin, layer: Layer) => `:root[${attribute(layer)}="${skin.name}"]`
 
+function roleValue(role: Role): string {
+  const falls = fallOf(role)
+  return falls === undefined ? `var(${ROLES[role].reads})` : `var(${ROLES[role].reads}, ${roleValue(falls)})`
+}
+
 export function colourOf(ref: Ref): string {
   if (ref === 'none') return 'transparent'
   if (ref === 'inherit') return 'inherit'
   const [name = '', strength] = ref.split('/')
-  const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : `var(${ROLES[name as Role].reads})`
+  const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : roleValue(name as Role)
   return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
 }
 
@@ -31,9 +37,9 @@ function sheen(value: Recipe['sheen']): string {
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
   fill: (value) => `background-color: ${colourOf(value)}`,
   sheen: (value) => `background-image: ${sheen(value)}`,
-  ink: (value) => `color: ${colourOf(value)}${value === 'muted' || value === 'inherit' ? '' : `; --muted-foreground: ${mutedInk(value)}`}`,
+  ink: (value) => `color: ${colourOf(value)}; --muted-foreground: ${value === 'muted' || value === 'inherit' ? 'inherit' : mutedInk(value)}`,
   line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colourOf(value)}` : colourOf(value)}`,
-  lineWidth: (value) => `border-width: ${px(value)}`,
+  lineWidth: (value, { lineSides }) => `border-width: ${lineSides === 'facing' ? `calc(var(--brne-faces-start, 0) * ${px(value)}) 0 calc(var(--brne-faces-end, 0) * ${px(value)})` : px(value)}; --brne-line: ${String(value)}px`,
   lineStyle: (value) => `border-style: ${value}`,
   lineSides: () => '',
   shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colourOf(one.colour)}`).join(', ')}`,
@@ -51,22 +57,26 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
-const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track']
+const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 'check', 'tip', 'dialog']
+const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
+const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2))'
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
-  if (moving.has('lineSides')) moving.add('line')
+  if (moving.has('lineSides')) for (const key of ['line', 'lineWidth'] as const) moving.add(key)
   return recipesOf(name, looks).map(([state, recipe]) => {
     const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : moving)
-    const rules = (part: string, look: string) => STATE_SELECTORS[state].map((selector) => {
-      const rule = `${scope}.brne-${part}${selector} { ${look} }`
+    const { outermost } = MATERIALS[name]
+    const rules = (part: string, look: string) => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
+      const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector} { ${look} }`
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
     const solid = SOLID.includes(name) && recipe.fill?.includes('/') ? rules(name, DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe)).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`) : []
-    return [...rules(name, body), ...label, ...solid].join('\n')
-  })
+    const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
+    return [...rules(name, body), ...room, ...label, ...solid].join('\n')
+  }).filter((rule) => rule !== '')
 }
 
 export function compileSurface(surface: Surface, scope = ''): string {
@@ -85,10 +95,11 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     block(`${scope} body`, skinTokens(light)),
     `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
   ].join('\n'),
-  surface: (value, scope) => compileSurface(value, `${scope} `),
-  shape: ({ corners, density }, scope) => block(`${scope} body`, [
+  surface: (value, scope) => [compileSurface(value, `${scope} `), ...(value.bar !== undefined && seesThrough(lastOf(value.bar)) ? [`${scope} body { --brne-bar-under: 1 }`] : [])].join('\n'),
+  shape: ({ corners, density, sizes = {} }, scope) => block(`${scope} body`, [
     ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
     ['spacing', `${String(density * 0.25)}rem`],
+    ...lengths(sizes, 'brne'),
   ]),
   type: ({ text, title, code, strong, controlCase, controlSpacing }, scope) => [
     block(`${scope} body`, [
@@ -109,7 +120,7 @@ export function compileSkin(skin: Skin): string {
   return `${LAYER_ORDER}\n${PART_ORDER}\n${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
 }
 
-const all = (list: Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')
+const all = (list: readonly Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')
 const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].tones.length > 1)
 
 function toneRules(): string {
@@ -125,7 +136,7 @@ const INSIDE: Material[] = ['well', 'track']
 const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
 
 function fixedRules(): string {
-  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note'])
+  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
@@ -137,7 +148,8 @@ function fixedRules(): string {
 
 export function compileBase(base: Skin): string {
   if (base.surface === undefined) throw new Error('skin: the base look needs a surface')
-  const missing = MATERIAL_NAMES.filter((name) => base.surface?.[name] === undefined)
+  const { surface: given } = base
+  const missing = MATERIAL_NAMES.filter((name) => lookOf(given, name) === undefined)
   if (missing.length > 0) throw new Error(`skin: the base look has no ${missing.join(', ')}`)
   return [
     `${PART_ORDER}\n`,

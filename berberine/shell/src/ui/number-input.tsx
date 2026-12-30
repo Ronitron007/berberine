@@ -38,7 +38,7 @@ export interface NumberInputProps {
   className?: string;
 }
 
-const STEP = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:size-3.5";
+const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:size-3.5";
 
 /**
  * A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`.
@@ -60,18 +60,18 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
         step={step}
         disabled={disabled}
       >
-        <NumberInputGroup className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <NumberInputGroup className="flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))">
           <NumberInputControl
             {...(placeholder === undefined ? {} : { placeholder })}
             className={clsx(
-              "h-8 w-20 min-w-0 grow rounded-md brne-well px-2.5 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
+              "h-(--brne-field-height,--spacing(8)) w-20 min-w-0 grow rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
               "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
               "disabled:cursor-not-allowed disabled:opacity-45",
             )}
             data-brne="number-input-control"
           />
           {unit === undefined ? null : <FieldDescription className="m-0 min-w-0 text-xs wrap-anywhere text-muted-foreground data-disabled:opacity-45">{unit}</FieldDescription>}
-          <div className="flex gap-1.5">
+          <div className="flex gap-(--brne-group-gap,--spacing(1.5))">
             <NumberInputDecrement aria-label={`Decrease ${label}`} className={STEP}><MinusIcon aria-hidden="true" /></NumberInputDecrement>
             <NumberInputIncrement aria-label={`Increase ${label}`} className={STEP}><PlusIcon aria-hidden="true" /></NumberInputIncrement>
           </div>

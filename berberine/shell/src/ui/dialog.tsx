@@ -37,7 +37,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
       <DialogBackdrop className="fixed inset-0 bg-backdrop transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
       <DialogContent
         className={clsx(
-          "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg p-4 brne-overlay outline-none",
+          "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-(--brne-dialog-width,var(--container-sm)) -translate-x-1/2 -translate-y-1/2 flex-col gap-(--brne-dialog-gap,--spacing(3)) overflow-y-auto rounded-lg p-(--brne-dialog-side,--spacing(4)) brne-overlay brne-dialog outline-none",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-brne="dialog-content"
@@ -52,7 +52,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
             <XIcon className="size-4 text-muted-foreground group-hover:text-inherit" aria-hidden="true" />
           </DialogClose>
         </div>
-        <div className="flex min-w-0 flex-col gap-3">{children}</div>
+        <div className="flex min-w-0 flex-col gap-(--brne-dialog-gap,--spacing(3))">{children}</div>
       </DialogContent>
     </DialogRoot>
   );

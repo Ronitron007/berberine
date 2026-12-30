@@ -2,6 +2,7 @@
   "light": {
     "dsw-alias-bg-base": "#F4F5F6",
     "dsw-alias-bg-layer-1": "#F4F5F6",
+    "bb-control": "#F4F5F6",
     "dsw-alias-bg-layer-2": "#E8EAED",
     "dsw-alias-bg-skeleton": "#FCFCFD",
     "dsw-alias-interactive-bg-hover": "#DCDFE4",
@@ -25,6 +26,7 @@
     "dsw-alias-brand-primary": "#FFC41F",
     "dsw-alias-border-l1": "#D9DCE0",
     "dsw-alias-border-l2": "#76767C",
+    "bb-divider": "#76767C",
     "dsw-alias-border-l3": "#C99A0E",
     "bb-thumb-border": "#0A0A0B",
     "bb-focus": "#8A6608",
@@ -60,6 +62,7 @@
   "dark": {
     "dsw-alias-bg-base": "#0A0A0B",
     "dsw-alias-bg-layer-1": "#1A1A1D",
+    "bb-control": "#1A1A1D",
     "dsw-alias-bg-layer-2": "#121214",
     "dsw-alias-bg-skeleton": "#141416",
     "dsw-alias-interactive-bg-hover": "#28282C",
@@ -83,6 +86,7 @@
     "dsw-alias-brand-primary": "#FFC41F",
     "dsw-alias-border-l1": "#2A2A2E",
     "dsw-alias-border-l2": "#7A766C",
+    "bb-divider": "#7A766C",
     "dsw-alias-border-l3": "#FFC41F",
     "bb-thumb-border": "#0A0A0B",
     "bb-focus": "#FFC41F",
