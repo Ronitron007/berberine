@@ -2,21 +2,21 @@
 
 # berberine
 
-berberine is a free, open source Mac app. It lets Claude, ChatGPT and other AI apps on your Mac open small windows, called widgets, on your desktop. Ask in the chat, and get a window that you can click. Close the chat, and the window stays.
+berberine is a free, open source Mac app. It lets the Claude app, and other AI apps on your Mac, open small windows, called widgets, on your desktop. Ask in the chat, and get a window that you can click. Close the chat, and the window stays.
 
-**[Download berberine for Mac](https://berberine.app/download)** or read more at [berberine.app](https://berberine.app). It needs a Mac with Apple silicon (M1 or newer), macOS 13 or later, and a chat app on that Mac. A chat in a browser, on a phone, or in the cloud cannot connect yet.
+**[Download berberine for Mac](https://berberine.app/download)** or read more at [berberine.app](https://berberine.app). It needs a Mac with Apple silicon (M1 or newer), macOS 13 or later, and an AI app on that Mac that can connect. The Claude app can. ChatGPT connects through the Codex command-line tool. Use Work or Codex in ChatGPT, because we have not tested an ordinary ChatGPT chat. A chat that runs in a browser, on a phone, or on a server in the cloud cannot connect.
 
 Four widgets come with the app:
 
-- **Sync** lists your chats and what each one waits for. By itself, it shows only the Claude Code chats of the Claude app on this Mac.
+- **Sync** lists your chats and what each one waits for. By itself, it finds only the Claude Code chats of the Claude app on this Mac. Any other chat shows only when it writes itself into Sync.
 
-- **Morning** holds the plan for your day. Your chat app fills it, so it needs a chat app that can run on a schedule on this Mac.
+- **Morning** holds the plan for your day. Your chat app fills it. To have a new plan each morning, you need a chat app that can run on a schedule on this Mac.
 
 - **3D scene** draws an object that you can turn and take apart.
 
 - **Canvas** is a board that you and your chat app draw on together.
 
-You can also ask your chat app for a widget of your own. A widget is code that your chat app writes, and it runs with the same access to your files that you have. Connect only chat apps that you trust.
+You can also ask your chat app for a widget of your own. Such a widget is code that the AI writes. It runs with the rights of your Mac account, so it can read, change, and delete your files. Connect only apps that you trust, and remember that an app you trust can still write code with a mistake in it.
 
 berberine is in early development, and it changes often. It is an independent project. Anthropic and OpenAI do not make or endorse it. It has nothing to do with berberine, the food supplement.
 
@@ -46,7 +46,7 @@ Most of the DSH code stays in the tree and does not run. It is turned off with `
 
 ## Run
 
-To use berberine, [download the app](https://berberine.app/download). To work on it, run it from a checkout of this repository.
+To use berberine on a Mac with Apple silicon, [download the app](https://berberine.app/download). To work on it, run it from a checkout of this repository.
 
 ### Prerequisites
 
@@ -74,7 +74,7 @@ The launcher uses its own state folder, `apps/desktop/.desktop-build/development
 
 Run from source as above. This is the main platform of the project: the smoke checks in `tools/` and the widget window code (`apps/desktop/src/berberine-windows.ts`) were written and run on macOS.
 
-To build a local app instead of running from source, the DSH packaging scripts are still in the tree, for example `pnpm run package:desktop:mac:arm64:unsigned` and `pnpm run package:desktop:mac:x64:unsigned`. They are described in [apps/desktop/packaging/README.md](apps/desktop/packaging/README.md). They come from DSH. The published app is signed and notarized, and [docs/RELEASING.md](docs/RELEASING.md) tells how a release is built.
+To build a local app instead of running from source, the DSH packaging scripts are still in the tree, for example `pnpm run package:desktop:mac:arm64:unsigned`. They are described in [apps/desktop/packaging/README.md](apps/desktop/packaging/README.md). They come from DSH. The published app is for Apple silicon only. It is signed and notarized, and [docs/RELEASING.md](docs/RELEASING.md) tells how a release is built.
 
 ### Windows
 
