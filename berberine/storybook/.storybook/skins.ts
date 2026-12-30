@@ -28,7 +28,10 @@ export function applySkin(choice: Choice): void {
 export function atOnce(change: () => void): void {
   const { documentElement: page } = document
   page.dataset['skinChanges'] = ''
-  change()
-  page.getBoundingClientRect()
-  delete page.dataset['skinChanges']
+  try {
+    change()
+    page.getBoundingClientRect()
+  } finally {
+    delete page.dataset['skinChanges']
+  }
 }

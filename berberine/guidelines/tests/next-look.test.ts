@@ -49,6 +49,16 @@ describe('the new look', () => {
     expect([...new Set(pathsOf(read('parts')).flatMap(classesThatNoPartHas))]).toEqual([])
   })
 
+  it('sets the size of a text style in the layer of the skins, so that a class of an agent wins', () => {
+    const sizes = (css: string, layered = false): string[] => blocksOf(css.replace(/(?<=[{};])[^;{}]*;(?=[^{}]*\{)/g, '')).flatMap(({ head, body }) => {
+      const inLayer = layered || head.startsWith('@layer brne-skin')
+      if (body.includes('{')) return sizes(body, inLayer)
+      return !inLayer && head.includes('.brne-text-') && /(?:font-size|line-height)\s*:/.test(body) ? [head] : []
+    })
+    expect(sizes(read('parts'))).toEqual([])
+    expect(sizes("[data-kit='next'] { .brne-text-number { font-size: 32px; } @layer brne-skin.look { .brne-text-caption { line-height: 15px; } } }")).toEqual(['.brne-text-number'])
+  })
+
   it('gives a guard for disabled no weight, so that hover keeps the colour of each variant', () => {
     expect(read('parts').match(/(?<!:where\():not\((?::disabled|\[data-disabled\])[^)]*\)/g)).toBeNull()
   })
