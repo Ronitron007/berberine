@@ -71,6 +71,8 @@ This decision changes one line of `design.tokens`. That spec says that each part
 | `check` | `brne-track brne-check` | A mark that is on or off: Checkbox, Switch | `rest`, `chosen` | no |
 | `dialog` | `brne-overlay brne-dialog` | The box of a Dialog | `rest` | no |
 | `tip` | `brne-overlay brne-tip` | The small box of a Tooltip | `rest` | no |
+| `knob` | `brne-thumb brne-knob` | The knob of a Switch | `rest`, `chosen` | no |
+| `handle` | `brne-thumb brne-handle` | The handle of a Slider | `rest` | no |
 
 - The state comes from the attributes that the part has already, such as `aria-pressed`, `data-state`, and `data-highlighted`. One table in the contract file lists the selectors. No part writes a class for a state.
 
@@ -82,9 +84,9 @@ This decision changes one line of `design.tokens`. That spec says that each part
 
 ### Finer materials `materials.finer`
 
-`check` is a finer material of `track`. `dialog` and `tip` are finer materials of `overlay`. A skin can leave them out. The part then has the look of the wider material, as before. A skin that gives one gives the whole look, and nothing comes from the wider material.
+`check` is a finer material of `track`. `dialog` and `tip` are finer materials of `overlay`. `knob` and `handle` are finer materials of `thumb`. A skin can leave them out. The part then has the look of the wider material, as before. A skin that gives one gives the whole look, and nothing comes from the wider material.
 
-Thus Tabs and a Checkbox can look different, and so can a menu and a Tooltip.
+Thus Tabs and a Checkbox can look different. So can a menu and a Tooltip, and the knob of a Switch and the handle of a Slider.
 
 ### Bars `materials.bar`
 
@@ -116,14 +118,15 @@ A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral
 
 ## A skin `materials.skin`
 
-A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`, a `name`, a `title`, and one or more of the four layers.
+A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`, a `name`, a `title`, and one or more of the five layers.
 
 | Layer | What it holds |
 |---|---|
 | `colours` | One value for each colour role, for `light` and for `dark` |
 | `surface` | One recipe for each material, with the states that differ from `rest` |
 | `shape` | The corner sizes `xs` to `xl`, the corner of a panel, the corner of a thumb, the density of the spacing, and the sizes of the parts (`materials.sizes`) |
-| `type` | The font of text, of a title, and of code, the weight of strong text, and the letter case of a control |
+| `type` | The font of text, of a title, and of code, the weight of strong text, the letter case of a control, and the text styles (`materials.text_styles`) |
+| `motion` | The time and the curve of a control, of a panel that comes, and of a panel that goes, and how a popup comes in (`materials.motion`) |
 
 - A person can mix layers: the colours of one skin with the surface of another.
 
@@ -143,13 +146,16 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - The pointer changes only the ink of a `choice`, because its label can be apart from its body.
 
-- Three colour roles are optional. A skin that leaves one out gets the role in the last column.
+- Six colour roles are optional. A skin that leaves one out gets the role in the last column.
 
 | Role | What it is | Without it |
 |---|---|---|
 | `control` | The fill of a plain control. Thus a plain Button can stand out from the Card. | `card` |
 | `divider` | The line between two rows or two parts of a page. A person must find a field by its `line`, but a `divider` can be faint. | `line` |
 | `chosen` | The quiet fill of a chosen item. Thus a chosen item does not borrow the fill of a warning. | `fill` |
+| `errorNote` | The fill of an error message, such as an Alert. `errorFill` stays the fill of a control that destroys. | `card` |
+| `errorNoteLine` | The line of an error message | `error` |
+| `clearFill` | The fill of a label with the tone `clear`, such as an outline Badge. It can be see-through. | No fill |
 
 ## Sizes `materials.sizes`
 
@@ -187,13 +193,80 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - `sizes.ts` holds the bounds. Three relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 
+## Text styles `materials.text_styles`
+
+A text style says how one kind of text looks. The kind is what the text does, and not the part that shows it. Thus a skin sets the text of 30 parts with a few names. `type.styles` holds them.
+
+| Style | Class | Text | Default size and line |
+|---|---|---|---|
+| `title` | `brne-text-title` | The title of a box: Card, StatusCard, Dialog, Empty | 14, 20 |
+| `heading` | `brne-text-heading` | A small title in a box: Alert, Message, the month of a DatePicker | 12, 16 |
+| `body` | `brne-text-body` | The text that a person reads, and the text of the page itself | 14, 20 |
+| `caption` | `brne-text-caption` | A quiet line beside the body: the note of a List row, the label of a Stat, a Tooltip | 12, 16 |
+| `label` | `brne-text-label` | The label, the help, and the error of a field | 11 |
+| `field` | `brne-text-field` | The value in a field, and the options of its list | 14, 20 |
+| `control` | `brne-text-control` | The words on a Button, and the head of a Collapsible | 14, 20 |
+| `controlSmall` | `brne-text-control-small` | The words on a small Button, a tab, a Toggle, and a chip | 12, 16 |
+| `tag` | `brne-text-tag` | A Badge | 11, 16 |
+| `number` | `brne-text-number` | The number of a Stat | 24, 32 |
+| `numberLarge` | `brne-text-number-large` | The number of a large Stat | 36, 40 |
+| `numberHero` | `brne-text-number-hero` | The number of the biggest Stat | 60, 75 |
+
+- A style has a `size` and a `line` in points. It can have a `weight`, and a `spacing` of the letters in parts of the size.
+
+- A skin names only the styles that it changes. A style that it leaves out stays as it is today.
+
+- `title` and the three numbers use the title font of the skin. The base look has no title font for them, so the default look does not change. Only the title of a Dialog has one there, as before.
+
+- Some parts have a default of their own. The title of a Card is 13 points today, and the title of a StatusCard is 14. A second class, such as `brne-own-card`, holds that default. It is not in the contract. As soon as a skin gives `title`, both titles have that style.
+
+- The classes are in the layer `brne-skin`. Thus a class of an agent, such as `text-lg`, always wins. Before this version, the order in the sheet decided.
+
+- The sheet writes the line as a multiple of the size. A child with another size then gets a line that fits, as with `text-sm` today.
+
+- `Text` with the size `xs` or `sm` reads `caption` and `body`. The sizes `base`, `lg`, and `xl` are a choice of the agent, and a skin does not change them.
+
+- The bounds keep each text inside the smallest control that a skin can make. The text of a field, for example, has a line of 22 points or less, because a field can be 28 points high with thick lines.
+
+## Motion `materials.motion`
+
+`motion` is a layer of its own. A person can thus take the motion of one skin and the surface of another.
+
+| Field | What moves | Default |
+|---|---|---|
+| `control` | A Button under the pointer, the knob of a Switch, a tab, the bar of a Progress | 150 ms |
+| `panel` | A popup or a Dialog that comes in, a Collapsible that opens, the side of a SplitView | 100 ms for a popup, 150 ms for the others |
+| `leave` | The same things when they go | The same as `panel` |
+
+- Each one has a `time` in milliseconds and a `curve` of four numbers, as `cubic-bezier` in CSS. A curve can go past its end and come back.
+
+- `panel.entry` says how a popup comes in. It goes the same way back. `{ "kind": "fade" }` is the default. `{ "kind": "slide", "by": 8 }` moves it 8 points away from the control that opened it. `{ "kind": "grow", "from": 0.95 }` makes it grow out of that control. Both fade too.
+
+- A `time` of 0 is allowed. A menu that shows at once and fades away has a `panel` of 0 and a `leave` of 150.
+
+- A skin gives all three fields, because one time alone makes a mix that nobody saw.
+
+- The class `transition-colors` of an agent follows `control` too, unless the agent gives a time.
+
+### Reduce Motion `materials.motion.reduced`
+
+- With Reduce Motion of macOS, nothing moves over the screen. The knob of a Switch, the handle of a Slider, the bar of a Progress, and a pressed Button jump to their place. Before this version, they moved.
+
+- A popup and a panel show at once, as before.
+
+- A colour can still change slowly, because that is no movement.
+
+- This is a fixed look (`materials.fixed`). No skin and no class of a page can bring the movement back on a material.
+
+- Loops, such as the wheel of a Button that waits, belong to berberine. A skin cannot change them.
+
 ## What a skin cannot change `materials.fixed`
 
 - The behaviour, the structure, and the order of the content.
 
 - The focus mark. A skin gives its colour, and the colour must pass the contrast check.
 
-- The mark of an error, and the looks for forced colours, for more contrast, and for less transparency. They win over each skin and over each class of a page.
+- The mark of an error, and the looks for forced colours, for more contrast, for less transparency, and for less motion. They win over each skin and over each class of a page.
 
 - The meaning of a tone, the least size of a control, and the look of a disabled control.
 
@@ -213,6 +286,9 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | A warning with the colour of the accent | The same distance |
 | A chosen item with the fill of a warning | A distance of 0.03 |
 | In the dark mode, a popup that is darker than the page and the Card below it | Not darker |
+| A text style whose lines lie over each other, or a body or a caption with lines that are too near | A line of 1 time the size, and 1.2 for `body` and `caption` |
+| A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
+| A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
 - A skin with no colours is measured with the colours of the base look. A skin with no surface is measured with the surface of the base look.
@@ -233,10 +309,10 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 | Later need | Where it goes |
 |---|---|
-| Motion | A layer of its own, `motion`, with times and curves |
 | Arrangement | A layer of its own, `arrangement`, with forms that berberine writes and a skin picks by name |
 | More states | One entry in the list of states, as `scrolled` |
-| Text styles | Named styles in `type` |
+| More text styles | One entry in the list of styles, with its default |
+| Motion of one part | A finer entry in `motion`, as with the materials |
 | More colour roles | One entry in the list of roles, with `falls` |
 | Icons | The size in `shape.sizes`, and the set in `arrangement` |
 
@@ -251,13 +327,13 @@ flowchart LR
   F[parts: material, tone, state] --> E
 ```
 
-- `contract.ts` holds the materials, the states, the tones, the colour roles, and the schema. `sizes.ts` holds the sizes. The types come from them. `load.ts` and `measure.ts` hold the refusals.
+- `contract.ts` holds the materials, the states, the tones, the colour roles, and the schema. `sizes.ts` holds the sizes, `text.ts` the text styles, and `motion.ts` the motion. The types come from them. `load.ts` and `measure.ts` hold the refusals.
 
 - `compile.ts` turns a skin into CSS. It is a pure function. The build, a test, Storybook, and later the app call the same function.
 
 - The rules go into the cascade layer `brne-skin`, between the components and the utilities. The base look is in its first part, the active skin is in the second, and the fixed looks are in the last.
 
-- The page picks a skin with four attributes on `<html>`: `data-skin-colours`, `data-skin-surface`, `data-skin-shape`, and `data-skin-type`. The mode, light or dark, stays with `prefers-color-scheme`.
+- The page picks a skin with five attributes on `<html>`: `data-skin-colours`, `data-skin-surface`, `data-skin-shape`, `data-skin-type`, and `data-skin-motion`. The mode, light or dark, stays with `prefers-color-scheme`.
 
 - A built page has the layer and the base look too. Thus the app can serve the sheet of a later skin, and the page changes with no new build. The sheet goes to the start of `<head>`, before the sheet of the page, so that it sets the order of the layers.
 
@@ -318,7 +394,11 @@ The first improvement round compared 332 stories with the version before it, in 
 
 - The main Button has no hover look in the base look.
 
-- Only a Dialog reads the title font of a skin. The titles of Card and StatusCard, and the number of Stat, do not read it yet. The round for text styles adds this.
+- A skin cannot pick a font for one text style. The titles and the numbers have the title font, and all other text has the text font.
+
+- The text of a chart, of a Heatmap, and of an Avatar keeps its size, because the room for it is fixed.
+
+- The gap between a Badge and its text is fixed. Thus a `tag` has 12 points or less.
 
 - A bar does not know that a child scrolls inside the middle, such as an editor. It then stays at `rest`.
 
