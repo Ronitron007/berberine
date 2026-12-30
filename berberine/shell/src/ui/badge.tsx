@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { Slot } from "@radix-ui/react-slot";
+import { Slot, Slottable } from "@radix-ui/react-slot";
 import * as React from "react";
 
 import { clsx } from "clsx";
@@ -40,14 +40,18 @@ function Badge({
   children,
   ...props
 }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const look = { "data-slot": "badge", "data-variant": variant, className: clsx(badgeVariants({ variant }), className), ...props };
-  if (asChild) return <Slot {...look}>{children}</Slot>;
+  const Comp = asChild ? Slot : "span";
 
   return (
-    <span {...look}>
+    <Comp
+      data-slot="badge"
+      data-variant={variant}
+      className={clsx(badgeVariants({ variant }), className)}
+      {...props}
+    >
       {variant === "warning" ? <TriangleAlertIcon aria-hidden="true" className="shrink-0 [&:has(~svg)]:hidden" /> : null}
-      {children}
-    </span>
+      <Slottable>{children}</Slottable>
+    </Comp>
   );
 }
 
