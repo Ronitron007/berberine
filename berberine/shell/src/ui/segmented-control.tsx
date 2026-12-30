@@ -41,7 +41,7 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
         value={value}
         onValueChange={(next) => { if (next !== null) onValueChange(next); }}
         disabled={disabled}
-        className="relative flex h-[max(29px+var(--brne-line,1px)*2,var(--brne-tabs-height,--spacing(8)))] w-full min-w-0 items-stretch rounded-md brne-track p-[2px]"
+        className="relative flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-full min-w-0 items-stretch rounded-md brne-track p-[2px]"
       >
         <SegmentedControlIndicator
           data-chosen=""

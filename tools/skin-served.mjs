@@ -35,6 +35,9 @@ export function Parts() {
   return (
     <div className="flex flex-col gap-2 p-4">
       <Button id="press">Save</Button>
+      <Button id="tall" size="sm" variant="outline" className="h-10 min-w-20 self-start">On</Button>
+      <Button id="one" size="xs" variant="outline" className="self-start">1</Button>
+      <Button id="wide" size="icon-xs" variant="outline" aria-label="Add" className="size-9">+</Button>
       <Button id="danger" variant="destructive">Delete</Button>
       <Button id="plain" variant="outline">Later</Button>
       <Button id="large" className="text-lg font-normal">Large</Button>
@@ -130,7 +133,7 @@ const READ = () => {
   header.remove()
   const of = (id) => {
     const style = getComputedStyle(document.getElementById(id))
-    return Object.fromEntries(['backgroundColor', 'color', 'height', 'paddingLeft', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'transitionDuration', 'position'].map((key) => [key, style[key]]))
+    return Object.fromEntries(['backgroundColor', 'color', 'height', 'width', 'paddingLeft', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'transitionDuration', 'position'].map((key) => [key, style[key]]))
   }
   const plain = of('plain')
   const label = of('label')
@@ -143,7 +146,7 @@ const READ = () => {
   const olderLabel = of('label')
   const olderAlert = of('alert')
   for (const name of newer) document.body.style.removeProperty(name)
-  return { controls, boxes, covered, plain, older, label, olderLabel, alert, olderAlert, large: of('large'), placed: of('placed'), underPointer: hitOf('inside'), title: of('title'), mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
+  return { controls, boxes, covered, plain, older, label, olderLabel, alert, olderAlert, large: of('large'), placed: of('placed'), tall: of('tall'), one: of('one'), wide: of('wide'), underPointer: hitOf('inside'), title: of('title'), mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
 }
 
 const sheet = (path) => readFileSync(join(ROOT, 'berberine/shell', path), 'utf8')
@@ -228,6 +231,8 @@ try {
   check('a text class of the author wins against the skin', [plain, whole].every(({ large }) => large.fontSize === '18px' && large.fontWeight === '400'), JSON.stringify([plain.large, whole.large]))
   const faces = [await titleFaces(), await titleFaces([`type:${titled.name}`])]
   check('a place class of the author wins on a Button', [plain, whole].every(({ placed }) => placed.position === 'absolute'), JSON.stringify([plain.placed, whole.placed]))
+  check('a size class of the author wins on a small Button', [plain, whole].every(({ tall, wide }) => tall.height === '40px' && tall.width === '80px' && wide.height === '36px' && wide.width === '36px'), JSON.stringify([plain.tall, plain.wide, whole.tall, whole.wide]))
+  check('a Button with one letter is 24 points wide or more', [plain, whole].every(({ one }) => Number.parseFloat(one.width) >= 24), JSON.stringify([plain.one, whole.one]))
   check('a Button, a Checkbox, and a Switch take a click on 24 by 24 points', [plain, whole].every(({ controls, boxes }) => boxes.every((box, at) => box.every((id) => id === controls[at]))), JSON.stringify([plain.boxes, whole.boxes]))
   check('a header with no z-index covers a control that scrolls under it, with its click box', [plain, whole].every(({ covered }) => covered.flat().every((id) => id === 'header')), JSON.stringify([plain.covered, whole.covered]))
   check('the pointer reaches the content of a Button', [plain, whole].every(({ underPointer }) => underPointer === 'inside'), JSON.stringify([plain.underPointer, whole.underPointer]))
