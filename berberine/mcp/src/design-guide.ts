@@ -1,6 +1,6 @@
 const WIDGET_RULES = `# Designing a widget
 
-A good widget shows what matters now in two seconds, and the user likes to open it. Check these rules on screenshots before you say that the widget is ready.
+A good widget shows what matters now in two seconds, and the user likes to open it. Check these rules on screenshots before you call it ready.
 
 ## First, the concept
 
@@ -18,16 +18,19 @@ A plain tool, such as a form, a review queue, a table, or settings, needs no sce
 
 ## Layout
 
+- One widget does one job.
 - Action first, history below. The current decision, or the loud thing, is in view with no scroll.
 - In a queue, group the items: Needs you, Working, and Done. Done starts closed. When no item waits, show a calm "Nothing needs you".
-- A tool has one primary button, clear by its fill and its place. When it is off, say why beside it.
+- A tool has one primary button, clear by its fill and place. When it is off, say why beside it. Put rare actions in a Popover.
 - After an action, one line says what happened. Show an error beside the control that failed. Add no "are you sure?" for a step that the user can undo.
+- Tiles of one group have one size.
 - Put ids and paths in a closed "Details". Never hide a fact that the decision depends on, such as a risk.
 - Below 768 px, show the list or the detail, with a Back button. Nothing is wider than the window at 320 px.
 
 ## Words
 
 - Use plain words, and talk to the user, not about the system: "Approve the plan". Name a choice by its result: "Keep the edit".
+- Use sentence case everywhere, with no word in capitals.
 - Say the real name, date, and minutes. Do not cheer or scold.
 - Keep the draft of a form under the id of its item.
 
@@ -37,16 +40,16 @@ The user answers with buttons, a Slot, or typed text in a Composer. Keep widget_
 
 ## Type, colour, and surface
 
-- The window already draws a card and shows the title. Add no second Card or title.
+- The window is a card with a title. Add no second Card or title.
 - 18 px for a heading, 14 px for text, 12 px for quiet text. Only the loud thing is far larger. Use tabular-nums for counts. Text is at most 72ch wide.
 - Keep the weight, focus ring, and press effect of a ready component.
-- Text, controls, and surfaces use only the skin tokens, so both skins work. The drawn object is the one exception: give it real colours as CSS variables, with a second value for each in @media (prefers-color-scheme: dark).
+- Text, controls, and surfaces use only the skin tokens. The drawn object is the one exception: give it real colours as CSS variables, each with a second value in @media (prefers-color-scheme: dark).
 - Each colour has one meaning: primary or warning is your move, destructive is broken, success is done. Waiting is not red.
-- Show the selected row with a tinted fill and a bar at its left. Connect each label to its input with htmlFor and id.
+- Show the selected row with a tinted fill and a bar at its left. Connect each label to its input with htmlFor.
 
 ## Look at it, then score it
 
-Use test data: widget_call sets a state, and widget_screenshot gives the image. When the widget holds data of the user, install a copy with another slug, and remove it at the end. Look at loading and long text, and then score these five states, with an image before and after each action:
+Use test data: widget_call sets a state, widget_screenshot gives the image. When the widget holds data of the user, install a copy with another slug, and remove it at the end. Look at loading and long text. Then score these five states, with an image before and after each action:
 
 1. Empty, or nothing waits.
 2. The main action.
@@ -54,7 +57,7 @@ Use test data: widget_call sets a state, and widget_screenshot gives the image. 
 4. A failure.
 5. Ten items, or a full day.
 
-A model of another family sees only the images. It gives 1 point for each answer it can read: What matters now? What do I do? What happened after? Fix the lowest score, install again, and score again until each point is there (15 of 15). Leave out a state that the widget does not have, and lower the total by 3. When you cannot reach another model, answer yourself, and tell the user that no other model checked the widget.
+A model of another family sees only the images. It gives 1 point for each answer it can read: What matters now? What do I do? What happened after? Fix the lowest score, install, and score again until it is 15 of 15. Leave out a state that it does not have, and lower the total by 3. With no other model in reach, answer yourself, and tell the user so.
 `
 
 const SLOT_RULES = `
