@@ -137,14 +137,22 @@ describe('a skin with a colour that does the wrong job is refused', () => {
     expect(light('plain', { control: loadSkin('plain.json').colours.light.accent }).join()).toContain('the distance of the fill of the tone neutral from the fill of the tone accent')
   })
 
-  it('when a sheen gives a plain Button the fill of the main Button', () => {
-    const sheen = { angle: 180, stops: [{ at: 0, colour: 'tone.fill' }, { at: 100, colour: 'tone.fill' }] }
-    const found = refusals('plain', ({ colours, surface }) => { colours.light.control = colours.light.accent; Object.assign(surface.raised.rest, { fill: 'none', ink: 'tone.mark', line: 'tone.line', lineWidth: 1, sheen }) })
+  it.each([
+    ['a sheen', 'none', 'tone.fill'],
+    ['half a fill and half a sheen', 'tone.fill/49', 'tone.fill/49'],
+  ])('when %s gives a plain Button the colour of the main Button', (_, fill, colour) => {
+    const sheen = { angle: 180, stops: [{ at: 0, colour }, { at: 100, colour }] }
+    const found = refusals('plain', ({ colours, surface }) => { colours.light.control = colours.light.accent; Object.assign(surface.raised.rest, { fill, ink: 'tone.mark', line: 'tone.line', lineWidth: 1, sheen }) })
     expect(found.join()).toContain('the distance of the fill of the tone neutral from the fill of the tone accent')
   })
 
-  it('but not when each Button has the fill of the Card, and its line and its text tell the tone', () => {
-    const found = refusals('ink', ({ surface }) => { Object.assign(surface.raised.rest, { fill: 'card', ink: 'tone.mark', line: 'tone.mark', lineWidth: 2 }) })
+  it.each([
+    ['no sheen', []],
+    ['a sheen that starts in the tone', [{ at: 0, colour: 'tone.fill/50' }, { at: 100, colour: 'none' }]],
+    ['a bar of the tone at the top', [{ at: 0, colour: 'tone.fill' }, { at: 10, colour: 'none' }, { at: 100, colour: 'none' }]],
+  ])('but not when each Button has the fill of the Card, with %s, and its line and its text tell the tone', (_, stops) => {
+    const sheen = stops.length === 0 ? null : { angle: 180, stops }
+    const found = refusals('ink', ({ surface }) => { Object.assign(surface.raised.rest, { fill: 'card', ink: 'tone.mark', line: 'tone.mark', lineWidth: 2, sheen }) })
     expect(found.join()).not.toContain('the distance of the fill of the tone')
   })
 

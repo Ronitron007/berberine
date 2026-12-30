@@ -41,3 +41,8 @@ export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas
   await userEvent.click(canvas.getByText('Open'), { pointerEventsCheck: 0 })
   await expect(args.onValueChange).not.toHaveBeenCalled()
 } }
+export const OneLetterInATightBox: Story = { render: (args, context) => <div className="flex w-fit">{Live(args, context)}</div>, args: { label: 'Range', hideLabel: true, value: 'W', options: ['D', 'W', 'M', 'Y'].map((label) => ({ value: label, label })) }, play: async ({ canvasElement }) => {
+  const widths = [...canvasElement.querySelectorAll<HTMLElement>('[data-brne=segmented-control-item]')].map((item) => item.offsetWidth)
+  await expect(widths).toHaveLength(4)
+  await expect(Math.min(...widths)).toBeGreaterThanOrEqual(24)
+} }

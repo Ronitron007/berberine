@@ -9,6 +9,7 @@ const MOTION = { light: 'no-preference', dark: 'reduce' }
 
 const LEAST_TARGET = 24
 const LEAST_DENSITY = 0.875
+const POPUP_FOLLOWS_MS = 400
 
 const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, skin: { type: 'string', default: 'berberine' }, url: { type: 'string', default: 'http://localhost:6016' } } })
 if (values.shots !== undefined) mkdirSync(values.shots, { recursive: true })
@@ -79,11 +80,12 @@ function movements(page) {
 }
 
 function smallTargets(page) {
-  return page.evaluate(([least, density]) => {
-    if (document.querySelector('[data-dragging]') !== null) return []
+  return page.evaluate(async ([least, density, settle]) => {
     document.body.style.setProperty('--spacing', `${density * 0.25}rem`)
+    await new Promise((settled) => { setTimeout(settled, settle) })
     const small = new Set()
     for (const control of document.querySelectorAll(':is(#storybook-root, [popover], [role=dialog]) :is(button, summary, input:not([type=hidden]), [role=button], [role=tab], [role=option], [role=menuitem], [role=checkbox], [role=switch], [role=radio])')) {
+      if (control.closest('[data-brne=closable-tabs-list]')?.querySelector('[data-dragging]')) continue
       control.scrollIntoView({ block: 'center', inline: 'center' })
       const { left, top, width, height } = control.getBoundingClientRect()
       const [x, y] = [left + width / 2, top + height / 2]
@@ -96,7 +98,7 @@ function smallTargets(page) {
     }
     document.body.style.removeProperty('--spacing')
     return [...small]
-  }, [LEAST_TARGET, LEAST_DENSITY])
+  }, [LEAST_TARGET, LEAST_DENSITY, POPUP_FOLLOWS_MS])
 }
 
 const browser = await chromium.launch({ channel: 'chrome' })

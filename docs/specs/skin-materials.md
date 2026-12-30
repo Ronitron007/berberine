@@ -191,7 +191,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - A class that an agent puts on a part wins over a size of the skin.
 
-- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. The class `brne-reach` gives a part an empty box of that size around its middle. The day of a DatePicker and the row of a Slider have a least height of 24 points in place of it, because their neighbours are near. The box lies below the content of the control, so a tooltip of an icon in a Button still works. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls adds up to 4 points to the length of that box.
+- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. The class `brne-reach` gives a part an empty box of that size around its middle. The day of a DatePicker and the row of a Slider have a least height of 24 points in place of it, because their neighbours are near. A segment of a SegmentedControl is 24 points wide or more, because the next segment touches it. The box lies below the content of the control, so a tooltip of an icon in a Button still works. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls adds up to 4 points to the length of that box.
 
 - `sizes.ts` holds the bounds. Three relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 
@@ -291,7 +291,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | A hover or a chosen look that is the same as the look at rest, or a press that is the same as the hover. A blur, a shadow, a sheen, or a line that nobody can see does not count. A sheen that turns by one degree does not count, because the loader compares what a person sees and not the data. A Button is measured in each of its tones. | A distance of 0.03, or another place |
 | A control that moves between two pixels, or that moves away from the pointer | Whole points, and at most 4 points between two looks |
 | A main Button or a danger Button that looks like a plain one | A distance of 0.07 for the fill, the line, and the text together |
-| A plain Button or a quiet Button with a full fill in the colour of the main Button, also when its line is different. A skin whose Buttons all have one fill, and whose line and text tell the tone, is right. | A distance of 0.1 between the fills |
+| A plain Button or a quiet Button with a full fill in the colour of the main Button, also when its line is different. The check runs when the tone gives half of the fill or more, with the sheen counted. A skin whose Buttons all have the fill of the Card, and whose line and text tell the tone, is right. | A distance of 0.1 between the fills |
 | A pattern (`sheen.every`) whose first and last stops are almost at one place, because a browser paints one flat colour for it | 2 points from the first stop to the last one |
 | A message with the tone `error`, `success`, or `warning` that a person cannot find on the window, on a Card, or on a popup | A distance of 0.028 for the fill, the line, or the shadow. The loader adds the light that a screen reflects, because two dark colours look more alike on a real screen. |
 | A plain control or a message that is the same as the Card or the popup below it | A distance of 0.03 |
@@ -419,6 +419,7 @@ The third improvement round changes a look only in these cases.
 | A sheen between two colours | The browser mixed the colours in a way that the loader did not measure | The browser mixes them in sRGB, as the loader does |
 | A bar with a sheen and no fill, with Reduce Transparency | It lost its sheen and was clear | It keeps its sheen. No content lies under it then. |
 | Checkbox, Switch, the close mark of a tab, "Show more", and each control in a dense skin | They took a click only on their own box, such as 16 by 16 points | They take a click on 24 by 24 points or more. They look the same. |
+| A SegmentedControl with one-letter options in a box that fits them | Each segment was about 15 points wide | Each segment is 24 points wide or more |
 
 ## Checks `materials.checks`
 

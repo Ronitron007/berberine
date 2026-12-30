@@ -135,6 +135,13 @@ const TOLD_APART = [['accent', 'neutral'], ['accent', 'quiet'], ['accent', 'dang
 const MESSAGES = ['error', 'success', 'warning'] as const satisfies Tone[]
 const MUST_SHOW = [['hover', 'rest'], ['pressed', 'hover'], ['chosen', 'rest']] as const satisfies [State, State][]
 
+function toneShare({ fill = 'none', sheen = null }: Change): number {
+  const share = (ref: Ref) => ref.startsWith('tone.') ? strengthOf(ref) / 100 : 0
+  const stops = sheen?.stops.map(({ at, colour }) => ({ at, colour: [0, 0, 0, share(colour)] as const })) ?? []
+  const over = sheen === null ? 0 : average(drawn({ ...sheen, stops }).patches)[3]
+  return 1 - (1 - share(fill)) * (1 - over)
+}
+
 type Worn = Partial<Record<State, Change>> & { rest: Change }
 const wear = (name: Material, looks: Looks) => Object.fromEntries(recipesOf(name, looks)) as Worn
 
@@ -179,8 +186,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     }
   }
   const { rest: button } = wear('raised', surface.raised)
-  const toned = [button.fill ?? 'none', ...(button.sheen?.stops ?? []).map(({ colour }) => colour)].some((ref) => ref.startsWith('tone.') && strengthOf(ref) >= HALF)
-  for (const tone of toned ? ['neutral', 'quiet'] as const : []) {
+  for (const tone of toneShare(button) < HALF / 100 ? [] : ['neutral', 'quiet'] as const) {
     const [loud, other] = [painter(palette, 'accent').seen, painter(palette, tone).seen]
     yield { path: at('raised', 'rest'), what: `the distance of the fill of the tone ${tone} from the fill of the tone accent in the ${mode} mode`, score: Math.min(...around.map((ground) => apart(average(loud(button, ground.colour)), average(other(button, ground.colour))))), least: LOUD }
   }
