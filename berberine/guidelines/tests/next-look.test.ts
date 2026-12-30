@@ -1,11 +1,12 @@
-// @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const read = (name) => readFileSync(new URL(`../src/next/${name}.css`, import.meta.url), 'utf8')
+const read = (name: string) => readFileSync(new URL(`../look/${name}.css`, import.meta.url), 'utf8')
 
-function blocksOf(css) {
-  const blocks = []
+interface Block { head: string, body: string }
+
+function blocksOf(css: string): Block[] {
+  const blocks: Block[] = []
   let [depth, from, head] = [0, 0, '']
   for (const [at, letter] of [...css].entries()) {
     if (letter === '{') {
@@ -22,7 +23,7 @@ function blocksOf(css) {
   return blocks
 }
 
-const selectorsOf = (css) => blocksOf(css).flatMap(({ head, body }) => head.startsWith('@media') ? selectorsOf(body) : head.startsWith('@keyframes') ? [] : [head])
+const selectorsOf = (css: string): string[] => blocksOf(css).flatMap(({ head, body }) => head.startsWith('@media') ? selectorsOf(body) : head.startsWith('@keyframes') ? [] : [head])
 
 describe('the new look', () => {
   it.each(['tokens', 'parts'])('changes nothing outside of data-kit="next" in %s.css', (name) => {
@@ -37,7 +38,7 @@ describe('the new look', () => {
 
   it('changes only motion when the user asked for less motion', () => {
     const calm = blocksOf(read('parts')).find(({ head }) => head.includes('prefers-reduced-motion'))
-    const names = [...calm.body.matchAll(/(?:^|[;{])\s*([a-z-]+)\s*:[^;{}]*;/gm)].map(([, property]) => property)
+    const names = [...(calm?.body ?? '').matchAll(/(?:^|[;{])\s*([a-z-]+)\s*:[^;{}]*;/gm)].map(([, property]) => property)
     expect(new Set(names)).toEqual(new Set(['scale', 'transition']))
   })
 })

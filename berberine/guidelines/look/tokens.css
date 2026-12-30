@@ -74,6 +74,7 @@
     --next-fill-press: color-mix(in srgb, #FFFFFF 21%, transparent);
     --next-hair: color-mix(in srgb, #FFFFFF 11%, transparent);
     --muted-foreground: #A8A499;
+    --dsw-alias-label-tertiary: #A8A499;
   }
 }
 

@@ -19,7 +19,7 @@ await cp(join(HERE, "widget", "src"), to("src"), { recursive: true });
 for (const file of ["index.html", "main.tsx"]) await cp(join(TEMPLATE, file), to("page", file));
 await cp(join(HERE, "widget", "page"), to("page"), { recursive: true });
 for (const file of ["scenes.tsx", "shared.ts"]) await cp(join(BERBERINE, "storybook", "stories", file), to("page", file));
-for (const file of ["tokens.css", "parts.css"]) await cp(join(BERBERINE, "shell", "src", "next", file), to("page", "next", file));
+for (const file of ["tokens.css", "parts.css"]) await cp(join(HERE, "look", file), to("page", "next", file));
 await writeFile(to("page", "styles.css"), `${(await readFile(join(TEMPLATE, "styles.css"), "utf8")).replace('@source "./";', '@import "./next/tokens.css";\n@import "./next/parts.css";\n@import "./own.css";\n@source "./";')}`);
 await cp(join(BERBERINE, "mcp", "src", "word-rank.ts"), to("src", "lib", "word-rank.ts"));
 for (const name of LIB) await writeFile(to("src", "lib", `${name}.ts`), (await readFile(join(HERE, "src", `${name}.ts`), "utf8")).replace("@berberine/mcp/word-rank", "./word-rank.ts"));

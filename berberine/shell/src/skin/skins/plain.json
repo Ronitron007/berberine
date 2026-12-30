@@ -12,7 +12,7 @@
       "focus": "#8A6608", "error": "#8E1D1D", "errorFill": "#F6E3E2", "onError": "#8E1D1D",
       "success": "#5C6B24", "successFill": "#EEF1E2", "successLine": "#C9D29E", "warning": "#6E5206",
       "warningFill": "#FFE9AD", "warningLine": "#F0D68A", "shade": "#00000040", "shine": "#FFFFFFB3",
-      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#01010061", "errorGlow": "#01000029"
+      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#FFC41F33", "errorGlow": "#8E1D1D29"
     },
     "dark": {
       "page": "#28282C", "card": "#1A1A1D", "popover": "#323237", "fill": "#2C2C31",
@@ -22,7 +22,7 @@
       "focus": "#FFC41F", "error": "#FF9A90", "errorFill": "#3A2323", "onError": "#FF9A90",
       "success": "#9DAF4A", "successFill": "#1C200F", "successLine": "#3D4620", "warning": "#C99A0E",
       "warningFill": "#3F3512", "warningLine": "#5C4708", "shade": "#000000", "shine": "#FFFFFF0D",
-      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#01010024", "errorGlow": "#00000000"
+      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#FFC41F24", "errorGlow": "#FF9A9024"
     }
   },
   "surface": {
@@ -34,8 +34,8 @@
     },
     "raised": {
       "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "none", "lineWidth": 0, "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.hover/30" }, { "at": 100, "colour": "tone.hover/30" }] }, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/22" }] },
-      "hover": { "fill": "tone.hover", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/4" }, { "at": 100, "colour": "tone.shade/4" }] } },
-      "pressed": { "fill": "tone.pressed", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/8" }, { "at": 100, "colour": "tone.shade/8" }] } },
+      "hover": { "fill": "tone.hover", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/4" }, { "at": 100, "colour": "tone.shade/4" }] }, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/22" }, { "x": 0, "y": 1, "blur": 3, "colour": "text/28" }] },
+      "pressed": { "fill": "tone.pressed", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/8" }, { "at": 100, "colour": "tone.shade/8" }] }, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/22" }], "shift": [0, 1] },
       "chosen": { "fill": "warningFill", "ink": "text", "sheen": null }
     },
     "flat": {

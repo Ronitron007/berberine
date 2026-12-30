@@ -53,14 +53,14 @@ node scripts/pack-model.mjs <model_quantized.onnx> <tokenizer.json> ~/.cache/ber
 ```bash
 corepack pnpm --filter @berberine/storybook dev
 node scripts/look.mjs --only button --list
-node scripts/look.mjs --kit next
+node scripts/look.mjs --look plain
 ```
 
 | Option | Effect |
 |---|---|
 | `--only <text>` | Only the stories with this text in the id |
-| `--kit today,next` | The looks to measure |
-| `--skin light,dark` | The skins to measure |
+| `--look today,next` | The looks to measure: `today`, `next`, or the name of a skin |
+| `--mode light,dark` | The modes to measure |
 | `--list` | One line for each fault |
 | `--sums <file>` | Write the counts, which the widget shows |
 
