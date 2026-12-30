@@ -1,6 +1,6 @@
 # Design guidelines and the new look `guidelines`
 
-**Status: built on 2026-12-30 as a proposal. The app does not load it. The operator decides if the new look replaces the look of today.**
+**Status: merged on 2026-12-30 with [Ronitron007/berberine#649](https://github.com/Ronitron007/berberine/pull/649). The part of the new look that a skin can say is the skin Plain. No skin picker exists in the app, and the look of today stays the default. The operator decides if Plain becomes the default.**
 
 The operator said on 2026-12-29 that the apps look tasteless and dated. He asked for the design guidelines of Material 3 and of the Apple Human Interface Guidelines, sorted and ranked. He also asked for a search with the pictures of the guides, and for a new version of the parts that he can compare.
 
@@ -12,7 +12,8 @@ The operator said on 2026-12-29 that the apps look tasteless and dated. He asked
 | guideline | One rule in our own words, with its source pages, its numbers, and the addresses of its pictures |
 | level | How soon a guideline matters for our parts: `first`, `next`, `later`, or `not-for-us` |
 | today | The parts as the app ships them |
-| next | The new look of the same parts |
+| next | The new look of the same parts, as a style sheet in Storybook |
+| Plain | The skin that holds the part of the new look that a skin can say |
 | scene | One of six example widgets that both looks draw |
 
 ## What exists `guidelines.built`
@@ -22,7 +23,9 @@ The operator said on 2026-12-29 that the apps look tasteless and dated. He asked
 | Record | `berberine/guidelines/data/guidelines.jsonl` | 1,133 guidelines with stable ids. 250 come from both guides. 787 have a picture. |
 | Search | `berberine/guidelines/src/search.ts` | Finds a guideline from plain words, by meaning and by words, on this computer |
 | Checker | `berberine/guidelines/scripts/look.mjs` | Measures each story of Storybook and counts the faults of 17 rules |
-| New look | `berberine/shell/src/next/` | One style sheet over the same parts |
+| New look | `berberine/guidelines/look/` | One style sheet over the same parts, for Storybook and the widget only |
+| Skin Plain | `berberine/shell/src/skin/skins/plain.json` | The new look as skin data: colours, sizes, bars, and plain controls, in light and dark |
+| Skin score | `berberine/guidelines/scripts/skin-score.mjs` | Counts how much of the guidelines the skin framework can say |
 | Switch in Storybook | The toolbar item "Components" | Shows each story in the look today or next |
 | Widget | `berberine/guidelines/widget/` | Compares the two looks in six scenes, and shows the guidelines with their pictures |
 
@@ -44,7 +47,7 @@ One agent marked each guideline for its effect on the look, its effect on use, a
 | `next` | 53 | The new look does it |
 | `today` | 9 | The parts did it before |
 | `checked` | 6 | The checker holds it |
-| `guide` | 7 | It is about the content of a page, so it belongs in the guide for agents |
+| `guide` | 7 | It is about the content of a page. The guide of `widget_guide` for the mode `create` says it. |
 | `part` | 1 | It needs a change in the code of a part |
 | `open` | 1 | It is a choice of the operator (`guidelines.open`) |
 
@@ -88,6 +91,19 @@ The six scenes have no fault in the new look. Most of the 84 places are the butt
 
 The checker is not a gate. [`docs/explore/guidelines/enforcement.md`](../explore/guidelines/enforcement.md) compares nine ways to enforce such rules, and recommends the measure of the drawn page.
 
+## How much a skin can say `guidelines.skin_score`
+
+The score tells how much of the guidelines the skin framework can say. It covers the 452 guidelines that a person can test on one part. A guideline counts in full, in half, or not at all. `berberine/guidelines/SKIN-SHEET.md` gives the rules of the score, and the rules stay the same between rounds.
+
+| Part of the guidelines | Round 1 | Round 2 |
+|---|---|---|
+| All | 12.7% | 20.4% |
+| In both guides | 8.6% | 15.8% |
+| Level `first` | 20.8% | 33.1% |
+| About the look | 15.4% | 24.8% |
+
+Round 2 gained most from the sizes and the bars that a skin can set. The rest needs text styles, motion, and changes inside the parts.
+
 ## Decisions `guidelines.decisions`
 
 - The record has our own words, links, and addresses only. The repository is public, and the text and the pictures belong to Apple and Google.
@@ -100,12 +116,12 @@ The checker is not a gate. [`docs/explore/guidelines/enforcement.md`](../explore
 
 - The model file is not in the repository. Without it, the search compares words only.
 
+- On 2026-12-30 the operator said yes to this plan. The part of the new look that fits becomes a skin now. The rest follows when skins learn text and motion.
+
+- On 2026-12-30 the operator chose orange for warnings, with a warning icon. Yellow keeps one meaning, which is "press this". Plain has the orange. The icon shows in each skin.
+
 ## Open points `guidelines.open`
 
-- Yellow means "press this" and also "warning". Should a warning get another colour, such as orange?
-
-- Does the new look replace the look of today, and with it the soft depth of `design.decisions`?
+- Does Plain replace the look of today, and with it the soft depth of `design.decisions`?
 
 - Can the install answer of an agent page have hints from the checker? `design.agents` says that no gate warns about design.
-
-- `CardHeader` in `berberine/shell/src/ui/card.tsx` has no space at its sides, so a title touches the edge of its card. The look of today needs its own fix.
