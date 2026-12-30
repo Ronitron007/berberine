@@ -14,7 +14,7 @@ export const CardHeader = defineComponent({
   props: CardHeaderSchema,
   description: "Title and description at the top of a Card.",
   component: ({ props }) => (
-    <ShadcnCardHeader className="p-0">
+    <ShadcnCardHeader className="px-0">
       <CardTitle>{props.title}</CardTitle>
       {props.description && <CardDescription>{props.description}</CardDescription>}
     </ShadcnCardHeader>

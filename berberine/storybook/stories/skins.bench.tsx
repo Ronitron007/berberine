@@ -66,7 +66,7 @@ export function Bench({ lights }: { lights: Lights }) {
   const lit = lights.kind === 'ready' ? lights.lamps.filter(({ on }) => on).length : 0
   return (
     <Card>
-      <CardHeader className="px-6">
+      <CardHeader>
         <CardTitle>Evening lights</CardTitle>
         <CardDescription>Sunset was at 17:52</CardDescription>
         <CardAction><Badge variant={lights.kind === 'failed' ? 'destructive' : 'default'}>{lights.kind === 'failed' ? 'Offline' : `${String(lit)} on`}</Badge></CardAction>
