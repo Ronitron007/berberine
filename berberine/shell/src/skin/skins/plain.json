@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "name": "plain",
+  "title": "Plain",
+  "about": "Flat controls in quiet grey, plates in place of lines, and yellow only for the main action and the chosen item. Menus are glass.",
+  "colours": {
+    "light": {
+      "page": "#FFFFFF", "card": "#F4F5F6", "popover": "#FFFFFF", "fill": "#E2E3E5",
+      "hover": "#D9DADD", "well": "#FFFFFF", "veil": "#0A0A0B66", "text": "#0A0A0B",
+      "muted": "#545459", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#8A6608",
+      "accentPressed": "#C99A0E", "line": "#828388", "hairline": "#DDDEE0", "thumbLine": "#0A0A0B",
+      "focus": "#8A6608", "error": "#8E1D1D", "errorFill": "#F6E3E2", "onError": "#8E1D1D",
+      "success": "#5C6B24", "successFill": "#EEF1E2", "successLine": "#C9D29E", "warning": "#6E5206",
+      "warningFill": "#FFE9AD", "warningLine": "#F0D68A", "shade": "#00000040", "shine": "#FFFFFFB3",
+      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#01010061", "errorGlow": "#01000029"
+    },
+    "dark": {
+      "page": "#28282C", "card": "#1A1A1D", "popover": "#323237", "fill": "#2C2C31",
+      "hover": "#3F3F44", "well": "#151517", "veil": "#0A0A0B66", "text": "#E8E2D2",
+      "muted": "#B3AFA3", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#C99A0E",
+      "accentPressed": "#C99A0E", "line": "#7C7C83", "hairline": "#343438", "thumbLine": "#0A0A0B",
+      "focus": "#FFC41F", "error": "#FF9A90", "errorFill": "#3A2323", "onError": "#FF9A90",
+      "success": "#9DAF4A", "successFill": "#1C200F", "successLine": "#3D4620", "warning": "#C99A0E",
+      "warningFill": "#3F3512", "warningLine": "#5C4708", "shade": "#000000", "shine": "#FFFFFF0D",
+      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#01010024", "errorGlow": "#00000000"
+    }
+  },
+  "surface": {
+    "plate": {
+      "rest": { "fill": "page", "ink": "text", "line": "none", "lineWidth": 0 }
+    },
+    "overlay": {
+      "rest": { "fill": "popover/82", "ink": "text", "line": "none", "lineWidth": 0, "blur": 24, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/14" }, { "x": 0, "y": 2, "blur": 6, "colour": "shade/22" }, { "x": 0, "y": 12, "blur": 32, "colour": "shade/56" }] }
+    },
+    "raised": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "none", "lineWidth": 0, "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.hover/30" }, { "at": 100, "colour": "tone.hover/30" }] }, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/22" }] },
+      "hover": { "fill": "tone.hover", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/4" }, { "at": 100, "colour": "tone.shade/4" }] } },
+      "pressed": { "fill": "tone.pressed", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/8" }, { "at": 100, "colour": "tone.shade/8" }] } },
+      "chosen": { "fill": "warningFill", "ink": "text", "sheen": null }
+    },
+    "flat": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "hover" },
+      "chosen": { "fill": "warningFill", "ink": "text" }
+    },
+    "well": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1 }
+    },
+    "track": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1 },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine" }
+    },
+    "choice": {
+      "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 0 },
+      "hover": { "ink": "text" },
+      "chosen": { "fill": "fill", "ink": "text", "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/6" }, { "x": 0, "y": 1, "blur": 3, "colour": "text/12" }] }
+    },
+    "thumb": {
+      "rest": { "fill": "text", "ink": "text", "line": "none", "lineWidth": 0 },
+      "chosen": { "fill": "onAccent" }
+    },
+    "meter": {
+      "rest": { "fill": "accent", "ink": "onAccent" }
+    },
+    "note": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "none", "lineWidth": 0, "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.hover/30" }, { "at": 100, "colour": "tone.hover/30" }] }, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "tone.line/40" }] },
+      "hover": { "fill": "tone.hover" },
+      "chosen": { "fill": "warningFill", "ink": "text", "sheen": null, "shadow": [] }
+    }
+  },
+  "shape": { "corners": { "xs": 4, "sm": 6, "md": 8, "lg": 12, "xl": 12, "panel": 16, "knob": 999 }, "density": 1 },
+  "type": { "text": ["SF Pro Text"], "title": ["Bricolage Grotesque"], "code": ["SF Mono", "Menlo"], "strong": 600 }
+}
