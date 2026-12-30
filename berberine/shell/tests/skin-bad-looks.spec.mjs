@@ -187,7 +187,9 @@ describe('a thing that moves', () => {
 })
 
 describe('the click box of a control', () => {
-  it('is 24 points or more, also when the skin draws the control smaller', () => {
-    expect(compileBase(readSkin(base))).toContain('.brne-reach::before { content: ""; position: absolute; z-index: -1; inset: min(0px, (100% - 24px) / 2) }')
+  it('is 24 points or more, and it makes no layer, so a header with no z-index covers it', () => {
+    const [rule] = /\.brne-reach::before \{[^}]*\}/.exec(compileBase(readSkin(base))) ?? []
+    expect(rule).toContain('width: 24px; min-width: 100%; height: 24px')
+    expect(rule).not.toMatch(/position|z-index|isolation/)
   })
 })

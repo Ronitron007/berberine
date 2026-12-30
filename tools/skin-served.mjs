@@ -29,6 +29,7 @@ import { Button } from '@berberine/shell/ui/button.tsx'
 import { CardTitle } from '@berberine/shell/ui/card.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
+import { Switch } from '@berberine/shell/ui/switch.tsx'
 
 export function Parts() {
   return (
@@ -41,6 +42,8 @@ export function Parts() {
       <Alert id="alert" variant="destructive"><AlertTitle>Not saved</AlertTitle></Alert>
       <CardTitle id="title">Notes</CardTitle>
       <Checkbox id="mark" aria-label="Done" />
+      <Checkbox id="ticked" aria-label="Sent" defaultChecked />
+      <Switch id="switch" aria-label="Lights" />
       <Input id="field" aria-label="Name" />
       <Input id="wrong" aria-label="Wrong" aria-invalid="true" className="border-border shadow-sm" />
       <div className="relative h-10"><Button id="placed" size="icon-xs" aria-label="Close" className="absolute top-1 right-2"><span id="inside">x</span></Button></div>
@@ -110,6 +113,21 @@ function serve(folder) {
 
 const READ = () => {
   const hitOf = (id) => { document.getElementById(id).scrollIntoView({ block: 'center' }); const { left, top, width, height } = document.getElementById(id).getBoundingClientRect(); return document.elementFromPoint(left + width / 2, top + height / 2)?.id }
+  const boxOf = (id) => {
+    const control = document.getElementById(id)
+    control.scrollIntoView({ block: 'center' })
+    const { left, top, width, height } = control.getBoundingClientRect()
+    const [x, y] = [left + width / 2, top + height / 2]
+    return [[x, y], [x - 11, y - 11], [x + 11, y - 11], [x - 11, y + 11], [x + 11, y + 11]].map(([across, down]) => document.elementFromPoint(across, down)?.closest('[id]')?.id)
+  }
+  const controls = ['press', 'mark', 'ticked', 'switch']
+  const boxes = controls.map((id) => boxOf(id))
+  const header = document.createElement('div')
+  header.id = 'header'
+  header.style.cssText = 'position: sticky; top: 0; height: 100vh; margin-bottom: -100vh'
+  document.body.prepend(header)
+  const covered = controls.map((id) => boxOf(id))
+  header.remove()
   const of = (id) => {
     const style = getComputedStyle(document.getElementById(id))
     return Object.fromEntries(['backgroundColor', 'color', 'height', 'paddingLeft', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'transitionDuration', 'position'].map((key) => [key, style[key]]))
@@ -125,7 +143,7 @@ const READ = () => {
   const olderLabel = of('label')
   const olderAlert = of('alert')
   for (const name of newer) document.body.style.removeProperty(name)
-  return { plain, older, label, olderLabel, alert, olderAlert, large: of('large'), placed: of('placed'), underPointer: hitOf('inside'), title: of('title'), mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
+  return { controls, boxes, covered, plain, older, label, olderLabel, alert, olderAlert, large: of('large'), placed: of('placed'), underPointer: hitOf('inside'), title: of('title'), mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
 }
 
 const sheet = (path) => readFileSync(join(ROOT, 'berberine/shell', path), 'utf8')
@@ -209,8 +227,10 @@ try {
   check('a title and a Button have the text style that the skin gives them', plain.title.fontSize === plain.own.fontSize && type.title.fontSize === '19px' && type.title.lineHeight.startsWith('24') && plain.press.fontSize === '14px' && type.press.fontSize === '15px' && type.press.fontWeight === '500', JSON.stringify([plain.title, type.title, plain.press, type.press]))
   check('a text class of the author wins against the skin', [plain, whole].every(({ large }) => large.fontSize === '18px' && large.fontWeight === '400'), JSON.stringify([plain.large, whole.large]))
   const faces = [await titleFaces(), await titleFaces([`type:${titled.name}`])]
-  check('a place class of the author wins against the click box of a Button', [plain, whole].every(({ placed, press }) => placed.position === 'absolute' && press.position === 'relative'), JSON.stringify([plain.placed, whole.placed]))
-  check('the pointer reaches the content of a Button, not the empty box around it', [plain, whole].every(({ underPointer }) => underPointer === 'inside'), JSON.stringify([plain.underPointer, whole.underPointer]))
+  check('a place class of the author wins on a Button', [plain, whole].every(({ placed }) => placed.position === 'absolute'), JSON.stringify([plain.placed, whole.placed]))
+  check('a Button, a Checkbox, and a Switch take a click on 24 by 24 points', [plain, whole].every(({ controls, boxes }) => boxes.every((box, at) => box.every((id) => id === controls[at]))), JSON.stringify([plain.boxes, whole.boxes]))
+  check('a header with no z-index covers a control that scrolls under it, with its click box', [plain, whole].every(({ covered }) => covered.flat().every((id) => id === 'header')), JSON.stringify([plain.covered, whole.covered]))
+  check('the pointer reaches the content of a Button', [plain, whole].every(({ underPointer }) => underPointer === 'inside'), JSON.stringify([plain.underPointer, whole.underPointer]))
   check('the title font of a skin loads from the app, and a page with no skin loads none', JSON.stringify(faces) === '[[],["loaded"]]', JSON.stringify(faces))
   check('the motion alone changes only the time', motion.press.transitionDuration === '0.21s' && plain.press.transitionDuration === '0.15s' && JSON.stringify({ ...motion.press, transitionDuration: '' }) === JSON.stringify({ ...plain.press, transitionDuration: '' }), JSON.stringify([plain.press, motion.press]))
   check('a Checkbox has a look of its own', whole.mark.borderTopStyle === 'dotted' && whole.field.borderTopStyle === 'solid' && plain.mark.borderTopStyle === 'solid', JSON.stringify(whole.mark))

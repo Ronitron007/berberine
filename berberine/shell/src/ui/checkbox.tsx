@@ -24,7 +24,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none"
+        className="grid h-0 place-content-center text-current transition-none"
       >
         <CheckIcon className="size-[calc(var(--brne-checkbox-size,--spacing(4))-var(--brne-line,1px)*2)]" />
       </CheckboxPrimitive.Indicator>

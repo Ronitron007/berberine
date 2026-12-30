@@ -191,7 +191,9 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - A class that an agent puts on a part wins over a size of the skin.
 
-- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. The class `brne-reach` gives a part an empty box of that size around its middle. The day of a DatePicker and the row of a Slider have a least height of 24 points in place of it, because their neighbours are near. A segment of a SegmentedControl is 24 points wide or more, because the next segment touches it. The box lies below the content of the control, so a tooltip of an icon in a Button still works. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls adds up to 4 points to the length of that box.
+- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. Most parts have a least size of 24 points, which only a low density meets. The Checkbox, the Switch, the close mark of a tab, and the button of a ClampedText are smaller on purpose. The class `brne-reach` gives them an empty box of 24 points around their middle.
+
+- The box of `brne-reach` is in the normal flow and makes no layer. Thus a header with no `z-index` covers a control that scrolls under it, as before. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls can add up to 4 points to the length of that box.
 
 - `sizes.ts` holds the bounds. Three relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 

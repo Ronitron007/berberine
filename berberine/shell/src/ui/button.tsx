@@ -17,7 +17,7 @@ type ButtonProps = React.ComponentProps<"button"> &
 const ToolbarItemContext = React.createContext<React.ComponentType<{ disabled: boolean; render: React.ReactElement }> | null>(null);
 
 const buttonVariants = cva(
-  "brne-reach inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -30,12 +30,12 @@ const buttonVariants = cva(
       },
       size: {
         default: "brne-text-control h-(--brne-button-md-height,--spacing(8)) px-(--brne-button-md-side,--spacing(3)) py-0 has-[>svg]:px-[calc(var(--brne-button-md-side,--spacing(3))-var(--spacing)*0.5)]",
-        xs: "brne-text-control-small h-(--brne-button-xs-height,--spacing(6)) gap-1 px-(--brne-button-xs-side,--spacing(2)) has-[>svg]:px-[calc(var(--brne-button-xs-side,--spacing(2))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-3",
-        sm: "brne-text-control-small h-(--brne-button-sm-height,--spacing(7)) gap-1 px-(--brne-button-sm-side,--spacing(2.5)) has-[>svg]:px-[calc(var(--brne-button-sm-side,--spacing(2.5))-var(--spacing)*0.5)]",
+        xs: "brne-text-control-small h-[max(24px,var(--brne-button-xs-height,--spacing(6)))] gap-1 px-(--brne-button-xs-side,--spacing(2)) has-[>svg]:px-[calc(var(--brne-button-xs-side,--spacing(2))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-3",
+        sm: "brne-text-control-small h-[max(24px,var(--brne-button-sm-height,--spacing(7)))] gap-1 px-(--brne-button-sm-side,--spacing(2.5)) has-[>svg]:px-[calc(var(--brne-button-sm-side,--spacing(2.5))-var(--spacing)*0.5)]",
         lg: "brne-text-control h-(--brne-button-lg-height,--spacing(9)) px-(--brne-button-lg-side,--spacing(4)) has-[>svg]:px-[calc(var(--brne-button-lg-side,--spacing(4))-var(--spacing)*0.5)]",
         icon: "brne-text-control size-(--brne-button-md-height,--spacing(8))",
-        "icon-xs": "brne-text-control size-(--brne-button-xs-height,--spacing(6)) [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "brne-text-control size-(--brne-button-sm-height,--spacing(7))",
+        "icon-xs": "brne-text-control size-[max(24px,var(--brne-button-xs-height,--spacing(6)))] [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "brne-text-control size-[max(24px,var(--brne-button-sm-height,--spacing(7)))]",
         "icon-lg": "brne-text-control size-(--brne-button-lg-height,--spacing(9))",
       },
     },

@@ -218,7 +218,8 @@ const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
 const CHOSEN_ROW = `.brne-flat${STATE_SELECTORS.chosen[0] ?? ''}`
 
 const LEAST_TARGET = 24
-const reach = `.brne-reach { position: relative; isolation: isolate }\n.brne-reach::before { content: ""; position: absolute; z-index: -1; inset: min(0px, (100% - ${px(LEAST_TARGET)}) / 2) }`
+const [target, half] = [px(LEAST_TARGET), px(LEAST_TARGET / 2)]
+const reach = `.brne-reach::before { content: ""; float: inline-start; flex: none; align-self: center; width: ${target}; min-width: 100%; height: ${target}; margin-block: -${half}; margin-inline: min(0px, 50% - ${half}) min(-100%, -50% - ${half}) }`
 
 const flatWithoutGlass = `@media (prefers-reduced-transparency: reduce) { ${all([...OUTSIDE, ...INSIDE])} { box-shadow: none } }`
 
