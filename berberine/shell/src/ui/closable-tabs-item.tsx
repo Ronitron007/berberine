@@ -181,7 +181,7 @@ function Name({ label, onEnd }: NameProps) {
         if (event.key === "Escape") onEnd(null, false);
         else end(false);
       }}
-      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-2 text-xs font-semibold tracking-normal normal-case field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-(--brne-tabs-side,--spacing(2)) text-xs font-semibold tracking-normal normal-case field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       data-brne="closable-tab-name"
     />
   );

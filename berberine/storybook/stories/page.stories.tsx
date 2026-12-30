@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect } from 'storybook/test'
+import { expect, userEvent, waitFor } from 'storybook/test'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
 import { Page } from '@berberine/shell/ui/page.tsx'
 import { StatusLine } from '@berberine/shell/ui/status-line.tsx'
+import { Toolbar } from '@berberine/shell/ui/toolbar.tsx'
 
 const lines = (count: number) => Array.from({ length: count }, (_, index) => <p key={index} className="m-0 py-1 text-sm">Line {index + 1}</p>)
 const title = <h1 className="m-0 text-sm font-semibold">Meeting notes</h1>
@@ -13,6 +14,8 @@ type Story = StoryObj<typeof Page>
 
 const part = (name: string) => document.querySelector<HTMLElement>(`[data-brne=page-${name}]`)!
 const box = (name: string) => part(name).getBoundingClientRect()
+const line = (text: string) => [...part('middle').querySelectorAll('p')].find((one) => one.textContent === text)!.getBoundingClientRect()
+const scrolled = () => ['top', 'bottom'].map((name) => part(name).hasAttribute('data-scrolled'))
 
 export const Default: Story = { play: async () => {
   await expect(box('top').top).toBe(0)
@@ -24,7 +27,32 @@ export const Default: Story = { play: async () => {
   await expect(window.scrollY).toBe(0)
   await expect(box('top').top).toBe(0)
   await expect(box('bottom').bottom).toBe(window.innerHeight)
-  await expect(box('middle').top).toBe(box('top').bottom)
+  part('middle').scrollTop = 0
+  await expect(line('Line 1').top).toBeGreaterThanOrEqual(box('top').bottom)
+  part('middle').scrollTop = 10_000
+  await expect(line('Line 30').bottom).toBeLessThanOrEqual(box('bottom').top)
+} }
+export const ContentBelowTheBars: Story = { play: async () => {
+  await waitFor(() => expect(scrolled()).toEqual([false, true]))
+  part('middle').scrollTop = 200
+  await waitFor(() => expect(scrolled()).toEqual([true, true]))
+  part('middle').scrollTop = 10_000
+  await waitFor(() => expect(scrolled()).toEqual([true, false]))
+  part('middle').scrollTop = 0
+  await waitFor(() => expect(scrolled()).toEqual([false, true]))
+} }
+export const NothingToScroll: Story = { args: { children: lines(2) }, play: async () => { await expect(scrolled()).toEqual([false, false]) } }
+export const Keyboard: Story = { args: { top: <Toolbar label="Notes"><Button size="sm" variant="ghost">New note</Button><Button size="sm" variant="ghost">Share</Button></Toolbar>, children: <div className="flex flex-col items-start gap-2">{Array.from({ length: 30 }, (_, index) => <Button key={index} variant="outline">Note {index + 1}</Button>)}</div> }, play: async () => {
+  for (const back of [false, true]) {
+    for (let press = 0; press < 32; press += 1) {
+      await userEvent.tab({ shift: back })
+      const at = document.activeElement
+      if (at === null || !part('middle').contains(at) || at === part('middle')) continue
+      const { top, bottom } = at.getBoundingClientRect()
+      await expect(top).toBeGreaterThanOrEqual(box('top').bottom)
+      await expect(bottom).toBeLessThanOrEqual(box('bottom').top)
+    }
+  }
 } }
 export const OnlyTheMiddle: Story = { args: { top: undefined, bottom: undefined, children: lines(3) }, play: async () => {
   await expect(box('middle').height).toBe(window.innerHeight)
@@ -32,7 +60,7 @@ export const OnlyTheMiddle: Story = { args: { top: undefined, bottom: undefined,
 } }
 export const Flush: Story = { args: { flush: true, children: <div className="h-full bg-muted p-3 text-sm" data-testid="canvas">A canvas</div> }, play: async ({ canvas }) => {
   const child = canvas.getByTestId('canvas').getBoundingClientRect()
-  await expect([child.left, child.top, child.width, child.height]).toEqual([0, box('middle').top, window.innerWidth, box('middle').height])
+  await expect([child.left, child.top, child.width, child.height]).toEqual([0, box('top').bottom, window.innerWidth, box('bottom').top - box('top').bottom])
 } }
 export const WithNothing: Story = { args: { top: false, bottom: false, children: <Empty className="h-full" title="No notes yet" icon={false} action={<Button size="sm">New note</Button>} /> }, play: async () => {
   await expect(document.querySelector('[data-brne=page]')?.children).toHaveLength(1)

@@ -56,7 +56,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
   const line = wrap ? "block wrap-anywhere" : "block truncate";
   const current = selected ? "true" : undefined;
   const text = (
-    <span className={clsx("col-start-2 min-w-0 py-2", nothing(leading) && "ps-2.5", nothing(trailing) && "pe-2.5")}>
+    <span className={clsx("col-start-2 min-w-0 py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))]", nothing(leading) && "ps-(--brne-row-side,--spacing(2.5))", nothing(trailing) && "pe-(--brne-row-side,--spacing(2.5))")}>
       <span className={clsx(line, "text-sm")} title={wrap ? undefined : title}>{title}</span>
       {nothing(note) ? null : <span className={clsx(line, "text-xs text-muted-foreground")}>{note}</span>}
     </span>
@@ -66,9 +66,9 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
     if (slot.contains(event.target as Node) && slot.querySelector(CONTROL) === null) onPress();
   };
   const slot = (part: ReactNode, name: string, classes: string) => nothing(part) ? null : (
-    <span onClick={press} className={clsx("relative z-1 row-start-1 flex min-h-9 min-w-0 items-center py-2 not-has-[button]:text-muted-foreground [&>time]:text-muted-foreground [&>svg:not([class*='size-'])]:size-4", wrap && "self-start", classes)} data-brne={name}>{part}</span>
+    <span onClick={press} className={clsx("relative z-1 row-start-1 flex min-h-[min(--spacing(9),var(--brne-row-height,--spacing(10)))] min-w-0 items-center py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))] not-has-[button]:text-muted-foreground [&>time]:text-muted-foreground [&>svg:not([class*='size-'])]:size-4", wrap && "self-start", classes)} data-brne={name}>{part}</span>
   );
-  const box = "col-span-full row-start-1 grid min-h-10 min-w-0 grid-cols-subgrid items-center";
+  const box = "col-span-full row-start-1 grid min-h-(--brne-row-height,--spacing(10)) min-w-0 grid-cols-subgrid items-center";
   return (
     <li
       aria-current={onPress === undefined ? current : undefined}
@@ -80,7 +80,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
       data-chosen={selected ? "" : undefined}
       data-brne="list-row"
     >
-      {slot(leading, "list-row-leading", "col-start-1 px-2.5")}
+      {slot(leading, "list-row-leading", "col-start-1 px-(--brne-row-side,--spacing(2.5))")}
       {onPress === undefined ? <div className={box}>{text}</div> : (
         <button
           type="button"
@@ -93,7 +93,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
           {text}
         </button>
       )}
-      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 px-2.5 text-xs wrap-anywhere [&>*]:max-w-full")}
+      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 px-(--brne-row-side,--spacing(2.5)) text-xs wrap-anywhere [&>*]:max-w-full")}
     </li>
   );
 }

@@ -53,7 +53,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         <SelectLabel className="text-[11px] text-muted-foreground data-disabled:opacity-45">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md brne-well px-2.5 text-sm whitespace-nowrap transition-all",
+            "flex h-(--brne-field-height,--spacing(8)) w-full min-w-0 items-center justify-between gap-2 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) text-sm whitespace-nowrap transition-all",
             "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
             "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45",
           )}
@@ -78,7 +78,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
             value={option.value}
             label={option.label}
             disabled={option.disabled === true}
-            className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-1.5 pr-8 pl-2 text-xs outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-45"
+            className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1rem+--spacing(3)))-1rem)/2)] pr-8 pl-(--brne-option-side,--spacing(2)) text-xs outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-45"
           >
             <span className="min-w-0 truncate">{option.label}</span>
             <SelectItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center">

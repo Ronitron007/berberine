@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { clsx } from "clsx";
 
+import { type ScrollEnds, scrollEnds } from "./scroll-ends.ts";
 import { nothing } from "./slot.ts";
 
 export interface PageProps {
@@ -20,7 +21,46 @@ export interface PageProps {
   className?: string;
 }
 
-const EDGE = "flex min-h-0 min-w-0 flex-col gap-2 overflow-auto px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const UNDER = "[--brne-under-top:calc(var(--brne-page-top,0px)*var(--brne-bar-under,0))] [--brne-under-bottom:calc(var(--brne-page-bottom,0px)*var(--brne-bar-under,0))]";
+const EDGE = "relative z-1 flex min-h-0 min-w-0 flex-col gap-2 overflow-auto brne-bar px-(--brne-bar-side,--spacing(3)) py-(--brne-bar-ends,--spacing(2)) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const MIDDLE = "isolate -mt-(--brne-under-top) -mb-(--brne-under-bottom) min-h-[calc(--spacing(16)+var(--brne-under-top)+var(--brne-under-bottom))] min-w-0 flex-1 basis-0 scroll-pt-(--brne-under-top) scroll-pb-(--brne-under-bottom) overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const FLUSH = "pt-(--brne-under-top) pb-(--brne-under-bottom)";
+const ROOM = "px-[max(var(--brne-page-side,--spacing(3)),calc((100%-var(--brne-page-width,100%))/2))] pt-[calc(var(--brne-under-top)+var(--brne-page-side,--spacing(3)))] pb-[calc(var(--brne-under-bottom)+var(--brne-page-side,--spacing(3)))]";
+
+function useBars(hasTop: boolean, hasBottom: boolean) {
+  const root = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLElement>(null);
+  const middle = useRef<HTMLElement>(null);
+  const bottom = useRef<HTMLElement>(null);
+  const [ends, setEnds] = useState<ScrollEnds>("none");
+  useLayoutEffect(() => {
+    const page = root.current;
+    const main = middle.current;
+    if (page === null || main === null) return;
+    const look = () => { setEnds(scrollEnds(main)); };
+    const measure = () => {
+      page.style.setProperty("--brne-page-top", `${String(top.current?.offsetHeight ?? 0)}px`);
+      page.style.setProperty("--brne-page-bottom", `${String(bottom.current?.offsetHeight ?? 0)}px`);
+      look();
+    };
+    const sizes = new ResizeObserver(measure);
+    const watch = () => {
+      sizes.disconnect();
+      for (const element of [top.current, main, bottom.current, ...main.children]) if (element !== null) sizes.observe(element);
+    };
+    const children = new MutationObserver(watch);
+    measure();
+    watch();
+    children.observe(main, { childList: true });
+    main.addEventListener("scroll", look, { passive: true });
+    return () => {
+      sizes.disconnect();
+      children.disconnect();
+      main.removeEventListener("scroll", look);
+    };
+  }, [hasTop, hasBottom]);
+  return { root, top, middle, bottom, above: ends === "top" || ends === "both", below: ends === "bottom" || ends === "both" };
+}
 
 /**
  * Fills the window: a top and a bottom that stay, and a middle that scrolls.
@@ -29,16 +69,14 @@ const EDGE = "flex min-h-0 min-w-0 flex-col gap-2 overflow-auto px-3 py-2 focus-
  * @program later: programs.frame
  */
 function Page({ top, children, bottom, flush = false, className }: PageProps) {
+  const bars = useBars(!nothing(top), !nothing(bottom));
   return (
-    <div className={clsx("fixed inset-0 flex min-w-0 flex-col bg-card text-foreground", className)} data-brne="page">
-      {nothing(top) ? null : <header className={clsx(EDGE, "border-b border-input")} data-brne="page-top">{top}</header>}
-      <main
-        className={clsx("min-h-16 min-w-0 flex-1 basis-0 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", !flush && "p-3")}
-        data-brne="page-middle"
-      >
+    <div ref={bars.root} className={clsx(UNDER, "fixed inset-0 flex min-w-0 flex-col bg-card text-foreground", className)} data-brne="page">
+      {nothing(top) ? null : <header ref={bars.top} className={clsx(EDGE, "[--brne-faces-end:1]")} data-scrolled={bars.above ? "" : undefined} data-brne="page-top">{top}</header>}
+      <main ref={bars.middle} className={clsx(MIDDLE, flush ? FLUSH : ROOM)} data-brne="page-middle">
         {children}
       </main>
-      {nothing(bottom) ? null : <footer className={clsx(EDGE, "border-t border-input")} data-brne="page-bottom">{bottom}</footer>}
+      {nothing(bottom) ? null : <footer ref={bars.bottom} className={clsx(EDGE, "[--brne-faces-start:1]")} data-scrolled={bars.below ? "" : undefined} data-brne="page-bottom">{bottom}</footer>}
     </div>
   );
 }

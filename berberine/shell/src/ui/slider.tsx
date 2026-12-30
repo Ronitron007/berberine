@@ -53,11 +53,11 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
         <SliderValue className="tabular-nums" data-brne="slider-value" />
       </div>
       <SliderControl className="flex h-6 w-full cursor-pointer items-center data-disabled:cursor-not-allowed">
-        <SliderTrack className="h-2 w-full grow rounded-sm brne-track">
+        <SliderTrack className="h-(--brne-slider-track,--spacing(2)) min-h-[calc(var(--brne-line,0px)*2+2px)] w-full grow rounded-sm brne-track">
           <SliderIndicator className="rounded-sm brne-meter" />
           <SliderThumb
             aria-labelledby={labelId}
-            className="block size-4 rounded-knob brne-thumb transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+            className="block h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(4)) rounded-knob brne-thumb transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
             data-brne="slider-thumb"
           />
         </SliderTrack>

@@ -61,7 +61,7 @@ export type DatePickerProps = {
 );
 
 const INPUT = clsx(
-  "h-8 w-full min-w-0 flex-1 rounded-md brne-well px-2 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
+  "h-(--brne-field-height,--spacing(8)) w-full min-w-0 flex-1 rounded-md brne-well px-2 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
   "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
   "disabled:cursor-not-allowed disabled:opacity-45",
 );
@@ -165,7 +165,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
           const problem = state.invalid ? rule(locale, range, min, max) : invalid ? error : undefined;
           return (
             <>
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-(--brne-group-gap,--spacing(1.5))">
                 {range ? <span id={firstId} hidden>first day</span> : null}
                 <DatePickerInput {...(range ? { "aria-labelledby": `${labelId} ${firstId}` } : {})} placeholder={datePattern(locale).placeholder} className={INPUT} data-brne="date-picker-input" />
                 {range ? (
@@ -182,7 +182,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
                     />
                   </>
                 ) : null}
-                <DatePickerTrigger aria-label={`${label}, choose ${range ? "two days" : "a day"}`} className={buttonVariants({ variant: "outline", size: "icon" })} data-brne="date-picker-trigger"><CalendarIcon aria-hidden="true" /></DatePickerTrigger>
+                <DatePickerTrigger aria-label={`${label}, choose ${range ? "two days" : "a day"}`} className={clsx(buttonVariants({ variant: "outline", size: "icon" }), "h-(--brne-field-height,--spacing(8)) w-(--brne-field-height,--spacing(8))")} data-brne="date-picker-trigger"><CalendarIcon aria-hidden="true" /></DatePickerTrigger>
               </div>
               <Month label={label} />
               {problem === undefined ? null : <FieldError id={problemId} match className="text-[11px] leading-4 text-destructive-text">{problem}</FieldError>}

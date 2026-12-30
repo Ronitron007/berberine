@@ -17,7 +17,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={clsx(
-        "peer brne-track size-4 shrink-0 rounded-xs transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
+        "peer brne-track brne-check size-(--brne-checkbox-size,--spacing(4)) shrink-0 rounded-xs transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
@@ -26,7 +26,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current transition-none"
       >
-        <CheckIcon className="size-3.5" />
+        <CheckIcon className="size-[calc(var(--brne-checkbox-size,--spacing(4))*0.875)]" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

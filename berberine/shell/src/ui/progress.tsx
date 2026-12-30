@@ -20,7 +20,7 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
-      className={clsx("relative h-2 w-full overflow-hidden rounded-sm brne-track", className)}
+      className={clsx("relative h-(--brne-progress-height,--spacing(2)) min-h-[calc(var(--brne-line,0px)*2+2px)] w-full overflow-hidden rounded-sm brne-track", className)}
       {...props}
     >
       <ProgressPrimitive.Indicator

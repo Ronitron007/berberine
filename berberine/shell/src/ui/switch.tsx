@@ -14,14 +14,14 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     <SwitchPrimitive.Root
       data-slot="switch"
       className={clsx(
-        "peer brne-track inline-flex h-4.5 w-8 shrink-0 items-center rounded-knob p-px transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
+        "peer brne-track brne-check inline-flex h-(--brne-switch-height,--spacing(4.5)) w-(--brne-switch-width,--spacing(8)) shrink-0 items-center rounded-knob p-(--brne-switch-gap,1px) transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="brne-thumb pointer-events-none block aspect-square h-full rounded-knob transition-transform data-[state=checked]:translate-x-3.5"
+        className="brne-thumb pointer-events-none block aspect-square h-full rounded-knob transition-transform data-[state=checked]:translate-x-[calc(var(--brne-switch-width,--spacing(8))-var(--brne-switch-height,--spacing(4.5)))]"
       />
     </SwitchPrimitive.Root>
   );

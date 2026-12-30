@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "name": "berberine",
+  "title": "Berberine",
+  "about": "The look of the app today. Every layer that a skin leaves out comes from here.",
+  "surface": {
+    "plate": {
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": -1, "y": -1, "colour": "shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] }
+    },
+    "overlay": {
+      "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": -1, "y": -1, "colour": "shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] }
+    },
+    "raised": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "tone.line", "lineWidth": 1, "shadow": [{ "x": -1, "y": -1, "colour": "tone.shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] },
+      "hover": { "fill": "tone.hover" },
+      "pressed": { "fill": "tone.pressed", "shadow": [{ "x": 1, "y": 1, "blur": 2, "colour": "tone.shade", "inset": true }], "shift": [0, 1] },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine", "shadow": [{ "x": 1, "y": 1, "blur": 2, "colour": "shade", "inset": true }], "shift": [0, 1] }
+    },
+    "flat": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "hover", "ink": "text" },
+      "chosen": { "fill": "well", "ink": "text", "shadow": [{ "x": 0, "y": 1, "blur": 2, "colour": "shade", "inset": true }] }
+    },
+    "well": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 1, "blur": 2, "colour": "shade", "inset": true }] }
+    },
+    "track": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 1, "blur": 2, "colour": "shade", "inset": true }] },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine" }
+    },
+    "choice": {
+      "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 1 },
+      "hover": { "ink": "text" },
+      "chosen": { "fill": "card", "ink": "text", "line": "line", "shadow": [{ "x": -1, "y": -1, "colour": "shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] }
+    },
+    "thumb": {
+      "rest": { "fill": "text", "ink": "inherit", "line": "thumbLine", "lineWidth": 1, "shadow": [{ "x": -1, "y": -1, "colour": "shine" }, { "x": 1, "y": 1, "blur": 3, "colour": "shade" }] },
+      "chosen": { "fill": "onAccent", "line": "accentLine" }
+    },
+    "meter": {
+      "rest": { "fill": "accent", "ink": "onAccent" }
+    },
+    "note": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "tone.line", "lineWidth": 1 },
+      "hover": { "fill": "tone.hover" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine" }
+    }
+  }
+}

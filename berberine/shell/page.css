@@ -99,8 +99,9 @@ body {
   --warning: var(--bb-warning-text);
   --warning-fill: var(--bb-warning-fill);
   --warning-border: var(--bb-warning-border);
-  --border: var(--dsw-alias-border-l2);
+  --border: var(--bb-divider);
   --input: var(--dsw-alias-border-l2);
+  --control: var(--bb-control);
   --well: var(--dsw-alias-bg-skeleton);
   --ring: var(--bb-focus);
   --backdrop: var(--bb-backdrop);

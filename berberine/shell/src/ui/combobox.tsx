@@ -58,7 +58,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
           <ComboboxInput
             placeholder={placeholder}
             className={clsx(
-              "h-8 w-full min-w-0 rounded-md brne-well py-0 pr-8 pl-2.5 text-sm transition-all",
+              "h-(--brne-field-height,--spacing(8)) w-full min-w-0 rounded-md brne-well py-0 pr-8 pl-(--brne-field-side,--spacing(2.5)) text-sm transition-all",
               "placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
               "data-disabled:cursor-not-allowed data-disabled:opacity-45",
             )}
@@ -90,7 +90,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
                 value={item.value}
                 label={item.label}
                 disabled={item.disabled === true}
-                className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-1.5 pr-8 pl-2 text-xs outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-45"
+                className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1rem+--spacing(3)))-1rem)/2)] pr-8 pl-(--brne-option-side,--spacing(2)) text-xs outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-45"
               >
                 <span className="min-w-0 truncate">{item.label}</span>
                 <ComboboxItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center">

@@ -94,6 +94,8 @@ body {
   --dsw-alias-bg-base: var(--bb-light-page);
   /* A card. */
   --dsw-alias-bg-layer-1: var(--bb-light-page);
+  /* The fill of a plain control, such as a plain Button. */
+  --bb-control: var(--bb-light-page);
   /* A popover. */
   --dsw-alias-bg-layer-2: var(--bb-light-fill);
   /* The well: the fill of a field. */
@@ -140,6 +142,8 @@ body {
   --dsw-alias-border-l1: var(--bb-light-hair);
   /* The line of a field. */
   --dsw-alias-border-l2: var(--bb-light-line);
+  /* The line between two rows or two parts of a page. */
+  --bb-divider: var(--bb-light-line);
   /* A strong line. */
   --dsw-alias-border-l3: var(--bb-root);
   /* The border of a Slider or Switch thumb: it is on the accent fill in each skin. */
@@ -211,6 +215,8 @@ body {
     --dsw-alias-bg-base: var(--bb-charcoal-bg);
     /* A card. */
     --dsw-alias-bg-layer-1: var(--bb-charcoal-plate);
+    /* The fill of a plain control, such as a plain Button. */
+    --bb-control: var(--bb-charcoal-plate);
     /* A popover. */
     --dsw-alias-bg-layer-2: var(--bb-charcoal-bg2);
     /* The well: the fill of a field. */
@@ -257,6 +263,8 @@ body {
     --dsw-alias-border-l1: var(--bb-charcoal-hair);
     /* The line of a field. */
     --dsw-alias-border-l2: var(--bb-charcoal-line);
+    /* The line between two rows or two parts of a page. */
+    --bb-divider: var(--bb-charcoal-line);
     /* A strong line. */
     --dsw-alias-border-l3: var(--bb-hive);
     /* The border of a Slider or Switch thumb: it is on the accent fill in each skin. */
