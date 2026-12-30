@@ -156,5 +156,6 @@ export const LongTexts: Story = { args: { children: <>
 } }
 export const EmptySlots: Story = { args: { children: <><ListRow title="Only a title" note={false} leading={null} trailing={undefined} /><ListRow title="" note="" /></> }, play: async () => {
   await expect(document.querySelector('[data-brne=list-row-leading], [data-brne=list-row-trailing]')).toBeNull()
-  for (const row of rows()) await expect(row.offsetHeight).toBeGreaterThanOrEqual(40)
+  const least = Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--brne-row-height')) || 40
+  for (const row of rows()) await expect(row.offsetHeight).toBeGreaterThanOrEqual(least)
 } }

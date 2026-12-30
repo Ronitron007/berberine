@@ -17,7 +17,11 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | The `background` shorthand in a recipe | It also removes a background image that an author set. | An author utility still wins, because it is in a later layer. |
 | A skin has a wider line than the base look | The content moves by a pixel, and a thumb of fixed size leaves its track. | The contract limits the line width. A part with a fixed size draws its line inside. |
 | A skin has no line | An Input with an error looks like each other Input, because the error shows on the line. | The contract refuses a `well` or a `track` with no line. |
+| A calculation with no unit | `calc(1 * 0)` is a number and not a length. The browser drops the whole line, and draws one of 3 points. | The compiler writes `0px` in a calculation. |
 | A pill corner on a field with many lines | The text runs into the curve. | The corner of a field stops at 16 points. Only a thumb can be a full circle. |
+| Two sheets use one class name | The class of the `thumb` material was also the class of the scroll mark of a window. In a window of the app itself, the thumb of each Switch and Slider was invisible. The first version of the skins work brought this fault in, and no check of a part alone found it. | The scroll mark has a name of its own. A test reads the hand-made sheets for the class of each material. |
+| The form of a class decides its place in the sheet | Tailwind puts `h-(--name)` before `h-8`, and `h-[var(--name)]` after it. With the second form, the class of an author loses. | Each size of a part has the form with round brackets. A test asks Tailwind for the order of each one. |
+| A colour that falls back in one place only | A page from before the role `control` has no value for it, so a plain Button had no fill. | The compiler writes the fallback in each place that reads the role. `tools/skin-served.mjs` reads a page without the role. |
 
 ## In the recipes `skins.pitfalls.recipes`
 
@@ -34,6 +38,11 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | Blur needs something behind it | A widget window has only the page behind a Card. Glass looks flat there. | Frost makes its depth from light and shadow, and uses blur only as an extra. |
 | The letter case of a control reaches a title | The title of a Card changed when the Card used the material of a control. | A Card is a `plate`. Only the control materials set the letter case. |
 | A skin draws no fill | The main Button and a plain Button looked the same in Terminal. | The rest look of Terminal has a small tint of the tone. A person must look at each new skin, because no check finds this. |
+| One fill for two jobs | The plain Button had the colour of the Card. On a Card it had only its line, and in a dark skin with no line it was invisible. | The role `control` is the fill of a plain control. The loader measures a plain control against the Card and against each popup. |
+| One line for two jobs | A field needs a line that a person can find, and the divider of a list had the same colour. Thus no skin could have a quiet divider. The check of the field made this visible. | The role `divider` is the line between rows. Without it, the divider has the colour of the field. |
+| A glass bar over text | The text of the bar lies over the text of the page. The contrast on the Card passes. | The loader measures the bar over a ground with the colour of the text, the worst that can scroll by. It also asks for a blur and a strength. |
+| A check counts a change that nobody sees | A blur behind a full fill, or a shadow at 1%, passed as a hover look. The chosen row of Frost was a shadow that no eye finds on the colours of berberine. | The loader drops what is not visible before it compares two looks. |
+| A chosen item borrows the warning colour | A skin with an orange warning had an orange chosen row. | The role `chosen` is the quiet fill of a chosen item. The loader refuses the fill of a warning there. |
 | The active row of a popup is only a soft shadow | In Frost, a person could not see which row the keys were on. | The contrast spec measures the active row against the popup, in each mix. |
 
 ## In the parts `skins.pitfalls.parts`
@@ -47,6 +56,10 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | A button covers a row, and the row draws the fill | The pointer is on the button, so the row shows no hover. | The button has `data-covers`, and the hover rule reads it. |
 | A control is off with `aria-disabled` | It still changed under the pointer and during a press. | The state table leaves out each control with `aria-disabled=true`. |
 | A part has a font of its own | The title of a Dialog kept the font of berberine in each skin. | The type layer sets the title font too. |
+| Content goes under a bar | A Tab key moves the focus to a control below the bar, and a child that fills the middle becomes too tall. | The middle of the Page gives the space of the bars back as padding, and as `scroll-padding`. A story presses Tab through a long page and measures each focus mark. |
+| A bar needs a layer of its own | The middle of each Page became a layer, also in the base look. A box of an agent that covered the window then lay below the two bars. No pixel check found it, because no story had such a box. | The layers exist only under a glass bar. A story puts such a box in the middle. |
+| A part measures the content, and the content changes with no scroll | The bar shows that content is below it after the content is gone. | The Page observes the size of its bars, of its middle, and of each child of the middle. It also looks again, one time for each frame, when the content changes. The first version cancelled the waiting frame at each change. A clock that changes in each frame then kept the bar at its old look. |
+| A size that a part holds in two places | A bigger Checkbox had the small tick, and the thumb of a wider Switch stopped before the end. | The part calculates the second size from the first one. |
 | A widget author draws a surface by hand | The skin does not reach it. A scene is right to stay as it is. A home-made Card is not. | The author can put a material class on a box. The line in the agent guide is a later step. |
 
 ## In the sharing of a skin `skins.pitfalls.sharing`
@@ -57,12 +70,17 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | Valid data can do harm too | A blur of 400 points stops the window. | Each number has a limit. |
 | A skin names the inside of a part | The part can never change again. GTK and MUI both had this problem. | A skin knows only materials, states, tones, and roles. |
 | A later version adds a material | An old skin has no recipe for it. | A missing recipe comes from the base look. The file has a `version`. |
+| A field that an older app does not know | The strict check refuses the whole skin with a message for a programmer. | The message names the field and asks for an update of the app. |
+| A new rule refuses an old skin | A skin that a person has worn for a month stops at an update. | The skins of each round are frozen, and a test loads each of them. |
+| A rule of the loader has a cost | The contrast rule for a field made a quiet divider impossible, until the divider had a role of its own. | Build a real skin after each new rule. This one was found so. |
 | A user skin in the hash of the shell | Each new skin makes each page stale, and each page builds again. | A skin is served, not built. The hash covers only the base look. |
 
 ## In the checks `skins.pitfalls.checks`
 
 | Pitfall | What happens | What holds it |
 |---|---|---|
+| A test passes for another reason | The test of a glass bar expected a message about text. Another check gave the same words first. Without the glass check, the test still passed. | A test names the whole message. A review with a second model found it. |
+| A check of one part at a time | It did not find the clash of two class names, because only a whole window loads both sheets. | A page in Chrome with both sheets showed it. The app itself was not run in this round. |
 | A story shows the time | Two runs of the same code differ. The first run had 200 of 1307 pictures with a difference and no change. | The pixel check has a small tolerance, and takes a different picture again. |
 | A page that shows only the parts in use | A danger box looked like each other box in Frost, and no part showed it. | The story `materials` shows each material in each tone. The contract now refuses a recipe that hides the tone. |
 | A check has an exception | The contrast check looked at grey text only on the neutral tone. Grey text on the accent had a contrast of 1.2, and the check passed. | The check looks at each tone. Each exception that stays has a number and a name. |

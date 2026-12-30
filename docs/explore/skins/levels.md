@@ -72,7 +72,7 @@ The skin of the prototype was CSS in the first four columns and checked data in 
 
 - It fails for a skin from another person. In the prototype, a hostile view read the fields of the page, called the actions of the widget, and tried to send the values away. The policy of a widget window did not stop the calls.
 
-- `materials` cannot change a size or a structure. In the eight styles of shadcn, between 26% and 59% of the differences are spacing and size. If the skins of berberine look like one family in different clothes, this is the reason.
+- In this study, `materials` could not change a size or a structure. In the eight styles of shadcn, between 26% and 59% of the differences are spacing and size. The first improvement round added sizes for each kind of part (`materials.sizes`). They are a list beside the materials, because a size does not fit a material. A structure still cannot change.
 
 ## The next step up `skins.levels.next`
 

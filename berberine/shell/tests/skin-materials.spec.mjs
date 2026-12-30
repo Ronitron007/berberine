@@ -157,6 +157,7 @@ describe('a skin file that a person shares', () => {
     ['a small Button that is higher than the next size', sized({ button: { ...ink.shape.sizes.button, xs: { height: 34, side: 8 } } }), 'shape.sizes.button.sm.height: sm can not be lower than xs (34)'],
     ['a kind of part with a field left out', sized({ field: { height: 32 } }), 'shape.sizes.field.side'],
     ['a kind of part that does not exist', sized({ banner: { height: 32 } }), 'shape.sizes.banner: this app does not know this field'],
+    ['a bar with no room for a focus mark', sized({ bar: { side: 6, ends: 4 } }), 'shape.sizes.bar.ends: write a number from 5 to 16'],
     ['a page with no room for a focus mark', sized({ page: { side: 0 } }), 'shape.sizes.page.side: write a number from 6 to 32'],
     ['a size with a unit', sized({ field: { height: '32px', side: 10 } }), 'shape.sizes.field.height: write a number from 28 to 56'],
     ['a switch with no room for its thumb', sized({ switch: { width: 40, height: 18, gap: 4 } }), 'shape.sizes.switch.gap: the gap leaves a thumb of 4'],
@@ -200,6 +201,8 @@ describe('a skin file that a person shares', () => {
     ['a pointer look that blurs what a full fill hides', (skin) => { skin.surface.raised.hover = { blur: 1 } }, 'surface.raised.hover: the change from the look at rest'],
     ['a chosen look that changes a line in no colour', (skin) => { Object.assign(skin.surface.choice, { rest: { fill: 'none', ink: 'text', line: 'none', lineWidth: 1 }, chosen: { lineStyle: 'dashed' } }) }, 'surface.choice.chosen: the change from the look at rest'],
     ['a chosen look with a shadow that nobody can see', (skin) => { skin.surface.note.chosen = { shadow: [{ x: 1, y: 1, colour: 'shade/1' }] } }, 'surface.note.chosen: the change from the look at rest'],
+    ['a chosen look that dashes a line in no colour on a full fill', (skin) => { Object.assign(skin.surface.check, { rest: { fill: 'text', ink: 'page', line: 'none', lineWidth: 1 }, chosen: { lineStyle: 'dashed' } }) }, 'surface.check.chosen: the change from the look at rest'],
+    ['a chosen look with a shadow behind its own box', (skin) => { skin.surface.note.chosen = { shadow: [{ x: 0, y: 0, spread: -2, colour: 'shade' }] } }, 'surface.note.chosen: the change from the look at rest'],
     ['a chosen look with a clear sheen', (skin) => { skin.surface.track.chosen = { sheen: { angle: 0, stops: [{ at: 0, colour: 'none' }, { at: 100, colour: 'none' }] } } }, 'surface.track.chosen: the change from the look at rest'],
   ])('is refused with %s', (_name, edit, message) => {
     expect(change(edit, ink)).toThrow(message)
@@ -282,9 +285,20 @@ describe('the sheet of a skin', () => {
 
   it('takes the content out from under a glass bar when a person asks for less transparency', () => {
     const css = compileSkin(readSkin(load('frost.json')))
-    expect(css).toContain('body { --brne-bar-under: 1 }')
-    expect(css).toMatch(/@media \(prefers-reduced-transparency: reduce\), \(forced-colors: active\) \{ [^}]*body \{ --brne-bar-under: initial \} \}/)
-    expect(compileSkin(readSkin(ink))).not.toContain('--brne-bar-under')
+    expect(css).toContain('body { --brne-bar-over: 1; --brne-bar-under: 1 }')
+    expect(css).toMatch(/@media \(prefers-reduced-transparency: reduce\), \(forced-colors: active\), print \{ [^}]*body \{ --brne-bar-over: initial; --brne-bar-under: initial \} \}/)
+    expect(compileSkin(readSkin(load('terminal.json')))).not.toMatch(/--brne-bar-(?:over|under)/)
+  })
+
+  it('puts a full bar with a shadow over the content, so that the content does not hide the shadow', () => {
+    const css = compileSkin(change((skin) => { skin.surface.bar.scrolled = { fill: 'card', shadow: [{ x: 0, y: 4, blur: 12, colour: 'shade/30' }] } }, ink)())
+    expect(css).toContain('body { --brne-bar-over: 1 }')
+    expect(css).not.toContain('--brne-bar-under')
+  })
+
+  it('gives muted text its colour again when only the fill changes', () => {
+    const css = compileSkin(change((skin) => { skin.surface.flat = { rest: { fill: 'none', ink: 'muted' }, hover: { fill: 'hover', ink: 'text' }, chosen: { fill: 'fill' } } }, ink)())
+    expect(css).toMatch(/\.brne-flat:where\(\[aria-pressed=true\][^\n]*color: var\(--dsw-alias-label-tertiary\)/)
   })
 })
 
@@ -314,7 +328,7 @@ describe('the sizes of a skin', () => {
   const written = compileSkin(readSkin({ version: 1, name: 'full', title: 'Full', shape: { corners: base.shape?.corners ?? load('bevel.json').shape.corners, density: 1, sizes: full } }))
   const names = new Set([...written.matchAll(/--(brne-[\w-]+): \d+px/g)].map((match) => match[1]))
   const uses = PARTS.join('\n').matchAll(/--(brne-(?:button|field|chip|tabs|checkbox|switch|slider|progress|row|option|card|notice|dialog|tip|group|bar|page)-[\w-]+)/g)
-  const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under'])
+  const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over'])
   const read = new Set([...uses].map((match) => match[1]).filter((name) => !own.has(name)))
 
   it('have a kind for each kind that the contract knows', () => {

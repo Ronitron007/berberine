@@ -92,7 +92,8 @@ export const InAPage: Story = {
     const middle = document.querySelector('[data-brne=page-middle]')!
     await expect(middle.scrollHeight).toBe(middle.clientHeight)
     await expect(scroller().scrollHeight).toBeGreaterThan(scroller().clientHeight)
-    await expect(document.querySelector('[data-brne=code-editor]')!.getBoundingClientRect().height).toBe(middle.clientHeight)
+    const { paddingTop, paddingBottom } = getComputedStyle(middle)
+    await expect(document.querySelector('[data-brne=code-editor]')!.getBoundingClientRect().height).toBe(middle.clientHeight - Number.parseFloat(paddingTop) - Number.parseFloat(paddingBottom))
   },
 }
 

@@ -57,7 +57,7 @@ export const InAPage: Story = {
   play: async () => {
     await drawn()
     const middle = document.querySelector('[data-brne=page-middle]')!
-    await expect(size(canvasOf())).toEqual([middle.clientWidth, middle.clientHeight])
+    await expect(size(canvasOf())).toEqual([middle.clientWidth, middle.clientHeight - Number.parseFloat(getComputedStyle(middle).paddingTop)])
     await expect(middle.scrollHeight).toBe(middle.clientHeight)
   },
 }

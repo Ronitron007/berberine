@@ -8,7 +8,7 @@ This spec makes a skin more than a set of colours. A skin can change the surface
 |---|---|
 | part | A component of `berberine/shell/src/ui/` |
 | material | What a surface is made of, such as `raised` or `well`. A part names it with one class, such as `brne-raised`. |
-| state | The moment of a surface: `rest`, `hover`, `pressed`, or `chosen` |
+| state | The moment of a surface: `rest`, `hover`, `pressed`, `chosen`, or `scrolled` |
 | tone | The colour family of a surface, such as `accent` or `danger`. A part names it with one class, such as `brne-tone-danger`. |
 | colour role | A colour with a job, such as `card`, `line`, or `shade` |
 | recipe | The values that a skin gives to one material in one state |
@@ -47,38 +47,70 @@ The study built the same six parts at five levels and gave each level the same f
 
 The two examples keep a place:
 
-- The fixed contract of the second example is right. This spec moves it from each component down to ten materials.
+- The fixed contract of the second example is right. This spec moves it from each component down to a short list of materials.
 
 - A class that an agent puts on a part still wins over the skin, as in the first example.
 
-This decision changes one line of `design.tokens`. That spec says that each part keeps its look in its own file, as Tailwind classes. From now on, a part keeps its layout, its size, and its text style there. Its surface comes from the material.
+This decision changes one line of `design.tokens`. That spec says that each part keeps its look in its own file, as Tailwind classes. From now on, a part keeps its layout, its default size, and its text style there. Its surface comes from the material, and a skin can give another size (`materials.sizes`).
 
 ## Materials `materials.list`
 
 | Material | Class | What it is | States | Tone |
 |---|---|---|---|---|
 | `plate` | `brne-plate` | A box that groups things, such as a Card | `rest` | no |
-| `overlay` | `brne-overlay` | A box that floats over the page: Popover, Dialog, Tooltip, the list of a Select | `rest` | no |
+| `overlay` | `brne-overlay` | A box that floats over the page: Popover, the list of a Select | `rest` | no |
 | `raised` | `brne-raised` | A control that a person presses, such as a Button or a Toggle | `rest`, `hover`, `pressed`, `chosen` | yes |
 | `flat` | `brne-flat` | A control with no body at rest: a ghost Button, a row of a list, an item of a menu | `rest`, `hover`, `chosen` | no |
 | `well` | `brne-well` | A place that takes a value: Input, Textarea, Select | `rest` | no |
-| `track` | `brne-track` | A groove that holds something: the Switch, the Checkbox, the Slider, the bar of the Tabs | `rest`, `chosen` | no |
+| `track` | `brne-track` | A groove that holds something: the Slider, the Progress, the bar of the Tabs | `rest`, `chosen` | no |
 | `choice` | `brne-choice` | An item in a track, such as one tab | `rest`, `hover`, `chosen` | no |
 | `thumb` | `brne-thumb` | A thing that slides in a track | `rest`, `chosen` | no |
 | `meter` | `brne-meter` | The filled part of a track | `rest` | no |
 | `note` | `brne-note` | A label or a message with a tone: Badge, Alert, a chip | `rest`, `hover`, `chosen` | yes |
+| `bar` | `brne-bar` | A strip of controls that stays while content scrolls: the top and the bottom of a Page, a Toolbar, a PlayerBar | `rest`, `scrolled` | no |
+| `check` | `brne-track brne-check` | A mark that is on or off: Checkbox, Switch | `rest`, `chosen` | no |
+| `dialog` | `brne-overlay brne-dialog` | The box of a Dialog | `rest` | no |
+| `tip` | `brne-overlay brne-tip` | The small box of a Tooltip | `rest` | no |
 
 - The state comes from the attributes that the part has already, such as `aria-pressed`, `data-state`, and `data-highlighted`. One table in the contract file lists the selectors. No part writes a class for a state.
 
 - `hover` and `pressed` apply only to an element that a person can press. A `raised` box with no action shows no hover.
 
-- One element has one material. An agent can put a material on a box of its own. The box then follows each skin.
+- One element has one material, and a finer one of that material when it has one. An agent can put a material on a box of its own. The box then follows each skin.
 
 - A child of a material does not set the colour of its text. A skin can give a chosen row another ink, and the child must follow it. The grey text follows too, because the material sets it for its children.
 
+### Finer materials `materials.finer`
+
+`check` is a finer material of `track`. `dialog` and `tip` are finer materials of `overlay`. A skin can leave them out. The part then has the look of the wider material, as before. A skin that gives one gives the whole look, and nothing comes from the wider material.
+
+Thus Tabs and a Checkbox can look different, and so can a menu and a Tooltip.
+
+### Bars `materials.bar`
+
+- `rest` is the look with no content behind the bar. `scrolled` is the look while content lies behind it.
+
+- A Page finds this by itself. It puts `data-scrolled` on its top when content is above the view, and on its bottom when content is below the view.
+
+- A fill of `scrolled` with a strength, such as `card/72`, lets the content of a Page go behind the bar. The Page then gives the content the same space back, and it keeps the keyboard focus clear of the bar. With each other fill, the bar stays beside the content.
+
+- `lineSides: "facing"` puts the line only on the side that faces the content. Thus one recipe is right for a top and for a bottom.
+
+- Only the outermost bar draws. A Toolbar in the top of a Page does not draw a second one.
+
+- A `scrolled` look that lets content show through needs a blur of 8 or more and a strength of 50 or more. The same holds for a popup.
+
+- `scrolled` cannot change the sides of the line, because the bar would then change its height, and the content would move.
+
+- With less transparency, with forced colours, and in print, no content goes behind the bar.
+
+- A full bar with an outer shadow lies over the content. Without this layer, the content hides the shadow.
+
+- A Toolbar or a PlayerBar that is not in a Page stays at `rest`. A page can put `data-scrolled` on it.
+
 ## Tones `materials.tones`
 
-The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives nine colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `muted`, `line`, `shine`, `shade`, and `mark`. The colour `muted` is the grey text on the tone. On a strong fill it is the same as `ink`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. berberine owns the tones. The contract also refuses a skin that hides the tone of a control or of a message at rest, under the pointer, or during a press. Thus a skin cannot make a danger Button look safe.
+The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives nine colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `muted`, `line`, `shine`, `shade`, and `mark`. The colour `muted` is the grey text on the tone. On a strong fill it is the same as `ink`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. The `neutral` tone has the fill `control`. A skin that leaves `control` out gets the fill of a Card there. berberine owns the tones. The contract also refuses a skin that hides the tone of a control or of a message at rest, under the pointer, or during a press. Thus a skin cannot make a danger Button look safe.
 
 A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral`, unless it names a tone.
 
@@ -90,7 +122,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 |---|---|
 | `colours` | One value for each colour role, for `light` and for `dark` |
 | `surface` | One recipe for each material, with the states that differ from `rest` |
-| `shape` | The corner sizes `xs` to `xl`, the corner of a panel, the corner of a thumb, and the density of the spacing |
+| `shape` | The corner sizes `xs` to `xl`, the corner of a panel, the corner of a thumb, the density of the spacing, and the sizes of the parts (`materials.sizes`) |
 | `type` | The font of text, of a title, and of code, the weight of strong text, and the letter case of a control |
 
 - A person can mix layers: the colours of one skin with the surface of another.
@@ -103,13 +135,57 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - A material that a skin leaves out comes from the base look. A skin that names a material gives each of its states, and a chosen state must change something.
 
-- A `well` and a `track` always have a line of 1 point or more, because an error shows on it.
+- A `well` and a `check` always have a line of 1 point or more, because an error shows on it. So does a `track`, when the skin gives no `check`.
 
 - Only the look at `rest` sets the width of the line. Thus a control keeps its size in each state.
 
 - Text is never see-through. The fill of a `plate` or of an `overlay` can be glass, such as `popover/60`, but it names a full colour. With less transparency, the box, the `well`, and the `track` take that full colour.
 
 - The pointer changes only the ink of a `choice`, because its label can be apart from its body.
+
+- Three colour roles are optional. A skin that leaves one out gets the role in the last column.
+
+| Role | What it is | Without it |
+|---|---|---|
+| `control` | The fill of a plain control. Thus a plain Button can stand out from the Card. | `card` |
+| `divider` | The line between two rows or two parts of a page. A person must find a field by its `line`, but a `divider` can be faint. | `line` |
+| `chosen` | The quiet fill of a chosen item. Thus a chosen item does not borrow the fill of a warning. | `fill` |
+
+## Sizes `materials.sizes`
+
+A size does not fit a material. A size belongs to what a part is, and a material tells what a part is made of. An Input and a Textarea are both a `well`, and Tabs and a Slider are both a `track`, but no size is right for both. Thus the sizes are a list of their own, `shape.sizes`, with one entry for each kind of part.
+
+| Kind | Fields | Parts |
+|---|---|---|
+| `button` | `height` and `side` for `xs`, `sm`, `md`, and `lg` | Button, Toggle |
+| `field` | `height`, `side` | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible |
+| `chip` | `height`, `side` | ChipGroup |
+| `tabs` | `height`, `side` | Tabs, SegmentedControl, ClosableTabs |
+| `checkbox` | `size` | Checkbox |
+| `switch` | `width`, `height`, `gap` | Switch |
+| `slider` | `track`, and `width` and `height` of the `thumb` | Slider, PlayerBar |
+| `progress` | `height` | Progress |
+| `row` | `height`, `side` | List, Table |
+| `option` | `height`, `side` | The lists of a Select and a Combobox |
+| `card` | `side`, `ends`, `gap` | Card |
+| `notice` | `side`, `ends`, `gap` | Alert, StatusCard |
+| `dialog` | `width`, `side`, `gap` | Dialog |
+| `tip` | `width` | Tooltip |
+| `group` | `gap` | Toolbar, ChipGroup, and other groups of controls |
+| `bar` | `side`, `ends` | The top and the bottom of a Page, and a bar with a body |
+| `page` | `side`, and `width` when the skin limits it | The middle of a Page |
+
+- `side` is the space at the left and at the right. `ends` is the space at the top and at the bottom. Each size is in points.
+
+- A skin names only the kinds that it changes, and gives each field of that kind.
+
+- A size is exact. The density moves only the sizes that the skin does not give.
+
+- The default stays in the class of the part. Thus a new kind changes no part until a skin names it.
+
+- A class that an agent puts on a part wins over a size of the skin.
+
+- `sizes.ts` holds the bounds. Three relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 
 ## What a skin cannot change `materials.fixed`
 
@@ -119,9 +195,50 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - The mark of an error, and the looks for forced colours, for more contrast, and for less transparency. They win over each skin and over each class of a page.
 
-- The meaning of a tone, the size of a hit area, and the look of a disabled control.
+- The meaning of a tone, the least size of a control, and the look of a disabled control.
 
 - The replacement of a component. If a look needs another structure, such as folder tabs, berberine adds a form of its own, and a skin picks it by name. No look of this version needs one.
+
+## What the loader refuses `materials.refuses`
+
+`readSkin` in `load.ts` is the only way in. It checks the form of the file first. Then it measures what a person sees, and tells the path, the score, and the limit.
+
+| It refuses | Limit |
+|---|---|
+| Text or grey text with too little contrast on a surface, in each state, tone, and mode, also at each stop of a sheen | 4.5 |
+| A focus mark, a field, a Checkbox, its tick, or a thumb that a person cannot find | 3 |
+| A hover or a chosen look that is the same as the look at rest. A blur, a shadow, a sheen, or a line that nobody can see does not count. | A change of the colour, the line, or the depth |
+| A plain control or a message that is the same as the Card or the popup below it | The same change |
+| Two state dots, or two series of a chart, with almost the same colour | A distance of 0.07 in OKLab |
+| A warning with the colour of the accent | The same distance |
+| A chosen item with the fill of a warning | A distance of 0.03 |
+| In the dark mode, a popup that is darker than the page and the Card below it | Not darker |
+| Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
+
+- A skin with no colours is measured with the colours of the base look. A skin with no surface is measured with the surface of the base look.
+
+- The base look breaks a few of these limits today. A skin that keeps the colours of the base look can keep these scores, but it cannot go lower.
+
+- A person can mix the colours of one skin with the surface of another. The contrast spec of the shell measures each mix of the five looks. The loader measures only one skin. Thus the picker must measure a mix before it offers it.
+
+## How the contract grows `materials.growth`
+
+- `version` stays 1 while a change only adds something.
+
+- Each addition says what a skin without it gets: the wider material, the role in `falls`, or the class of the part.
+
+- The skins of each round are frozen in `berberine/shell/tests/fixtures/old-skins/`. A test loads each of them. A change that refuses one of them needs a new `version`.
+
+- An older app that reads a newer skin tells which fields it does not know, and asks for an update. It does not drop them without a word.
+
+| Later need | Where it goes |
+|---|---|
+| Motion | A layer of its own, `motion`, with times and curves |
+| Arrangement | A layer of its own, `arrangement`, with forms that berberine writes and a skin picks by name |
+| More states | One entry in the list of states, as `scrolled` |
+| Text styles | Named styles in `type` |
+| More colour roles | One entry in the list of roles, with `falls` |
+| Icons | The size in `shape.sizes`, and the set in `arrangement` |
 
 ## How it runs `materials.compile`
 
@@ -134,7 +251,7 @@ flowchart LR
   F[parts: material, tone, state] --> E
 ```
 
-- One file, `contract.ts`, holds the materials, the states, the tones, the colour roles, and the schema. The types come from it.
+- `contract.ts` holds the materials, the states, the tones, the colour roles, and the schema. `sizes.ts` holds the sizes. The types come from them. `load.ts` and `measure.ts` hold the refusals.
 
 - `compile.ts` turns a skin into CSS. It is a pure function. The build, a test, Storybook, and later the app call the same function.
 
@@ -166,25 +283,46 @@ The pixel check compared 323 stories in both modes with the commit before this w
 | Badge that is a link | The accent and the error fill became paler under the pointer | They keep their fill |
 | Button and SegmentedControl that are off | A press or the pointer still changed them | Nothing changes |
 
+The first improvement round compared 332 stories with the version before it, in both modes, in 2,714 pictures. These are the changes on purpose.
+
+| Part | Before | Now |
+|---|---|---|
+| Chart | The text of an axis and its lines had a fixed grey | They have the grey text and the divider of the skin |
+| A class of an agent on a part, such as `h-6` on a Button | It could lose against the size of the part | It wins |
+| `border-b` of an agent on a Toolbar | It had the colour of the text or of the page | It has the line of the bar |
+
 ## Checks `materials.checks`
 
 | Check | It fails when |
 |---|---|
-| The contract spec of the shell | A skin file breaks the schema, a skin gives no value for a role, or a generated file in git is old |
+| The contract spec of the shell | A skin file breaks the schema, a skin of an earlier round does not load, a refusal does not fire, a size loses against the wrong class, or a generated file in git is old |
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
 | `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one |
+| The stories of Page | Content does not go behind a glass bar, the focus stays behind a bar, or a child that fills the middle does not fit |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin |
 
 ## What this level cannot do `materials.limits`
 
-- Parts of one material change together. A skin cannot give Tabs only a line at the bottom and keep the box of a Checkbox, because both are a `track`. It cannot give an Alert a bar at its side and keep a Badge as it is, because both are a `note`.
+- Parts of one material change together. A skin cannot give an Alert a bar at its side and keep a Badge as it is, because both are a `note`. A finer material is the way out, as `check`, `tip`, and `dialog` show.
 
 - Parts share the corner sizes. A Button as round as a pill gives a Textarea round corners too.
 
 - A `well` has no look for the pointer or for a dragged file. An ImageUpload draws these looks by itself.
 
-- A skin cannot change a size or a structure.
+- A skin cannot change a structure.
+
+- `sizes.card.side` moves the content and the foot of a Card, but not its title, because a CardHeader has no side space of its own.
+
+- The press area of a Checkbox and of a Switch is as big as its box. A skin can make the box 24 points, but the default is smaller.
+
+- The main Button has no hover look in the base look.
+
+- Only a Dialog reads the title font of a skin. The titles of Card and StatusCard, and the number of Stat, do not read it yet. The round for text styles adds this.
+
+- A bar does not know that a child scrolls inside the middle, such as an editor. It then stays at `rest`.
+
+- Under a glass bar, the middle of a Page is a layer of its own. A fixed box that an agent puts in the middle, such as a drop zone over the window, then lies below the bars. A Dialog does not have this problem.
 
 A new material, or a form that a skin picks by name, is the way out of each limit. Add one only when a real skin needs it.
 
@@ -194,7 +332,7 @@ A new material, or a form that a skin picks by name, is the way out of each limi
 
 - The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app must serve the sheet to each widget page, and the header and the dock must read the same values.
 
-- A skin from another person: the import, the message for each refused value, and the preview. The contract checks the form of a skin, not its colours. It takes a palette in which the danger colour is the accent colour, or in which the focus mark has the colour of the Card. It also takes many inner shadows that lie over each other. Thus the import must also run the contrast check, and refuse a danger colour that looks like the accent.
+- A skin from another person: the import, the message for each refused value, and the preview. The loader refuses a skin that a person cannot read (`materials.refuses`). It still takes many inner shadows that lie over each other, and it does not measure a shadow over text.
 
 - The base look and the four old names for a page from before this version.
 

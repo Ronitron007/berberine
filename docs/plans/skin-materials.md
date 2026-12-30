@@ -23,6 +23,19 @@ This plan implements `docs/specs/skin-materials.md`. All units land in one PR, b
 | `materials.demo` | Storybook: a dropdown for the skin, one for the mode, and one for each layer. A page with all the skins next to each other. | The stories render with no error. The session looks at each skin. | None |
 | `materials.proof` | No code in the app. A page that an agent built before this work gets a served sheet. | A screenshot of a real built page in each skin, with no new build | None |
 
+## The first improvement round `materials.plan.first_round`
+
+A test of the framework asked for these units. Each one is a commit or a part of one.
+
+| Unit | Change | Check | Mutant that must fail the check |
+|---|---|---|---|
+| `materials.refusals` | `load.ts` and `measure.ts` refuse a skin that a person cannot read | A case for each refusal in the contract spec, and each mix of the five looks in the contrast spec | The grey text of a skin becomes lighter |
+| `materials.chart_axis` | The axis of a chart reads the colours of the skin | A story reads the colour of the axis text in Chrome | The fixed grey comes back |
+| `materials.scroll_mark` | The scroll mark of a window has a class name of its own | A test reads the hand-made sheets for the class of each material | The old name comes back |
+| `materials.bars` | The material `bar` with the state `scrolled`, and a Page that lets content go below it | The stories `ContentBelowTheBars`, `NothingToScroll`, `GrowsInside`, `OverlayOfAnAuthor`, and `Keyboard` | The `scroll-padding` of the Page goes away |
+| `materials.finer_looks` | `check`, `tip`, and `dialog`, and the roles `control`, `divider`, and `chosen` | The contract spec, and `tools/skin-served.mjs` with a page that does not know the role | The fallback of the role goes away |
+| `materials.part_sizes` | `shape.sizes` for each kind of part | The order of each class in Tailwind, the bounds, and the size of a field in a served page | A class has square brackets |
+
 ## Order `materials.plan.order`
 
 ```mermaid

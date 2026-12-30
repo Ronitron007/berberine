@@ -55,13 +55,12 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
   const inkOn = ({ ink = 'inherit' }: Change, ground: Ground) => ink === 'inherit' ? ground.ink : ink
   const visible = (front: Colour, back: Colour) => apart(over(front, back), back) >= CHANGE
   const depth = (recipe: Change, under: Colour) => {
-    const { shadow = [], sheen, shift = [0, 0], lineStyle, lineSides } = recipe
+    const { shadow = [], sheen, shift = [0, 0], line: edge = 'none', lineWidth = 0, lineStyle, lineSides } = recipe
     const body = fill(recipe, under)
-    const edge = line(recipe, body)
     return JSON.stringify([
-      shadow.map(({ colour: of, ...place }) => ({ ...place, of: colour(of) })).filter(({ of, x, y, blur, spread, inset }) => visible(of, inset ? body : under) && [x, y, blur, spread].some((value) => value !== 0)),
-      sheen?.stops.some((stop) => visible(colour(stop.colour), body)) === true ? { ...sheen, stops: sheen.stops.map((stop) => ({ at: stop.at, of: colour(stop.colour) })) } : null,
-      shift, visible(edge, body) || visible(edge, under) ? [lineStyle, lineSides] : null,
+      shadow.map(({ colour: of, ...place }) => ({ ...place, of: colour(of) })).filter(({ of, x, y, blur, spread, inset }) => visible(of, inset ? body : under) && (x !== 0 || y !== 0 || blur > 0 || spread > 0)),
+      sheen?.stops.some((stop) => visible(colour(stop.colour), body)) === true ? { ...sheen, stops: sheen.stops.map((stop) => ({ at: stop.at, of: visible(colour(stop.colour), body) ? colour(stop.colour) : null })) } : null,
+      shift, lineWidth > 0 && [body, under].some((back) => visible(colour(edge), back)) ? [lineStyle, lineSides] : null,
     ])
   }
   return {
