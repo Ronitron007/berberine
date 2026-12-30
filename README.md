@@ -4,19 +4,19 @@
 
 berberine is a free, open source Mac app. It lets the Claude app, and other AI apps on your Mac, open small windows, called widgets, on your desktop. Ask in the chat, and get a window that you can click. Close the chat, and the window stays.
 
-**[Download berberine for Mac](https://berberine.app/download)** or read more at [berberine.app](https://berberine.app). It needs a Mac with Apple silicon (M1 or newer), macOS 13 or later, and an AI app on that Mac that can connect. The Claude app can. ChatGPT connects through the Codex command-line tool. Use Work or Codex in ChatGPT, because we have not tested an ordinary ChatGPT chat. A chat that runs in a browser, on a phone, or on a server in the cloud cannot connect.
+**[Download berberine for Mac](https://berberine.app/download)** or read more at [berberine.app](https://berberine.app). It needs a Mac with Apple silicon (M1 or newer), macOS 13 or later, and an AI app on that Mac that can connect. The Claude app can. The setup guide connects the ChatGPT app through the Codex command-line tool from OpenAI, which you install in Terminal. After that, use the Work or Codex part of the ChatGPT app. We have not tested an ordinary ChatGPT chat. A chat that runs in a browser, on a phone, or on a server in the cloud cannot connect.
 
 Four widgets come with the app:
 
-- **Sync** lists your chats and what each one waits for. By itself, it finds only the Claude Code chats of the Claude app on this Mac. Any other chat shows only when it writes itself into Sync.
+- **Sync** lists your chats and what each one waits for. By itself, it finds only Claude Code chats, which are in the Code tab of the Claude app on this Mac. An ordinary chat shows only when your chat app adds it.
 
-- **Morning** holds the plan for your day. Your chat app fills it. To have a new plan each morning, you need a chat app that can run on a schedule on this Mac.
+- **Morning** holds the plan for your day. Your chat app writes it. To get a new plan each morning without asking, you need a chat app that can run on a schedule on this Mac.
 
 - **3D scene** draws an object that you can turn and take apart.
 
 - **Canvas** is a board that you and your chat app draw on together.
 
-You can also ask your chat app for a widget of your own. Such a widget is code that the AI writes. It runs with the rights of your Mac account, so it can read, change, and delete your files. Connect only apps that you trust, and remember that an app you trust can still write code with a mistake in it.
+You can also ask your chat app for a widget of your own. Such a widget is code that the AI writes. It runs with the permissions of your Mac account, so it can do what you can do. It can read, change, and delete your files, run programs, and use the internet. Connect only apps that you trust, and remember that an app you trust can still write code with a mistake in it.
 
 berberine is in early development, and it changes often. It is an independent project. Anthropic and OpenAI do not make or endorse it. It has nothing to do with berberine, the food supplement.
 
