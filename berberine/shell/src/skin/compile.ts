@@ -1,4 +1,4 @@
-import { type Change, type Layer, LAYERS, type Looks, MATERIALS, type Material, MATERIAL_NAMES, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, type Layer, LAYERS, type Looks, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
 
 export const SKIN_LAYER = 'brne-skin'
 export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
@@ -16,8 +16,7 @@ export function colourOf(ref: Ref): string {
 }
 
 const OWN_MUTED = `var(--${ROLES.muted.sets[0]})`
-const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
-export const inks = (ink: Ref) => ({ ink: colourOf(ink), muted: ink === 'tone.ink' ? colourOf('tone.muted') : KEEPS_MUTED.includes(ink) ? OWN_MUTED : colourOf(ink) })
+const mutedInk = (ink: Ref) => mutedOf(ink) === 'muted' ? OWN_MUTED : colourOf(mutedOf(ink))
 
 const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
 
@@ -32,7 +31,7 @@ function sheen(value: Recipe['sheen']): string {
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
   fill: (value) => `background-color: ${colourOf(value)}`,
   sheen: (value) => `background-image: ${sheen(value)}`,
-  ink: (value) => `color: ${colourOf(value)}${value === 'muted' || value === 'inherit' ? '' : `; --muted-foreground: ${inks(value).muted}`}`,
+  ink: (value) => `color: ${colourOf(value)}${value === 'muted' || value === 'inherit' ? '' : `; --muted-foreground: ${mutedInk(value)}`}`,
   line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colourOf(value)}` : colourOf(value)}`,
   lineWidth: (value) => `border-width: ${px(value)}`,
   lineStyle: (value) => `border-style: ${value}`,
@@ -111,7 +110,7 @@ export function compileSkin(skin: Skin): string {
 }
 
 const all = (list: Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')
-const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].toned)
+const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].tones.length > 1)
 
 function toneRules(): string {
   const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, TONES[tone][key] === 'muted' ? OWN_MUTED : colourOf(TONES[tone][key])])

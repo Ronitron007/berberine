@@ -41,7 +41,7 @@
     "flat": {
       "rest": { "fill": "none", "ink": "inherit" },
       "hover": { "fill": "text", "ink": "page" },
-      "chosen": { "fill": "fill", "ink": "text" }
+      "chosen": { "ink": "text", "shadow": [{ "x": 3, "y": 0, "colour": "accentLine", "inset": true }] }
     },
     "well": {
       "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1, "lineSides": "bottom" }

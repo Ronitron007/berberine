@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import StyleDictionary from 'style-dictionary'
 import type { Dictionary, TransformedToken } from 'style-dictionary/types'
 import { compileBase } from '../src/skin/compile.ts'
-import { readSkin } from '../src/skin/contract.ts'
+import { readSkin } from '../src/skin/load.ts'
 
 const SHELL = join(import.meta.dirname, '..')
 function option(name: string, fallback: string): string {

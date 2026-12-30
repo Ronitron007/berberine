@@ -2,9 +2,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { colourOf, inks, skinTokens } from '../src/skin/compile.ts'
-import { MATERIALS, readSkin, recipesOf, TONES } from '../src/skin/contract.ts'
-import { apart, over, ratio, resolve } from './colours.mjs'
+import { skinTokens } from '../src/skin/compile.ts'
+import { ROLES } from '../src/skin/contract.ts'
+import { faultsOf, readSkin } from '../src/skin/load.ts'
+import { apart, ratio, resolve } from './colours.mjs'
 
 const SHELL = fileURLToPath(new URL('../', import.meta.url))
 const read = (path) => readFileSync(`${SHELL}${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -106,11 +107,8 @@ const PAIRS = [
   ['Popover and Dialog: focus outline in the popup', 'var(--ring)', 'var(--popover)', NON_TEXT],
 ]
 
-const ROW = 1.09
-const FAINT_TODAY = { 'berberine, dark': { rest: 4.38, hover: 3.9, pressed: 3.9 } }
 const FOLDER = 'src/skin/skins/'
 const LOOKS = readdirSync(`${SHELL}${FOLDER}`).map((file) => readSkin(JSON.parse(read(`${FOLDER}${file}`))))
-const base = LOOKS.find(({ name }) => name === 'berberine')
 const painted = (own, palette) => palette === undefined ? own : { ...own, ...Object.fromEntries(skinTokens(palette).map(([name, value]) => [`--${name}`, value])) }
 const COLOURS = LOOKS.flatMap(({ name, colours }) => Object.entries({ light: LIGHT, dark: DARK }).map(([mode, own]) => [`${name}, ${mode}`, painted(own, colours?.[mode])]))
 
@@ -137,50 +135,15 @@ describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
   })
 })
 
-const NO_TEXT = ['track', 'thumb', 'meter']
-const MIXES = COLOURS.flatMap(([name, tokens]) => LOOKS.map(({ name: surface, surface: looks }) => [name, surface, tokens, { ...base.surface, ...looks }]))
-
-describe.each(MIXES)('the colours of %s on the surface of %s', (name, _surface, tokens, surface) => {
-  const vars = { ...tokens, ...MAPS['page.css'] }
-  const toned = (tone) => ({ ...vars, ...Object.fromEntries(Object.entries(TONES[tone]).map(([key, ref]) => [`--brne-tone-${key}`, colourOf(ref)])) })
-  const fillsOf = (recipe, with_, under) => {
-    const fill = over(resolve(colourOf(recipe.fill), with_), under)
-    return [fill, ...(recipe.sheen?.stops ?? []).map((stop) => over(resolve(colourOf(stop.colour), with_), fill))]
-  }
-  const card = resolve('var(--card)', vars)
-  const grooves = Object.fromEntries(recipesOf('track', surface.track).map(([state, recipe]) => [state, fillsOf(recipe, vars, card)[0]]))
-  const behind = { flat: [card, resolve('var(--popover)', vars)], choice: [grooves.rest] }
-
-  function faintTexts(material, state, recipe, tone) {
-    const with_ = toned(tone)
-    return (behind[material] ?? [card]).flatMap((under) => fillsOf(recipe, with_, under)).flatMap((fill) => {
-      const own = ratio(over(resolve(recipe.ink === 'inherit' ? 'var(--foreground)' : colourOf(recipe.ink), with_), fill), fill)
-      const muted = ratio(over(resolve(inks(recipe.ink).muted, with_), fill), fill)
-      return [
-        ...(own < TEXT ? [`${state}, ${tone}: ${recipe.ink} on ${recipe.fill} is ${own}`] : []),
-        ...(muted < (FAINT_TODAY[name]?.[state] ?? TEXT) ? [`${state}, ${tone}: the grey text on ${recipe.fill} is ${muted}`] : []),
-      ]
-    })
-  }
-
-  it.each(Object.keys(MATERIALS).filter((material) => !NO_TEXT.includes(material)))('text on %s', (material) => {
-    const tones = MATERIALS[material].toned ? Object.keys(TONES) : ['neutral']
-    expect(recipesOf(material, surface[material]).flatMap(([state, recipe]) => tones.flatMap((tone) => faintTexts(material, state, recipe, tone))).join('; ')).toBe('')
+describe.each(LOOKS)('the colours of $name', ({ colours }) => {
+  it.each(LOOKS)('a person can read and use them on the surface of $name', ({ surface }) => {
+    expect(faultsOf({ colours, surface })).toEqual([])
   })
+})
 
-  const shows = (recipe, under) => Math.max(ratio(over(resolve(colourOf(recipe.line ?? 'none'), vars), under), under), ratio(fillsOf(recipe, vars, under)[0], under))
-
-  it.each(['well', 'track'])('a person can see where a %s is', (material) => {
-    for (const [, recipe] of recipesOf(material, surface[material])) expect(shows(recipe, card)).toBeGreaterThanOrEqual(NON_TEXT)
-  })
-
-  it('a person can see which row of a popup the keys or the pointer are on', () => {
-    const popup = fillsOf(recipesOf('overlay', surface.overlay)[0][1], vars, card)[0]
-    const [, row] = recipesOf('flat', surface.flat).find(([state]) => state === 'hover')
-    expect(ratio(fillsOf(row, vars, popup)[0], popup)).toBeGreaterThanOrEqual(ROW)
-  })
-
-  it('a person can see the thumb in its track', () => {
-    for (const [state, recipe] of recipesOf('thumb', surface.thumb)) expect(shows(recipe, grooves[state]), state).toBeGreaterThanOrEqual(NON_TEXT)
+describe('the first token of a role', () => {
+  const vars = { ...LIGHT, ...MAPS['page.css'] }
+  it.each(Object.entries(ROLES))('of %s has the value that a part reads', (_role, { reads, sets }) => {
+    expect(resolve(`var(${reads})`, vars)).toEqual(resolve(`var(--${sets[0]})`, vars))
   })
 })

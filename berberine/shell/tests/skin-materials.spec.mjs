@@ -3,14 +3,15 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin, skinTokens } from '../src/skin/compile.ts'
-import { LAYERS, MATERIAL_NAMES, MATERIALS, readSkin, ROLES, STATE_SELECTORS, STATES } from '../src/skin/contract.ts'
+import { LAYERS, MATERIAL_NAMES, MATERIALS, ROLES, STATE_SELECTORS, STATES } from '../src/skin/contract.ts'
+import { readSkin } from '../src/skin/load.ts'
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url))
 const FOLDER = `${SRC}skin/skins/`
 const FILES = readdirSync(FOLDER)
 const load = (file) => JSON.parse(readFileSync(`${FOLDER}${file}`, 'utf8'))
 const base = load('berberine.json')
-const change = (edit) => { const copy = structuredClone(base); edit(copy); return () => readSkin(copy) }
+const change = (edit, from = base) => { const copy = structuredClone(from); edit(copy); return () => readSkin(copy) }
 
 describe.each(FILES)('the skin %s', (file) => {
   const skin = readSkin(load(file))
@@ -97,6 +98,43 @@ describe('a skin file that a person shares', () => {
     ['a version that this app does not know', (skin) => { skin.version = 2 }, 'version'],
   ])('is refused with %s', (_name, edit, path) => {
     expect(change(edit)).toThrow(path)
+  })
+
+  const ink = load('ink.json')
+
+  it.each([
+    ['text in the colour of the card', (skin) => { skin.colours.light.text = skin.colours.light.card }, 'colours.light.text: the contrast on card is 1. It must be 4.5 or more'],
+    ['muted text that is too faint', (skin) => { skin.colours.dark.muted = '#5A5A5A' }, 'colours.dark.muted: the contrast on card'],
+    ['a focus mark in the colour of the page', (skin) => { skin.colours.light.focus = skin.colours.light.page }, 'colours.light.focus: the contrast on page is 1. It must be 3 or more'],
+    ['a focus mark that is lost in a popup', (skin) => { skin.colours.dark.popover = '#6E6E6E' }, 'colours.dark.focus: the contrast on popover'],
+    ['a warning in the colour of the accent', (skin) => { skin.colours.dark.warning = skin.colours.dark.accent }, 'colours.dark.warning: the distance from accent'],
+    ['an error in the colour of a success', (skin) => { skin.colours.dark.error = skin.colours.dark.success }, 'colours.dark.error: the distance from success'],
+    ['a dark popup that is darker than the card', (skin) => { skin.colours.dark.popover = '#080808' }, 'surface.overlay.rest: the light of a popup'],
+    ['a pointer fill that is the fill at rest', (skin) => { skin.colours.light.hover = skin.colours.light.card; delete skin.surface.raised }, 'surface.raised.hover: the change from the look at rest'],
+    ['an empty look under the pointer', (skin) => { skin.surface.flat.hover = {} }, 'surface.flat.hover: the change from the look at rest'],
+    ['a chosen look that says the look at rest again', (skin) => { skin.surface.track.chosen = { fill: 'well' } }, 'surface.track.chosen: the change from the look at rest'],
+    ['a chosen look that adds a shadow in no colour', (skin) => { skin.surface.note.chosen = { shadow: [{ x: 1, y: 1, colour: 'none' }] } }, 'surface.note.chosen: the change from the look at rest'],
+    ['a sheen that hides the text of a control', (skin) => { skin.surface.raised.rest.sheen = { angle: 0, stops: [{ at: 0, colour: 'tone.fill' }, { at: 100, colour: 'tone.mark' }] } }, 'surface.raised.rest: the contrast of the text'],
+    ['a field that nobody can find', (skin) => { skin.surface.well.rest.line = 'hairline'; skin.colours.light.hairline = skin.colours.light.card }, 'surface.well.rest: the contrast of its line or fill on a card'],
+    ['a thumb that is lost in its track', (skin) => { Object.assign(skin.surface.thumb.rest, { fill: 'well', line: 'well' }) }, 'surface.thumb.rest: the contrast of its line or fill on the track'],
+    ['a meter in the colour of its track', (skin) => { skin.surface.meter.rest = { fill: 'well', ink: 'text' } }, 'surface.meter.rest: the distance from the fill of the track'],
+  ])('is refused with %s', (_name, edit, message) => {
+    expect(change(edit, ink)).toThrow(message)
+  })
+
+  it('is told about its colours first, and not about each part that wears them', () => {
+    const faint = change((skin) => { skin.colours.light.text = skin.colours.light.card }, ink)
+    expect(faint).not.toThrow('surface.')
+    expect(faint).not.toThrow('dark')
+  })
+
+  it('can keep the colours of today, also where they are faint, but it can not make them fainter', () => {
+    expect(change((skin) => { delete skin.colours; delete skin.surface }, ink)).not.toThrow()
+    expect(change((skin) => { delete skin.colours; skin.surface = { note: { ...base.surface.note, rest: { ...base.surface.note.rest, ink: 'hairline' } } } }, ink)).toThrow('surface.note.rest: the contrast of the text')
+  })
+
+  it('can give a switch one thumb for on and off, because its track shows the state', () => {
+    expect(change((skin) => { skin.surface.thumb = { rest: { fill: 'card', ink: 'text', line: 'line', lineWidth: 2 }, chosen: { fill: 'card' } } }, ink)).not.toThrow()
   })
 
   it('can leave out each layer', () => {

@@ -1,5 +1,6 @@
 import { compileSkin, type Mix, wear } from '../../shell/src/skin/compile.ts'
-import { type Layer, LAYERS, readSkin, type Skin } from '../../shell/src/skin/contract.ts'
+import { type Layer, LAYERS, type Skin } from '../../shell/src/skin/contract.ts'
+import { readSkin } from '../../shell/src/skin/load.ts'
 
 export const BASE = 'berberine'
 export const SAME = 'same'

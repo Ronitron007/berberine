@@ -38,12 +38,15 @@ export const ROLES = {
   errorGlow: { reads: '--bb-glow-error', sets: ['bb-glow-error'], about: 'a soft light of an error' },
 } as const
 export type Role = keyof typeof ROLES
-const ROLE_NAMES = Object.keys(ROLES) as Role[]
+export const ROLE_NAMES = Object.keys(ROLES) as Role[]
 const SEE_THROUGH = ['veil', 'shade', 'shine', 'accentShade', 'accentShine', 'glow', 'errorGlow'] as const satisfies Role[]
 
 export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'muted', 'line', 'mark', 'shine', 'shade'] as const
 export type ToneKey = (typeof TONE_KEYS)[number]
 export type Ref = Role | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
+
+const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
+export const mutedOf = (ink: Ref): Ref => ink === 'tone.ink' ? 'tone.muted' : KEEPS_MUTED.includes(ink) ? 'muted' : ink
 
 const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Ref, over: Partial<Record<ToneKey, Ref>> = {}): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, mark, muted: 'muted', shine: 'shine', shade: 'shade', ...over })
 export const TONES = {
@@ -69,18 +72,19 @@ export const STATE_SELECTORS: Record<State, readonly string[]> = {
   chosen: [':where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen])'],
 }
 
-const material = <const S extends readonly State[]>(about: string, states: S, { toned = false, line = true, shifts = false } = {}) => ({ about, states, toned, line, shifts })
+const ONE_TONE: readonly Tone[] = ['neutral']
+const material = <const S extends readonly State[]>(about: string, states: S, { tones = ONE_TONE, line = true, shifts = false } = {}) => ({ about, states, tones, line, shifts })
 export const MATERIALS = {
   plate: material('a box that groups things, such as a Card', ['rest']),
   overlay: material('a box that floats over the page: Popover, Dialog, Tooltip, the list of a Select', ['rest']),
-  raised: material('a control that a person presses, such as a Button or a Toggle', ['rest', 'hover', 'pressed', 'chosen'], { toned: true, shifts: true }),
+  raised: material('a control that a person presses, such as a Button or a Toggle', ['rest', 'hover', 'pressed', 'chosen'], { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true }),
   flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', ['rest', 'hover', 'chosen'], { line: false }),
   well: material('a place that takes a value: Input, Textarea, Select', ['rest']),
   track: material('a groove that holds something: Switch, Checkbox, Slider, the bar of the Tabs', ['rest', 'chosen']),
   choice: material('an item in a track, such as one tab', ['rest', 'hover', 'chosen']),
   thumb: material('a thing that slides in a track', ['rest', 'chosen']),
   meter: material('the filled part of a track', ['rest'], { line: false }),
-  note: material('a label or a message with a tone: Badge, Alert, a chip', ['rest', 'hover', 'chosen'], { toned: true }),
+  note: material('a label or a message with a tone: Badge, Alert, a chip', ['rest', 'hover', 'chosen'], { tones: Object.keys(TONES) as Tone[] }),
 }
 export type Material = keyof typeof MATERIALS
 export const MATERIAL_NAMES = Object.keys(MATERIALS) as Material[]
@@ -132,9 +136,10 @@ const THIN = /\/[1-4]?\d$/
 const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || TONE_SHOWS.test(colour) || THIN.test(colour))
 
 function* faults(name: Material, { rest: first, ...others }: Looks): Generator<{ path: string[], message: string }> {
-  const { states, toned, line, shifts } = MATERIALS[name]
+  const { states, tones, line, shifts } = MATERIALS[name]
+  const toned = tones.length > 1
   const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
-  for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}. Write {} when it does not change` }
+  for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}${state === 'pressed' ? '. Write {} when it does not change' : ''}` }
   if (given.chosen !== undefined && Object.keys(given.chosen).length === 0) yield { path: ['chosen'], message: `a person must see that ${name} is chosen` }
   for (const [state, recipe] of recipesOf(name, { rest: first, ...others })) {
     if (NEEDS_LINE.includes(name) && (recipe.lineWidth ?? 0) < 1) yield { path: [state, 'lineWidth'], message: `${name} needs a line of 1 or more, because an error shows on it` }
@@ -195,9 +200,3 @@ export const skinSchema = z.strictObject({
   type: type.optional(),
 })
 export type Skin = z.output<typeof skinSchema>
-
-export function readSkin(data: unknown): Skin {
-  const read = skinSchema.safeParse(data)
-  if (read.success) return read.data
-  throw new Error(`skin: ${read.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`)
-}
