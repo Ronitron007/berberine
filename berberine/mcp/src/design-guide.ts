@@ -1,15 +1,15 @@
 const WIDGET_RULES = `# Designing a widget
 
-A good widget shows what matters now in two seconds, and the user likes to open it. Check these rules on screenshots before you call it ready.
+A good widget shows what matters now in two seconds, and the user likes to open it.
 
 ## First, the concept
 
-A plain tool, such as a form, a review queue, a table, or settings, needs no scene. A picture in front of that work makes it worse, so go to Layout. For a piece of the user's day, such as a habit, a plan, time, or progress, do this first:
+A plain tool, such as a form, a review queue, a table, or settings, needs no scene. A picture makes that work worse, so go to Layout. For a piece of the user's day, such as a habit, a plan, time, or progress, do this first:
 
 1. Write one sentence: "They look at it to ..., and then they ...". Start from what the user said about their life. Leave out what put them off before.
-2. Name three real objects, far apart, whose pieces can be values. Two that look like cards in a grid are one idea. The first is often the icon of the subject, which each app draws, so look further: a place, a journey, a thing that grows. Choose the one whose pieces say the most. Examples: books to read are a shelf, where the width of a spine is the length of the book, and a ribbon hangs where you stopped. A trip is a railway line, where the space between two stops is the time between them, and the train is now.
+2. Name three real objects, far apart, whose pieces can be values. Two that look like cards in a grid are one idea. The first is often the icon that each app draws, so look further: a place, a journey, a thing that grows. Choose the one whose pieces say the most. Examples: books are a shelf, where the width of a spine is the length of the book, and a ribbon hangs where you stopped. A trip is a railway line: the space between two stops is the time between them, and the train is now.
 3. Draw it large, as the widget itself, in few flat shapes and in the colours of the real thing. It is not a small picture beside a normal layout. A ring, a bar, or a tile of numbers fits any app: look again.
-4. When you can take a piece away and lose no fact, leave it out. Cover the words: a stranger must still guess the subject.
+4. Leave out each piece that carries no fact. Cover the words: a stranger must still guess the subject.
 5. Make one thing loud: what to do now. What comes next is one quiet line each. Fold the rest behind a few plain words.
 6. Let the user act on the object: drag it, pull it, or press it. A key does the same, and the way back is as easy. One short line at the object tells how. Plain buttons are for the answer to a question.
 7. Never draw what the user did not do: no streak, no missed day, no overdue pile, no row of empty places. What they did stays and looks good, and any amount counts.
@@ -18,13 +18,13 @@ A plain tool, such as a form, a review queue, a table, or settings, needs no sce
 
 ## Layout
 
-- One widget does one job.
-- Action first, history below. The current decision, or the loud thing, is in view with no scroll.
+- One widget does one job. Show only what serves it, also in a large window.
+- Action first, history below. The decision or the loud thing is in view with no scroll.
 - In a queue, group the items: Needs you, Working, and Done. Done starts closed. When no item waits, show a calm "Nothing needs you".
-- A tool has one primary button, clear by its fill and place. When it is off, say why beside it. Put rare actions in a Popover.
-- After an action, one line says what happened. Show an error beside the control that failed. Add no "are you sure?" for a step that the user can undo.
-- Tiles of one group have one size.
-- Put ids and paths in a closed "Details". Never hide a fact that the decision depends on, such as a risk.
+- Show few buttons, and put minor actions in a Popover. A tool has one primary button, clear by its fill and place. When it is off, say why beside it.
+- After an action, one line says what happened. Show an error beside the control that failed. Ask no "are you sure?" when the user can undo.
+- Tiles in one row or group have the same width and height.
+- Keep secondary content, ids, and paths in a closed "Details". Never hide a fact that the decision depends on, such as a risk.
 - Below 768 px, show the list or the detail, with a Back button. Nothing is wider than the window at 320 px.
 
 ## Words
@@ -45,11 +45,11 @@ The user answers with buttons, a Slot, or typed text in a Composer. Keep widget_
 - Keep the weight, focus ring, and press effect of a ready component.
 - Text, controls, and surfaces use only the skin tokens. The drawn object is the one exception: give it real colours as CSS variables, each with a second value in @media (prefers-color-scheme: dark).
 - Each colour has one meaning: primary or warning is your move, destructive is broken, success is done. Waiting is not red.
-- Show the selected row with a tinted fill and a bar at its left. Connect each label to its input with htmlFor.
+- Show the selected row with a tinted fill and a bar at its left. Connect each label to its input with htmlFor and id.
 
 ## Look at it, then score it
 
-Use test data: widget_call sets a state, widget_screenshot gives the image. When the widget holds data of the user, install a copy with another slug, and remove it at the end. Look at loading and long text. Then score these five states, with an image before and after each action:
+Use test data: widget_call sets a state, widget_screenshot gives the image. When the widget holds user data, install a copy with another slug, and remove it at the end. Look at loading and long text. Then score these five states, with an image before and after each action:
 
 1. Empty, or nothing waits.
 2. The main action.
@@ -57,7 +57,7 @@ Use test data: widget_call sets a state, widget_screenshot gives the image. When
 4. A failure.
 5. Ten items, or a full day.
 
-A model of another family sees only the images. It gives 1 point for each answer it can read: What matters now? What do I do? What happened after? Fix the lowest score, install, and score again until it is 15 of 15. Leave out a state that it does not have, and lower the total by 3. With no other model in reach, answer yourself, and tell the user so.
+A model of another family sees only the images. It gives 1 point for each answer it can read: What matters now? What do I do? What happened after? Fix the lowest score, install, and score again until each point is there (15 of 15). Leave out a state that the widget does not have, and lower the total by 3. With no other model in reach, answer yourself, and tell the user so.
 `
 
 const SLOT_RULES = `
