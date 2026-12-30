@@ -11,6 +11,8 @@
   --next-line: #85858B;
   --next-chosen: color-mix(in srgb, var(--bb-hive) 34%, #FFFFFF);
   --next-chosen-text: var(--foreground);
+  --next-warning: #9A3E08;
+  --next-warning-fill: #FFDCC2;
   --next-popup: rgb(255 255 255 / 0.82);
   --next-popup-solid: #FFFFFF;
   --next-popup-shadow: 0 0 0 0.5px rgb(10 10 11 / 0.14), 0 2px 6px rgb(10 10 11 / 0.06), 0 12px 32px rgb(10 10 11 / 0.18);
@@ -63,6 +65,8 @@
     --next-line: #717177;
     --next-chosen: color-mix(in srgb, var(--bb-hive) 22%, #242428);
     --next-chosen-text: #FFD15C;
+    --next-warning: #FFA257;
+    --next-warning-fill: #45290F;
     --next-popup: rgb(50 50 55 / 0.82);
     --next-popup-solid: #323237;
     --next-popup-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 2px 6px rgb(0 0 0 / 0.3), 0 16px 40px rgb(0 0 0 / 0.5);

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const read = (name: string) => readFileSync(new URL(`../look/${name}.css`, import.meta.url), 'utf8')
@@ -23,6 +23,19 @@ function blocksOf(css: string): Block[] {
   return blocks
 }
 
+const NOT_FROM_THE_PART = ['lucide', 'cm-line', 'p-0']
+const UI = new URL('../../shell/src/ui/', import.meta.url)
+const parts = readdirSync(UI).filter((name) => name.endsWith('.tsx')).map((name) => ({ name, source: readFileSync(new URL(name, UI), 'utf8') }))
+
+const pathsOf = (css: string, above = ''): string[] => blocksOf(css.replace(/[^;{}]*;/g, '')).flatMap(({ head, body }) => head.startsWith('@') ? pathsOf(body, above) : [`${above} ${head}`, ...pathsOf(body, `${above} ${head}`)])
+
+function classesThatNoPartHas(path: string): string[] {
+  const names = [...path.matchAll(/\[data-(?:brne|slot)='([^']+)'\]/g)].map(([, name]) => `"${name}"`)
+  const classes = [...path.replaceAll(/'[^']*'/g, '').matchAll(/\.((?:\\.|[\w-])+)/g)].map(([, name = '']) => name.replaceAll('\\', ''))
+  const files = parts.filter(({ source }) => names.some((name) => source.includes(name)))
+  return classes.filter((name) => !NOT_FROM_THE_PART.includes(name) && files.length > 0 && !files.some(({ source }) => source.split(/[\s"'`]+/).includes(name))).map((name) => `${files.map((file) => file.name).join(' ')}: ${name}`)
+}
+
 const selectorsOf = (css: string): string[] => blocksOf(css).flatMap(({ head, body }) => head.startsWith('@media') ? selectorsOf(body) : head.startsWith('@keyframes') ? [] : [head])
 
 describe('the new look', () => {
@@ -30,6 +43,10 @@ describe('the new look', () => {
     const selectors = selectorsOf(read(name))
     expect(selectors.length).toBeGreaterThan(0)
     expect(selectors.filter((selector) => !selector.startsWith("[data-kit='next']"))).toEqual([])
+  })
+
+  it('names no class that its part lost', () => {
+    expect([...new Set(pathsOf(read('parts')).flatMap(classesThatNoPartHas))]).toEqual([])
   })
 
   it('gives a guard for disabled no weight, so that hover keeps the colour of each variant', () => {
