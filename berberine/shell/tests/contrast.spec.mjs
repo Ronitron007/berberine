@@ -135,19 +135,22 @@ describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
   })
 })
 
-const TOO_PALE_A_TINT = { colours: 'ink', surface: 'terminal' }
+const REFUSED_MIXES = {
+  'ink on terminal': 'the distance of the tone accent from the tone',
+  'bevel on frost': 'in the dark mode',
+}
 
 describe.each(LOOKS)('the colours of $name', ({ name, colours }) => {
-  const refused = (surface) => name === TOO_PALE_A_TINT.colours && surface === TOO_PALE_A_TINT.surface
+  const faultOn = (surface) => REFUSED_MIXES[`${name} on ${surface}`]
 
-  it.each(LOOKS.filter((look) => !refused(look.name)))('a person can read and use them on the surface of $name', ({ surface }) => {
+  it.each(LOOKS.filter((look) => faultOn(look.name) === undefined))('a person can read and use them on the surface of $name', ({ surface }) => {
     expect(faultsOf({ colours, surface })).toEqual([])
   })
 
-  it.each(LOOKS.filter((look) => refused(look.name)))('do not make a main button on the surface of $name, and the loader says so', ({ surface }) => {
+  it.each(LOOKS.filter((look) => faultOn(look.name) !== undefined))('do not go with the surface of $name, and the loader says why', ({ name: other, surface }) => {
     const faults = faultsOf({ colours, surface })
     expect(faults).not.toEqual([])
-    for (const fault of faults) expect(fault).toContain('the distance of the tone accent from the tone')
+    for (const fault of faults) expect(fault).toContain(faultOn(other))
   })
 })
 

@@ -56,6 +56,8 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | Two readers of one variable | A material changes the grey for the text in it. The role `muted` read the same variable, so a grey Dialog drew its fill in the colour of its own text. The loader measured the palette and passed it. | A role reads a variable that no material changes. A test compares the two lists. |
 | A control is measured only on a Card | It also stands on the page, on a popup, and on a bar. Random skins had 636 texts that nobody could read. | The loader measures a control on each ground. A script makes random skins and reads each text in Chrome. |
 | A shift moves the control from the pointer | In Ink, 4 of 12 slow clicks near an edge did not arrive. | The control keeps the place that it left with an empty box. The loader allows 4 points between two looks. |
+| A rule of the base look stays under a skin | The base look keeps the place of a pressed Button with an empty box. In Terminal, no Button moves, so the box had no edge and filled the window. A press that ended far away still counted. | A skin takes each box away that it does not use. `tools/skin-served.mjs` presses a Button and lets go at the end of the page. |
+| A sheen changes the ground | The loader measured the words of a tab on the fill of the groove, and the sheen of the groove made it dark. | Each stop of a sheen is a ground of its own. |
 | A hover works only in the plain tone | The main Button had no hover, also in the default look, because its hover fill was its fill. | The loader measures each tone of a Button. |
 | Paler is not always a change | A quiet Button on a popup has the fill of the popup, so a paler fill is the same fill. | A hover adds a thin layer of the text colour. It shows on each fill. |
 | A chosen item borrows the warning colour | A skin with an orange warning had an orange chosen row. | The role `chosen` is the quiet fill of a chosen item. The loader refuses the fill of a warning there. |
@@ -107,5 +109,7 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | A check reads an old build | `tools/skin-served.mjs` tested the base look of an earlier build, and passed. | The check compares the build with the source first. |
 | A person looks at one mode | A skin is right in light and unreadable in dark. | Each check runs in both modes. |
 | A story compares fills | The Badge story failed in Terminal, because Terminal shows a tone with its line and its text. | A story compares the full look, not one property of it. |
+| A story knows the height of the text | Seven stories expected lines of 20 points. They failed when a skin set its own text. | A story reads the height of a line from the text. |
+| A check that can not fail | The check of a press outside a Button let go beside the window, so it passed with the fault in place. | Put the fault back one time, and see the check fail. |
 | A story fits one font | A slot of the Stage became 2 points too narrow for its Button, because the letters of Terminal are wider. | The Storybook check runs each story in each skin. |
 | Real widgets | A page from before this work has only four of the old class names. | Nothing yet. The app must serve the base look and a map of the old names to such a page. `materials.compile` tells how. |

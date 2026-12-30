@@ -68,6 +68,7 @@ later.type.styles = { title: { size: 19, line: 24 }, control: { size: 15, line: 
 later.motion.control.time = 210
 const skin = readSkin(later)
 const other = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/frost.json'), 'utf8')))
+const still = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/terminal.json'), 'utf8')))
 
 const PLAIN = `<p className="text-xs" data-brne="note">{props.text}</p>`
 const CSP = /WIDGET_CSP = "([^"]+)"/.exec(readFileSync(join(ROOT, 'apps/desktop/src/berberine-origin.ts'), 'utf8'))?.[1]
@@ -90,7 +91,7 @@ function serve(folder) {
     const api = /^\/api\/widgets\/[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
     if (api === 'stream') { response.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: {"type":"hello","rev":1,"programRev":1}\n\n'); return }
     if (api !== undefined) { send('application/json', JSON.stringify(answers[api])); return }
-    if (url.pathname === '/skin.css') { send('text/css', `${compileSkin(skin)}\n${compileSkin(other)}`); return }
+    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still].map(compileSkin).join('\n')); return }
     const file = url.pathname.replace(`/widget/${SLUG}/`, '') || 'index.html'
     if (!readdirSync(folder, { recursive: true }).includes(file)) { response.writeHead(404).end(); return }
     const body = readFileSync(join(folder, file), extname(file) === '.html' ? 'utf8' : undefined)
@@ -150,10 +151,24 @@ try {
     await page.close()
     return read
   }
+  const countClicks = (page) => page.evaluate(() => { document.getElementById('press').addEventListener('click', ({ currentTarget }) => { currentTarget.dataset.clicks = String(Number(currentTarget.dataset.clicks ?? 0) + 1) }) })
+  const clicksOutside = async (layers) => {
+    const page = await open(layers)
+    const { x, y, width, height } = await page.locator('#press').boundingBox()
+    await countClicks(page)
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(400)
+    await page.mouse.move(x + width / 2, 495)
+    await page.mouse.up()
+    const clicks = await page.locator('#press').getAttribute('data-clicks')
+    await page.close()
+    return clicks
+  }
   const missedAtTheEdge = async (layers) => {
     const page = await open(layers)
     const { x, y, width, height } = await page.locator('#press').boundingBox()
-    await page.evaluate(() => { document.getElementById('press').addEventListener('click', ({ currentTarget }) => { currentTarget.dataset.clicks = String(Number(currentTarget.dataset.clicks ?? 0) + 1) }) })
+    await countClicks(page)
     const missed = []
     for (const [edge, across, down] of [['top', width / 2, 0.6], ['bottom', width / 2, height - 0.6], ['left', 0.6, height / 2], ['right', width - 0.6, height / 2]]) {
       await page.mouse.move(1, 1)
@@ -191,6 +206,8 @@ try {
   check('forced colours take the shadow away and keep a line, also with a class of the author', forced.wrong.boxShadow === 'none' && forced.wrong.borderTopStyle === 'solid' && forced.own.borderTopStyle === 'solid', JSON.stringify([forced.wrong, forced.own]))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
+  const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]
+  check('a press that ends away from a Button does not count, also when the skin does not move it', outside.every((clicks) => clicks === null), JSON.stringify(outside))
   check('the page shows no error, also none of the content security policy', errors.length === 0, JSON.stringify(errors))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))

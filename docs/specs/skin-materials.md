@@ -280,8 +280,10 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 | It refuses | Limit |
 |---|---|
-| Text or grey text with too little contrast on a surface, in each state, tone, and mode, also at each stop of a sheen. A control is measured on the page, on a Card, on each popup, and on a bar. | 4.5 |
-| A focus mark, a field, a Checkbox, its tick, or a thumb that a person cannot find | 3 |
+| Text or grey text with too little contrast on a surface, in each state, tone, and mode, also at each stop of a sheen. A control is measured on the page, on a Card, on each popup, and on a bar, with the sheen of that box. | 4.5 |
+| A focus mark, a field, a Checkbox, its tick, or a thumb that a person cannot find, on a Card or on a popup | 3 |
+| An empty track that has the look of the Card or the popup below it | A distance of 0.03, or another depth |
+| A line that is thinner than 1 point. A `double` line counts as `solid` below 3 points. | 0, or 1 to 3 points |
 | A hover or a chosen look that is the same as the look at rest, or a press that is the same as the hover. A blur, a shadow, a sheen, or a line that nobody can see does not count. A Button is measured in each of its tones. | A distance of 0.03, or another depth |
 | A control that moves between two pixels, or that moves away from the pointer | Whole points, and at most 4 points between two looks |
 | A main Button or a danger Button that looks like a plain one | A distance of 0.07 for the fill, the line, and the text together |
@@ -295,6 +297,8 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
 | A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
+
+- The loader does not find each fault. A sheen with all its stops at one point draws nothing, and it counts as a change today.
 
 - A skin with no colours is measured with the colours of the base look. A skin with no surface is measured with the surface of the base look.
 
@@ -386,6 +390,9 @@ The second improvement round changes the default look only in these cases.
 | The quiet Button, `secondary` | Its fill became paler under the pointer, and on a popup nothing changed | A thin layer of the colour of the text lies over the fill, at 8% |
 | Grey text in the dark mode | `#8A8578`. On a hovered row the contrast was 3.99. | `#948E80`, with a contrast of 4.5 |
 | A pressed Button | It moves down by 1 point, and a click on its top edge could miss it | It keeps the place that it left, so the click arrives |
+| A chosen row, a Badge, and a bar with Reduce Transparency | They lost their shadow, and a skin could lose the mark of its chosen row | They keep it. The boxes and the controls of the base look stay flat, as before. |
+| A chosen row in the high contrast mode of Windows | Nothing showed that it was chosen | It has a frame |
+| A Badge that is a link, with Reduce Motion | Each of its properties could move | Only its colours change slowly |
 
 ## Checks `materials.checks`
 

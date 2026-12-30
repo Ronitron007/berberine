@@ -1,4 +1,4 @@
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, reachOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, BUILDS_ON, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
 import { EXCEPTIONS, ratioOf, TEXT_NAMES, TEXTS, textClass, type TextStyle } from './text.ts'
@@ -68,12 +68,13 @@ const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0
 const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
 
 function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Change): [look: string, inside: string][] {
-  if (reachOf(name, looks, 'pressed').every((reach) => reach === 0)) return []
-  if (state === 'chosen') return [['content: none', '::after']]
-  const [across = 0, down = 0] = reachOf(name, looks, state)
-  if (across === 0 && down === 0) return []
+  if (!MATERIALS[name].shifts || state === 'rest') return []
+  const spans = spansOf(name, looks, BUILDS_ON[state])
+  if (state === 'chosen' || spans.every(({ least, most }) => least === most)) return [['content: none', '::after']]
   const beyond = (reach: number) => `calc(${String(-reach)}px - var(--brne-line, 0px))`
-  return [...(shift.every((step) => step === 0) ? [['translate: 0 0', ''] as [string, string]] : []), [`content: ""; position: absolute; inset: ${beyond(down)} ${beyond(across)}`, '::after']]
+  const [across, down] = spans.map(({ least, most }, axis) => ({ before: (shift[axis] ?? 0) - least, after: most - (shift[axis] ?? 0) }))
+  const inset = [down?.before, across?.after, down?.after, across?.before].map((reach = 0) => beyond(reach)).join(' ')
+  return [...(shift.every((step) => step === 0) ? [['translate: 0 0', ''] as [string, string]] : []), [`content: ""; position: absolute; inset: ${inset}`, '::after']]
 }
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
@@ -212,6 +213,9 @@ function toneRules(): string {
 const OUTSIDE: Material[] = ['plate', 'overlay', 'raised', 'thumb']
 const INSIDE: Material[] = ['well', 'track']
 const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
+const CHOSEN_ROW = `.brne-flat${STATE_SELECTORS.chosen[0] ?? ''}`
+
+const flatWithoutGlass = `@media (prefers-reduced-transparency: reduce) { ${all([...OUTSIDE, ...INSIDE])} { box-shadow: none } }`
 
 function fixedRules(): string {
   const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
@@ -220,9 +224,9 @@ function fixedRules(): string {
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
     `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } }`,
-    `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
+    `@media (prefers-reduced-transparency: reduce) { ${depth} { backdrop-filter: none !important } }`,
     `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
-    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
+    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${CHOSEN_ROW} { outline: 1px solid CanvasText; outline-offset: -1px } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
   ].join('\n')
 }
 
@@ -234,7 +238,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', [compileSurface(base.surface), ownText(), ownMotion()].join('\n')),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, ownText(), ownMotion()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

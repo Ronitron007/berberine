@@ -123,7 +123,7 @@ const change = z.strictObject({
   sheen: sheen.nullable(),
   ink: ref,
   line: ref,
-  lineWidth: size(0, 3),
+  lineWidth: size(0, 3).refine((width) => width === 0 || width >= 1, 'write 0 for no line, or 1 or more, so that a person sees it'),
   lineStyle: z.enum(['solid', 'dashed', 'dotted', 'double']),
   lineSides: z.enum(['all', 'bottom', 'facing']),
   shadow: z.array(shadow).max(6),
@@ -150,7 +150,7 @@ function restOf(name: Material, given: Looks['rest']): Change {
   return { sheen: null, shadow: [], blur: 0, ...(line ? NO_LINE : {}), ...(shifts ? { shift: [...NO_SHIFT.shift] } : {}), ...given }
 }
 
-const BUILDS_ON: Record<State, State[]> = { rest: ['rest'], hover: ['rest', 'hover'], pressed: ['rest', 'hover', 'pressed'], chosen: ['rest', 'chosen'], scrolled: ['rest', 'scrolled'] }
+export const BUILDS_ON: Record<State, State[]> = { rest: ['rest'], hover: ['rest', 'hover'], pressed: ['rest', 'hover', 'pressed'], chosen: ['rest', 'chosen'], scrolled: ['rest', 'scrolled'] }
 
 export function recipesOf(name: Material, looks: Looks): [State, Change][] {
   const recipes: Partial<Record<State, Change | undefined>> = { ...looks, rest: restOf(name, looks.rest) }
@@ -162,6 +162,7 @@ const THIN = /\/[1-4]?\d$/
 const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || TONE_SHOWS.test(colour) || THIN.test(colour))
 
 const MAY_STAY: readonly State[] = ['scrolled']
+export const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']
 const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
@@ -178,9 +179,9 @@ function* barFaults(looks: Looks): Generator<{ path: string[], message: string }
   yield* throughFaults(['scrolled'], last)
 }
 
-export function reachOf(name: Material, looks: Looks, state: State): number[] {
-  const places = recipesOf(name, looks).flatMap(([known, { shift = [0, 0] as const }]) => BUILDS_ON[state].includes(known) ? [shift] : [])
-  return ([0, 1] as const).map((axis) => Math.max(...places.map((place) => place[axis])) - Math.min(...places.map((place) => place[axis])))
+export function spansOf(name: Material, looks: Looks, among: readonly State[] = STATES): { least: number, most: number }[] {
+  const places = recipesOf(name, looks).flatMap(([state, { shift = [0, 0] as const }]) => among.includes(state) ? [shift] : [])
+  return ([0, 1] as const).map((axis) => ({ least: Math.min(...places.map((place) => place[axis])), most: Math.max(...places.map((place) => place[axis])) }))
 }
 
 function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: boolean): Generator<{ path: string[], message: string }> {
@@ -188,8 +189,8 @@ function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: b
   const toned = tones.length > 1
   const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
   for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}${MAY_STAY.includes(state) ? '. Write {} when it does not change' : ''}` }
-  if (given.chosen !== undefined && Object.keys(given.chosen).length === 0) yield { path: ['chosen'], message: `a person must see that ${name} is chosen` }
-  if (reachOf(name, { rest: first, ...others }, 'pressed').some((reach) => reach > FARTHEST)) yield { path: ['pressed', 'shift'], message: `${name} moves more than ${String(FARTHEST)} points between two looks, and the pointer can miss it` }
+  if (!BY_ITS_TRACK.includes(name) && given.chosen !== undefined && Object.keys(given.chosen).length === 0) yield { path: ['chosen'], message: `a person must see that ${name} is chosen` }
+  if (spansOf(name, { rest: first, ...others }).some(({ least, most }) => most - least > FARTHEST)) yield { path: ['pressed', 'shift'], message: `${name} moves more than ${String(FARTHEST)} points between two looks, and the pointer can miss it` }
   for (const [state, recipe] of recipesOf(name, { rest: first, ...others })) {
     if (needsLine && (recipe.lineWidth ?? 0) < 1) yield { path: [state, 'lineWidth'], message: `${name} needs a line of 1 or more, because an error shows on it` }
     if (toned && state !== 'chosen' && !showsTone(recipe)) yield { path: [state], message: `${name} must show its tone in its fill, or in its ink as tone.mark, so that a danger control does not look safe` }

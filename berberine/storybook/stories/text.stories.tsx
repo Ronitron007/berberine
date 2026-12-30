@@ -21,6 +21,7 @@ export const Headings: Story = { render: () => (
     <Text>One pull request is open.</Text>
   </div>
 ), play: async ({ canvas }) => {
-  await expect(canvas.getAllByRole('heading').map((heading) => `${heading.tagName} ${heading.textContent} ${getComputedStyle(heading).fontSize}`)).toEqual(['H2 Today 16px', 'H3 Reviews 14px'])
+  const { fontSize: body } = getComputedStyle(canvas.getByText('One pull request is open.'))
+  await expect(canvas.getAllByRole('heading').map((heading) => `${heading.tagName} ${heading.textContent} ${getComputedStyle(heading).fontSize}`)).toEqual(['H2 Today 16px', `H3 Reviews ${body}`])
 } }
 export const LongText: Story = { args: { children: 'A path such as /Users/ada/Documents/a-very-long-folder-name/and-another-one/notes-of-the-meeting.md stays in the window.' } }

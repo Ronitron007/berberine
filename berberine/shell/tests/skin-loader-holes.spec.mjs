@@ -45,8 +45,19 @@ describe('a control that moves', () => {
   it('keeps the place that it left, so that a click on its edge arrives', () => {
     const css = compileSurface({ raised: { rest: { fill: 'control', ink: 'text' }, hover: { fill: 'hover', shift: [0, -1] }, pressed: { fill: 'well', shift: [0, 2] } } })
     const held = css.split('\n').filter((line) => line.includes('::after'))
-    expect(held.some((line) => line.includes(':hover') && line.includes('position: absolute'))).toBe(true)
-    expect(held.some((line) => line.includes(':active') && line.includes('position: absolute'))).toBe(true)
+    const room = (state) => /inset: (.*) }/.exec(held.find((line) => line.includes(state) && line.includes('position: absolute')) ?? '')?.[1].match(/calc\((-?\d+)px/g)?.map((side) => Number.parseInt(side.slice(5), 10))
+    expect(room(':hover')).toEqual([0, 0, -1, 0])
+    expect(room(':active')).toEqual([-3, 0, 0, 0])
+  })
+
+  it('takes the kept place of the base look away when it does not move, so that a press outside it does not count', () => {
+    const css = compileSurface({ raised: { rest: { fill: 'control', ink: 'text' }, hover: { fill: 'hover' }, pressed: { fill: 'well' } } })
+    for (const state of [':hover', ':active']) expect(css.split('\n').filter((line) => line.includes(`${state})::after`) || line.includes(`${state}, :hover > [data-covers])::after`)).join('\n')).toContain('content: none')
+    expect(css).not.toContain('position: absolute')
+  })
+
+  it('does not jump when it becomes chosen', () => {
+    expect(raised({ hover: { fill: 'tone.hover', shift: [0, -4] }, pressed: { fill: 'tone.pressed', shift: [0, -2] }, chosen: { fill: 'accent', ink: 'onAccent', shift: [0, 4] } })).toThrow('raised moves more than 4 points')
   })
 })
 
@@ -64,6 +75,41 @@ describe('a state that a person can not see is refused', () => {
     const accentLineOnHover = (line) => raised({ rest: { fill: 'tone.fill', ink: 'tone.ink', line, lineWidth: 1 }, hover: { fill: 'tone.fill', line: 'accent' } })
     expect(accentLineOnHover('tone.line')).not.toThrow()
     expect(accentLineOnHover('tone.fill')).toThrow('surface.raised.hover: the change from the look at rest')
+  })
+})
+
+describe('a line that a person can not see', () => {
+  it('does not count when it is double and too thin for two lines', () => {
+    const { shadow: _shadow, ...rest } = loadSkin('ink.json').surface.raised.rest
+    const double = (lineWidth) => raised({ rest: { ...rest, lineWidth }, hover: { fill: 'tone.fill', lineStyle: 'double' } })
+    expect(double(2)).toThrow('surface.raised.hover: the change from the look at rest')
+    expect(double(3)).not.toThrow()
+  })
+
+  it('is refused when it is thinner than a point', () => {
+    expect(skinWith('ink', ({ surface }) => { surface.note.rest.lineWidth = 0.01 })).toThrow('write 0 for no line, or 1 or more')
+  })
+})
+
+describe('a field', () => {
+  it('is measured on a popup too, because a form can be in a Dialog', () => {
+    expect(skinWith('ink', ({ surface }) => {
+      surface.dialog = { rest: { fill: 'text', ink: 'card', line: 'line', lineWidth: 2 } }
+      surface.well.rest.fill = 'text'
+      surface.well.rest.ink = 'card'
+    })).toThrow('surface.well.rest: the contrast of its line or fill on a card or a popup')
+  })
+})
+
+describe('a groove', () => {
+  const track = (rest) => skinWith('ink', ({ surface }) => { Object.assign(surface.track.rest, rest) })
+
+  it('is measured with its sheen, because the words of the tabs lie on it', () => {
+    expect(track({ sheen: { angle: 180, stops: [{ at: 0, colour: 'text' }, { at: 100, colour: 'text' }] } })).toThrow('surface.choice.rest: the contrast of the')
+  })
+
+  it('shows the state of a Switch, so its knob can stay the same', () => {
+    expect(skinWith('ink', ({ surface }) => { surface.knob = { rest: { fill: 'card', ink: 'text', line: 'line', lineWidth: 2 }, chosen: {} } })).not.toThrow()
   })
 })
 
@@ -101,11 +147,26 @@ describe('the default look', () => {
   })
 })
 
+describe('forced colours', () => {
+  it('draw a frame around a chosen row, because they take its fill and its shadow', () => {
+    const forced = compileBase(readSkin(base)).split('\n').find((line) => line.startsWith('@media (forced-colors: active) { .brne-plate'))
+    expect(forced).toMatch(/\.brne-flat:where\([^{]*\[data-chosen\]\) \{ outline: 1px solid CanvasText; outline-offset: -1px \}/)
+  })
+})
+
 describe('a bar with a sheen and no fill', () => {
   it('is solid when a person asks for less transparency', () => {
     const sheen = { angle: 180, stops: [{ at: 0, colour: 'card/60' }, { at: 100, colour: 'card/0' }] }
     const css = compileBase(readSkin({ ...base, surface: { ...base.surface, bar: { rest: { fill: 'none', ink: 'inherit', sheen }, scrolled: {} } } }))
     const solid = css.split('\n').filter((line) => line.startsWith('@media (prefers-reduced-transparency: reduce)') && line.includes('.brne-bar'))
     expect(solid.join('\n')).toContain('background-image: none')
+  })
+
+  it('keeps the shadow of a skin then, because a chosen row can show itself with it', () => {
+    const css = compileBase(readSkin(base))
+    const less = css.split('\n').filter((line) => line.includes('prefers-reduced-transparency') && line.includes('box-shadow'))
+    expect(less.length).toBe(1)
+    expect(less[0]).not.toContain('!important')
+    expect(less[0]).not.toContain('.brne-flat')
   })
 })

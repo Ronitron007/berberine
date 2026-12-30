@@ -231,7 +231,8 @@ describe('a skin file that a person shares', () => {
   })
 
   it('can take the line of the track away when a Checkbox has a look of its own', () => {
-    expect(change((skin) => { Object.assign(skin.surface.track.rest, { fill: 'well', lineWidth: 0 }) }, ink)).not.toThrow()
+    expect(change((skin) => { Object.assign(skin.surface.track.rest, { fill: 'fill', lineWidth: 0 }) }, ink)).not.toThrow()
+    expect(change((skin) => { Object.assign(skin.surface.track.rest, { fill: 'card', lineWidth: 0 }) }, ink)).toThrow('surface.track.rest: the distance of an empty one from the card')
   })
 
   it('is told about its colours first, and not about each part that wears them', () => {
