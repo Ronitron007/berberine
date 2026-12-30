@@ -138,7 +138,6 @@ describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
 const REFUSED_MIXES = {
   'ink on terminal': 'the distance of the tone accent from the tone',
   'bevel on frost': 'in the dark mode',
-  'plain on frost': 'the contrast of its line or fill on a card or a popup in the dark mode',
   'plain on terminal': 'the light of a popup against the light of the page',
 }
 const NO_LINES = 'plain'
