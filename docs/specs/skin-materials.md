@@ -419,8 +419,6 @@ The second improvement round changes the default look only in these cases.
 
 - A skin cannot change a structure.
 
-- `sizes.card.side` moves the content and the foot of a Card, but not its title, because a CardHeader has no side space of its own.
-
 - The press area of a Checkbox and of a Switch is as big as its box. A skin can make the box 24 points, but the default is smaller.
 
 - The main Button has no hover look in the base look.
