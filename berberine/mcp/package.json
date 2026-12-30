@@ -12,6 +12,7 @@
       "default": "./lib/index.js"
     },
     "./usage-line": "./src/usage-line.ts",
+    "./word-rank": "./src/word-rank.ts",
     "./package.json": "./package.json"
   },
   "files": [

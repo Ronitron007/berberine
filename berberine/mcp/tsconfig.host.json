@@ -48,6 +48,7 @@
     "src/agents-seen.ts",
     "src/kit-types.ts",
     "src/kit-search.ts",
+    "src/word-rank.ts",
     "src/kit-scan.ts",
     "src/settings-service.ts",
     "src/call-index.ts",

@@ -15,3 +15,4 @@ These reviews capture the November 2026 product, pliability, UI architecture, an
 - [Change list](change-list.md) has the 47 single changes, in the order of their worth, from the comparison with other repositories.
 - [Comparison with well-kept public repositories](model-repos.md) has the method, the ratings, and the choices to keep.
 - [Coding rules](coding-rules.md) has 11 rules for a new change to our own code, each with a fault in our code of today (25 December 2026). Each agent reads it before a change. It is not a merge condition.
+- [Lessons on app structure from Next Track and Pi Roam](app-structure-lessons.md) compares a small app from Pi Roam with the berberine widget that does the same job. It gives 12 practices with code, what to copy from Pi Roam, and what to keep (30 December 2026, proposed).

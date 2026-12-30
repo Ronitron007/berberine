@@ -305,7 +305,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - The base look breaks a few of these limits today. A skin that keeps the colours of the base look can keep these scores, but it cannot go lower.
 
-- A person can mix the colours of one skin with the surface of another. The contrast spec of the shell measures each mix of the five looks. The loader measures only one skin. Thus the picker must measure a mix before it offers it.
+- A person can mix the colours of one skin with the surface of another. The contrast spec of the shell measures each mix of the six looks. The surface of Plain draws no lines, so it goes only with colours that give a plain Button its own grey. The loader measures only one skin. Thus the picker must measure a mix before it offers it.
 
 ## How the contract grows `materials.growth`
 

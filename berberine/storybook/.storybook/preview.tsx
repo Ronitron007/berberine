@@ -28,9 +28,13 @@ const preview: Preview = {
       description: 'Light or dark',
       toolbar: { title: 'Mode', icon: 'contrast', dynamicTitle: true, items: MODES.map((mode) => ({ value: mode, title: `Mode: ${mode}` })) },
     },
+    kit: {
+      description: 'The version of the components',
+      toolbar: { title: 'Components', icon: 'component', dynamicTitle: true, items: [{ value: 'today', title: 'Components: today' }, { value: 'next', title: 'Components: next' }] },
+    },
     ...mixers,
   },
-  initialGlobals: { skin: BASE, mode: 'system', ...Object.fromEntries(LAYERS.map((layer) => [layer, SAME])) },
+  initialGlobals: { skin: BASE, mode: 'system', kit: 'today', ...Object.fromEntries(LAYERS.map((layer) => [layer, SAME])) },
   decorators: [function WidgetWindow(Story, { globals, parameters, viewMode }) {
     const mode = globals['mode'] as Mode
     const { skin, colours, surface, shape, type, motion } = globals as Choice
@@ -40,6 +44,7 @@ const preview: Preview = {
         applyMode(mode)
       })
     }, [skin, colours, surface, shape, type, motion, mode])
+    useInsertionEffect(() => { document.body.dataset['kit'] = String(globals['kit']) }, [globals])
     if (parameters['bare'] === true) return <Story />
     return (
       <div className="bg-card p-4 text-foreground" style={{ width: parameters['wide'] === true ? 'clamp(320px, 100vw, 672px)' : 320, minHeight: viewMode === 'docs' && parameters['tall'] !== true ? undefined : 300 }}>

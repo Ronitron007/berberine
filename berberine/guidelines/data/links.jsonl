@@ -1,0 +1,250 @@
+{"both": "both.one-prominent-button", "covers": ["hig.button-prominent-limit", "hig.button-likely-action-prominent", "m3.button-one-filled"]}
+{"both": "both.same-size-in-set", "covers": []}
+{"both": "both.destructive-not-filled", "covers": ["hig.button-destructive-not-primary"]}
+{"both": "both.icon-button-tooltip", "covers": ["m3.icon-button-tooltip"]}
+{"both": "both.familiar-icon-meaning", "covers": []}
+{"both": "both.button-label-short", "covers": ["m3.button-label-short"]}
+{"both": "both.button-label-one-line", "covers": ["m3.button-label-one-line"]}
+{"both": "both.button-stands-apart", "covers": ["hig.button-label-color-content", "m3.text-button-label-color", "m3.button-fill-against-page"]}
+{"both": "both.icon-inner-padding", "covers": []}
+{"both": "both.binary-toggle-two-icons", "covers": ["hig.toggle-symbol-per-state"]}
+{"both": "both.limit-button-count", "covers": ["m3.button-few-per-page"]}
+{"both": "both.emphasis-by-style-or-size", "covers": ["hig.button-same-size-set", "m3.icon-button-equal-size"]}
+{"both": "both.button-pressed-state", "covers": []}
+{"both": "both.no-thin-weights", "covers": ["hig.type-no-light-weights", "m3.type-no-thin-body"]}
+{"both": "both.weight-size-colour-hierarchy", "covers": []}
+{"both": "both.base-text-size", "covers": ["hig.type-mac-default-size"]}
+{"both": "both.line-height-long-text", "covers": ["hig.type-loose-leading-long", "m3.type-large-line-height", "m3.type-body-line-height"]}
+{"both": "both.readable-custom-font", "covers": ["m3.type-plain-body-font"]}
+{"both": "both.match-optical-size", "covers": ["m3.type-optical-size"]}
+{"both": "both.truncate-last-resort", "covers": ["hig.field-expansion-tooltip", "m3.cut-text-recoverable", "m3.wrap-critical-text"]}
+{"both": "both.stack-when-text-grows", "covers": ["hig.type-stack-when-large", "m3.stack-when-text-grows"]}
+{"both": "both.capitals-in-labels", "covers": ["hig.write-case-per-type"]}
+{"both": "both.ellipsis-opens-more", "covers": ["hig.button-ellipsis", "m3.ellipsis-progress-only"]}
+{"both": "both.no-we-in-messages", "covers": ["m3.avoid-we"]}
+{"both": "both.possessives-in-labels", "covers": ["m3.speak-to-you"]}
+{"both": "both.plain-simple-words", "covers": []}
+{"both": "both.address-people-as-you", "covers": ["hig.write-address-you"]}
+{"both": "both.no-idioms-or-slang", "covers": []}
+{"both": "both.text-contrast-minimum", "covers": ["hig.access-contrast-by-size", "m3.type-contrast-small", "m3.type-contrast-large"]}
+{"both": "both.more-than-colour", "covers": ["hig.color-not-alone", "hig.access-red-green-blue-orange", "m3.two-cues-per-state"]}
+{"both": "both.pointer-target-size", "covers": ["hig.mac-control-size", "hig.button-hit-region", "m3.target-size-minimum"]}
+{"both": "both.space-between-targets", "covers": ["m3.target-gap"]}
+{"both": "both.enlarge-target-not-picture", "covers": ["hig.mac-touch-larger-target", "m3.target-invisible-extension"]}
+{"both": "both.keyboard-reaches-everything", "covers": []}
+{"both": "both.tab-focus-on-buttons", "covers": []}
+{"both": "both.visible-focus-ring", "covers": ["hig.focus-ring-or-highlight", "m3.focus-ring-keyboard"]}
+{"both": "both.arrow-keys-inside-group", "covers": ["hig.focus-tab-groups", "m3.group-arrow-keys"]}
+{"both": "both.escape-cancels", "covers": ["m3.escape-closes-top"]}
+{"both": "both.shortcut-with-modifier", "covers": []}
+{"both": "both.gesture-never-only-way", "covers": ["hig.access-gesture-alternative"]}
+{"both": "both.hover-reveal-has-backup", "covers": ["hig.hidden-control-other-way", "m3.hover-actions-second-path"]}
+{"both": "both.hand-cursor-for-links", "covers": ["hig.pointer-cursor-link", "m3.cursor-hand-links"]}
+{"both": "both.cursor-tells-action", "covers": ["hig.pointer-cursor-text", "m3.cursor-resize-text"]}
+{"both": "both.hover-tint-not-motion", "covers": ["hig.pointer-hover-no-scale-rows", "m3.state-layer-hover"]}
+{"both": "both.hover-shows-interactive", "covers": ["m3.hover-reveals-clickable"]}
+{"both": "both.translucent-drag-image", "covers": ["hig.drag-image-3pt", "m3.drag-pointer-instant"]}
+{"both": "both.mark-valid-drop-target", "covers": ["hig.drag-target-highlight"]}
+{"both": "both.refused-drop-feedback", "covers": ["hig.drag-failed-drop", "m3.drag-invalid-target"]}
+{"both": "both.drag-has-menu-path", "covers": ["m3.drag-click-alternative"]}
+{"both": "both.label-icon-controls", "covers": ["m3.name-without-role"]}
+{"both": "both.describe-meaningful-images", "covers": ["hig.voiceover-images", "m3.image-decorative-empty"]}
+{"both": "both.alt-not-repeat-caption", "covers": []}
+{"both": "both.summarise-chart-in-words", "covers": []}
+{"both": "both.headings-describe-sections", "covers": ["hig.voiceover-headings", "m3.heading-levels-in-order"]}
+{"both": "both.mirror-for-right-to-left", "covers": []}
+{"both": "both.never-mirror-clocks", "covers": []}
+{"both": "both.mirror-progress-direction", "covers": []}
+{"both": "both.text-grows-double", "covers": ["hig.access-text-200", "m3.spacing-fixed-under-text-zoom", "m3.text-scales-double"]}
+{"both": "both.focus-reading-order", "covers": ["hig.focus-reading-order", "m3.tab-order-logical", "m3.focus-order-visual"]}
+{"both": "both.align-to-scan", "covers": ["hig.layout-align-scan", "m3.leading-elements-aligned", "m3.content-alignment-lines"]}
+{"both": "both.hide-secondary-until-needed", "covers": ["hig.layout-progressive-disclosure"]}
+{"both": "both.bottom-edge-actions", "covers": ["hig.layout-window-bottom"]}
+{"both": "both.layout-by-window-width", "covers": []}
+{"both": "both.same-features-each-size", "covers": ["hig.layout-hide-not-remove", "m3.button-order-stable", "m3.swap-only-equivalents"]}
+{"both": "both.more-space-more-content", "covers": []}
+{"both": "both.limit-line-length", "covers": ["m3.line-length-any-width"]}
+{"both": "both.comfortable-density", "covers": ["m3.density-for-scanning", "m3.density-not-in-menus-alerts"]}
+{"both": "both.one-look-per-function", "covers": ["m3.focal-points-stay-put"]}
+{"both": "both.group-by-space-first", "covers": ["hig.layout-group-related", "m3.group-by-closeness"]}
+{"both": "both.adapt-while-resizing", "covers": ["hig.window-fluid-size"]}
+{"both": "both.colour-by-role", "covers": ["hig.color-semantic-tokens", "m3.color-by-role"]}
+{"both": "both.colour-roles-in-pairs", "covers": ["hig.color-role-keep", "m3.color-pairs-only"]}
+{"both": "both.light-and-dark-both", "covers": ["m3.color-light-dark-one-set"]}
+{"both": "both.stronger-contrast-variant", "covers": []}
+{"both": "both.accent-for-main-action", "covers": ["hig.glass-color-sparingly", "m3.color-primary-for-main"]}
+{"both": "both.tinted-secondary-controls", "covers": ["m3.color-secondary-quiet"]}
+{"both": "both.status-colour-one-meaning", "covers": ["hig.color-one-meaning", "m3.color-semantic-kept", "m3.color-error-static"]}
+{"both": "both.quiet-secondary-text", "covers": ["m3.color-quiet-text"]}
+{"both": "both.follow-user-colour-setting", "covers": ["hig.color-user-accent", "hig.dark-follow-system"]}
+{"both": "both.controls-on-colourful-content", "covers": ["hig.color-mono-bars-on-colorful"]}
+{"both": "both.separate-overlapping-layers", "covers": ["m3.overlap-needs-edge"]}
+{"both": "both.glass-or-tone", "covers": ["hig.glass-not-in-content"]}
+{"both": "both.few-depth-effects", "covers": ["hig.glass-few-custom"]}
+{"both": "both.raised-surface-in-dark", "covers": ["hig.dark-elevated-brighter"]}
+{"both": "both.no-nested-boxes", "covers": ["hig.box-no-nesting", "m3.divider-space-first"]}
+{"both": "both.divider-quiet-colour", "covers": []}
+{"both": "both.reduced-motion-fades", "covers": ["m3.motion-reduced"]}
+{"both": "both.motion-with-purpose", "covers": ["hig.motion-purpose", "m3.motion-no-bounce-transition"]}
+{"both": "both.bouncy-controls", "covers": []}
+{"both": "both.short-animations", "covers": ["hig.motion-brief-feedback", "m3.motion-duration-by-size"]}
+{"both": "both.leave-way-it-came", "covers": ["hig.motion-follow-direction"]}
+{"both": "both.interruptible-motion", "covers": ["hig.motion-cancelable"]}
+{"both": "both.placeholder-while-loading", "covers": ["hig.loading-placeholder", "m3.skeleton-stable-layout"]}
+{"both": "both.known-length-shows-amount", "covers": []}
+{"both": "both.switch-to-amount-when-known", "covers": ["hig.progress-determinate"]}
+{"both": "both.honest-progress", "covers": ["hig.progress-honest-pace"]}
+{"both": "both.progress-fill-direction", "covers": ["hig.progress-fill-direction"]}
+{"both": "both.spinner-in-small-space", "covers": ["hig.progress-spinner-small-space"]}
+{"both": "both.keep-working-while-loading", "covers": ["hig.loading-not-blocking", "m3.wait-let-people-leave"]}
+{"both": "both.say-what-is-loading", "covers": ["hig.progress-text-specific"]}
+{"both": "both.same-progress-same-place", "covers": ["hig.progress-same-place", "m3.progress-same-kind"]}
+{"both": "both.spinner-never-becomes-bar", "covers": ["hig.progress-no-shape-switch"]}
+{"both": "both.progress-after-delay", "covers": ["hig.loading-show-after-moment", "m3.progress-by-wait"]}
+{"both": "both.simple-icon-shapes", "covers": []}
+{"both": "both.one-icon-style", "covers": ["m3.icon-one-style"]}
+{"both": "both.icon-weight-matches-text", "covers": ["m3.icon-match-text"]}
+{"both": "both.align-icons-by-eye", "covers": ["hig.icon-optical-center", "m3.icon-baseline-shift"]}
+{"both": "both.filled-icon-when-selected", "covers": ["hig.symbol-outline-or-fill", "m3.icon-fill-selected"]}
+{"both": "both.icons-across-cultures", "covers": []}
+{"both": "both.text-on-image-needs-backing", "covers": ["hig.image-text-contrast"]}
+{"both": "both.badge-counts-only-unread", "covers": ["hig.badge-unread-only"]}
+{"both": "both.badge-clears-when-seen", "covers": ["m3.badge-gone-when-seen", "m3.tabs-badge-clears"]}
+{"both": "both.tooltip-one-line", "covers": ["hig.tooltip-length", "m3.tooltip-one-line"]}
+{"both": "both.tooltip-not-visible-label", "covers": ["m3.tooltip-not-repeat-label"]}
+{"both": "both.warning-not-in-popover", "covers": ["hig.popover-no-warning", "m3.tooltip-not-critical"]}
+{"both": "both.one-popover-at-once", "covers": ["m3.tooltip-one-at-a-time"]}
+{"both": "both.popover-beside-trigger", "covers": ["m3.tooltip-not-cover"]}
+{"both": "both.notification-leads-with-news", "covers": ["m3.important-first", "m3.notification-length"]}
+{"both": "both.notification-without-app-name", "covers": []}
+{"both": "both.notifications-can-be-off", "covers": ["m3.notification-opt-out"]}
+{"both": "both.no-ads-in-notifications", "covers": []}
+{"both": "both.dialogs-only-when-needed", "covers": ["m3.dialog-sparingly"]}
+{"both": "both.interruption-fits-importance", "covers": ["hig.feedback-match-weight", "hig.alert-not-just-info", "m3.message-weight-matches"]}
+{"both": "both.stacked-buttons-main-first", "covers": ["m3.dialog-buttons-stack"]}
+{"both": "both.button-names-the-result", "covers": ["m3.dialog-confirm-verb"]}
+{"both": "both.few-dialog-actions", "covers": ["m3.dialog-two-actions"]}
+{"both": "both.decision-has-cancel", "covers": ["hig.alert-destructive-has-cancel"]}
+{"both": "both.dialog-title-says-what", "covers": ["m3.dialog-title-specific"]}
+{"both": "both.one-dialog-at-once", "covers": ["hig.modal-one-at-a-time"]}
+{"both": "both.one-task-per-dialog", "covers": []}
+{"both": "both.confirm-unsaved-loss", "covers": ["m3.dialog-discard-check"]}
+{"both": "both.confirm-only-permanent-loss", "covers": ["hig.alert-not-for-undoable"]}
+{"both": "both.undo-after-small-delete", "covers": []}
+{"both": "both.dim-behind-modal", "covers": ["m3.scrim-opacity"]}
+{"both": "both.dialog-without-scroll", "covers": ["m3.dialog-scroll-pinned"]}
+{"both": "both.side-panel-stays-usable", "covers": ["hig.sheet-panel-for-repeat"]}
+{"both": "both.messages-stay-until-closed", "covers": ["hig.access-no-timed-dismiss", "m3.toast-duration", "m3.toast-with-action-stays"]}
+{"both": "both.feedback-beside-its-cause", "covers": ["hig.feedback-near-item", "m3.toast-also-inline"]}
+{"both": "both.remember-last-layout", "covers": ["hig.launch-restore", "m3.pane-width-remembered"]}
+{"both": "both.confirm-button-trailing", "covers": ["m3.dialog-button-order"]}
+{"both": "both.dialog-title-two-lines", "covers": []}
+{"both": "both.visible-close-control", "covers": ["m3.sheet-close-visible"]}
+{"both": "both.menu-dims-unavailable", "covers": ["m3.menu-disable-not-remove"]}
+{"both": "both.context-menu-unavailable", "covers": ["hig.context-menu-hide-unavailable"]}
+{"both": "both.menu-groups-with-lines", "covers": []}
+{"both": "both.context-menu-secondary-click", "covers": []}
+{"both": "both.check-mark-selected-item", "covers": []}
+{"both": "both.multi-choice-stays-open", "covers": ["hig.popover-multi-stay-open", "m3.menu-multi-stays-open"]}
+{"both": "both.frequent-steps-without-motion", "covers": ["m3.menu-instant-desktop", "hig.motion-not-on-frequent"]}
+{"both": "both.menu-three-groups", "covers": ["hig.context-menu-three-groups"]}
+{"both": "both.menu-saves-space", "covers": []}
+{"both": "both.five-visible-options", "covers": ["hig.radio-two-to-five", "m3.radio-five-or-fewer"]}
+{"both": "both.one-or-many-control", "covers": ["hig.radio-single-checkbox-multi"]}
+{"both": "both.mixed-parent-checkbox", "covers": []}
+{"both": "both.checkboxes-for-related-group", "covers": []}
+{"both": "both.on-state-seen-at-once", "covers": ["hig.toggle-state-not-color-only"]}
+{"both": "both.switch-has-clear-label", "covers": ["hig.toggle-say-what", "m3.switch-label-when-on"]}
+{"both": "both.segments-equal-width", "covers": ["m3.segmented-equal-widths"]}
+{"both": "both.segments-text-or-icons", "covers": ["hig.segmented-text-or-icons", "m3.segmented-one-label-type"]}
+{"both": "both.choices-named-with-nouns", "covers": ["m3.chip-filter-nouns"]}
+{"both": "both.labels-without-articles", "covers": ["hig.menu-no-articles"]}
+{"both": "both.slider-grows-to-right", "covers": ["hig.slider-direction"]}
+{"both": "both.slider-changes-live", "covers": ["hig.slider-live", "m3.slider-immediate"]}
+{"both": "both.slider-with-number-field", "covers": ["hig.slider-with-field"]}
+{"both": "both.slider-shows-its-value", "covers": ["hig.slider-hover-value", "m3.slider-value-shown"]}
+{"both": "both.slider-ends-explained", "covers": ["hig.slider-end-icons"]}
+{"both": "both.slider-marks-for-steps", "covers": ["m3.slider-few-stops"]}
+{"both": "both.field-label-always-visible", "covers": ["m3.field-label-visible"]}
+{"both": "both.long-text-gets-area", "covers": ["hig.field-small-text", "m3.field-multiline-for-long"]}
+{"both": "both.field-width-fits-content", "covers": ["hig.field-width-to-content", "m3.field-not-full-width-wide"]}
+{"both": "both.fields-stacked-evenly", "covers": ["m3.field-spacing"]}
+{"both": "both.required-fields-marked", "covers": ["hig.entry-next-disabled"]}
+{"both": "both.clear-button-in-field", "covers": []}
+{"both": "both.search-hint-names-scope", "covers": ["m3.search-hint-scope"]}
+{"both": "both.search-results-while-typing", "covers": ["hig.search-as-you-type"]}
+{"both": "both.search-close-to-content", "covers": []}
+{"both": "both.search-results-filtered", "covers": []}
+{"both": "both.search-results-grouped", "covers": []}
+{"both": "both.typed-items-become-chips", "covers": ["hig.token-field"]}
+{"both": "both.picker-beside-field", "covers": ["hig.picker-near-field"]}
+{"both": "both.wider-steps-in-pickers", "covers": []}
+{"both": "both.open-trigger-stays-pressed", "covers": []}
+{"both": "both.segments-at-most-five", "covers": ["hig.segmented-max", "m3.segmented-two-to-five"]}
+{"both": "both.segment-labels-similar-length", "covers": ["hig.segmented-equal-width"]}
+{"both": "both.segments-switch-close-views", "covers": ["hig.segmented-vs-tabs"]}
+{"both": "both.search-field-icon", "covers": ["hig.search-field-parts"]}
+{"both": "both.recent-searches-first", "covers": []}
+{"both": "both.start-with-likely-choice", "covers": ["hig.popup-default"]}
+{"both": "both.row-text-short", "covers": ["hig.list-row-text-short"]}
+{"both": "both.lists-for-text", "covers": ["hig.list-for-text"]}
+{"both": "both.picture-leads-the-row", "covers": ["hig.list-row-layout", "m3.list-picture-leading"]}
+{"both": "both.row-selection-second-cue", "covers": ["hig.list-select-option"]}
+{"both": "both.nested-rows-expand", "covers": ["hig.table-hierarchy-outline"]}
+{"both": "both.circle-means-person", "covers": ["m3.avatar-round-for-people"]}
+{"both": "both.tiles-of-one-size", "covers": []}
+{"both": "both.cut-off-shows-more", "covers": ["hig.scroll-show-more"]}
+{"both": "both.dates-typed-or-picked", "covers": []}
+{"both": "both.date-field-opens-calendar", "covers": ["m3.date-field-with-calendar"]}
+{"both": "both.short-lists-in-a-menu", "covers": ["m3.time-presets-as-buttons"]}
+{"both": "both.hint-shows-format", "covers": ["m3.date-format-shown"]}
+{"both": "both.check-field-after-typing", "covers": []}
+{"both": "both.error-beside-field", "covers": ["m3.field-error-replaces-help"]}
+{"both": "both.chart-data-strongest", "covers": ["hig.chart-data-prominent"]}
+{"both": "both.dates-follow-region", "covers": ["hig.format-by-region", "m3.time-follows-clock-setting"]}
+{"both": "both.error-says-how-to-fix", "covers": ["m3.field-error-says-fix"]}
+{"both": "both.no-apology-in-errors", "covers": []}
+{"both": "both.tabs-limited-number", "covers": []}
+{"both": "both.tabs-same-level", "covers": ["m3.tabs-peer-content"]}
+{"both": "both.tab-labels-short-nouns", "covers": []}
+{"both": "both.tabs-inset-from-edges", "covers": []}
+{"both": "both.too-many-tabs-menu", "covers": []}
+{"both": "both.toolbars-act-tabs-navigate", "covers": ["hig.tabs-navigate-only"]}
+{"both": "both.current-place-marked", "covers": ["hig.split-highlight-path", "hig.list-select-navigation"]}
+{"both": "both.navigation-icons-need-words", "covers": []}
+{"both": "both.icons-for-all-or-none", "covers": ["hig.menu-icons-all-or-none", "m3.tabs-icons-all-or-none"]}
+{"both": "both.sidebar-can-hide", "covers": []}
+{"both": "both.sidebar-leading-side", "covers": []}
+{"both": "both.no-sidebar-when-narrow", "covers": ["hig.sidebar-needs-space"]}
+{"both": "both.sidebar-group-titles-short", "covers": []}
+{"both": "both.list-beside-detail", "covers": ["hig.split-not-narrow"]}
+{"both": "both.toolbar-few-items", "covers": []}
+{"both": "both.toolbar-overflow-menu", "covers": []}
+{"both": "both.toolbar-one-filled-action", "covers": ["hig.toolbar-primary-trailing"]}
+{"both": "both.back-at-leading-end", "covers": []}
+{"both": "both.title-names-the-content", "covers": []}
+{"both": "both.window-title-short", "covers": []}
+{"both": "both.bar-separates-on-scroll", "covers": ["m3.top-bar-fill-on-scroll"]}
+{"both": "both.nested-corners-concentric", "covers": ["hig.widget-concentric-corners", "hig.toolbar-concentric", "m3.corner-nested"]}
+{"both": "both.window-margin-sixteen", "covers": ["hig.widget-margin-16"]}
+{"both": "both.divider-one-point", "covers": ["hig.split-divider-1pt"]}
+{"both": "both.scroll-bar-shows-more", "covers": ["m3.menu-scrollbar-shown"]}
+{"both": "both.no-colon-after-labels", "covers": []}
+{"both": "both.no-period-in-labels", "covers": []}
+{"both": "both.few-exclamation-marks", "covers": ["m3.exclamation-rare"]}
+{"both": "both.messages-never-take-focus", "covers": ["m3.toast-no-focus"]}
+{"both": "both.controls-near-their-content", "covers": []}
+{"both": "both.familiar-standard-controls", "covers": ["hig.brand-familiar-parts"]}
+{"both": "both.important-things-at-top", "covers": ["hig.layout-order-importance"]}
+{"both": "both.return-runs-main-button", "covers": ["m3.enter-does-main-action"]}
+{"both": "both.space-plays-and-pauses", "covers": ["hig.video-space-key", "m3.space-plays-media"]}
+{"both": "both.drag-selects-many", "covers": []}
+{"both": "both.links-say-where-they-go", "covers": ["hig.write-verb-buttons-links"]}
+{"both": "both.tabs-above-content", "covers": []}
+{"both": "both.navigation-stays-visible", "covers": ["m3.nav-stays-on-scroll"]}
+{"both": "both.toolbar-at-top", "covers": []}
+{"both": "both.toolbar-neutral-colour", "covers": []}
+{"both": "both.one-subject-per-card", "covers": ["m3.card-one-topic"]}
+{"both": "both.lists-can-be-reordered", "covers": ["hig.list-reorder"]}
+{"both": "both.few-things-move-at-once", "covers": ["hig.symbol-motion-sparing", "m3.motion-single-focus"]}
+{"both": "both.pictures-reach-window-edge", "covers": ["hig.layout-background-under-bars", "m3.margins-differ-media"]}

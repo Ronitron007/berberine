@@ -1,0 +1,1133 @@
+{"id":"both.base-text-size","tier":"both","level":"first","group":"style","holds":"every","parts":["text","list","input","table"],"must":"No text is below 10 points.","try":"Set body text of 9."}
+{"id":"both.readable-custom-font","tier":"both","level":"first","group":"style","holds":"choice","parts":["text","code-editor"],"must":"A font of its own shows only in the large title, and all other text has the system font.","try":"Set one readable font of its own for all text."}
+{"id":"both.quiet-secondary-text","tier":"both","level":"first","group":"style","holds":"every","parts":["text","key-value","list","card","stat"],"must":"Supporting text has less contrast with its ground than main text, and still 4.5 to 1.","try":"Give supporting text the colour of main text, then one with 3 to 1."}
+{"id":"both.window-margin-sixteen","tier":"both","level":"first","group":"style","holds":"choice","parts":["page","card"],"must":"Content keeps 16 points from the window edge.","try":"Set 12."}
+{"id":"both.button-stands-apart","tier":"both","level":"first","group":"style","holds":"every","parts":["button"],"must":"A button stands out from its ground: its fill, its border, or its label has 3 to 1 contrast with it.","try":"Give a button a fill one shade from the ground, no border, and a pale label."}
+{"id":"both.weight-size-colour-hierarchy","tier":"both","level":"first","group":"style","holds":"every","parts":["text","page","list","stat"],"must":"All text uses one fixed set of styles, each with a size, a weight, and a colour.","try":"Give one part a size outside the set."}
+{"id":"both.text-contrast-minimum","tier":"both","level":"first","group":"style","holds":"every","parts":["*"],"must":"In light and in dark, text below 18 points has 4.5 to 1 contrast with what lies behind it. Larger text and icons have 3 to 1. A control that does not work now is free.","try":"Give one text colour 3 to 1, then one icon 1.5 to 1."}
+{"id":"both.pointer-target-size","tier":"both","level":"first","group":"style","holds":"every","parts":["button","toggle","checkbox","select","slider","list"],"must":"The clickable area of each control is at least 24 high.","try":"Set a control height of 18."}
+{"id":"both.visible-focus-ring","tier":"both","level":"first","group":"style","holds":"every","parts":["input","button","list","*"],"must":"Each control with the keyboard focus has a ring of at least 2 points, or a full-row fill, with 3 to 1 contrast.","try":"Take the ring of one part away."}
+{"id":"both.hover-shows-interactive","tier":"both","level":"first","group":"style","holds":"every","parts":["button","toggle","list","card","chip-group"],"must":"Each clickable part has a hover look, and other parts have none.","try":"Leave the hover look of one part out."}
+{"id":"both.align-to-scan","out":"page"}
+{"id":"both.light-and-dark-both","tier":"both","level":"first","group":"style","holds":"every","parts":["*","page"],"must":"Each colour role has a light and a dark value.","try":"Leave out the dark value of one role."}
+{"id":"both.accent-for-main-action","tier":"both","level":"first","group":"style","holds":"every","parts":["button","badge","toggle","switch","page"],"must":"The strong accent fill is only on the main button, on what is on or chosen, and on the amount of a bar, a slider, or a chart.","try":"Give a plain button, a card, or a badge this fill."}
+{"id":"both.tinted-secondary-controls","tier":"both","level":"first","group":"style","holds":"choice","parts":["button","chip-group","toggle","toolbar"],"must":"Secondary buttons and chips have a neutral fill.","try":"Give them a soft fill of the accent."}
+{"id":"both.separate-overlapping-layers","tier":"both","level":"first","group":"style","holds":"every","parts":["popover","dialog","toolbar","tooltip"],"must":"In light and in dark, a floating layer differs from what lies under it by its fill, an edge, or a shadow.","try":"Take the edge and the shadow away, and give it the fill of the card."}
+{"id":"both.glass-or-tone","tier":"both","level":"first","group":"style","holds":"choice","parts":["toolbar","popover","dialog","card","page"],"must":"Only floating layers are see-through. Cards, lists, and the page are solid.","try":"Make cards see-through."}
+{"id":"both.few-depth-effects","tier":"both","level":"first","group":"style","holds":"choice","parts":["card","popover","dialog","toolbar"],"must":"There are three levels: the page, a card with no shadow, and a floating layer with one shadow.","try":"Give cards a shadow too."}
+{"id":"both.divider-quiet-colour","tier":"both","level":"first","group":"style","holds":"every","parts":["separator","list","table","card"],"must":"A divider has less contrast with its ground than text has, and less than any border of a field.","try":"Give the divider the colour of text."}
+{"id":"both.one-icon-style","tier":"both","level":"first","group":"style","holds":"every","parts":["icons","toolbar","button"],"must":"All icons come from one set, with one stroke beside text of one weight.","try":"Mix two sets, or give one part a stroke of its own."}
+{"id":"both.on-state-seen-at-once","tier":"both","level":"first","group":"style","holds":"every","parts":["switch","checkbox","toggle","segmented-control"],"must":"On and off differ in fill, in shape, or in the icon, and not only in hue.","try":"Give both one fill, one shape, and one icon."}
+{"id":"both.one-prominent-button","out":"page"}
+{"id":"both.same-size-in-set","tier":"both","level":"first","group":"style","holds":"every","parts":["button","segmented-control","toolbar"],"must":"All buttons of one row have one height.","try":"Give icon buttons a height of their own."}
+{"id":"both.destructive-not-filled","tier":"both","level":"first","group":"style","holds":"every","parts":["button","confirm-button","dialog"],"must":"A button that deletes never has the strongest fill of its view.","try":"Give it the look of the main button in solid red."}
+{"id":"both.line-height-long-text","tier":"both","level":"first","group":"style","holds":"every","parts":["text","textarea","message"],"must":"Text of three lines or more has a line height of at least 1.2.","try":"Set 1."}
+{"id":"both.truncate-last-resort","tier":"both","level":"first","group":"behaviour","holds":"every","parts":["text","clamped-text","list","table"],"must":"Text wraps before it is cut, except where a skin fixes one line, and cut text shows in full in a tooltip or on a click.","try":"Put a long name in a narrow row and point at it."}
+{"id":"both.space-between-targets","tier":"both","level":"first","group":"style","holds":"every","parts":["toolbar","dialog"],"must":"In a toolbar or a dialog, two buttons with a frame stand at least 6 points apart. The segments of one control are free.","try":"Set 2."}
+{"id":"both.hover-tint-not-motion","tier":"both","level":"first","group":"style","holds":"choice","parts":["list","button","card","table"],"must":"Hover is a tint of 6 to 10 percent of the text colour, with no change of size.","try":"Let a card rise on hover."}
+{"id":"both.comfortable-density","tier":"both","level":"first","group":"style","holds":"choice","parts":["list","table","dialog"],"must":"Rows of lists and tables have less space above and below their text than the parts of a dialog.","try":"Give both the same space."}
+{"id":"both.group-by-space-first","out":"page"}
+{"id":"both.colour-by-role","tier":"both","level":"first","group":"style","holds":"every","parts":["*","page"],"must":"Each colour of a part comes from a named role.","try":"In a skin, give one part a colour value of its own in place of a role."}
+{"id":"both.colour-roles-in-pairs","tier":"both","level":"first","group":"style","holds":"every","parts":["*","page"],"must":"Each fill has a text colour of its own, and a part takes both from one pair.","try":"Leave out the text colour of a fill, or take that of another fill."}
+{"id":"both.status-colour-one-meaning","tier":"both","level":"first","group":"style","holds":"every","parts":["status-dot","badge","alert","chart","status-line"],"must":"Error, success, and warning have a colour each, and nothing else uses it.","try":"Give warning and the accent the same colour."}
+{"id":"both.raised-surface-in-dark","tier":"both","level":"first","group":"style","holds":"every","parts":["popover","dialog","card"],"must":"In dark, a higher layer is never darker than the one below it.","try":"Make the popover darker than the card."}
+{"id":"both.short-animations","tier":"both","level":"first","group":"style","holds":"every","parts":["popover","dialog","collapsible","switch","tooltip"],"must":"Nothing that people wait for takes longer than 500 ms.","try":"Set 1200 ms for a popover."}
+{"id":"both.icon-weight-matches-text","tier":"both","level":"first","group":"style","holds":"choice","parts":["icons","button","list","toolbar"],"must":"The stroke of an icon grows with the weight of the text beside it.","try":"Use one stroke beside all weights."}
+{"id":"both.segments-equal-width","tier":"both","level":"first","group":"style","holds":"choice","parts":["segmented-control"],"must":"All segments of a control are equally wide.","try":"Give segments the width of their words."}
+{"id":"both.field-label-always-visible","tier":"both","level":"first","group":"pieces","holds":"every","parts":["input","textarea","select","combobox","number-input","date-picker"],"must":"A field has a visible label that stays while people type.","try":"Type in a field."}
+{"id":"both.picture-leads-the-row","tier":"both","level":"first","group":"pieces","holds":"every","parts":["list","table","avatar"],"must":"The icon or picture of a row stands at its start, in a column of one width.","try":"Draw three rows: a small icon, a wide icon, and an avatar."}
+{"id":"both.chart-data-strongest","tier":"both","level":"first","group":"style","holds":"every","parts":["chart","heatmap"],"must":"In a chart, the data has the most contrast with the ground, then the axis text, then the grid lines.","try":"Give the grid lines the colour of text."}
+{"id":"both.current-place-marked","tier":"both","level":"first","group":"style","holds":"every","parts":["tabs","list","split-view","page"],"must":"The open view has a mark on its tab or row that the others do not have.","try":"Give the open tab the look of the others."}
+{"id":"both.nested-corners-concentric","tier":"both","level":"first","group":"style","holds":"choice","parts":["card","button","toolbar","page","dialog"],"must":"Where an inner corner is closer to an outer corner than the outer radius, it has that radius minus the space between them.","try":"Give a card corners of 16 and a space of 12, with fully round buttons inside."}
+{"id":"both.limit-button-count","out":"page"}
+{"id":"both.button-pressed-state","tier":"both","level":"first","group":"style","holds":"every","parts":["button","toggle","chip-group","list","card"],"must":"Each clickable part has a pressed look that is stronger than its hover look.","try":"Leave the pressed look out, or make it weaker than hover."}
+{"id":"both.capitals-in-labels","out":"words"}
+{"id":"both.more-than-colour","tier":"both","level":"first","group":"pieces","holds":"every","parts":["badge","status-dot","status-line","chart","input","toggle"],"must":"Each status, and each series of a chart, shows an icon, a shape, a pattern, or a word besides its colour.","try":"Look at the states of a dot and at a chart with two series in grey only."}
+{"id":"both.hide-secondary-until-needed","out":"page"}
+{"id":"both.no-nested-boxes","out":"page"}
+{"id":"both.reduced-motion-fades","tier":"both","level":"first","group":"style","holds":"every","parts":["*","page"],"must":"With Reduce Motion on, nothing slides, zooms, or loops, and each state still shows.","try":"Set a slide for the popover, then turn the setting on."}
+{"id":"both.bouncy-controls","tier":"both","level":"first","group":"style","holds":"choice","parts":["button","switch","toggle","segmented-control","checkbox"],"must":"No control that people use often moves past its end point.","try":"Let the knob of the switch swing a little."}
+{"id":"both.feedback-beside-its-cause","tier":"both","level":"first","group":"behaviour","holds":"every","parts":["status-line","copy-button","button","input"],"must":"The control, or a sign right beside it, shows the result of an action, such as Copied.","try":"Press a copy button."}
+{"id":"both.tiles-of-one-size","out":"page"}
+{"id":"hig.type-mac-titles","tier":"apple","level":"first","group":"style","holds":"choice","parts":["text","stat","page"],"must":"The titles are 26 on 32, 22 on 26, 17 on 22, and 15 on 20.","try":"Set 24 on 32, 22 on 28, 16 on 24, and 14 on 20."}
+{"id":"both.placeholder-while-loading","tier":"both","level":"first","group":"pieces","holds":"every","parts":["skeleton","page","list","card"],"must":"When a load takes longer than 200 ms, grey shapes with the size of the real content show, and nothing jumps after.","try":"Load a list of three rows in 2 s."}
+{"id":"both.row-text-short","tier":"both","level":"first","group":"style","holds":"choice","parts":["list","table","key-value"],"must":"The second text of a row stays on one line.","try":"Let it wrap to three lines."}
+{"id":"both.important-things-at-top","out":"page"}
+{"id":"hig.type-mac-body-13-16","tier":"apple","level":"first","group":"style","holds":"choice","parts":["text","*"],"must":"Body text is 13 points on a line of 16, and semibold when stressed.","try":"Set 14 on 20."}
+{"id":"hig.type-mac-small-styles","tier":"apple","level":"first","group":"style","holds":"choice","parts":["text","badge","time-text","status-line"],"must":"The small styles are 12 on 15, 11 on 14, and 10 on 13.","try":"Set 12 on 16 and 11 on 16."}
+{"id":"m3.key-number-large","tier":"material","level":"first","group":"style","holds":"choice","parts":["stat"],"must":"The number of a stat is at least 1.5 times as large as its label.","try":"Make it bold at the size of the label."}
+{"id":"m3.elevation-flat-default","tier":"material","level":"first","group":"style","holds":"choice","parts":["button","card","chip-group","list","slider","tabs"],"must":"Buttons, cards, chips, lists, sliders, and tabs have no shadow at rest.","try":"Give buttons and cards a soft shadow."}
+{"id":"m3.tone-before-shadow","tier":"material","level":"first","group":"style","holds":"choice","parts":["card","popover","toolbar"],"must":"Page, card, and bar have three tones and no shadow.","try":"Give them one tone, and part them by a shadow or a line."}
+{"id":"m3.corner-scale","tier":"material","level":"first","group":"style","holds":"choice","parts":["*"],"must":"Each corner is one of ten steps: 0, 4, 8, 12, 16, 20, 28, 32, 48, or full.","try":"Use four steps: 0, 6, 10, and 14."}
+{"id":"m3.type-few-sizes","out":"page"}
+{"id":"m3.type-tabular-figures","tier":"material","level":"first","group":"style","holds":"every","parts":["table","stat","time-text","key-value","number-input","chart"],"must":"Numbers in tables, stats, and clocks have digits of one width.","try":"Let a clock run and watch its width."}
+{"id":"m3.color-outline-soft","tier":"material","level":"first","group":"style","holds":"choice","parts":["card","separator"],"must":"The border of a card is as faint as a divider.","try":"Give it the strong border of a field."}
+{"id":"m3.icon-button-bare-quiet","tier":"material","level":"first","group":"style","holds":"choice","parts":["button","toolbar"],"must":"A quiet icon button has no shape at rest and gets one on hover.","try":"Give it a circle at rest."}
+{"id":"m3.spacing-base-eight","tier":"material","level":"first","group":"style","holds":"choice","parts":["*"],"must":"Each space above 8 is a multiple of 4.","try":"Use 10, 14, and 18."}
+{"id":"m3.state-layer-focus-press","tier":"material","level":"first","group":"style","holds":"choice","parts":["*"],"must":"Focus and pressed have a layer of 10 percent of the text colour.","try":"Set 14."}
+{"id":"m3.shadow-softness-distance","tier":"material","level":"first","group":"style","holds":"every","parts":["card","popover","dialog"],"must":"When two layers have a shadow, the higher one has the larger blur. The order is card, popover, dialog.","try":"Give the dialog a smaller blur than the popover."}
+{"id":"m3.type-no-heavy-small","tier":"material","level":"first","group":"style","holds":"every","parts":["text","tabs","badge"],"must":"Text of 11 points and less has a weight below 800.","try":"Set 800 for text of 11 points."}
+{"id":"m3.color-outline-strong","tier":"material","level":"first","group":"style","holds":"every","parts":["input","textarea","select","checkbox"],"must":"The border of a checkbox, and of each field that has a border, has 3 to 1 contrast with its ground.","try":"Give a field a border with 1.5 to 1."}
+{"id":"m3.button-emphasis-order","tier":"material","level":"first","group":"style","holds":"choice","parts":["button"],"must":"Buttons have four ranks: accent fill, neutral fill, border only, and bare.","try":"Use three ranks, with no rank that has only a border."}
+{"id":"m3.card-padding","tier":"material","level":"first","group":"style","holds":"choice","parts":["card","status-card"],"must":"A card has 16 points of space at the left and the right.","try":"Set 12."}
+{"id":"m3.divider-around-groups","tier":"material","level":"first","group":"pieces","holds":"choice","parts":["separator","list"],"must":"A list draws lines between groups, not between single rows.","try":"Draw a line between all rows."}
+{"id":"m3.no-title-case-anywhere","out":"words"}
+{"id":"hig.widget-one-purpose","out":"page"}
+{"id":"m3.motion-curve-standard","tier":"material","level":"first","group":"style","holds":"choice","parts":["*"],"must":"The standard curve is 0.2, 0, 0, 1.","try":"Set 0.4, 0, 0.6, 1."}
+{"id":"m3.progress-line-size","tier":"material","level":"first","group":"style","holds":"choice","parts":["progress"],"must":"A progress line is 4 thick and as wide as its element.","try":"Set 8."}
+{"id":"both.button-label-one-line","tier":"both","level":"next","group":"style","holds":"every","parts":["button"],"must":"The label of a button stays on one line, and is not cut while the row has space.","try":"Give a button a width of 60 and a label of three words, in a row of 340."}
+{"id":"both.follow-user-colour-setting","tier":"both","level":"next","group":"style","holds":"choice","parts":["*","page"],"must":"The accent is the accent colour of System Settings.","try":"Use a brand colour in its place."}
+{"id":"both.simple-icon-shapes","out":"drawing"}
+{"id":"both.no-thin-weights","tier":"both","level":"next","group":"style","holds":"every","parts":["text","stat","*"],"must":"Text below 20 points has a weight of 400 or more.","try":"Set body text to 300."}
+{"id":"both.hand-cursor-for-links","tier":"both","level":"next","group":"style","holds":"choice","parts":["button","text","list"],"must":"The hand shows over links only, and the arrow over buttons and rows.","try":"Set the hand for buttons."}
+{"id":"both.popover-beside-trigger","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["popover","select","combobox","date-picker","tooltip"],"must":"A popover opens below its trigger, or above when there is no room, and never covers it.","try":"Open one at the bottom edge of the window."}
+{"id":"both.headings-describe-sections","out":"page"}
+{"id":"both.adapt-while-resizing","out":"page"}
+{"id":"both.text-on-image-needs-backing","tier":"both","level":"next","group":"pieces","holds":"every","parts":["image-upload","card","player-bar"],"must":"Text on a picture has a dark layer or a plate behind it.","try":"Put a white title on a white photo."}
+{"id":"both.dim-behind-modal","tier":"both","level":"next","group":"style","holds":"every","parts":["dialog"],"must":"A layer dims the page behind a dialog.","try":"Set it to 0."}
+{"id":"both.dialog-without-scroll","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["dialog"],"must":"When a dialog is too high, only its body scrolls.","try":"Put long text in a dialog in a window 300 high."}
+{"id":"both.frequent-steps-without-motion","tier":"both","level":"next","group":"style","holds":"choice","parts":["tooltip","popover","select","tabs"],"must":"Menus, tabs, and tooltips appear at once, or fade in 100 ms at most.","try":"Let the menu fade in 180 ms."}
+{"id":"both.segments-text-or-icons","out":"page"}
+{"id":"both.segments-at-most-five","out":"page"}
+{"id":"both.circle-means-person","tier":"both","level":"next","group":"style","holds":"choice","parts":["avatar"],"must":"Pictures of people are round, and all other pictures have corners of 6 to 8.","try":"Draw people in squares with round corners."}
+{"id":"both.tabs-inset-from-edges","tier":"both","level":"next","group":"style","holds":"choice","parts":["tabs"],"must":"Tabs keep the margin of the window at both sides.","try":"Set that margin to 0 for tabs."}
+{"id":"both.icons-for-all-or-none","out":"page"}
+{"id":"both.icon-button-tooltip","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["button","tooltip","toolbar","toggle","segmented-control"],"must":"Each icon-only button and segment has a tooltip that names its action.","try":"Point at one."}
+{"id":"both.button-label-short","out":"words"}
+{"id":"both.icon-inner-padding","tier":"both","level":"next","group":"style","holds":"choice","parts":["button","toggle"],"must":"An icon button has 8 to 10 points around its icon, and that space takes the click.","try":"Set the space to 6 points."}
+{"id":"both.emphasis-by-style-or-size","tier":"both","level":"next","group":"style","holds":"every","parts":["button","player-bar"],"must":"The main button and the others have one height, and differ in fill or colour. The player is free.","try":"Make the main button 8 points higher."}
+{"id":"both.enlarge-target-not-picture","tier":"both","level":"next","group":"style","holds":"every","parts":["button","checkbox","toggle","slider"],"must":"A small control has a clickable box that is larger than its picture.","try":"Draw an icon of 16, set its space to 0, and click 3 points beside it."}
+{"id":"both.escape-cancels","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["dialog","popover","select","combobox","input"],"must":"Escape closes the top layer and keeps typed text.","try":"Type in a dialog field, open a menu, press Escape."}
+{"id":"both.hover-reveal-has-backup","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["list","card","toolbar","button"],"must":"An action that shows on hover also shows on keyboard focus.","try":"Tab into a row."}
+{"id":"both.layout-by-window-width","out":"page"}
+{"id":"both.limit-line-length","tier":"both","level":"next","group":"style","holds":"every","parts":["text","page","message"],"must":"Running text has at most 75 characters on a line.","try":"Draw a paragraph 900 wide."}
+{"id":"both.one-look-per-function","out":"page"}
+{"id":"both.interruptible-motion","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["popover","collapsible","switch","dialog","button"],"must":"A click during an animation works at once.","try":"Close a popover while it still opens, and click a button three times fast."}
+{"id":"both.align-icons-by-eye","out":"eye"}
+{"id":"both.decision-has-cancel","tier":"both","level":"next","group":"pieces","holds":"every","parts":["dialog","confirm-button"],"must":"A dialog that changes something always has Cancel.","try":"Draw a confirm dialog with only its main button."}
+{"id":"both.confirm-button-trailing","tier":"both","level":"next","group":"pieces","holds":"every","parts":["dialog","confirm-button","button"],"must":"When the buttons of a dialog stand at its bottom, Cancel stands before the main button, both at the end edge.","try":"Draw a confirm dialog."}
+{"id":"both.visible-close-control","tier":"both","level":"next","group":"pieces","holds":"every","parts":["dialog","split-view"],"must":"Each dialog and side panel that covers content has a visible way to close it.","try":"Open a dialog and a panel."}
+{"id":"both.five-visible-options","out":"page"}
+{"id":"both.slider-changes-live","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["slider","player-bar"],"must":"The thing that a slider controls changes while the knob moves.","try":"Drag the knob slowly."}
+{"id":"both.fields-stacked-evenly","out":"page"}
+{"id":"both.open-trigger-stays-pressed","tier":"both","level":"next","group":"style","holds":"every","parts":["select","combobox","popover","date-picker","button"],"must":"The button of an open menu keeps its pressed look.","try":"Open a select and move the pointer away."}
+{"id":"both.cut-off-shows-more","out":"page"}
+{"id":"both.error-beside-field","tier":"both","level":"next","group":"pieces","holds":"every","parts":["input","textarea","select","date-picker","number-input"],"must":"An error stands right at its field.","try":"Make a field show an error."}
+{"id":"both.dates-follow-region","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["date-picker","time-text","number-input","table"],"must":"Dates, times, and numbers use the format of the region of the system.","try":"Set the region to Germany."}
+{"id":"both.tabs-limited-number","out":"page"}
+{"id":"both.bar-separates-on-scroll","tier":"both","level":"next","group":"style","holds":"choice","parts":["toolbar","page"],"must":"A fixed bar has no line at rest, and a soft edge once content scrolls under it.","try":"Give the bar a line at rest."}
+{"id":"both.scroll-bar-shows-more","out":"system"}
+{"id":"both.familiar-standard-controls","out":"page"}
+{"id":"both.toolbar-neutral-colour","tier":"both","level":"next","group":"style","holds":"choice","parts":["toolbar"],"must":"The bar of controls is neutral.","try":"Give the bar a soft fill of the accent."}
+{"id":"both.pictures-reach-window-edge","out":"page"}
+{"id":"hig.color-system-blue-green-red","tier":"apple","level":"next","group":"style","holds":"choice","parts":["*"],"must":"As the fill of a status with dark text, red is 255 56 60 in light and 255 66 69 in dark. Green is 52 199 89 and 48 209 88.","try":"Set a red and a green of another kind."}
+{"id":"both.binary-toggle-two-icons","out":"same","as":"both.filled-icon-when-selected"}
+{"id":"both.stack-when-text-grows","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["page","list","key-value","button"],"must":"A label and its value, and two buttons, stack when they no longer fit side by side.","try":"Put long labels in a window of 320."}
+{"id":"both.plain-simple-words","out":"words"}
+{"id":"both.keyboard-reaches-everything","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["*","page"],"must":"The keyboard reaches and runs each control of a part, and none holds it back.","try":"Use each part with Tab, arrow keys, Space, and Return only."}
+{"id":"both.arrow-keys-inside-group","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["segmented-control","tabs","list","chip-group","toolbar"],"must":"Tabs, segments, a list, and a toolbar are one Tab stop each, and arrow keys move inside.","try":"Tab to the segments, then press the right arrow."}
+{"id":"both.mark-valid-drop-target","tier":"both","level":"next","group":"style","holds":"every","parts":["list","image-upload","closable-tabs"],"must":"A drop place looks different only while a fitting thing is over it.","try":"Drag a picture, then a text file, over a picture field."}
+{"id":"both.label-icon-controls","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["button","toggle","icons","slider"],"must":"Each control with no visible text has a spoken name, and the name follows its state.","try":"Draw an icon toggle with no name, then one with a name, and press it."}
+{"id":"both.more-space-more-content","out":"page"}
+{"id":"both.motion-with-purpose","out":"eye"}
+{"id":"both.known-length-shows-amount","tier":"both","level":"next","group":"pieces","holds":"every","parts":["progress"],"must":"A task with a known length shows its amount, and any other task a sign with no amount.","try":"Draw progress with and with no total."}
+{"id":"both.spinner-in-small-space","tier":"both","level":"next","group":"pieces","holds":"choice","parts":["button","composer","input","progress"],"must":"A busy button shows a small spinner in the colour of its label.","try":"Let three dots stand in place of the label."}
+{"id":"both.progress-after-delay","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["progress","skeleton","button"],"must":"No loading sign and no skeleton shows for work under 200 ms, and one shows after that.","try":"Run a task of 100 ms, then one of 2 s."}
+{"id":"both.filled-icon-when-selected","tier":"both","level":"next","group":"style","holds":"choice","parts":["tabs","toggle","icons","toolbar"],"must":"An icon is an outline at rest and filled when its control is on.","try":"Keep the outline, and change the fill behind it."}
+{"id":"both.badge-counts-only-unread","out":"page"}
+{"id":"both.tooltip-one-line","out":"words"}
+{"id":"both.dialogs-only-when-needed","out":"page"}
+{"id":"both.interruption-fits-importance","out":"page"}
+{"id":"both.remember-last-layout","out":"page"}
+{"id":"both.menu-groups-with-lines","tier":"both","level":"next","group":"style","holds":"choice","parts":["toolbar","select","combobox"],"must":"One hairline parts the groups of a menu, with 4 points above and below.","try":"Leave 8 points."}
+{"id":"both.check-mark-selected-item","tier":"both","level":"next","group":"pieces","holds":"choice","parts":["select","combobox","list"],"must":"The chosen item of a menu has a check mark, and the other items keep the space for it.","try":"Mark it by a tint and bold text."}
+{"id":"both.switch-has-clear-label","tier":"both","level":"next","group":"pieces","holds":"choice","parts":["switch"],"must":"A switch has its label before it and stands at the end of the row.","try":"Put the switch before its label."}
+{"id":"both.field-width-fits-content","tier":"both","level":"next","group":"style","holds":"choice","parts":["input","number-input","date-picker"],"must":"A field is at most 400 wide, and number and date fields are narrower.","try":"Let all fields fill the width."}
+{"id":"both.search-field-icon","tier":"both","level":"next","group":"pieces","holds":"every","parts":["input","combobox"],"must":"A search field shows a quiet magnifying glass.","try":"Draw a search field."}
+{"id":"both.lists-for-text","out":"page"}
+{"id":"both.row-selection-second-cue","tier":"both","level":"next","group":"pieces","holds":"every","parts":["list","table","select","checkbox"],"must":"A chosen row has a second sign besides its tint, such as a check mark, a bar, or bolder text.","try":"Choose a row and look at it in grey only."}
+{"id":"both.toolbar-few-items","out":"page"}
+{"id":"both.no-colon-after-labels","out":"words"}
+{"id":"both.no-period-in-labels","out":"words"}
+{"id":"both.navigation-stays-visible","out":"page"}
+{"id":"both.one-subject-per-card","out":"page"}
+{"id":"hig.type-mac-headline","tier":"apple","level":"next","group":"style","holds":"choice","parts":["text","card","list"],"must":"A headline has the size of body text and is bold.","try":"Set 16 points, semibold."}
+{"id":"hig.color-separate-state-roles","tier":"apple","level":"next","group":"style","holds":"every","parts":["input","select","table","list"],"must":"Placeholder, disabled text, focus ring, grid line, divider, and chosen row have a colour role each.","try":"Change each of the six in turn, and see if another one changes too."}
+{"id":"hig.dark-not-inverted","out":"same","as":"both.light-and-dark-both"}
+{"id":"m3.spacing-small-steps","tier":"material","level":"next","group":"style","holds":"choice","parts":["*"],"must":"Spaces up to 10 are 2, 4, 6, 8, or 10.","try":"Use 3, 5, and 7."}
+{"id":"m3.hover-soft-fade","tier":"material","level":"next","group":"style","holds":"choice","parts":["*"],"must":"The hover look fades in within 200 ms.","try":"Let it show at once."}
+{"id":"m3.type-five-roles","tier":"material","level":"next","group":"style","holds":"choice","parts":["text","page","list","stat"],"must":"Text has five named kinds of style: display, headline, title, body, and label.","try":"Use three: title, body, and label."}
+{"id":"m3.link-underlined","tier":"material","level":"next","group":"style","holds":"every","parts":["text","message"],"must":"A link in running text differs from it by more than its colour, such as by an underline.","try":"Take the underline away and keep the colour."}
+{"id":"m3.color-semantic-harmonised","tier":"material","level":"next","group":"style","holds":"every","parts":["status-dot","badge","status-card"],"must":"Error stays red, success green, and warning amber, whatever the accent is.","try":"Give error a green value."}
+{"id":"m3.card-gap","tier":"material","level":"next","group":"style","holds":"choice","parts":["card","page"],"must":"Cards stand 8 points apart or less.","try":"Set 16."}
+{"id":"both.familiar-icon-meaning","out":"page"}
+{"id":"both.gesture-never-only-way","out":"same","as":"both.drag-has-menu-path"}
+{"id":"both.describe-meaningful-images","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["image-upload","avatar","chart","icons"],"must":"Each picture part takes a text for the screen reader, or the clear word that it is decoration.","try":"Draw a picture with neither."}
+{"id":"both.text-grows-double","tier":"both","level":"next","group":"style","holds":"every","parts":["*","page"],"must":"At twice the text size, no part cuts or covers its text.","try":"Give a row or a button a fixed height, then double the text."}
+{"id":"both.bottom-edge-actions","out":"page"}
+{"id":"both.stronger-contrast-variant","tier":"both","level":"next","group":"style","holds":"every","parts":["*","page"],"must":"With the setting Increase Contrast on, text has 7 to 1 contrast.","try":"Leave out the values for this setting."}
+{"id":"both.keep-working-while-loading","out":"page"}
+{"id":"both.button-names-the-result","out":"words"}
+{"id":"both.dialog-title-says-what","out":"words"}
+{"id":"both.confirm-only-permanent-loss","out":"page"}
+{"id":"both.clear-button-in-field","tier":"both","level":"next","group":"pieces","holds":"every","parts":["input","combobox"],"must":"A search field with text shows a small cross at its end, and none when it is empty.","try":"Type a word in the field."}
+{"id":"both.search-results-while-typing","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["input","combobox","list","table"],"must":"Results change with each letter.","try":"Type two letters."}
+{"id":"both.check-field-after-typing","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["input","number-input","date-picker","textarea"],"must":"A field shows no error before people leave it, and a shown error goes as soon as the value is right.","try":"Type a wrong value, leave, then correct it."}
+{"id":"both.error-says-how-to-fix","out":"words"}
+{"id":"both.few-exclamation-marks","out":"words"}
+{"id":"both.controls-near-their-content","out":"page"}
+{"id":"hig.layout-consistent-spacing","out":"page"}
+{"id":"hig.layout-titled-row-space","tier":"apple","level":"next","group":"style","holds":"every","parts":["page","list"],"must":"A titled group has more space above its title than below it.","try":"Set the same space for both."}
+{"id":"hig.popover-size-content","tier":"apple","level":"next","group":"style","holds":"every","parts":["popover"],"must":"A popover is as wide as its content needs, between its smallest and its largest width.","try":"Set one fixed width of 320, then put one short word in it."}
+{"id":"hig.window-initial-no-empty","out":"system"}
+{"id":"hig.chart-stack-gaps","tier":"apple","level":"next","group":"style","holds":"choice","parts":["chart","progress"],"must":"Touching segments of a stacked bar have a thin gap between them.","try":"Set the gap to 0."}
+{"id":"hig.box-title-above","tier":"apple","level":"next","group":"pieces","holds":"choice","parts":["card"],"must":"The title of a box stands above the box.","try":"Put the title inside the box."}
+{"id":"hig.principle-only-needed","out":"page"}
+{"id":"hig.icon-standard-set","tier":"apple","level":"next","group":"pieces","holds":"every","parts":["icons","button","toolbar"],"must":"Each common action keeps its known icon in every skin: a bin deletes, a plus adds, a cross closes.","try":"Bring an icon set with a star for delete."}
+{"id":"hig.scroll-no-nesting","out":"page"}
+{"id":"hig.slider-fill","tier":"apple","level":"next","group":"style","holds":"choice","parts":["slider"],"must":"A slider is filled from its lowest value to the knob, and the knob is a narrow lozenge.","try":"Draw the knob as a circle."}
+{"id":"hig.toolbar-no-icon-circles","out":"same","as":"m3.icon-button-bare-quiet"}
+{"id":"m3.density-changes-vertical-space","tier":"material","level":"next","group":"style","holds":"every","parts":["list","table","button","input"],"must":"A denser setting takes space off the height and keeps the size of the text.","try":"Make the text smaller in the dense setting."}
+{"id":"m3.button-hug-or-span","out":"page"}
+{"id":"m3.type-emphasis-by-weight","tier":"material","level":"next","group":"style","holds":"choice","parts":["list","badge","button","select","text"],"must":"Chosen or unread text is heavier and has the same size.","try":"Keep the weight, and show a dot or a check mark."}
+{"id":"m3.button-group-no-wrap","tier":"material","level":"next","group":"style","holds":"every","parts":["toolbar","segmented-control"],"must":"A group of buttons stays on one line.","try":"Put six buttons in 280."}
+{"id":"m3.card-style-emphasis","tier":"material","level":"next","group":"style","holds":"choice","parts":["card"],"must":"A card has three styles: filled, with a shadow, and with an outline.","try":"Use one style only."}
+{"id":"m3.list-gaps-before-dividers","tier":"material","level":"next","group":"pieces","holds":"choice","parts":["list","separator"],"must":"Filled rows are parted by a gap, with no line.","try":"Give filled rows a line and no gap."}
+{"id":"m3.switch-handle-grows","tier":"material","level":"next","group":"style","holds":"choice","parts":["switch"],"must":"The knob of a switch grows from 16 to 24 when it goes on, and to 28 while pressed.","try":"Keep one size."}
+{"id":"m3.tabs-equal-width","tier":"material","level":"next","group":"style","holds":"choice","parts":["tabs"],"must":"Fixed tabs are all as wide as the widest one needs.","try":"Give each tab the width of its word."}
+{"id":"m3.badge-size","tier":"material","level":"next","group":"style","holds":"choice","parts":["badge","status-dot"],"must":"A dot badge is 6 wide. A number badge is 16 high and at most 34 wide.","try":"Set a dot of 8 and a number badge of 20."}
+{"id":"m3.number-millions-short","out":"words"}
+{"id":"m3.tokens-not-values","tier":"material","level":"next","group":"style","holds":"every","parts":["*"],"must":"Each size, space, corner, and font of a part comes from a named setting.","try":"In a skin, give one part a corner value of its own in place of a setting."}
+{"id":"m3.date-today-vs-selected","tier":"material","level":"next","group":"style","holds":"every","parts":["date-picker","heatmap"],"must":"Today and the chosen day look different.","try":"Give both one look."}
+{"id":"both.summarise-chart-in-words","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["chart","heatmap"],"must":"A chart does not draw without a short text that sums it up for a screen reader.","try":"Draw a chart with no text."}
+{"id":"both.undo-after-small-delete","out":"page"}
+{"id":"both.context-menu-secondary-click","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["list","table","card"],"must":"A secondary click on a row opens its menu.","try":"Right-click a row."}
+{"id":"both.one-or-many-control","out":"page"}
+{"id":"both.tab-labels-short-nouns","out":"words"}
+{"id":"both.toolbar-overflow-menu","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["toolbar","select"],"must":"Actions that do not fit move to a menu at the end of the toolbar.","try":"Make the window narrow."}
+{"id":"both.return-runs-main-button","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["button","dialog","input","composer"],"must":"Return runs the main button, but never a delete.","try":"Press Return in a dialog that saves, then in one that deletes."}
+{"id":"hig.color-in-bold-large","tier":"apple","level":"next","group":"style","holds":"choice","parts":["text","stat"],"must":"Coloured text is semibold, or 18 points and more. Links, errors, and states are free.","try":"Give 11 point regular text the accent colour."}
+{"id":"hig.glass-regular-for-text","tier":"apple","level":"next","group":"style","holds":"every","parts":["alert","popover","split-view","dialog"],"must":"A see-through layer with text blurs what lies under it.","try":"On a see-through popover, set the blur to 0."}
+{"id":"hig.list-chevron-vs-info","out":"page"}
+{"id":"hig.list-limit-relevant","out":"page"}
+{"id":"hig.checkbox-label-trailing","tier":"apple","level":"next","group":"pieces","holds":"choice","parts":["checkbox"],"must":"The label of a checkbox stands after it.","try":"Put the label at the start of the row and the box at its end."}
+{"id":"hig.widget-density","out":"page"}
+{"id":"hig.widget-last-updated","out":"page"}
+{"id":"hig.widget-stale-over-placeholder","out":"page"}
+{"id":"hig.chart-bar-zero","tier":"apple","level":"next","group":"pieces","holds":"every","parts":["chart"],"must":"The value axis of a bar chart starts at zero.","try":"Draw bars of 90, 95, and 100."}
+{"id":"hig.chart-round-ticks","tier":"apple","level":"next","group":"behaviour","holds":"every","parts":["chart"],"must":"The marks of an axis are steps of 1, 2, or 5 times a power of ten.","try":"Draw values from 1 to 13."}
+{"id":"hig.chart-max-plot-width","out":"eye"}
+{"id":"hig.chart-align-leading","tier":"apple","level":"next","group":"pieces","holds":"choice","parts":["chart"],"must":"The start of a chart lines up with the text around it, and its value labels stand at the end.","try":"Put the value labels at the start."}
+{"id":"hig.pointer-reveal-controls","tier":"apple","level":"next","group":"behaviour","holds":"every","parts":["player-bar","toolbar","list"],"must":"Controls that fade out come back when the pointer enters, and go when it leaves.","try":"Wait on a player, then move the pointer in and out."}
+{"id":"hig.focus-custom-shape","tier":"apple","level":"next","group":"style","holds":"every","parts":["avatar","card","chip-group","button"],"must":"The focus ring follows the corners of its part, and nothing cuts it.","try":"Make buttons fully round and look at the ring."}
+{"id":"hig.write-empty-state","out":"page"}
+{"id":"hig.control-live-state","tier":"apple","level":"next","group":"behaviour","holds":"every","parts":["toggle","button","status-card"],"must":"A control changes at once when it is used, shows a running sign when its action takes longer than 200 ms, and changes again at the end.","try":"Press a toggle whose action takes 2 s."}
+{"id":"hig.copy-static-text","tier":"apple","level":"next","group":"behaviour","holds":"every","parts":["text","key-value","message","stat","button"],"must":"People can select and copy text that they cannot edit, but not the label of a control.","try":"Select the value of a stat, then the label of a button."}
+{"id":"hig.ai-say-where","out":"page"}
+{"id":"m3.negative-space-emphasis","out":"page"}
+{"id":"m3.disabled-low-contrast","tier":"material","level":"next","group":"style","holds":"every","parts":["button","input","checkbox","switch","select"],"must":"A control that does not work now looks weaker than a working one.","try":"Give it the look of a working one."}
+{"id":"m3.states-combine","tier":"material","level":"next","group":"style","holds":"every","parts":["chip-group","toggle","list","segmented-control"],"must":"A chosen thing still shows hover, focus, and pressed.","try":"Point at a chosen chip."}
+{"id":"m3.subtle-group-containers","out":"page"}
+{"id":"m3.motion-enter-decelerate","tier":"material","level":"next","group":"style","holds":"choice","parts":["popover","dialog","tooltip","alert"],"must":"What comes in starts fast and slows down, with the curve 0, 0, 0, 1.","try":"Use the standard curve."}
+{"id":"m3.card-not-needed","out":"page"}
+{"id":"m3.list-trailing-actions","tier":"material","level":"next","group":"pieces","holds":"choice","parts":["list","button"],"must":"The actions of a row stand at its end.","try":"Put them at its start."}
+{"id":"m3.checkbox-label-clickable","tier":"material","level":"next","group":"behaviour","holds":"every","parts":["checkbox"],"must":"A click on the label changes the checkbox.","try":"Click the label."}
+{"id":"m3.menu-width","tier":"material","level":"next","group":"style","holds":"choice","parts":["popover","select"],"must":"A menu is 112 to 280 wide.","try":"Set 140 to 320, then draw a menu with a long item."}
+{"id":"m3.dialog-inner-gaps","tier":"material","level":"next","group":"style","holds":"choice","parts":["dialog"],"must":"A dialog has 16 points between title and text, and 8 between its buttons.","try":"Set 12 and 12."}
+{"id":"m3.emoji-adds-only","out":"words"}
+{"id":"both.lists-can-be-reordered","tier":"both","level":"next","group":"behaviour","holds":"every","parts":["list","table"],"must":"Rows can move by a drag and by keys.","try":"Drag the last row to the top, then move it back with the keys."}
+{"id":"hig.color-background-informs","out":"page"}
+{"id":"hig.widget-size-adds-layers","out":"page"}
+{"id":"hig.widget-simple-actions","out":"page"}
+{"id":"hig.list-animate-changes","tier":"apple","level":"next","group":"style","holds":"choice","parts":["list","table"],"must":"A row that comes, goes, or moves is animated.","try":"Let it come and go at once."}
+{"id":"hig.symbol-replace","tier":"apple","level":"next","group":"style","holds":"choice","parts":["icons","toggle","copy-button"],"must":"One icon shrinks and the next one grows when a control swaps them.","try":"Fade one into the other."}
+{"id":"hig.voiceover-announce","tier":"apple","level":"next","group":"behaviour","holds":"every","parts":["status-line","alert","page"],"must":"A screen reader hears a status line or an alert when its text changes.","try":"Change the text of a status line."}
+{"id":"m3.type-emphasis-no-reflow","tier":"material","level":"next","group":"style","holds":"every","parts":["chip-group","segmented-control","tabs"],"must":"Choosing a tab, a segment, or a chip moves none of its neighbours.","try":"Set a bold weight for the chosen tab."}
+{"id":"m3.chart-point-tooltip","tier":"material","level":"next","group":"behaviour","holds":"every","parts":["chart","tooltip","heatmap"],"must":"The pointer on a point of a chart shows its values.","try":"Point at a bar."}
+{"id":"hig.chart-bar-compare","out":"page"}
+{"id":"hig.chart-line-trend","out":"page"}
+{"id":"hig.chart-message-title","out":"words"}
+{"id":"hig.chart-scrub-whole-plot","tier":"apple","level":"next","group":"behaviour","holds":"every","parts":["chart"],"must":"The full plot of a chart with small marks takes the pointer, and a drag goes through the values.","try":"Drag between two points of a line."}
+{"id":"hig.layout-no-surprise-change","out":"page"}
+{"id":"hig.save-auto","out":"page"}
+{"id":"hig.refresh-auto","out":"page"}
+{"id":"m3.field-units-prefix-suffix","tier":"material","level":"next","group":"pieces","holds":"every","parts":["number-input","input"],"must":"A field can show a unit before or after the entry.","try":"Give a field the unit kg."}
+{"id":"m3.progress-one-per-group","out":"page"}
+{"id":"both.match-optical-size","tier":"both","level":"later","group":"style","holds":"every","parts":["text","stat"],"must":"The letter shapes follow the text size by themselves.","try":"Turn the optical size off in a skin."}
+{"id":"both.tab-focus-on-buttons","out":"same","as":"both.keyboard-reaches-everything"}
+{"id":"both.progress-fill-direction","tier":"both","level":"later","group":"pieces","holds":"every","parts":["progress"],"must":"A bar fills from the start, and a ring clockwise from the top.","try":"Draw both at 25 percent."}
+{"id":"both.slider-grows-to-right","tier":"both","level":"later","group":"pieces","holds":"every","parts":["slider","player-bar","progress"],"must":"In left-to-right text, the lowest value of a slider is at the left.","try":"Draw a slider at 10 percent."}
+{"id":"both.slider-shows-its-value","tier":"both","level":"later","group":"pieces","holds":"every","parts":["slider","tooltip"],"must":"People can read the value of a slider while they move it.","try":"Move a slider."}
+{"id":"both.divider-one-point","tier":"both","level":"later","group":"style","holds":"choice","parts":["separator","split-view"],"must":"A divider is 1 point thick.","try":"Make it 2 points thick."}
+{"id":"m3.color-neutral-surfaces","tier":"material","level":"later","group":"style","holds":"choice","parts":["card","dialog","popover","page"],"must":"The page, cards, popovers, and dialogs have neutral fills.","try":"Give a card a soft fill of the accent."}
+{"id":"both.cursor-tells-action","tier":"both","level":"later","group":"style","holds":"every","parts":["input","textarea","split-view","slider","list"],"must":"The pointer is an I-beam over a field and a resize arrow over an edge that moves.","try":"Set the plain arrow for both."}
+{"id":"both.one-popover-at-once","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["popover","tooltip"],"must":"One popover or tooltip is open at a time.","try":"Open a second one."}
+{"id":"both.messages-stay-until-closed","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["alert","status-line"],"must":"A message stays until people close it or it is no longer true.","try":"Show an alert and wait 30 seconds."}
+{"id":"both.menu-dims-unavailable","tier":"both","level":"later","group":"style","holds":"every","parts":["toolbar","select","combobox"],"must":"A menu item that does not work now stays in the menu, is dimmed, and has no hover look.","try":"Give it the colour of the others."}
+{"id":"both.search-close-to-content","out":"page"}
+{"id":"both.picker-beside-field","out":"same","as":"both.popover-beside-trigger"}
+{"id":"both.date-field-opens-calendar","tier":"both","level":"later","group":"pieces","holds":"choice","parts":["date-picker","popover"],"must":"A date is a field of normal height that opens a calendar at its start edge.","try":"Show the calendar in the page, always open."}
+{"id":"both.back-at-leading-end","out":"page"}
+{"id":"both.messages-never-take-focus","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["message","alert"],"must":"The focus stays where it is when a message appears.","try":"Show an alert while people type."}
+{"id":"both.tabs-above-content","out":"page"}
+{"id":"hig.button-clear-space","out":"same","as":"both.space-between-targets"}
+{"id":"hig.type-system-font-mac","out":"same","as":"both.readable-custom-font"}
+{"id":"hig.color-brand-accent-on-mono","tier":"apple","level":"later","group":"style","holds":"choice","parts":["*","page"],"must":"One accent value takes the brand colour, and each part that uses the accent follows it.","try":"Give the main button one accent, and badges and charts another."}
+{"id":"hig.color-gray-steps","tier":"apple","level":"later","group":"style","holds":"choice","parts":["separator","card","*"],"must":"The neutrals are six steps, from 142 142 147 to 242 242 247 in light, and to 28 28 30 in dark.","try":"Set six warm greys."}
+{"id":"hig.icon-simple","out":"drawing"}
+{"id":"hig.icon-same-weight-set","out":"same","as":"both.one-icon-style"}
+{"id":"m3.compact-window-margin","out":"same","as":"both.window-margin-sixteen"}
+{"id":"m3.desktop-hover-focus-visible","out":"same","as":"both.hover-shows-interactive"}
+{"id":"m3.text-default-color","out":"same","as":"both.quiet-secondary-text"}
+{"id":"m3.icon-stroke-weight","tier":"material","level":"later","group":"style","holds":"choice","parts":["icons"],"must":"The stroke of an icon is 2 at a size of 24, and in this ratio at other sizes.","try":"Set a stroke of 1.5 at a size of 24."}
+{"id":"m3.icon-min-weight","tier":"material","level":"later","group":"style","holds":"every","parts":["icons"],"must":"The stroke of an icon is at least 1 point at a size of 16.","try":"Set a stroke of 0.5."}
+{"id":"m3.icon-corner-match","tier":"material","level":"later","group":"style","holds":"choice","parts":["icons"],"must":"With straight corners, the icons have sharp ends.","try":"Keep round ends with straight corners."}
+{"id":"m3.color-pair-contrast","out":"same","as":"both.text-contrast-minimum"}
+{"id":"m3.button-side-padding","tier":"material","level":"later","group":"style","holds":"choice","parts":["button"],"must":"A small button has 16 points of space at each side.","try":"Set 10."}
+{"id":"m3.button-shadow-rare","out":"same","as":"m3.elevation-flat-default"}
+{"id":"m3.icon-contrast","out":"same","as":"both.text-contrast-minimum"}
+{"id":"m3.list-same-positions","tier":"material","level":"later","group":"pieces","holds":"every","parts":["list","table","key-value"],"must":"The text stands at the same place in each row, also in a row with no picture.","try":"Draw three rows, one with no picture."}
+{"id":"both.leave-way-it-came","tier":"both","level":"later","group":"style","holds":"every","parts":["popover","collapsible","dialog","split-view"],"must":"A panel opens from the edge or the button that it belongs to, and closes the same way.","try":"Let it open from the right and close to the bottom."}
+{"id":"both.spinner-never-becomes-bar","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["progress"],"must":"A task that starts with a round spinner keeps it.","try":"Give the total halfway through."}
+{"id":"both.warning-not-in-popover","out":"page"}
+{"id":"both.stacked-buttons-main-first","tier":"both","level":"later","group":"pieces","holds":"choice","parts":["dialog","confirm-button","button"],"must":"When dialog buttons stack, the main one is on top.","try":"Put Cancel on top."}
+{"id":"both.few-dialog-actions","out":"page"}
+{"id":"both.one-dialog-at-once","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["dialog"],"must":"One dialog is open at a time.","try":"Open a second dialog from the first one."}
+{"id":"both.dialog-title-two-lines","out":"words"}
+{"id":"both.context-menu-unavailable","out":"page"}
+{"id":"both.slider-ends-explained","tier":"both","level":"later","group":"pieces","holds":"every","parts":["slider"],"must":"A slider shows a word or an icon at each end when it gets them.","try":"Set Slow and Fast."}
+{"id":"both.long-text-gets-area","out":"page"}
+{"id":"both.hint-shows-format","out":"page"}
+{"id":"both.navigation-icons-need-words","out":"page"}
+{"id":"both.toolbar-one-filled-action","out":"page"}
+{"id":"both.window-title-short","out":"words"}
+{"id":"hig.type-hierarchy-tools","out":"same","as":"both.weight-size-colour-hierarchy"}
+{"id":"hig.type-tracking-by-size","tier":"apple","level":"later","group":"style","holds":"choice","parts":["text","stat"],"must":"The space between letters follows the size: +0.12 at 10, -0.08 at 13, and -0.43 at 17.","try":"Set 0 for all sizes."}
+{"id":"hig.color-low-contrast-content","tier":"apple","level":"later","group":"style","holds":"every","parts":["*"],"must":"Through a filter for deuteranopia (Machado 2009), two status colours, and two neighbours in a chart, stay at least 10 apart in CIE76.","try":"Set error to 192 32 32 and success to 32 144 32."}
+{"id":"hig.dark-switch-live","tier":"apple","level":"later","group":"style","holds":"every","parts":["*","page"],"must":"When the Mac changes between light and dark, each open part changes with no reload.","try":"Switch the Mac to dark while a dialog is open."}
+{"id":"hig.dark-contrast-ratio","out":"same","as":"both.text-contrast-minimum"}
+{"id":"hig.switch-on-color","out":"same","as":"both.on-state-seen-at-once"}
+{"id":"hig.icon-weight-match-text","out":"same","as":"both.icon-weight-matches-text"}
+{"id":"hig.icon-vector","out":"drawing"}
+{"id":"m3.icon-simple-front","out":"drawing"}
+{"id":"m3.button-icon-leading","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["button"],"must":"The icon of a button stands before its label, on the same line.","try":"Put the icon after the label."}
+{"id":"m3.card-text-start","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["card"],"must":"The text of a card starts at its start edge.","try":"Centre it."}
+{"id":"m3.card-same-level","out":"page"}
+{"id":"m3.list-trailing-meta","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["list","time-text"],"must":"A count, a price, or a date stands at the end of a row.","try":"Put the date below the title."}
+{"id":"m3.list-text-area-widest","tier":"material","level":"later","group":"style","holds":"every","parts":["list"],"must":"The text of a row takes all the width that is left.","try":"Set a text width of 120, then draw the row in 700."}
+{"id":"m3.divider-thin-few","out":"same","as":"both.divider-one-point"}
+{"id":"m3.divider-inset","tier":"material","level":"later","group":"style","holds":"choice","parts":["separator","list"],"must":"A divider starts 16 points in, or stands in at both ends.","try":"Draw it over the full width."}
+{"id":"both.ellipsis-opens-more","out":"words"}
+{"id":"both.no-we-in-messages","out":"words"}
+{"id":"both.possessives-in-labels","out":"words"}
+{"id":"both.focus-reading-order","out":"page"}
+{"id":"both.same-features-each-size","out":"page"}
+{"id":"both.controls-on-colourful-content","tier":"both","level":"later","group":"style","holds":"every","parts":["player-bar","toolbar","image-upload"],"must":"The controls on a picture and in the player are neutral, except the one main control.","try":"Give each control of the player the accent."}
+{"id":"both.say-what-is-loading","out":"words"}
+{"id":"both.same-progress-same-place","out":"page"}
+{"id":"both.icons-across-cultures","out":"drawing"}
+{"id":"both.badge-clears-when-seen","out":"page"}
+{"id":"both.tooltip-not-visible-label","out":"words"}
+{"id":"both.multi-choice-stays-open","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["select","combobox","popover"],"must":"A list for several choices stays open after each choice.","try":"Choose two items."}
+{"id":"both.labels-without-articles","out":"words"}
+{"id":"both.slider-with-number-field","tier":"both","level":"later","group":"pieces","holds":"every","parts":["slider","number-input"],"must":"A slider can have a number field at its right end, always in step.","try":"Draw a slider with a field, then type 40."}
+{"id":"both.wider-steps-in-pickers","out":"page"}
+{"id":"both.no-apology-in-errors","out":"words"}
+{"id":"both.tabs-same-level","out":"page"}
+{"id":"both.toolbars-act-tabs-navigate","out":"page"}
+{"id":"both.no-sidebar-when-narrow","out":"refused"}
+{"id":"both.space-plays-and-pauses","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["player-bar"],"must":"Space plays and pauses, except in a text field.","try":"Press Space on the player, then in a field."}
+{"id":"both.toolbar-at-top","out":"page"}
+{"id":"both.few-things-move-at-once","out":"eye"}
+{"id":"hig.color-light-dark-contrast-variants","out":"same","as":"both.stronger-contrast-variant"}
+{"id":"hig.widget-placeholder-shapes","out":"same","as":"both.placeholder-while-loading"}
+{"id":"hig.access-reduce-motion","out":"same","as":"both.reduced-motion-fades"}
+{"id":"hig.alert-cancel-word","out":"words"}
+{"id":"hig.box-look","tier":"apple","level":"later","group":"style","holds":"every","parts":["card"],"must":"A card differs from the page by a border, a shadow, or another fill.","try":"Give the card the fill of the page and nothing else."}
+{"id":"hig.brand-font-headlines","out":"same","as":"both.readable-custom-font"}
+{"id":"hig.disclosure-triangle-direction","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["collapsible","list"],"must":"A triangle stands before the label, points inwards when closed and down when open.","try":"Put a small arrow at the end of the row."}
+{"id":"hig.disclosure-button-direction","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["collapsible","button"],"must":"A button that opens details points down when closed and up when open.","try":"Use a plus and a minus."}
+{"id":"hig.stepper-show-value","tier":"apple","level":"later","group":"pieces","holds":"every","parts":["number-input"],"must":"The value of a stepper stands right beside its two buttons.","try":"Draw a number field with its two buttons."}
+{"id":"hig.toolbar-plain-background","tier":"apple","level":"later","group":"style","holds":"choice","parts":["toolbar"],"must":"A toolbar has no fill of its own.","try":"Give it a fill."}
+{"id":"m3.disabled-no-reaction","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["button","input","checkbox","switch","select","list"],"must":"A control that does not work now does nothing on hover and press.","try":"Point at it and press it."}
+{"id":"m3.hover-items-not-bar","tier":"material","level":"later","group":"style","holds":"every","parts":["toolbar"],"must":"In a bar, the single control has the look for hover, focus, and pressed, and never the full bar.","try":"Give the bar a hover look."}
+{"id":"m3.pressed-strong-feedback","out":"same","as":"both.button-pressed-state"}
+{"id":"m3.selected-visible-change","out":"same","as":"both.row-selection-second-cue"}
+{"id":"m3.selection-one-indicator","tier":"material","level":"later","group":"style","holds":"choice","parts":["tabs","closable-tabs"],"must":"One marker moves from the old tab to the new one.","try":"Let the old one go and the new one appear in its place."}
+{"id":"m3.one-primary-task","out":"page"}
+{"id":"m3.type-title-sections","tier":"material","level":"later","group":"style","holds":"every","parts":["text","card","page"],"must":"The title of a section is smaller than the title of the page.","try":"Give both one size."}
+{"id":"m3.type-label-in-controls","tier":"material","level":"later","group":"style","holds":"choice","parts":["button","chip-group","time-text","badge"],"must":"Text in controls and captions uses the label style.","try":"Give buttons the style of body text."}
+{"id":"m3.icon-on-pixel","tier":"material","level":"later","group":"style","holds":"every","parts":["icons","button"],"must":"Icons stand on whole pixels of the display.","try":"Give a button a space of 7.3."}
+{"id":"m3.color-tone-distance","out":"same","as":"both.text-contrast-minimum"}
+{"id":"m3.motion-small-control-timing","tier":"material","level":"later","group":"style","holds":"choice","parts":["checkbox","switch","toggle"],"must":"A checkbox and a switch change in 200 ms or less.","try":"Set 350 ms."}
+{"id":"m3.motion-always-eased","tier":"material","level":"later","group":"style","holds":"every","parts":["*"],"must":"Nothing that changes its place moves at one constant speed.","try":"Give the switch a linear curve."}
+{"id":"m3.motion-scheme-by-product","tier":"material","level":"later","group":"style","holds":"every","parts":["*","page"],"must":"One setting makes the motion of all parts calm or lively.","try":"Set lively, and give one part a calm motion of its own."}
+{"id":"m3.text-button-no-underline","tier":"material","level":"later","group":"style","holds":"choice","parts":["button"],"must":"A plain button has no underline.","try":"Underline it."}
+{"id":"m3.button-space-enter","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["button","toggle","confirm-button"],"must":"Space and Enter both press a focused button.","try":"Tab to a button and press each key."}
+{"id":"m3.button-group-same-size","out":"same","as":"both.same-size-in-set"}
+{"id":"m3.connected-group-one-style","tier":"material","level":"later","group":"style","holds":"every","parts":["segmented-control"],"must":"All segments of a connected group have one colour style.","try":"Give the last segment another fill."}
+{"id":"m3.card-size-from-content","out":"same","as":"m3.card-grow-not-scroll"}
+{"id":"m3.field-filled-default","tier":"material","level":"later","group":"style","holds":"choice","parts":["input","textarea","select"],"must":"A field has a fill and no outline.","try":"Give it an outline and no fill."}
+{"id":"m3.field-one-style","tier":"material","level":"later","group":"style","holds":"choice","parts":["input","textarea","select","page"],"must":"All kinds of field share one style.","try":"Give the input a hollow look, and the select the look of a button."}
+{"id":"m3.switch-no-inner-text","tier":"material","level":"later","group":"pieces","holds":"every","parts":["switch"],"must":"A switch holds no text.","try":"Give a switch the word On inside."}
+{"id":"m3.tabs-divider-below","tier":"material","level":"later","group":"style","holds":"choice","parts":["tabs","separator"],"must":"A line of 1 point parts the tabs from the content below.","try":"Take the line away."}
+{"id":"m3.menu-flips-at-edge","out":"same","as":"both.popover-beside-trigger"}
+{"id":"m3.dialog-fully-visible","tier":"material","level":"later","group":"style","holds":"every","parts":["dialog"],"must":"A dialog lies fully inside its window, and nothing covers it.","try":"Set a dialog width of 500, then open it in a window of 320 by 300."}
+{"id":"m3.tooltip-size","tier":"material","level":"later","group":"style","holds":"choice","parts":["tooltip"],"must":"A plain tooltip is at least 24 high with 8 of space at its sides.","try":"Set 20 high with 6 at its sides."}
+{"id":"m3.tooltip-on-focus","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["tooltip"],"must":"A tooltip also shows when its control gets the keyboard focus.","try":"Tab to an icon button."}
+{"id":"m3.chip-flat-on-page","out":"same","as":"m3.elevation-flat-default"}
+{"id":"both.translucent-drag-image","tier":"both","level":"later","group":"style","holds":"choice","parts":["list","chip-group","closable-tabs"],"must":"A copy of the item at about 70 percent follows the pointer.","try":"Let a solid copy with a shadow follow."}
+{"id":"both.refused-drop-feedback","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["list","image-upload"],"must":"A wrong place shows the not-allowed pointer, and the item goes back.","try":"Drop a text file on a picture field, and a row outside its list."}
+{"id":"both.drag-has-menu-path","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["list","image-upload","closable-tabs"],"must":"What a drag or a gesture does, a button or a menu does too.","try":"Add a picture, and move a row, with no drag."}
+{"id":"both.never-mirror-clocks","tier":"both","level":"later","group":"pieces","holds":"every","parts":["icons","time-text"],"must":"With right-to-left text, icons that point nowhere, such as a clock, keep their drawing.","try":"Switch to right-to-left with a clock and an arrow in view."}
+{"id":"both.mirror-progress-direction","out":"same","as":"both.mirror-for-right-to-left"}
+{"id":"both.switch-to-amount-when-known","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["progress"],"must":"A bar that loops changes in place to a measured one when the total is known.","try":"Give a looping bar its total."}
+{"id":"both.honest-progress","out":"page"}
+{"id":"both.one-task-per-dialog","out":"page"}
+{"id":"both.confirm-unsaved-loss","out":"page"}
+{"id":"both.menu-three-groups","out":"page"}
+{"id":"both.menu-saves-space","out":"page"}
+{"id":"both.mixed-parent-checkbox","tier":"both","level":"later","group":"pieces","holds":"every","parts":["checkbox","table"],"must":"A parent checkbox shows a dash when only some of its children are checked.","try":"Check one child of three."}
+{"id":"both.checkboxes-for-related-group","out":"page"}
+{"id":"both.choices-named-with-nouns","out":"words"}
+{"id":"both.slider-marks-for-steps","tier":"both","level":"later","group":"pieces","holds":"every","parts":["slider"],"must":"A slider with five fixed values shows a mark for each, and one with 40 shows none.","try":"Draw both."}
+{"id":"both.required-fields-marked","out":"page"}
+{"id":"both.search-hint-names-scope","out":"words"}
+{"id":"both.search-results-grouped","out":"page"}
+{"id":"both.typed-items-become-chips","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["chip-group","input","combobox"],"must":"A typed item becomes a chip with a small cross after a comma or Return, and Backspace removes the last chip.","try":"Type two items, click the first cross, then press Backspace."}
+{"id":"both.segment-labels-similar-length","out":"words"}
+{"id":"both.segments-switch-close-views","out":"page"}
+{"id":"both.nested-rows-expand","tier":"both","level":"later","group":"pieces","holds":"choice","parts":["list","table","collapsible"],"must":"A row that holds rows has a small arrow before its label, and its children stand 16 points in.","try":"Put the arrow at the end, and the children 8 points in."}
+{"id":"both.dates-typed-or-picked","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["date-picker"],"must":"A date can be typed and picked.","try":"Type 14 Mar 2026 in a date field, then pick another day."}
+{"id":"both.short-lists-in-a-menu","out":"page"}
+{"id":"both.too-many-tabs-menu","tier":"both","level":"later","group":"behaviour","holds":"choice","parts":["tabs"],"must":"When the tabs do not fit, a menu takes their place.","try":"Let the row of tabs scroll sideways."}
+{"id":"both.list-beside-detail","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["split-view","list","page"],"must":"A split view shows one pane at a width of 320, and both at 800.","try":"Draw it at both widths."}
+{"id":"both.title-names-the-content","out":"words"}
+{"id":"both.links-say-where-they-go","out":"words"}
+{"id":"hig.button-destructive-red","tier":"apple","level":"later","group":"style","holds":"every","parts":["button","confirm-button","alert","dialog"],"must":"A button that deletes shows the error colour in its text or its fill.","try":"Give it the neutral look."}
+{"id":"hig.type-rounded-variant","tier":"apple","level":"later","group":"style","holds":"choice","parts":["text","stat"],"must":"All text has the rounded system font.","try":"Set the normal system font."}
+{"id":"hig.type-custom-legible","tier":"apple","level":"later","group":"style","holds":"every","parts":["text"],"must":"With a font of its own, a skin still has no text below 10 points and follows the text size of the system.","try":"Bring a font, set 8 points, then double the text size."}
+{"id":"hig.mac-desktop-tint-neutral","tier":"apple","level":"later","group":"style","holds":"choice","parts":["card","button","input"],"must":"Neutral fills are 70 to 95 percent solid, and coloured fills are fully solid.","try":"Make both fully solid."}
+{"id":"hig.material-thick-for-fine-text","tier":"apple","level":"later","group":"style","holds":"choice","parts":["popover","dialog","card"],"must":"A see-through layer with small text is more solid than one with controls only.","try":"Make both equally solid."}
+{"id":"hig.motion-no-slow-oscillation","tier":"apple","level":"later","group":"style","holds":"every","parts":["skeleton","progress","status-dot"],"must":"No loop takes longer than 3 seconds for one round.","try":"Give the skeleton a loop of 5 seconds."}
+{"id":"hig.list-single-column-title","out":"page"}
+{"id":"hig.table-zebra","tier":"apple","level":"later","group":"style","holds":"choice","parts":["table"],"must":"The rows of a table have two fills by turns.","try":"Give all rows one fill."}
+{"id":"hig.toggle-button-background","out":"same","as":"both.filled-icon-when-selected"}
+{"id":"hig.checkbox-three-states","out":"same","as":"both.mixed-parent-checkbox"}
+{"id":"hig.segmented-one-kind","out":"page"}
+{"id":"hig.menu-disabled-visible","out":"same","as":"both.menu-dims-unavailable"}
+{"id":"hig.menu-checkmark","out":"same","as":"both.check-mark-selected-item"}
+{"id":"hig.popover-one","out":"same","as":"both.one-popover-at-once"}
+{"id":"hig.sheet-card-look","tier":"apple","level":"later","group":"style","holds":"choice","parts":["dialog"],"must":"A dialog has round corners, and space parts it from the edges of its window.","try":"Let it fill the window with straight corners."}
+{"id":"hig.sheet-centered","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["dialog"],"must":"A dialog stands in the centre of its window.","try":"Put it at the top edge."}
+{"id":"hig.window-inactive-look","tier":"apple","level":"later","group":"style","holds":"choice","parts":["toolbar","button"],"must":"In a window that is not active, the bar and the main button lose their strong colours.","try":"Keep the colours."}
+{"id":"hig.window-min-max","out":"system"}
+{"id":"hig.widget-target-size","out":"same","as":"both.pointer-target-size"}
+{"id":"hig.chart-few-gridlines","out":"same","as":"both.chart-data-strongest"}
+{"id":"hig.pointer-effect-useful","out":"same","as":"both.hover-shows-interactive"}
+{"id":"hig.focus-system-look","tier":"apple","level":"later","group":"style","holds":"choice","parts":["*"],"must":"A control with the focus has the ring that the Mac draws, in the accent of the system.","try":"Draw a ring of your own."}
+{"id":"hig.states-five","tier":"apple","level":"later","group":"style","holds":"every","parts":["button"],"must":"A button has five looks that differ: rest, focus, pressed, chosen, and not available.","try":"Leave one of the five out."}
+{"id":"hig.access-increase-contrast","out":"same","as":"both.stronger-contrast-variant"}
+{"id":"hig.access-keyboard-all","out":"same","as":"both.keyboard-reaches-everything"}
+{"id":"hig.alert-button-order","out":"same","as":"both.confirm-button-trailing"}
+{"id":"hig.combo-list-width","tier":"apple","level":"later","group":"style","holds":"choice","parts":["combobox"],"must":"The list of a combobox is not wider than its field.","try":"Let a list with long items be wider than its field."}
+{"id":"hig.menu-height-in-window","tier":"apple","level":"later","group":"style","holds":"every","parts":["popover","select"],"must":"A menu is never higher than its window, and scrolls inside.","try":"Set a menu height of 600, then open 60 items in a window 300 high."}
+{"id":"hig.image-2x","out":"page"}
+{"id":"hig.photo-over-initials","tier":"apple","level":"later","group":"pieces","holds":"every","parts":["avatar"],"must":"An avatar shows the photo, and initials only when there is no photo.","try":"Draw it with both, then with the name only."}
+{"id":"hig.keyboard-modifier-order","out":"words"}
+{"id":"hig.modal-dismiss-clear","out":"same","as":"both.visible-close-control"}
+{"id":"hig.scroll-edge-effect","tier":"apple","level":"later","group":"style","holds":"choice","parts":["toolbar","page","table"],"must":"Content blurs where it scrolls under a floating bar.","try":"Let it end at a line."}
+{"id":"hig.scrollbar-small-panel","out":"system"}
+{"id":"hig.symbol-three-scales","tier":"apple","level":"later","group":"style","holds":"choice","parts":["icons","button","text"],"must":"An icon beside text has one of three sizes, each a fixed ratio of the text size.","try":"Use one ratio for all icons."}
+{"id":"hig.stepper-with-field","out":"same","as":"hig.stepper-show-value"}
+{"id":"hig.tabs-inset","out":"same","as":"both.tabs-inset-from-edges"}
+{"id":"hig.voiceover-labels","out":"same","as":"both.label-icon-controls"}
+{"id":"m3.equal-spacing-rhythm","out":"page"}
+{"id":"m3.button-content-stays-together","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["button"],"must":"Icon and label stay together in the centre when a button gets wider.","try":"Keep the icon at the start edge."}
+{"id":"m3.feed-stack-narrow","out":"page"}
+{"id":"m3.desktop-fast-small-motion","out":"same","as":"m3.motion-medium-range"}
+{"id":"m3.state-layer-single","tier":"material","level":"later","group":"style","holds":"choice","parts":["*"],"must":"Only one state layer shows at a time.","try":"Let the layers of hover and focus add up."}
+{"id":"m3.uniform-metric-containers","out":"page"}
+{"id":"m3.elevation-overlays","tier":"material","level":"later","group":"style","holds":"choice","parts":["popover","select","toolbar","tooltip","dialog","date-picker"],"must":"Menus, bars, and rich tooltips have one shadow, and dialogs and pickers a larger one.","try":"Give them no shadow, and part them by edges."}
+{"id":"m3.corner-dense-content","tier":"material","level":"later","group":"style","holds":"every","parts":["card","textarea"],"must":"Cards and text areas have corners of 28 or less.","try":"Give a card a corner of 999."}
+{"id":"m3.type-display-short","out":"page"}
+{"id":"m3.type-dark-mode-lighter","tier":"material","level":"later","group":"style","holds":"choice","parts":["text"],"must":"Light text on dark has a slightly lighter weight.","try":"Use one weight for both."}
+{"id":"m3.icon-dark-lighter","tier":"material","level":"later","group":"style","holds":"choice","parts":["icons"],"must":"In dark, light icons are drawn slightly thinner than dark icons in light.","try":"Use one stroke for both."}
+{"id":"m3.color-container-not-text","out":"same","as":"both.colour-roles-in-pairs"}
+{"id":"m3.color-success-role","tier":"material","level":"later","group":"style","holds":"choice","parts":["status-card","badge","alert"],"must":"Success has a strong fill, a soft fill, and a text colour for each.","try":"Give success one text colour and no fill."}
+{"id":"m3.color-surface-defaults","tier":"material","level":"later","group":"style","holds":"choice","parts":["card","toolbar","dialog","input"],"must":"Card, bar, dialog, and field have a fill each, and each one is further from the page than the one before.","try":"Give the bar and the dialog the fill of the card."}
+{"id":"m3.color-regions-stable","out":"page"}
+{"id":"m3.color-fixed-avoid","out":"same","as":"both.text-contrast-minimum"}
+{"id":"m3.motion-exit-accelerate","tier":"material","level":"later","group":"style","holds":"choice","parts":["popover","dialog","alert"],"must":"What leaves for good speeds up, with the curve 0.3, 0, 1, 1.","try":"Use the standard curve."}
+{"id":"m3.motion-not-too-fast","out":"eye"}
+{"id":"m3.motion-no-slow-overlay-fade","out":"same","as":"both.short-animations"}
+{"id":"m3.skeleton-pulse","tier":"material","level":"later","group":"style","holds":"choice","parts":["skeleton"],"must":"A soft pulse runs over a skeleton from its top left corner to the opposite one.","try":"Let the full skeleton pulse in place."}
+{"id":"m3.button-one-icon","out":"page"}
+{"id":"m3.connected-group-gap","tier":"material","level":"later","group":"style","holds":"choice","parts":["segmented-control"],"must":"The segments of a connected group stand 2 points apart.","try":"Set 0."}
+{"id":"m3.connected-group-corners","tier":"material","level":"later","group":"style","holds":"choice","parts":["segmented-control"],"must":"A connected group is fully round outside, and 8 between its segments.","try":"Give the segments full corners inside too."}
+{"id":"m3.connected-group-for-choice","out":"page"}
+{"id":"m3.connected-group-width","tier":"material","level":"later","group":"style","holds":"choice","parts":["segmented-control"],"must":"A connected group fills its container up to 400.","try":"Make it as wide as its words."}
+{"id":"m3.menu-gap-from-button","tier":"material","level":"later","group":"style","holds":"choice","parts":["popover","select","button"],"must":"A menu opens 4 points from its button and lines up with one of its edges.","try":"Set 8."}
+{"id":"m3.card-text-over-image","out":"same","as":"both.text-on-image-needs-backing"}
+{"id":"m3.list-align-tall-rows","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["list"],"must":"The parts of a row are centred, and line up at the top from three lines on.","try":"Centre them in tall rows too."}
+{"id":"m3.list-segment-corners","tier":"material","level":"later","group":"style","holds":"choice","parts":["list"],"must":"A grouped list is 16 round outside and 4 between its rows. A chosen row is 16 on all sides.","try":"Give all rows corners of 8."}
+{"id":"m3.list-supporting-lines","out":"same","as":"both.row-text-short"}
+{"id":"m3.list-row-selects-whole","tier":"material","level":"later","group":"style","holds":"every","parts":["list","checkbox"],"must":"The full row shows that it is chosen, and not only its checkbox.","try":"Give a chosen row the look of the others."}
+{"id":"m3.field-label-one-line","out":"words"}
+{"id":"m3.checkbox-size","tier":"material","level":"later","group":"style","holds":"choice","parts":["checkbox"],"must":"A checkbox is 18 wide and high with corners of 2, and a hover circle of 40.","try":"Set 14 with corners of 4 and no circle."}
+{"id":"m3.control-label-color-steady","tier":"material","level":"later","group":"style","holds":"choice","parts":["checkbox","switch"],"must":"The label of a checkbox or a switch keeps its colour when it goes on.","try":"Give the label the accent when it is on."}
+{"id":"m3.slider-end-visible","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["slider"],"must":"The far end of a slider track has a mark with 3 to 1 contrast.","try":"Draw the track with no mark."}
+{"id":"m3.slider-track-click","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["slider"],"must":"A click on the track moves the knob there.","try":"Click the track at three quarters."}
+{"id":"m3.slider-keys","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["slider"],"must":"Arrow keys move a slider by one step, and Home and End to its limits.","try":"Press the right arrow, then End."}
+{"id":"m3.menu-item-one-action","out":"page"}
+{"id":"m3.menu-trigger-pressed","out":"same","as":"both.open-trigger-stays-pressed"}
+{"id":"m3.dialog-size","tier":"material","level":"later","group":"style","holds":"choice","parts":["dialog"],"must":"A dialog is 280 to 560 wide, and its height follows its content.","try":"Set a width of 240."}
+{"id":"m3.dialog-padding","tier":"material","level":"later","group":"style","holds":"choice","parts":["dialog"],"must":"A dialog has 24 points of space on all sides, and between text and buttons.","try":"Set 16."}
+{"id":"m3.tooltip-distance","tier":"material","level":"later","group":"style","holds":"choice","parts":["tooltip"],"must":"A tooltip stands 4 points from a control with an edge, and 8 from plain text.","try":"Set 6 for both."}
+{"id":"m3.toolbar-docked-straight","tier":"material","level":"later","group":"style","holds":"choice","parts":["toolbar"],"must":"A bar over the full width has straight corners at the window edge.","try":"Give it corners of 16."}
+{"id":"m3.progress-known-or-not","out":"same","as":"both.known-length-shows-amount"}
+{"id":"m3.chip-corners","tier":"material","level":"later","group":"style","holds":"choice","parts":["chip-group"],"must":"A chip has corners of 12, and full ones when it is chosen.","try":"Give both full corners."}
+{"id":"m3.chip-gap","tier":"material","level":"later","group":"style","holds":"choice","parts":["chip-group"],"must":"Chips stand 8 points apart.","try":"Set 4."}
+{"id":"m3.chip-overflow","tier":"material","level":"later","group":"style","holds":"choice","parts":["chip-group"],"must":"Chips wrap to a new line.","try":"Keep one line that scrolls sideways."}
+{"id":"m3.badge-four-characters","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["badge","tabs"],"must":"A number badge shows at most four characters, such as 999+.","try":"Give it 12345."}
+{"id":"m3.search-fill-contrast","tier":"material","level":"later","group":"style","holds":"choice","parts":["input","combobox"],"must":"The fill of a search field has at least 1.2 to 1 contrast with the page.","try":"Give it a border and the fill of the page."}
+{"id":"m3.top-bar-title-complete","tier":"material","level":"later","group":"style","holds":"choice","parts":["toolbar"],"must":"A long title in a bar wraps to a second line.","try":"Cut it, and show the rest in a tooltip."}
+{"id":"m3.date-picker-fixed-size","tier":"material","level":"later","group":"style","holds":"every","parts":["date-picker"],"must":"A calendar keeps one width in each window.","try":"Let the calendar fill its window, then draw it in 340 and in 800."}
+{"id":"both.address-people-as-you","out":"words"}
+{"id":"both.no-idioms-or-slang","out":"words"}
+{"id":"both.shortcut-with-modifier","out":"page"}
+{"id":"both.alt-not-repeat-caption","out":"words"}
+{"id":"both.mirror-for-right-to-left","tier":"both","level":"later","group":"pieces","holds":"every","parts":["*","page"],"must":"With right-to-left text, each part swaps its sides, bars and sliders fill from the right, and back and forward icons flip. The player is free.","try":"Give one side of a part more space, then switch a row, a bar, and a back button to right-to-left."}
+{"id":"both.notification-leads-with-news","out":"words"}
+{"id":"both.search-results-filtered","out":"page"}
+{"id":"both.recent-searches-first","out":"page"}
+{"id":"both.start-with-likely-choice","out":"page"}
+{"id":"hig.button-busy-inside","out":"same","as":"both.spinner-in-small-space"}
+{"id":"hig.button-tall-only-if-needed","tier":"apple","level":"later","group":"style","holds":"choice","parts":["button"],"must":"A taller button keeps the corner and the side space of a normal one.","try":"Give the tall size a larger corner and more side space."}
+{"id":"hig.square-button-symbol-only","out":"page"}
+{"id":"hig.image-button-padding","tier":"apple","level":"later","group":"style","holds":"choice","parts":["button"],"must":"A picture button has about 10 pixels around its picture and no border.","try":"Give it 4 pixels and a border."}
+{"id":"hig.layout-controls-above-content","out":"same","as":"hig.scroll-edge-effect"}
+{"id":"hig.layout-artwork-scale","out":"page"}
+{"id":"hig.layout-buttons-in-row","out":"page"}
+{"id":"hig.type-few-typefaces","tier":"apple","level":"later","group":"style","holds":"every","parts":["text","page"],"must":"A skin has at most two typefaces, and one more for code.","try":"Bring four."}
+{"id":"hig.type-tight-leading-limit","out":"same","as":"both.line-height-long-text"}
+{"id":"hig.color-high-contrast-darker","tier":"apple","level":"later","group":"style","holds":"every","parts":["*"],"must":"With Increase Contrast on, status colours have more contrast with the page than before.","try":"Give error one value for both."}
+{"id":"hig.material-by-purpose","out":"same","as":"both.colour-by-role"}
+{"id":"hig.material-no-faint-text-on-thin","out":"same","as":"both.text-contrast-minimum"}
+{"id":"hig.field-stack-even","out":"page"}
+{"id":"hig.field-number-format","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["number-input","input"],"must":"A number field refuses letters, and writes decimals and currency as the region does.","try":"Type letters, then give the field the value 1234.5 with the region Germany."}
+{"id":"hig.field-overflow-choice","out":"page"}
+{"id":"hig.field-icon-ends","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["input"],"must":"The icon that tells the purpose of a field stands at its start, and extra functions at its end.","try":"Put the icon of the purpose at the end. Use a field that is not for search."}
+{"id":"hig.field-combo-when-list","out":"page"}
+{"id":"hig.switch-mini-in-rows","tier":"apple","level":"later","group":"style","holds":"choice","parts":["switch","list"],"must":"A switch in a row is smaller than a switch that stands alone.","try":"Give it one size in both places."}
+{"id":"hig.segmented-icon-help","out":"same","as":"both.icon-button-tooltip"}
+{"id":"hig.menu-group-separator","out":"same","as":"both.menu-groups-with-lines"}
+{"id":"hig.popover-close-button","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["popover"],"must":"A click outside closes a popover, and so does a single choice.","try":"Click beside an open popover."}
+{"id":"hig.popover-one-click-switch","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["popover","toolbar"],"must":"One click closes the open popover and opens the next one.","try":"Click a second trigger while a popover is open."}
+{"id":"hig.sheet-default-size","out":"same","as":"m3.dialog-size"}
+{"id":"hig.chart-dynamic-axis","out":"page"}
+{"id":"hig.chart-shape-plus-color","out":"same","as":"both.more-than-colour"}
+{"id":"hig.pointer-padding-12-24","tier":"apple","level":"later","group":"style","holds":"choice","parts":["button","toggle","icons"],"must":"The clickable area is 12 points larger on each side than a framed control, and 24 larger than a bare icon.","try":"Set 4 for a framed control and 6 for a bare icon."}
+{"id":"hig.pointer-hover-in-bar","out":"same","as":"m3.hover-items-not-bar"}
+{"id":"hig.write-clear-short","out":"words"}
+{"id":"hig.alert-escape-cancels","out":"same","as":"both.escape-cancels"}
+{"id":"hig.box-title","out":"words"}
+{"id":"hig.context-menu-destructive-last","out":"page"}
+{"id":"hig.gauge-gradient","tier":"apple","level":"later","group":"style","holds":"choice","parts":["progress"],"must":"The fill of a gauge is a gradient.","try":"Fill it with one colour."}
+{"id":"hig.gauge-segments-or-bar","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["progress"],"must":"A range of few steps shows as equal blocks, and a large range as a bar.","try":"Draw both as a bar."}
+{"id":"hig.gauge-level-colors","tier":"apple","level":"later","group":"style","holds":"choice","parts":["progress"],"must":"The fill of a capacity bar changes its colour at a set level.","try":"Keep one colour at 5 and at 80 percent."}
+{"id":"hig.icon-alt-text","out":"same","as":"both.describe-meaningful-images"}
+{"id":"hig.icon-margin-ten","out":"drawing"}
+{"id":"hig.people-generic-figure","out":"drawing"}
+{"id":"hig.launch-fast","out":"system"}
+{"id":"hig.tooltip-sentence-case","out":"words"}
+{"id":"hig.date-picker-style","out":"page"}
+{"id":"hig.popup-one-choice","out":"page"}
+{"id":"hig.progress-keep-moving","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["progress","skeleton"],"must":"A loading sign moves until the work ends, except with Reduce Motion on.","try":"Leave a spinner on for 10 seconds."}
+{"id":"hig.pulldown-min-three","out":"page"}
+{"id":"hig.rtl-digits-order","out":"system"}
+{"id":"hig.symbol-enclosed-small","out":"drawing"}
+{"id":"hig.symbol-pulse-ongoing","tier":"apple","level":"later","group":"style","holds":"choice","parts":["icons","status-dot","progress"],"must":"A dot or icon pulses while its thing runs, and stops at the end.","try":"Let a ring turn around it instead."}
+{"id":"hig.symbol-badge-align","tier":"apple","level":"later","group":"pieces","holds":"every","parts":["icons","list"],"must":"The icons of a column line up, also when one has a badge.","try":"Draw three icons, one with a badge."}
+{"id":"hig.snippet-buttons","out":"page"}
+{"id":"hig.tabs-keep-visible","out":"page"}
+{"id":"hig.tabs-no-disable","out":"page"}
+{"id":"hig.toolbar-title-15","out":"words"}
+{"id":"hig.toolbar-back-close-symbol","out":"same","as":"hig.icon-standard-set"}
+{"id":"m3.padding-grows-with-size","tier":"material","level":"later","group":"style","holds":"choice","parts":["button"],"must":"A larger size of a button has more side space than a smaller one.","try":"Give both sizes one side space."}
+{"id":"m3.group-by-boundary","out":"page"}
+{"id":"m3.similar-items-same-size","out":"page"}
+{"id":"m3.list-reveals-detail-wider","tier":"material","level":"later","group":"behaviour","holds":"choice","parts":["list","table"],"must":"A row shows a line of text in 700 that it hides in 280.","try":"Show the same lines at both widths."}
+{"id":"m3.overlay-focus-return","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["dialog","popover"],"must":"The focus goes back to the trigger when a layer closes.","try":"Open and close a dialog and a popover with the keyboard."}
+{"id":"m3.nonmodal-focus-passes","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["popover"],"must":"Tab goes in and out of a popover that does not block the page.","try":"Tab through an open popover."}
+{"id":"m3.desktop-density-more","out":"page"}
+{"id":"m3.state-layer-drag","tier":"material","level":"later","group":"style","holds":"choice","parts":["list","card","slider"],"must":"A dragged thing has a layer of 16 percent of its text colour.","try":"Set 8."}
+{"id":"m3.wheel-scrolls-under-pointer","out":"system"}
+{"id":"m3.escape-keeps-text","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["input","textarea"],"must":"Escape takes the cursor out of a field and keeps the text.","try":"Type in a field and press Escape."}
+{"id":"m3.gesture-real-time","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["slider","split-view","list"],"must":"A slider, a split, and a dragged row follow the pointer at once.","try":"Drag a knob, then a row."}
+{"id":"m3.corner-inner-group","out":"same","as":"m3.list-segment-corners"}
+{"id":"m3.type-narrow-tight-space","tier":"material","level":"later","group":"style","holds":"choice","parts":["tabs","button","toolbar"],"must":"The words on tabs have a narrower width of the font.","try":"Keep the normal width."}
+{"id":"m3.color-outline-soft-target","tier":"material","level":"later","group":"style","holds":"every","parts":["button","chip-group"],"must":"A chip or a button with a faint border and no fill has 4.5 to 1 contrast in its label and in its icon.","try":"Give such a chip an icon with 3 to 1."}
+{"id":"m3.color-high-contrast-content","tier":"material","level":"later","group":"style","holds":"choice","parts":["card"],"must":"With Increase Contrast on, the text of a card gets stronger and its fill stays.","try":"Make the fill of the card stronger too."}
+{"id":"m3.motion-interruptible","out":"same","as":"both.interruptible-motion"}
+{"id":"m3.motion-drill-direction","out":"page"}
+{"id":"m3.motion-fade-in-sequence","tier":"material","level":"later","group":"style","holds":"choice","parts":["page","tabs","card"],"must":"Old content is gone before new content fades in.","try":"Let one fade into the other."}
+{"id":"m3.motion-same-pattern","out":"page"}
+{"id":"m3.button-not-beside-chips","out":"page"}
+{"id":"m3.button-name-matches-label","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["button","toggle"],"must":"The spoken name of a button starts with its visible word.","try":"Give a button the word Save and another spoken name."}
+{"id":"m3.button-rapid-click-motion","out":"same","as":"both.interruptible-motion"}
+{"id":"m3.button-group-narrower","tier":"material","level":"later","group":"style","holds":"choice","parts":["toolbar","segmented-control"],"must":"In a narrow window, the buttons of a group get smaller so that they fit.","try":"Keep their size, and move the last ones to a menu."}
+{"id":"m3.segmented-check-selected","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["segmented-control"],"must":"The chosen segment shows a check mark in place of its icon.","try":"Keep the icon and show the choice by the fill only."}
+{"id":"m3.icon-button-fill-on-busy","tier":"material","level":"later","group":"style","holds":"every","parts":["button","image-upload","stage"],"must":"An icon button on a picture has a fill or an outline behind it.","try":"In a skin, take both away from the icon buttons on a photo."}
+{"id":"m3.floating-not-over-focus","out":"page"}
+{"id":"m3.card-click-or-buttons","out":"page"}
+{"id":"m3.card-divider-width","out":"same","as":"m3.divider-inset"}
+{"id":"m3.field-error-icon","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["input","textarea","select","date-picker","number-input"],"must":"A field with an error shows an icon besides the red border and the text.","try":"Show the border and the text only."}
+{"id":"m3.slider-start-point","tier":"material","level":"later","group":"pieces","holds":"every","parts":["slider"],"must":"The fill of a slider starts at the lowest value, or in the middle when the range goes below zero.","try":"Draw a slider from -50 to 50 at 20."}
+{"id":"m3.slider-handle-press","tier":"material","level":"later","group":"style","holds":"choice","parts":["slider"],"must":"The knob of a slider gets narrower while it is pressed.","try":"Let it grow a little."}
+{"id":"m3.slider-range-horizontal","out":"page"}
+{"id":"m3.menu-first-focus","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["popover"],"must":"The focus goes to the first item when a menu with no choice opens.","try":"Open a menu with the keyboard."}
+{"id":"m3.menu-keys","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["popover","select","combobox"],"must":"In a menu, arrows move, and typed letters jump.","try":"Press the down arrow, then type the first letter of an item."}
+{"id":"m3.combobox-filter","out":"same","as":"both.search-results-while-typing"}
+{"id":"m3.dialog-focus-cycle","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["dialog"],"must":"The focus goes to the first control when a dialog opens, and Tab stays inside.","try":"Open a dialog and press Tab ten times."}
+{"id":"m3.tooltip-below-in-toolbar","out":"same","as":"both.popover-beside-trigger"}
+{"id":"m3.toolbar-floating-margin","tier":"material","level":"later","group":"style","holds":"choice","parts":["toolbar","player-bar"],"must":"A floating bar stands 16 points or more from the window edge.","try":"Set 8."}
+{"id":"m3.progress-first-dot","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["progress"],"must":"A bar shows a dot at once, also at 1 percent.","try":"Fill it only as far as the amount."}
+{"id":"m3.progress-named","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["progress"],"must":"A progress part has a spoken name that tells what it measures.","try":"Draw a bar with no name."}
+{"id":"m3.loading-never-decoration","out":"page"}
+{"id":"m3.chip-label-length","out":"words"}
+{"id":"m3.chip-check-selected","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["chip-group"],"must":"A chosen filter chip starts with a check mark.","try":"Show the choice by the fill only."}
+{"id":"m3.search-trailing-max","out":"page"}
+{"id":"m3.search-query-stays","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["input","combobox"],"must":"The typed words stay in the search field while results show.","try":"Type a word and wait for the results."}
+{"id":"m3.top-bar-one-action","out":"page"}
+{"id":"m3.range-en-dash","out":"words"}
+{"id":"m3.plain-words","out":"words"}
+{"id":"m3.scroll-one-direction","out":"page"}
+{"id":"m3.token-by-role","out":"same","as":"both.colour-by-role"}
+{"id":"m3.number-fields-labelled","out":"page"}
+{"id":"m3.date-format-after-entry","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["date-picker","input"],"must":"A date field takes dashes, slashes, dots, and spaces, and formats only at the end.","try":"Type 14/3 2026, then 14.3.2026, and leave the field each time."}
+{"id":"m3.date-range-look","tier":"material","level":"later","group":"style","holds":"choice","parts":["date-picker"],"must":"The two ends of a date range are filled, and the days between have a soft tint.","try":"Draw one frame around the full range."}
+{"id":"m3.chip-group-introduced","out":"page"}
+{"id":"both.notification-without-app-name","out":"words"}
+{"id":"both.notifications-can-be-off","out":"system"}
+{"id":"both.no-ads-in-notifications","out":"words"}
+{"id":"both.drag-selects-many","tier":"both","level":"later","group":"behaviour","holds":"every","parts":["list","table","heatmap"],"must":"A drag, Command-click, and Shift-click choose several rows.","try":"Try each of the three."}
+{"id":"hig.button-text-over-icon","out":"page"}
+{"id":"hig.button-busy-label","out":"words"}
+{"id":"hig.square-button-near-view","out":"page"}
+{"id":"hig.image-button-label-below","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["button"],"must":"The label of a picture button stands below the picture.","try":"Put it beside the picture."}
+{"id":"hig.layout-resize-stable","out":"page"}
+{"id":"hig.layout-text-growth","out":"same","as":"both.text-grows-double"}
+{"id":"hig.type-icons-scale-with-text","tier":"apple","level":"later","group":"style","holds":"every","parts":["icons","button","list"],"must":"Icons that carry a meaning grow together with the text.","try":"Set a fixed icon size of 16, then double the text size."}
+{"id":"hig.color-system-picker","out":"page"}
+{"id":"hig.color-culture-red-green","out":"page"}
+{"id":"hig.color-selection-inactive-window","tier":"apple","level":"later","group":"style","holds":"choice","parts":["list","table","text","input"],"must":"A chosen row is quieter while its window is not the active one.","try":"Keep its colour."}
+{"id":"hig.glass-tint-background","tier":"apple","level":"later","group":"style","holds":"choice","parts":["button","toolbar"],"must":"On glass, the main control has a coloured fill and a neutral label.","try":"Keep the fill neutral and colour the label."}
+{"id":"hig.color-rest-state-contrast","out":"page"}
+{"id":"hig.glass-text-adapts","tier":"apple","level":"later","group":"style","holds":"choice","parts":["toolbar","player-bar"],"must":"Text on a see-through bar is dark over light content and light over dark content.","try":"Keep the text in one colour, on a more solid bar."}
+{"id":"hig.dark-dim-white-images","tier":"apple","level":"later","group":"style","holds":"choice","parts":["stage","card","avatar"],"must":"In dark, a picture that is marked as white has 85 to 95 percent of its brightness.","try":"Show it unchanged."}
+{"id":"hig.dark-icon-outline","out":"drawing"}
+{"id":"hig.material-vibrant-foreground","tier":"apple","level":"later","group":"style","holds":"choice","parts":["icons","text","button"],"must":"On a see-through layer, text and icons have colours of their own.","try":"Use the text colours of a card."}
+{"id":"hig.motion-optional","out":"same","as":"both.reduced-motion-fades"}
+{"id":"hig.motion-fade-relocate","out":"page"}
+{"id":"hig.list-middle-ellipsis","tier":"apple","level":"later","group":"style","holds":"choice","parts":["clamped-text","list","table"],"must":"A long file name in a narrow row is cut in the middle.","try":"Cut it at the end."}
+{"id":"hig.table-sort-heading","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["table"],"must":"A click on a column heading sorts, and a second click reverses.","try":"Click a heading two times."}
+{"id":"hig.field-placeholder-and-label","out":"same","as":"both.field-label-always-visible"}
+{"id":"hig.field-clear-button","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["input"],"must":"A text field with an entry shows a small cross at its end, and none when it is empty.","try":"Show the cross in search fields only."}
+{"id":"hig.toggle-not-in-toolbar","out":"page"}
+{"id":"hig.menu-icons-sparing","out":"page"}
+{"id":"hig.menu-no-indent","out":"page"}
+{"id":"hig.window-bottom-bar-small","out":"page"}
+{"id":"hig.widget-fresh-content","out":"page"}
+{"id":"hig.widget-real-text","out":"page"}
+{"id":"hig.widget-color-behind-content","out":"page"}
+{"id":"hig.widget-delight","out":"page"}
+{"id":"hig.chart-line-plus-points","out":"page"}
+{"id":"hig.chart-fixed-axis","out":"page"}
+{"id":"hig.chart-no-hidden-key-data","out":"page"}
+{"id":"hig.chart-change-noticed","tier":"apple","level":"later","group":"style","holds":"choice","parts":["chart"],"must":"The marks of a chart move to their new values.","try":"Let them jump."}
+{"id":"hig.chart-common-types","out":"page"}
+{"id":"hig.chart-consistent-style","out":"page"}
+{"id":"hig.pointer-contiguous-bar","tier":"apple","level":"later","group":"style","holds":"choice","parts":["toolbar","segmented-control"],"must":"In a bar, the clickable areas of neighbours touch, with no dead gap.","try":"Leave 8 points between the areas."}
+{"id":"hig.pointer-value-annotation","out":"same","as":"m3.chart-point-tooltip"}
+{"id":"hig.pointer-cursor-drag","tier":"apple","level":"later","group":"style","holds":"choice","parts":["list","stage","slider"],"must":"An open hand shows over content that can be dragged, and a closed one during the drag.","try":"Keep the arrow."}
+{"id":"hig.pointer-cursor-resize","out":"same","as":"both.cursor-tells-action"}
+{"id":"hig.focus-no-jump","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["*"],"must":"The focus never moves by itself. If its item goes away, no other part gets the ring.","try":"Remove the focused row."}
+{"id":"hig.focus-primary-item","out":"page"}
+{"id":"hig.write-plain-no-jargon","out":"words"}
+{"id":"hig.write-one-idea","out":"page"}
+{"id":"hig.write-few-possessives","out":"words"}
+{"id":"hig.action-sheet-one-line-title","out":"words"}
+{"id":"hig.alert-button-words","out":"words"}
+{"id":"hig.alert-destructive-unplanned","out":"page"}
+{"id":"hig.alert-caution-symbol-rare","out":"page"}
+{"id":"hig.control-title-value","out":"page"}
+{"id":"hig.mac-density-few-levels","out":"page"}
+{"id":"hig.disclosure-button-near","out":"page"}
+{"id":"hig.gesture-live-feedback","out":"same","as":"m3.gesture-real-time"}
+{"id":"hig.icon-small-less-detail","out":"drawing"}
+{"id":"hig.keyboard-standard-shortcuts","out":"system"}
+{"id":"hig.live-insert-quietly","out":"page"}
+{"id":"hig.badge-up-to-date","out":"page"}
+{"id":"hig.tooltip-verb-first","out":"words"}
+{"id":"hig.tooltip-by-state","out":"page"}
+{"id":"hig.outline-keep-expanded","out":"page"}
+{"id":"hig.list-long-search","out":"page"}
+{"id":"hig.page-dots-ten","out":"page"}
+{"id":"hig.progress-cancel","out":"page"}
+{"id":"hig.pulldown-confirm-destructive","tier":"apple","level":"later","group":"style","holds":"every","parts":["popover"],"must":"A menu item that deletes has the error colour.","try":"Give it the colour of the other items."}
+{"id":"hig.rtl-no-mirror","out":"same","as":"both.never-mirror-clocks"}
+{"id":"hig.scroll-into-view","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["list","textarea","code-editor"],"must":"A list scrolls by itself only to show a new choice, and only as far as needed.","try":"Choose a hidden row with the arrow keys."}
+{"id":"hig.symbol-depth-by-opacity","out":"drawing"}
+{"id":"hig.symbol-two-colors","out":"drawing"}
+{"id":"hig.symbol-slash-off","out":"drawing"}
+{"id":"hig.stepper-shift-click","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["number-input"],"must":"A Shift-click on a stepper makes a larger step than a plain click.","try":"Shift-click the plus."}
+{"id":"hig.undo-show-result","out":"page"}
+{"id":"m3.padding-gap-before-margin","tier":"material","level":"later","group":"style","holds":"every","parts":["*","page"],"must":"Two parts with no gap between them touch.","try":"Give the button an outer space of 8."}
+{"id":"m3.gap-named-by-neighbours","tier":"material","level":"later","group":"style","holds":"choice","parts":["list","table"],"must":"In a row, the gap between icon and text is 12, and the gap before the action at the end is 8.","try":"Set 8 for both."}
+{"id":"m3.density-low-for-message","out":"page"}
+{"id":"m3.actions-near-content","out":"page"}
+{"id":"m3.compact-single-pane","out":"page"}
+{"id":"m3.keep-scroll-position","out":"page"}
+{"id":"m3.rtl-icons-mirror","out":"same","as":"both.mirror-for-right-to-left"}
+{"id":"m3.rtl-media-controls","tier":"material","level":"later","group":"pieces","holds":"every","parts":["player-bar"],"must":"With right-to-left text, the player keeps its buttons and its bar from left to right.","try":"Switch the player to right-to-left."}
+{"id":"m3.rtl-ltr-tokens","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["input","text"],"must":"An email address keeps its order inside right-to-left text.","try":"Put an address in a right-to-left sentence."}
+{"id":"m3.refresh-button","out":"page"}
+{"id":"m3.disabled-not-containers","tier":"material","level":"later","group":"style","holds":"every","parts":["tabs","dialog","tooltip","badge","popover"],"must":"Menus, tabs, dialogs, tooltips, and badges have no look for not available as a whole.","try":"Look for a setting that gives one of them this look."}
+{"id":"m3.mouse-drag-selects-text","tier":"material","level":"later","group":"style","holds":"every","parts":["text","message","code-editor"],"must":"Selected text has one highlight colour in all parts.","try":"Give the code editor a highlight of its own."}
+{"id":"m3.selection-checkbox-visible","out":"page"}
+{"id":"m3.few-expressive-tactics","out":"page"}
+{"id":"m3.icon-alone-caution","out":"page"}
+{"id":"m3.color-two-schemes-max","out":"page"}
+{"id":"m3.motion-expand-container","out":"page"}
+{"id":"m3.motion-enter-from-home","out":"same","as":"both.leave-way-it-came"}
+{"id":"m3.toggle-only-with-state","out":"page"}
+{"id":"m3.toggle-label-stable","out":"words"}
+{"id":"m3.button-outlined-plain-ground","out":"page"}
+{"id":"m3.icon-button-familiar-few","out":"page"}
+{"id":"m3.card-overflow-corner","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["card","popover"],"must":"The menu of a card sits in its upper or lower end corner.","try":"Put it at the start of the title."}
+{"id":"m3.card-grow-not-scroll","tier":"material","level":"later","group":"style","holds":"choice","parts":["card","collapsible"],"must":"A card grows with its content.","try":"Give the card a fixed height and let it scroll inside."}
+{"id":"m3.card-to-list-narrow","out":"page"}
+{"id":"m3.card-tab-stops","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["card"],"must":"A clickable card is one Tab stop.","try":"Tab through two cards."}
+{"id":"m3.list-logical-order","out":"page"}
+{"id":"m3.list-trailing-icon-status","out":"page"}
+{"id":"m3.list-selection-control","out":"page"}
+{"id":"m3.field-required-marked","out":"page"}
+{"id":"m3.field-help-one-line","tier":"material","level":"later","group":"pieces","holds":"every","parts":["input","textarea"],"must":"The help text of a field shows below it at all times.","try":"Type in a field with a help text."}
+{"id":"m3.field-clear-button","out":"same","as":"hig.field-clear-button"}
+{"id":"m3.field-error-announced","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["input","textarea"],"must":"A screen reader hears the error of a field at once, and the help text with the field.","try":"Make a field show an error, then focus one with a help text."}
+{"id":"m3.switch-immediate","out":"page"}
+{"id":"m3.switch-not-opposites","out":"page"}
+{"id":"m3.switch-not-as-button","out":"page"}
+{"id":"m3.checkbox-parent-mixed","out":"same","as":"both.mixed-parent-checkbox"}
+{"id":"m3.dialog-icon-centers","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["dialog"],"must":"With an icon, the title of a dialog is centred, and without one it stands at the start.","try":"Keep the title at the start in both."}
+{"id":"m3.dialog-errors-inline","out":"same","as":"both.error-beside-field"}
+{"id":"m3.tooltip-rich-padding","tier":"material","level":"later","group":"style","holds":"choice","parts":["tooltip","popover"],"must":"A tooltip with long text has 12 above, 8 below, and 16 at its sides.","try":"Set 8 on all sides."}
+{"id":"m3.toolbar-hugs-items","tier":"material","level":"later","group":"style","holds":"choice","parts":["toolbar"],"must":"A floating bar is as wide as its items.","try":"Let it fill the width."}
+{"id":"m3.toolbar-one-emphasis","out":"page"}
+{"id":"m3.toolbar-round-with-round","out":"same","as":"both.nested-corners-concentric"}
+{"id":"m3.toolbar-shadow-if-needed","out":"page"}
+{"id":"m3.progress-line-min-width","out":"page"}
+{"id":"m3.progress-placement","out":"page"}
+{"id":"m3.progress-in-empty-space","out":"page"}
+{"id":"m3.progress-in-button","out":"same","as":"both.spinner-in-small-space"}
+{"id":"m3.loading-container-over-content","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["progress"],"must":"A loading sign over content has a round plate behind it.","try":"Draw it with no plate, over a pale layer."}
+{"id":"m3.chip-remove-icon","out":"same","as":"both.typed-items-become-chips"}
+{"id":"m3.badge-position","tier":"material","level":"later","group":"pieces","holds":"choice","parts":["badge","icons"],"must":"A badge sits over the upper end corner of its icon.","try":"Put it after the label."}
+{"id":"m3.search-near-content","out":"page"}
+{"id":"m3.say-consequence","out":"words"}
+{"id":"m3.headings-scannable","out":"words"}
+{"id":"m3.no-final-period","out":"words"}
+{"id":"m3.no-colon-heading","out":"words"}
+{"id":"m3.and-not-ampersand","out":"words"}
+{"id":"m3.no-em-dash","out":"words"}
+{"id":"m3.italics-rare","out":"words"}
+{"id":"m3.no-please-sorry","out":"words"}
+{"id":"m3.landmark-labels","out":"page"}
+{"id":"m3.picker-inline-first","out":"page"}
+{"id":"m3.carousel-items-peek","out":"refused"}
+{"id":"m3.one-navigation","out":"page"}
+{"id":"hig.button-return-default","out":"same","as":"both.return-runs-main-button"}
+{"id":"hig.layout-test-extremes","out":"page"}
+{"id":"hig.dark-check-with-settings","tier":"apple","level":"later","group":"style","holds":"every","parts":["popover","dialog","tooltip","select","toolbar"],"must":"With the setting Reduce Transparency on, no layer is see-through.","try":"Set a see-through popover, then turn the setting on."}
+{"id":"hig.field-validate-time","out":"same","as":"both.check-field-after-typing"}
+{"id":"hig.toggle-two-states","out":"page"}
+{"id":"hig.switch-for-emphasis","out":"page"}
+{"id":"hig.checkbox-hierarchy","out":"page"}
+{"id":"hig.checkbox-group-label","out":"page"}
+{"id":"hig.segmented-related-choices","out":"page"}
+{"id":"hig.menu-verb-labels","out":"words"}
+{"id":"hig.menu-ellipsis","out":"words"}
+{"id":"hig.menu-frequent-first","out":"page"}
+{"id":"hig.menu-length","out":"page"}
+{"id":"hig.menu-toggle-label","out":"words"}
+{"id":"hig.popover-small-task","out":"page"}
+{"id":"hig.popover-autosave","out":"page"}
+{"id":"hig.popover-animate-resize","tier":"apple","level":"later","group":"style","holds":"choice","parts":["popover"],"must":"A popover that changes its size is animated.","try":"Let it jump to its new size."}
+{"id":"hig.widget-brand-quiet","out":"page"}
+{"id":"hig.chart-point-relation","out":"page"}
+{"id":"hig.chart-when","out":"page"}
+{"id":"hig.chart-simple-first","out":"page"}
+{"id":"hig.chart-size-by-role","out":"page"}
+{"id":"hig.pointer-cursor-drop","out":"same","as":"both.refused-drop-feedback"}
+{"id":"hig.write-tone-to-context","out":"words"}
+{"id":"hig.write-error-fix","out":"words"}
+{"id":"hig.write-click-not-tap","out":"words"}
+{"id":"hig.access-simple-gestures","out":"page"}
+{"id":"hig.action-sheet-for-choices","out":"page"}
+{"id":"hig.alert-not-at-start","out":"page"}
+{"id":"hig.alert-title-specific","out":"words"}
+{"id":"hig.alert-direct-tone","out":"words"}
+{"id":"hig.alert-no-button-explainer","out":"words"}
+{"id":"hig.color-well-behavior","out":"refused"}
+{"id":"hig.context-menu-relevant","out":"page"}
+{"id":"hig.context-menu-also-elsewhere","out":"page"}
+{"id":"hig.context-menu-nearest-first","tier":"apple","level":"later","group":"behaviour","holds":"choice","parts":["popover","select"],"must":"A menu that opens upwards reverses its order.","try":"Keep the order."}
+{"id":"hig.context-menu-no-shortcuts","out":"page"}
+{"id":"hig.disclosure-label","out":"words"}
+{"id":"hig.drag-autoscroll","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["list","table"],"must":"A list scrolls by itself while a row is dragged to its edge.","try":"Drag a row below the last visible one."}
+{"id":"hig.drag-drop-progress","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["list","image-upload"],"must":"A dropped thing that takes time shows a placeholder with progress in its place.","try":"Drop a large picture."}
+{"id":"hig.entry-prefill","out":"page"}
+{"id":"hig.entry-choice-over-typing","out":"page"}
+{"id":"hig.feedback-success-rare","out":"page"}
+{"id":"hig.feedback-why-not","out":"words"}
+{"id":"hig.gauge-labels","tier":"apple","level":"later","group":"pieces","holds":"choice","parts":["progress","stat"],"must":"A gauge shows its value and both ends of its range.","try":"Show only the value."}
+{"id":"hig.image-click-is-button","out":"page"}
+{"id":"hig.modal-only-with-benefit","out":"page"}
+{"id":"hig.modal-title-task","out":"words"}
+{"id":"hig.modal-close-loss","out":"page"}
+{"id":"hig.task-finish-in-background","out":"system"}
+{"id":"hig.panel-sliders-not-typing","out":"page"}
+{"id":"hig.picker-medium-lists","out":"page"}
+{"id":"hig.picker-predictable-order","out":"page"}
+{"id":"hig.picker-minute-steps","out":"page"}
+{"id":"hig.pulldown-not-primary","out":"page"}
+{"id":"hig.paragraph-align-by-language","tier":"apple","level":"later","group":"style","holds":"every","parts":["text","message"],"must":"A text of three or more lines starts at the side of its own language.","try":"Put an Arabic paragraph in an English widget."}
+{"id":"hig.settings-few-good-defaults","out":"page"}
+{"id":"hig.settings-in-place","out":"page"}
+{"id":"hig.symbol-level-fill","out":"drawing"}
+{"id":"hig.symbol-gradient-large","out":"drawing"}
+{"id":"hig.slider-ticks","out":"same","as":"both.slider-marks-for-steps"}
+{"id":"hig.snippet-no-repeat","out":"words"}
+{"id":"hig.tabs-badge-critical","out":"page"}
+{"id":"hig.tabs-over-popup","out":"page"}
+{"id":"hig.tabs-pane-self-contained","out":"page"}
+{"id":"hig.undo-name-action","out":"words"}
+{"id":"hig.token-suggest-delay","out":"refused"}
+{"id":"hig.toolbar-symbols-not-text","out":"page"}
+{"id":"hig.toolbar-overflow","out":"same","as":"both.toolbar-overflow-menu"}
+{"id":"hig.voiceover-groups","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["card","list","key-value"],"must":"A picture and its caption are one item for a screen reader.","try":"Read a row with a picture."}
+{"id":"m3.adapt-five-questions","out":"page"}
+{"id":"m3.task-floats-above","out":"page"}
+{"id":"m3.rtl-progress-fill","out":"same","as":"both.mirror-for-right-to-left"}
+{"id":"m3.drag-state-translucent","out":"same","as":"both.translucent-drag-image"}
+{"id":"m3.zoom-buttons","tier":"material","level":"later","group":"pieces","holds":"every","parts":["stage","chart"],"must":"A part that can zoom has a plus and a minus button.","try":"Draw a stage that can zoom."}
+{"id":"m3.desktop-dialog-for-decision","out":"page"}
+{"id":"m3.type-script-height","tier":"material","level":"later","group":"style","holds":"every","parts":["*"],"must":"A part gets higher for a taller script, and cuts none of it.","try":"Give a button a fixed height of 24 and put Urdu text in it."}
+{"id":"m3.icon-culture-check","out":"page"}
+{"id":"m3.color-from-content","out":"page"}
+{"id":"m3.motion-one-direction","out":"eye"}
+{"id":"m3.button-group-overflow","out":"same","as":"both.toolbar-overflow-menu"}
+{"id":"m3.segmented-short-labels","out":"words"}
+{"id":"m3.card-filter-outside","out":"page"}
+{"id":"m3.list-focus-on-selected","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["list","select"],"must":"The focus enters a list at the chosen row, or at the first one.","try":"Tab into a list with row three chosen."}
+{"id":"m3.field-length-counter","tier":"material","level":"later","group":"pieces","holds":"every","parts":["input","textarea","composer"],"must":"A field with a length limit shows a counter.","try":"Give a field a limit of 80."}
+{"id":"m3.field-read-only-marked","out":"words"}
+{"id":"m3.slider-with-field","out":"same","as":"both.slider-with-number-field"}
+{"id":"m3.tabs-label-short","out":"words"}
+{"id":"m3.menu-temporary-actions","out":"page"}
+{"id":"m3.menu-group-related","out":"page"}
+{"id":"m3.menu-disabled-focusable","tier":"material","level":"later","group":"behaviour","holds":"every","parts":["popover","select"],"must":"The keyboard reaches a dimmed menu item, but no divider.","try":"Press the down arrow through a menu."}
+{"id":"m3.dialog-single-acknowledge","out":"page"}
+{"id":"m3.dialog-confirm-disabled","out":"page"}
+{"id":"m3.toolbar-few-controls","out":"page"}
+{"id":"m3.chip-for-secondary","out":"page"}
+{"id":"m3.chip-set-not-single","out":"page"}
+{"id":"m3.badge-dot-when-tight","out":"page"}
+{"id":"m3.badge-dot-vs-number","out":"page"}
+{"id":"m3.spell-out-words","out":"words"}
+{"id":"m3.no-aside-parentheses","out":"words"}
+{"id":"m3.short-sentences","out":"words"}
+{"id":"m3.room-for-translation","out":"page"}
+{"id":"m3.useful-over-funny","out":"words"}
+{"id":"m3.chart-alt-takeaway","out":"words"}
+{"id":"m3.name-generic-buttons","out":"page"}
+{"id":"m3.start-focus-main-task","out":"page"}
+{"id":"m3.shortcuts-two-keys","out":"page"}
+{"id":"m3.date-far-typed","out":"page"}
+{"id":"m3.nav-label-one-word","out":"words"}
+{"id":"m3.search-status-shown","out":"page"}
+{"id":"hig.type-scale-content-not-chrome","tier":"apple","level":"later","group":"style","holds":"choice","parts":["tabs","text","page"],"must":"At double size, running text grows 1.8 times or more, and the words on tabs 1.4 times or less.","try":"Let both double."}
+{"id":"hig.dark-image-variants","out":"page"}
+{"id":"hig.menu-clear-all","out":"page"}
+{"id":"hig.widget-full-color-images","out":"page"}
+{"id":"hig.widget-configure-or-auto","out":"page"}
+{"id":"hig.chart-keyboard-path","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["chart"],"must":"Arrow keys go through the values of a chart.","try":"Tab to a chart, then press the right arrow."}
+{"id":"hig.chart-label-each-or-group","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["chart"],"must":"A screen reader hears each mark of a chart, or one text for each section.","try":"Read a bar chart with a screen reader."}
+{"id":"hig.chart-label-words","out":"words"}
+{"id":"hig.pointer-secondary-click-menu","out":"same","as":"both.context-menu-secondary-click"}
+{"id":"hig.input-modes-same","out":"page"}
+{"id":"hig.write-setting-on-only","out":"words"}
+{"id":"hig.write-word-list","out":"words"}
+{"id":"hig.context-menu-everywhere","out":"page"}
+{"id":"hig.drag-support","out":"same","as":"hig.image-well"}
+{"id":"hig.image-well","tier":"apple","level":"later","group":"behaviour","holds":"every","parts":["image-upload"],"must":"A picture field takes a drop and a paste, and lets people copy and delete the picture.","try":"Drop a picture, copy it, delete it, and paste it."}
+{"id":"hig.keyboard-few-custom","out":"page"}
+{"id":"hig.pause-on-leave","out":"page"}
+{"id":"hig.popup-label","out":"words"}
+{"id":"hig.rtl-mirror","out":"same","as":"both.mirror-for-right-to-left"}
+{"id":"hig.search-suggestions","out":"page"}
+{"id":"hig.search-best-first","out":"page"}
+{"id":"hig.settings-no-duplicates","out":"page"}
+{"id":"hig.slider-circular","out":"page"}
+{"id":"hig.undo-many-steps","out":"page"}
+{"id":"m3.mirror-for-rtl","out":"same","as":"both.mirror-for-right-to-left"}
+{"id":"m3.context-menu-secondary","out":"same","as":"both.context-menu-secondary-click"}
+{"id":"m3.drag-to-reorder","out":"same","as":"both.lists-can-be-reordered"}
+{"id":"m3.switch-not-with-save","out":"page"}
+{"id":"m3.use-contractions","out":"words"}
+{"id":"m3.repeat-the-noun","out":"words"}
+{"id":"m3.no-local-references","out":"words"}
+{"id":"m3.weekday-not-tomorrow","out":"words"}
+{"id":"m3.image-alt-short","out":"words"}
+{"id":"m3.no-text-in-image","out":"page"}
+{"id":"hig.write-link-to-setting","out":"page"}
+{"id":"hig.alert-suppress","out":"page"}
+{"id":"hig.drag-undo","out":"page"}
+{"id":"hig.notify-sparingly","out":"page"}
+{"id":"hig.popup-custom-option","out":"page"}
+{"id":"m3.multi-select-keys","out":"same","as":"both.drag-selects-many"}
+{"id":"m3.chip-one-behaviour","out":"page"}
+{"id":"m3.notification-next-step","out":"words"}
+{"id":"m3.image-alt-not-caption","out":"words"}
+{"id":"m3.shortcuts-listed","out":"page"}
+{"id":"hig.widget-text-min-11","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["text","*"],"must":"No text is below 11 points.","try":"Set small text of 10."}
+{"id":"m3.type-body-anchor","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["text"],"must":"Body text is 14 points, and each step of the scale is 1.125 times the one below.","try":"Set 13 with steps of your own."}
+{"id":"m3.icon-standard-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["icons","button"],"must":"An icon is 24 wide.","try":"Set 16."}
+{"id":"m3.icon-dense-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["icons","button"],"must":"Icons are 20 wide in dense layouts, and 40 to 48 beside a headline.","try":"Set 16 in dense layouts and 28 beside a headline."}
+{"id":"m3.button-height-default","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button"],"must":"A button is 40 high with an icon of 20.","try":"Set 28 with an icon of 16."}
+{"id":"m3.button-corner-radius","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","toggle"],"must":"A button is fully round.","try":"Set a corner of 8."}
+{"id":"both.sidebar-leading-side","out":"refused"}
+{"id":"hig.color-label-ranks","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["text","list","card"],"must":"Text has four ranks of colour, each weaker than the one before.","try":"Use two ranks."}
+{"id":"m3.target-size-pointer","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","toggle","icons"],"must":"The clickable area of an icon button is 40 wide and high.","try":"Set 28."}
+{"id":"m3.elevation-few-levels","out":"same","as":"m3.elevation-heights"}
+{"id":"m3.button-group-gap","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["toolbar","button","dialog"],"must":"Separate buttons in a row stand 12 points apart.","try":"Set 8."}
+{"id":"m3.icon-button-sizes","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","toggle","player-bar"],"must":"Icon buttons are 32, 40, or 56 high.","try":"Set 24 and 28."}
+{"id":"m3.card-corner","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["card","status-card"],"must":"A card has corners of 12.","try":"Set 16."}
+{"id":"m3.list-row-heights","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["list"],"must":"Rows are 56, 72, or 88 high.","try":"Set 28."}
+{"id":"m3.list-row-padding","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["list"],"must":"A row has 16 points of space at its start and 24 at its end.","try":"Set 8 at both."}
+{"id":"m3.field-corner","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["input","textarea","number-input"],"must":"A field has corners of 16.","try":"Set 8."}
+{"id":"m3.switch-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["switch"],"must":"A switch is 52 wide and 32 high, with an outline of 2.","try":"Set 38 by 22 with no outline."}
+{"id":"m3.tabs-height","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["tabs","closable-tabs"],"must":"A bar of tabs is 47 high, and 63 with icons above the words.","try":"Set 28."}
+{"id":"m3.tabs-active-two-cues","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["tabs","closable-tabs"],"must":"The open tab has a line below it and another colour of its label.","try":"Give it a fill and no line."}
+{"id":"hig.pointer-hover-standalone","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["button","card"],"must":"On hover, a button that stands alone grows a little and gets a shadow.","try":"Use a tint only."}
+{"id":"m3.desktop-no-stretch","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","input","select"],"must":"Buttons and fields keep their own width in a wide window.","try":"Let them fill the width."}
+{"id":"m3.color-roles-split-action-data","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","stat","chart","segmented-control"],"must":"The main button has one colour, and data and chosen segments have another.","try":"Use one accent for all."}
+{"id":"m3.elevation-rest-max-three","out":"same","as":"m3.elevation-heights"}
+{"id":"m3.elevation-hover-plus-one","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","card"],"must":"On hover, a card gets the shadow of the next level.","try":"Keep its shadow."}
+{"id":"m3.color-five-surface-tones","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["card","dialog","input","toolbar"],"must":"Layers inside layers have five tones.","try":"Use two tones."}
+{"id":"m3.motion-exit-faster","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["dialog","popover","tooltip","collapsible","select"],"must":"A popover takes 400 ms to come and 200 ms to go.","try":"Set 150 ms for both."}
+{"id":"m3.motion-medium-range","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["popover","collapsible","split-view","dialog"],"must":"A panel takes 250 to 400 ms, and small controls take less.","try":"Set 150 ms for both."}
+{"id":"m3.motion-standard-pairs","out":"same","as":"m3.motion-exit-faster"}
+{"id":"m3.motion-spring-web-fast","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","switch","toggle","segmented-control"],"must":"In a small control, a move takes 350 ms and a change of colour 150 ms.","try":"Set 150 ms for both."}
+{"id":"m3.motion-spring-web-default","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["popover","dialog"],"must":"In a panel, a move takes 500 ms and a change of opacity 200 ms.","try":"Set 200 ms for both."}
+{"id":"m3.button-outlined-beside-filled","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","dialog"],"must":"The button beside the main one has an outline and no fill.","try":"Give it a neutral fill and no outline."}
+{"id":"m3.button-press-squarer","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","toggle"],"must":"The corners of a button get tighter while it is pressed.","try":"Keep the corners."}
+{"id":"m3.button-group-container-style","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["toolbar","button"],"must":"Each button in a bar has a fill or an outline.","try":"Keep them bare."}
+{"id":"m3.segmented-sizes","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["segmented-control"],"must":"A segmented control is 40 high, with an outline of 1 and 12 points of side space.","try":"Set 28 with no outline."}
+{"id":"m3.field-side-padding","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["input","textarea","number-input","select"],"must":"A field has 16 points of space at the left and the right.","try":"Set 10."}
+{"id":"m3.slider-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["slider"],"must":"A slider has a track of 16 and a knob 4 wide and 44 high.","try":"Set a track of 4 and a round knob of 16."}
+{"id":"m3.tabs-indicator","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["tabs"],"must":"The line below the open tab is 3 thick and at least 24 long.","try":"Set 2 thick over the full tab."}
+{"id":"m3.menu-item-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["popover","select"],"must":"A menu item is 48 high with 12 points at its sides.","try":"Set 24 with 8 at the sides."}
+{"id":"m3.dialog-corner","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["dialog"],"must":"A dialog has corners of 28.","try":"Set 12."}
+{"id":"m3.toolbar-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["toolbar"],"must":"A toolbar is 64 high.","try":"Set 36."}
+{"id":"m3.progress-circle-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["progress"],"must":"A round loading sign is 48 wide.","try":"Set 16."}
+{"id":"m3.chip-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["chip-group"],"must":"A chip is 32 high, with 16 points of space at its sides.","try":"Set 24 with 10."}
+{"id":"m3.search-bar-size","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["input","combobox"],"must":"A search field is 56 high.","try":"Set 28."}
+{"id":"m3.cluster-fill-contrast","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["button","chip-group","segmented-control"],"must":"Each filled button of a row has 3 to 1 contrast with the ground.","try":"Use pale fills with strong labels."}
+{"id":"m3.toolbar-item-gap","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["toolbar"],"must":"The items of a toolbar stand 32 points apart.","try":"Set 8."}
+{"id":"both.side-panel-stays-usable","out":"refused"}
+{"id":"both.sidebar-can-hide","out":"refused"}
+{"id":"hig.button-label-verb","out":"refused"}
+{"id":"hig.color-background-ranks","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["page","card","list"],"must":"The page, a card, and a group inside a card have three fills.","try":"Give the group the fill of its card."}
+{"id":"hig.field-secure","out":"refused"}
+{"id":"hig.window-standard-chrome","out":"refused"}
+{"id":"hig.pointer-shadow-needs-scale","out":"same","as":"hig.pointer-hover-standalone"}
+{"id":"hig.focus-list-colors","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["list","table"],"must":"The chosen row of a list with the focus has the accent as its fill and white text.","try":"Use a soft tint and normal text."}
+{"id":"hig.action-sheet-destructive-top","tier":"apple","level":"other-look","group":"pieces","holds":"choice","parts":["dialog","confirm-button","button"],"must":"When the buttons of a delete dialog stack, the red one is on top and Cancel at the bottom.","try":"Put the red one at the bottom."}
+{"id":"hig.edit-no-extra-buttons","out":"refused"}
+{"id":"hig.icon-selected-background","out":"same","as":"both.filled-icon-when-selected"}
+{"id":"hig.panel-title-noun","out":"refused"}
+{"id":"hig.video-aspect","out":"refused"}
+{"id":"hig.progress-spinner-no-label","tier":"apple","level":"other-look","group":"pieces","holds":"choice","parts":["progress"],"must":"A spinner has no visible text beside it.","try":"Show its text beside it."}
+{"id":"hig.sidebar-icon-accent","out":"refused"}
+{"id":"hig.slider-label","out":"refused"}
+{"id":"hig.tabs-max-six","out":"refused"}
+{"id":"m3.state-layer-size","out":"same","as":"m3.checkbox-size"}
+{"id":"m3.elevation-heights","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["card","popover","dialog","toolbar"],"must":"Surfaces have six heights: 0 with no shadow, and 1, 3, 6, 8, and 12 with a shadow each.","try":"Use two shadows: one for popovers and a larger one for dialogs."}
+{"id":"m3.toggle-shape-swap","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["toggle","button"],"must":"A toggle changes from round to square corners when it goes on.","try":"Keep the shape and change the fill."}
+{"id":"m3.floating-action-one","out":"refused"}
+{"id":"m3.menu-divider-spacing","out":"same","as":"both.menu-groups-with-lines"}
+{"id":"m3.tooltip-lingers","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["tooltip"],"must":"A tooltip stays for 1.5 seconds after the pointer has left.","try":"Let it go at once."}
+{"id":"m3.number-commas","out":"refused"}
+{"id":"both.sidebar-group-titles-short","out":"refused"}
+{"id":"hig.glass-clear-dim-35","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["player-bar","stage"],"must":"A clear bar over a bright picture has a dark layer of 35 percent, and none over a dark picture.","try":"Use a blurred bar with no layer."}
+{"id":"hig.popover-arrow-position","tier":"apple","level":"other-look","group":"pieces","holds":"choice","parts":["popover"],"must":"A popover has an arrow that points at its trigger.","try":"Draw it with no arrow."}
+{"id":"hig.sheet-cancel-leading-done-trailing","tier":"apple","level":"other-look","group":"pieces","holds":"choice","parts":["dialog"],"must":"A dialog has a top bar, with Cancel at its start and Done at its end.","try":"Put both at the bottom end."}
+{"id":"hig.widget-update-animation-2s","tier":"apple","level":"other-look","group":"style","holds":"every","parts":["chart","stat","list"],"must":"An animation that brings in new data ends within 2 seconds.","try":"Set 4 seconds for a chart."}
+{"id":"hig.alert-three-buttons","out":"refused"}
+{"id":"hig.alert-no-default-to-slow","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["dialog","confirm-button","button"],"must":"In a dialog that deletes, no button has the look of the main button.","try":"Give Cancel this look."}
+{"id":"hig.combo-label-colon","out":"refused"}
+{"id":"m3.fixed-pane-width","out":"refused"}
+{"id":"m3.max-three-panes","out":"refused"}
+{"id":"m3.icon-small-needs-label","out":"refused"}
+{"id":"m3.color-tertiary-small-accent","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["badge","status-dot"],"must":"A badge has an accent of its own, not that of the main button.","try":"Give it a neutral fill."}
+{"id":"m3.color-inverse-for-toast","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["tooltip"],"must":"A tooltip has the reversed colours of the page.","try":"Give it the fill of a card."}
+{"id":"m3.motion-emphasized-pairs","out":"refused"}
+{"id":"m3.motion-exit-temporary","out":"refused"}
+{"id":"m3.motion-two-spring-kinds","tier":"material","level":"other-look","group":"style","holds":"every","parts":["*"],"must":"Colour and opacity never go past their end value, also when a move does.","try":"Use one bouncy curve for both."}
+{"id":"m3.motion-tabs-slide-together","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["tabs","segmented-control"],"must":"Old and new tab content slide sideways as one.","try":"Change it at once."}
+{"id":"m3.motion-top-level-fade","out":"same","as":"m3.motion-fade-in-sequence"}
+{"id":"m3.motion-overlay-unfolds","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["popover","select","alert","tooltip"],"must":"A menu unfolds along one axis, away from the nearest window edge.","try":"Let it fade in."}
+{"id":"m3.floating-action-corner","out":"refused"}
+{"id":"m3.floating-action-not-in-card","out":"refused"}
+{"id":"m3.field-image-height","out":"refused"}
+{"id":"m3.toast-bottom-inset","out":"refused"}
+{"id":"m3.side-panel-size","out":"refused"}
+{"id":"m3.sheet-corner","out":"refused"}
+{"id":"m3.carousel-spacing","out":"refused"}
+{"id":"m3.badge-color-stands-out","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["badge"],"must":"A badge has a red fill with 3 to 1 contrast with its ground.","try":"Give it a dark neutral fill, also with 3 to 1."}
+{"id":"hig.help-button-one","out":"refused"}
+{"id":"hig.help-button-place","out":"refused"}
+{"id":"hig.type-thin-custom-larger","out":"same","as":"hig.type-custom-legible"}
+{"id":"hig.glass-large-more-opaque","out":"refused"}
+{"id":"hig.glass-active-knob","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["slider","switch","toggle"],"must":"The knob of a slider or a switch looks like glass only while it moves.","try":"Keep it solid."}
+{"id":"hig.glass-clear-over-media","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["player-bar","stage"],"must":"Controls over a photo stand on clear glass, and popovers on blurred glass.","try":"Use blurred glass for both."}
+{"id":"hig.table-heading-nouns","out":"refused"}
+{"id":"hig.radio-row-equal-width","out":"refused"}
+{"id":"hig.menu-title-case","out":"refused"}
+{"id":"hig.popover-not-in-narrow","out":"refused"}
+{"id":"hig.sheet-done-with-cancel","out":"refused"}
+{"id":"hig.widget-family-sizes","out":"refused"}
+{"id":"hig.alert-title-case-rule","out":"refused"}
+{"id":"hig.grid-padding-hover","tier":"apple","level":"other-look","group":"style","holds":"every","parts":["card","list"],"must":"In a grid of tiles, no edge cuts the hover look or the focus ring, and neither covers a neighbour.","try":"Set the gap and the outer space to 0, with a tile that grows on hover."}
+{"id":"hig.hud-when","out":"refused"}
+{"id":"hig.scroll-edge-one","out":"refused"}
+{"id":"hig.search-place-mac","out":"refused"}
+{"id":"hig.settings-no-toolbar-button","out":"refused"}
+{"id":"hig.symbol-bounce-once","tier":"apple","level":"other-look","group":"style","holds":"choice","parts":["icons","button"],"must":"An icon bounces once to confirm an action.","try":"Swap it for a check mark with no bounce."}
+{"id":"hig.snippet-max-height","out":"refused"}
+{"id":"hig.split-pane-limits","out":"refused"}
+{"id":"hig.menubar-extra-symbol","out":"refused"}
+{"id":"m3.spacing-scale-top","out":"refused"}
+{"id":"m3.wide-window-margin","out":"refused"}
+{"id":"m3.medium-panes-half","out":"refused"}
+{"id":"m3.supporting-pane-third","out":"refused"}
+{"id":"m3.desktop-cap-center","out":"refused"}
+{"id":"m3.back-only-single-pane","out":"refused"}
+{"id":"m3.selected-row-two-pane","out":"refused"}
+{"id":"m3.shape-change-shows-state","out":"same","as":"m3.toggle-shape-swap"}
+{"id":"m3.color-contrast-levels","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["*","page"],"must":"A skin has three levels of contrast: standard, medium with 3 to 1, and high with 7 to 1.","try":"Use two: standard and high."}
+{"id":"m3.motion-ambient-long","out":"refused"}
+{"id":"m3.motion-no-jump-cut","out":"refused"}
+{"id":"m3.split-button-gap","out":"refused"}
+{"id":"m3.split-button-chevron","out":"refused"}
+{"id":"m3.floating-action-positive","out":"refused"}
+{"id":"m3.floating-action-hide-unavailable","out":"refused"}
+{"id":"m3.radio-size","out":"refused"}
+{"id":"m3.slider-larger-sizes","out":"refused"}
+{"id":"m3.tabs-max-four","out":"same","as":"both.too-many-tabs-menu"}
+{"id":"m3.tabs-scroll-offset","tier":"material","level":"other-look","group":"style","holds":"choice","parts":["tabs"],"must":"The first tab of a row that scrolls starts 52 points in.","try":"Set 0."}
+{"id":"m3.toast-one-at-a-time","out":"refused"}
+{"id":"m3.scroll-field-typing","out":"refused"}
+{"id":"m3.side-panel-edge","out":"refused"}
+{"id":"m3.toast-solid-size","out":"refused"}
+{"id":"hig.material-blend-mode","out":"refused"}
+{"id":"hig.segmented-noun-labels","out":"refused"}
+{"id":"hig.segmented-multi","out":"refused"}
+{"id":"hig.menu-submenu-one-level","out":"refused"}
+{"id":"hig.menu-submenu-for-repeats","out":"refused"}
+{"id":"hig.sheet-done-disabled","out":"refused"}
+{"id":"hig.widget-sign-in-hint","out":"refused"}
+{"id":"hig.hidden-control-touch-reveal","out":"refused"}
+{"id":"hig.write-flow-labels","out":"refused"}
+{"id":"hig.access-sound-plus-visual","out":"refused"}
+{"id":"hig.drag-count-badge","out":"refused"}
+{"id":"hig.save-unsaved-dot","out":"refused"}
+{"id":"hig.ai-feedback-thumbs","out":"refused"}
+{"id":"hig.tip-popover-or-inline","out":"refused"}
+{"id":"hig.tip-short","out":"refused"}
+{"id":"hig.outline-first-column","out":"refused"}
+{"id":"hig.outline-option-click","out":"refused"}
+{"id":"hig.panel-show-hide","out":"refused"}
+{"id":"hig.hud-sparse-color","out":"refused"}
+{"id":"hig.path-bar","out":"refused"}
+{"id":"hig.video-spinner-after-2s","out":"refused"}
+{"id":"hig.rating-inline","out":"refused"}
+{"id":"hig.symbol-wiggle","out":"same","as":"hig.symbol-bounce-once"}
+{"id":"hig.sidebar-hide","out":"refused"}
+{"id":"hig.tabs-label-one-word","out":"refused"}
+{"id":"hig.menubar-extra-menu","out":"refused"}
+{"id":"hig.toolbar-three-groups","out":"refused"}
+{"id":"hig.toolbar-text-apart","out":"refused"}
+{"id":"hig.toolbar-nav-apart","out":"refused"}
+{"id":"m3.density-user-opt-in","out":"refused"}
+{"id":"m3.breakpoint-widths","out":"refused"}
+{"id":"m3.medium-two-panes-light","out":"refused"}
+{"id":"m3.expanded-two-panes","out":"refused"}
+{"id":"m3.supporting-pane-below","out":"refused"}
+{"id":"m3.detail-empty-placeholder","out":"refused"}
+{"id":"m3.selection-checkbox-hover","tier":"material","level":"other-look","group":"behaviour","holds":"choice","parts":["list","checkbox"],"must":"In a list for several choices, a checkbox shows on hover, and on all rows once one is chosen.","try":"Show it on all rows from the start."}
+{"id":"m3.shape-abstract-sparing","out":"refused"}
+{"id":"m3.editorial-type-moments","out":"refused"}
+{"id":"m3.split-button-label-short","out":"refused"}
+{"id":"m3.field-group-max-three","out":"refused"}
+{"id":"m3.radio-preselected-vertical","out":"refused"}
+{"id":"m3.slider-inset-icon","out":"refused"}
+{"id":"m3.menu-submenu-beside","out":"refused"}
+{"id":"m3.toolbar-no-vertical-narrow","out":"refused"}
+{"id":"m3.toast-one-action","out":"refused"}
+{"id":"m3.toast-short-plain","out":"refused"}
+{"id":"m3.scroll-field-digits","out":"refused"}
+{"id":"m3.side-panel-pushes","out":"refused"}
+{"id":"m3.carousel-show-all","out":"refused"}
+{"id":"hig.color-adjust-near-artwork","out":"refused"}
+{"id":"hig.table-resize-columns","out":"refused"}
+{"id":"hig.popover-detach","out":"refused"}
+{"id":"hig.sheet-long-flow-window","out":"refused"}
+{"id":"hig.widget-description","out":"refused"}
+{"id":"hig.widget-far-near","out":"refused"}
+{"id":"hig.access-autoplay-controls","out":"refused"}
+{"id":"hig.access-captions","out":"refused"}
+{"id":"hig.ai-confirm-big-actions","out":"refused"}
+{"id":"hig.ai-example-prompts","out":"refused"}
+{"id":"hig.onboard-by-doing","out":"refused"}
+{"id":"hig.onboard-short-optional","out":"refused"}
+{"id":"hig.video-poster","out":"refused"}
+{"id":"hig.table-click-to-edit","out":"refused"}
+{"id":"hig.settings-last-pane","out":"refused"}
+{"id":"hig.sidebar-two-levels","out":"refused"}
+{"id":"hig.split-reveal-ways","out":"refused"}
+{"id":"hig.menubar-extra-user-choice","out":"refused"}
+{"id":"hig.toolbar-zones","out":"refused"}
+{"id":"m3.resizable-pane-handle","out":"refused"}
+{"id":"m3.pane-snap-widths","out":"refused"}
+{"id":"m3.shape-no-fixed-meaning","out":"refused"}
+{"id":"m3.split-button-use","out":"refused"}
+{"id":"m3.tabs-no-swipe-conflict","out":"refused"}
+{"id":"m3.tabs-sub-level","out":"refused"}
+{"id":"m3.nav-frequent-first","out":"refused"}
+{"id":"hig.checkbox-single-setting","out":"refused"}
+{"id":"hig.window-new-sparingly","out":"refused"}
+{"id":"hig.widget-deep-link","out":"refused"}
+{"id":"hig.drag-move-or-copy","out":"refused"}
+{"id":"hig.drag-from-inactive","out":"refused"}
+{"id":"hig.ai-retry-undo-near","out":"refused"}
+{"id":"hig.ai-blocked-coach","out":"refused"}
+{"id":"hig.tip-rare","out":"refused"}
+{"id":"hig.panel-purpose","out":"refused"}
+{"id":"hig.privacy-ask-in-moment","out":"refused"}
+{"id":"hig.privacy-reason-sentence","out":"refused"}
+{"id":"hig.search-one-place","out":"refused"}
+{"id":"hig.token-menu","out":"refused"}
+{"id":"m3.radio-way-out","out":"refused"}

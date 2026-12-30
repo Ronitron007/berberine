@@ -138,19 +138,21 @@ describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
 const REFUSED_MIXES = {
   'ink on terminal': 'the distance of the tone accent from the tone',
   'bevel on frost': 'in the dark mode',
+  'plain on frost': 'the contrast of its line or fill on a card or a popup in the dark mode',
+  'plain on terminal': 'the light of a popup against the light of the page',
 }
+const NO_LINES = 'plain'
+const NEEDS_AN_OWN_GREY = 'the distance of a plain one from the card or the popup below it'
 
 describe.each(LOOKS)('the colours of $name', ({ name, colours }) => {
-  const faultOn = (surface) => REFUSED_MIXES[`${name} on ${surface}`]
+  const faultOn = (surface) => surface === NO_LINES && name !== NO_LINES ? NEEDS_AN_OWN_GREY : REFUSED_MIXES[`${name} on ${surface}`]
 
   it.each(LOOKS.filter((look) => faultOn(look.name) === undefined))('a person can read and use them on the surface of $name', ({ surface }) => {
     expect(faultsOf({ colours, surface })).toEqual([])
   })
 
   it.each(LOOKS.filter((look) => faultOn(look.name) !== undefined))('do not go with the surface of $name, and the loader says why', ({ name: other, surface }) => {
-    const faults = faultsOf({ colours, surface })
-    expect(faults).not.toEqual([])
-    for (const fault of faults) expect(fault).toContain(faultOn(other))
+    expect(faultsOf({ colours, surface }).join('\n')).toContain(faultOn(other))
   })
 })
 

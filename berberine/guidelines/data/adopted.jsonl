@@ -1,0 +1,77 @@
+{"id": "both.base-text-size", "state": "next", "change": "Normal text is 13 points, and nothing is smaller than 11. Labels of 10 points are gone.", "where": "tokens.css --text-sm"}
+{"id": "both.readable-custom-font", "state": "today", "change": "Body text already uses the font of the Mac. Only titles and large numbers use the brand font.", "where": "tokens.css --bb-font-ui"}
+{"id": "both.quiet-secondary-text", "state": "next", "change": "The quiet grey is lighter in dark mode, so that it stays readable on the new plates.", "where": "tokens.css --muted-foreground"}
+{"id": "both.window-margin-sixteen", "state": "next", "change": "Content sits 16 points from the window edge. Today it is 12.", "where": "parts.css page"}
+{"id": "both.button-stands-apart", "state": "next", "change": "Normal buttons get a grey fill in place of a grey line, and labels stay at full strength.", "where": "parts.css button"}
+{"id": "both.weight-size-colour-hierarchy", "state": "next", "change": "One set of six text sizes, plus the number of a stat, with three weights: 400 for text, 600 for labels, 700 for the one large number.", "where": "tokens.css --text-*"}
+{"id": "both.text-contrast-minimum", "state": "next", "change": "Every text of the new look has 4.5 to 1. The checker reads the drawn pixels behind each text.", "where": "checker text-contrast"}
+{"id": "both.pointer-target-size", "state": "next", "change": "Checkbox, switch, tab close, playing speed, and \"more\" get a click area of 28 points around the drawing.", "where": "parts.css ::after"}
+{"id": "both.visible-focus-ring", "state": "today", "change": "The focus ring of today stays. It passes in both skins.", "where": "styles.css focus"}
+{"id": "both.hover-shows-interactive", "state": "next", "change": "Everything that can be clicked gets a grey tint under the pointer.", "where": "tokens.css --next-fill-hover"}
+{"id": "both.align-to-scan", "state": "checked", "change": "The checker finds left edges that are 1 to 3 points off.", "where": "checker almost-aligned"}
+{"id": "both.light-and-dark-both", "state": "next", "change": "Each new colour has a light and a dark value, and the checker draws each example in both.", "where": "tokens.css"}
+{"id": "both.accent-for-main-action", "state": "next", "change": "Yellow is only for the main button, a switched-on state, and the chosen item.", "where": "parts.css"}
+{"id": "both.tinted-secondary-controls", "state": "next", "change": "All other controls are neutral grey.", "where": "tokens.css --next-fill"}
+{"id": "both.separate-overlapping-layers", "state": "next", "change": "Menus and dialogs float with a soft wide shadow and a hairline.", "where": "tokens.css --next-popup-shadow"}
+{"id": "both.glass-or-tone", "state": "next", "change": "Glass is only on menus and popovers. Cards and lists are solid.", "where": "parts.css select-content"}
+{"id": "both.few-depth-effects", "state": "next", "change": "The bevel is gone from every part. Only layers that float have a shadow.", "where": "parts.css .brne-raised"}
+{"id": "both.divider-quiet-colour", "state": "next", "change": "Dividers are a tenth of the text colour. Today they are as dark as a field border.", "where": "tokens.css --next-hair"}
+{"id": "both.one-icon-style", "state": "today", "change": "All parts use one icon set.", "where": "lucide-react"}
+{"id": "both.on-state-seen-at-once", "state": "next", "change": "Off is an empty outline with a small knob, on is full yellow with a large knob.", "where": "parts.css switch"}
+{"id": "both.one-prominent-button", "state": "checked", "change": "The checker allows one yellow button in a window.", "where": "checker one-main-button"}
+{"id": "both.same-size-in-set", "state": "checked", "change": "The checker compares the height of buttons side by side.", "where": "checker same-height"}
+{"id": "both.destructive-not-filled", "state": "next", "change": "Delete is a quiet button with red text. The red fill comes on hover.", "where": "parts.css destructive"}
+{"id": "both.line-height-long-text", "state": "next", "change": "Messages have a line of 20 points for text of 13.", "where": "parts.css message-text"}
+{"id": "both.truncate-last-resort", "state": "checked", "change": "The checker finds cut text that has no tooltip.", "where": "checker cut-text"}
+{"id": "both.space-between-targets", "state": "next", "change": "Single controls have 8 points between them, 6 before.", "where": "parts.css column-gap"}
+{"id": "both.hover-tint-not-motion", "state": "next", "change": "Hover changes only the tint. Nothing moves under the pointer.", "where": "parts.css"}
+{"id": "both.comfortable-density", "state": "next", "change": "Rows are 40 points or higher, and cards have 16 points at their sides.", "where": "parts.css list-row, card"}
+{"id": "both.group-by-space-first", "state": "next", "change": "Groups are plates with space between them. The line around each group is gone.", "where": "parts.css card, list"}
+{"id": "both.colour-by-role", "state": "next", "change": "Parts read named roles, so one file changes the whole look.", "where": "tokens.css"}
+{"id": "both.colour-roles-in-pairs", "state": "next", "change": "The chosen fill has its own text colour in light and in dark.", "where": "tokens.css --next-chosen-text"}
+{"id": "both.status-colour-one-meaning", "state": "open", "change": "Yellow is still the accent and also the warning. A second colour for warnings is your choice.", "where": "tokens.css --next-chosen"}
+{"id": "both.raised-surface-in-dark", "state": "next", "change": "In dark, each layer that lies higher is lighter: window, plate, menu.", "where": "tokens.css --next-plate"}
+{"id": "both.short-animations", "state": "next", "change": "Two speeds: 120 ms for colour and 180 ms for movement.", "where": "tokens.css --next-fast"}
+{"id": "both.icon-weight-matches-text", "state": "next", "change": "Icons beside bold labels have a thicker line.", "where": "parts.css button svg"}
+{"id": "both.segments-equal-width", "state": "next", "change": "All segments have the same width. Today they follow the length of their word.", "where": "parts.css segmented-control-item"}
+{"id": "both.field-label-always-visible", "state": "part", "change": "Input has no label of its own, so agents use the placeholder. This needs a new property.", "where": "input.tsx"}
+{"id": "both.picture-leads-the-row", "state": "today", "change": "List rows put the icon at the start.", "where": "list.tsx leading"}
+{"id": "both.chart-data-strongest", "state": "today", "change": "Axis text is quiet and the bars are strong.", "where": "chart.tsx"}
+{"id": "both.current-place-marked", "state": "next", "change": "The current tab is a filled plate that slides, and the chosen row is yellow.", "where": "parts.css tabs-list"}
+{"id": "both.nested-corners-concentric", "state": "next", "change": "Corners are 8, 12 and 16, and 4 or 6 inside those, so an inner corner fits the outer one.", "where": "tokens.css --dsw-radius-*"}
+{"id": "both.limit-button-count", "state": "guide", "change": "A rule for a page, not for a part. It goes into the guide that agents read.", "where": "widget_guide"}
+{"id": "both.button-pressed-state", "state": "next", "change": "A pressed control gets darker and shrinks by 3 percent.", "where": "parts.css :active"}
+{"id": "both.capitals-in-labels", "state": "guide", "change": "Words of a page. It goes into the guide that agents read.", "where": "widget_guide"}
+{"id": "both.more-than-colour", "state": "next", "change": "Each state of the status dot has its own shape: ring, circle, square, triangle, diamond.", "where": "parts.css status-dot-mark"}
+{"id": "both.hide-secondary-until-needed", "state": "guide", "change": "A rule for a page. It goes into the guide that agents read.", "where": "widget_guide"}
+{"id": "both.no-nested-boxes", "state": "checked", "change": "The checker allows two outlines inside each other. The new look has one outline for each example, today has two.", "where": "checker outlines"}
+{"id": "both.reduced-motion-fades", "state": "next", "change": "With reduced motion, nothing slides, and nothing scales under the pointer.", "where": "parts.css prefers-reduced-motion"}
+{"id": "both.bouncy-controls", "state": "next", "change": "No bounce. Movement slows down and stops.", "where": "tokens.css --next-settle"}
+{"id": "both.feedback-beside-its-cause", "state": "today", "change": "Copy, confirm, and send show their result in the button.", "where": "copy-button.tsx"}
+{"id": "both.tiles-of-one-size", "state": "guide", "change": "A rule for a page. It goes into the guide that agents read.", "where": "widget_guide"}
+{"id": "hig.type-mac-titles", "state": "next", "change": "Titles are 26 on 32, 22 on 26, 17 on 22 and 15 on 20, the steps of the Mac.", "where": "tokens.css --text-*"}
+{"id": "both.placeholder-while-loading", "state": "today", "change": "There is a skeleton part.", "where": "skeleton.tsx"}
+{"id": "both.row-text-short", "state": "today", "change": "Rows cut at one line and show the rest in a tooltip.", "where": "list.tsx"}
+{"id": "both.important-things-at-top", "state": "guide", "change": "A rule for a page. It goes into the guide that agents read.", "where": "widget_guide"}
+{"id": "hig.type-mac-body-13-16", "state": "next", "change": "Text is 13 points on a line of 18. I took 2 points more than Apple, because widgets have more running text than Mac windows.", "where": "tokens.css --text-sm"}
+{"id": "hig.type-mac-small-styles", "state": "next", "change": "Small labels are 11 on 14. The step of 10 is left out.", "where": "tokens.css --text-xs"}
+{"id": "m3.key-number-large", "state": "next", "change": "The one large number is 44 points, or 72 in the largest size, in the brand font.", "where": "parts.css stat"}
+{"id": "m3.elevation-flat-default", "state": "next", "change": "Buttons, cards, chips, lists, sliders and tabs are flat.", "where": "parts.css"}
+{"id": "m3.tone-before-shadow", "state": "next", "change": "Layers differ by tone. A shadow comes only with a layer that floats.", "where": "tokens.css --next-plate"}
+{"id": "m3.corner-scale", "state": "next", "change": "Corners come from three steps, 8, 12 and 16, with 4 and 6 for what sits inside.", "where": "tokens.css --dsw-radius-*"}
+{"id": "m3.type-few-sizes", "state": "checked", "change": "The checker allows five sizes in one window.", "where": "checker few-sizes"}
+{"id": "m3.type-tabular-figures", "state": "next", "change": "Numbers in tables and at the end of a row keep their place when they change.", "where": "parts.css table"}
+{"id": "m3.color-outline-soft", "state": "next", "change": "Cards have no line. Dividers use the soft line.", "where": "tokens.css --next-hair"}
+{"id": "m3.icon-button-bare-quiet", "state": "today", "change": "The ghost icon button shows its shape only on hover.", "where": "button.tsx ghost"}
+{"id": "m3.spacing-base-eight", "state": "next", "change": "Paddings and gaps of the new look come from one scale. The checker names each space that is not on it.", "where": "checker one-space-scale"}
+{"id": "m3.state-layer-focus-press", "state": "next", "change": "Pressed is a stronger tint than hover: 15 percent against 10.", "where": "tokens.css --next-fill-press"}
+{"id": "m3.shadow-softness-distance", "state": "next", "change": "A small sharp shadow for the sliding plate, a large soft one for menus.", "where": "tokens.css --next-lift"}
+{"id": "m3.type-no-heavy-small", "state": "next", "change": "Tabs that are not chosen are in normal weight. Only the chosen one is bold.", "where": "parts.css tabs-trigger"}
+{"id": "m3.color-outline-strong", "state": "next", "change": "Fields keep a clear line of 3 to 1, because grey fills now mean \"button\".", "where": "tokens.css --next-line"}
+{"id": "m3.button-emphasis-order", "state": "next", "change": "Four steps you can see: yellow, dark grey, light grey, bare.", "where": "parts.css button"}
+{"id": "m3.card-padding", "state": "next", "change": "Cards have 16 points inside, 24 before.", "where": "parts.css card"}
+{"id": "m3.divider-around-groups", "state": "next", "change": "List rows are plates with a gap of 2 points, with no line between them.", "where": "parts.css list"}
+{"id": "m3.no-title-case-anywhere", "state": "guide", "change": "Words of a page. It goes into the guide that agents read.", "where": "widget_guide"}
+{"id": "hig.widget-one-purpose", "state": "guide", "change": "A rule for a page. It goes into the guide that agents read.", "where": "widget_guide"}
+{"id": "m3.motion-curve-standard", "state": "next", "change": "Colour and size changes use this curve.", "where": "tokens.css --next-ease"}
+{"id": "m3.progress-line-size", "state": "next", "change": "The progress line is 4 points thick and has no box.", "where": "parts.css progress"}

@@ -1,0 +1,48 @@
+{"id":"q01","query":"button size","kind":"words"}
+{"id":"q02","query":"dark mode text","kind":"words"}
+{"id":"q03","query":"corner radius","kind":"words"}
+{"id":"q04","query":"tooltip timing","kind":"words"}
+{"id":"q05","query":"empty state","kind":"words"}
+{"id":"q06","query":"line chart or bar","kind":"words"}
+{"id":"q07","query":"menu item order","kind":"words"}
+{"id":"q08","query":"Text contrast","kind":"words"}
+{"id":"q09","query":"how far apart should two buttons be","kind":"question"}
+{"id":"q10","query":"when is it ok to ask someone are you sure?","kind":"question"}
+{"id":"q11","query":"should i use a switch or a checkbox here","kind":"question"}
+{"id":"q12","query":"how do people get out of a popup","kind":"question"}
+{"id":"q13","query":"what should happen when i hover over a row","kind":"question"}
+{"id":"q14","query":"how many sizes of text can i use in one widget","kind":"question"}
+{"id":"q15","query":"do i need a save button or can it just save","kind":"question"}
+{"id":"q16","query":"where does the focus go when a box opens on top","kind":"question"}
+{"id":"q17","query":"everything has a line around it","kind":"complaint"}
+{"id":"q18","query":"the text jumps when I hover","kind":"complaint"}
+{"id":"q19","query":"my widget looks squished right up against the edges","kind":"complaint"}
+{"id":"q20","query":"i cant tell which one i picked","kind":"complaint"}
+{"id":"q21","query":"it flashes a loading thing for a split second and it looks broken","kind":"complaint"}
+{"id":"q22","query":"the white words disappear over the photo","kind":"complaint"}
+{"id":"q23","query":"there are so many colors that nothing stands out","kind":"complaint"}
+{"id":"q24","query":"long names get chopped and ruin the list","kind":"complaint"}
+{"id":"q25","query":"how should greyed out things look","kind":"synonym"}
+{"id":"q26","query":"trash can button colour","kind":"synonym"}
+{"id":"q27","query":"night theme shadows","kind":"synonym"}
+{"id":"q28","query":"three dots button for extra stuff","kind":"synonym"}
+{"id":"q29","query":"throbber while its fetching","kind":"synonym"}
+{"id":"q30","query":"ghost text inside a text box","kind":"synonym"}
+{"id":"q31","query":"zero state for a brand new user","kind":"synonym"}
+{"id":"q32","query":"a modal box asking to wipe evrything","kind":"synonym"}
+{"id":"q33","query":"rules for a list row with a checkbox and a trailing time","kind":"agent"}
+{"id":"q34","query":"before I build a dropdown to pick one of 8 options, what applies","kind":"agent"}
+{"id":"q35","query":"implementing drag to reorder cards, what do I need to handle","kind":"agent"}
+{"id":"q36","query":"adding an inline validation message under an email input, how should it behave","kind":"agent"}
+{"id":"q37","query":"icon-only toolbar with 4 actions, requirements for labels and keyboard","kind":"agent"}
+{"id":"q38","query":"rendering a tiny sparkline style chart in a 300px wide card, what to keep or drop","kind":"agent"}
+{"id":"q39","query":"date picker inside a 320x300 widget, which pattern should i use","kind":"agent"}
+{"id":"q40","query":"toast after deleting an item with an undo option, spec for it","kind":"agent"}
+{"id":"q41","query":"smallest font size","kind":"number"}
+{"id":"q42","query":"how long should a fade take","kind":"number"}
+{"id":"q43","query":"minimum click target in pixels","kind":"number"}
+{"id":"q44","query":"how round should the corners of a card be","kind":"number"}
+{"id":"q45","query":"how long does a toast stay on screen","kind":"number"}
+{"id":"q46","query":"max characters in a tooltip","kind":"number"}
+{"id":"q47","query":"what contrast ratio does small text need","kind":"number"}
+{"id":"q48","query":"how thick should a progress bar be","kind":"number"}
