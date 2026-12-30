@@ -157,6 +157,7 @@ describe('a skin file that a person shares', () => {
     ['a small Button that is higher than the next size', sized({ button: { ...ink.shape.sizes.button, xs: { height: 34, side: 8 } } }), 'shape.sizes.button.sm.height: sm can not be lower than xs (34)'],
     ['a kind of part with a field left out', sized({ field: { height: 32 } }), 'shape.sizes.field.side'],
     ['a kind of part that does not exist', sized({ banner: { height: 32 } }), 'shape.sizes.banner: this app does not know this field'],
+    ['a bar with no room for a focus mark', sized({ bar: { side: 6, ends: 4 } }), 'shape.sizes.bar.ends: write a number from 5 to 16'],
     ['a page with no room for a focus mark', sized({ page: { side: 0 } }), 'shape.sizes.page.side: write a number from 6 to 32'],
     ['a size with a unit', sized({ field: { height: '32px', side: 10 } }), 'shape.sizes.field.height: write a number from 28 to 56'],
     ['a switch with no room for its thumb', sized({ switch: { width: 40, height: 18, gap: 4 } }), 'shape.sizes.switch.gap: the gap leaves a thumb of 4'],
