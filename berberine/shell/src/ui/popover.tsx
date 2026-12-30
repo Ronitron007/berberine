@@ -3,6 +3,8 @@ import { Popover as PopoverRoot, PopoverContent, PopoverTrigger } from "@ui-sdk/
 
 import { clsx } from "clsx";
 
+import { buttonVariants } from "./button.tsx";
+
 export interface PopoverProps {
   /** The text of the button that opens the box. It is also the accessible name of the box. */
   label: string;
@@ -33,10 +35,7 @@ function Popover({ label, children, className, trigger, triggerClassName, defaul
     <PopoverRoot defaultOpen={defaultOpen ?? false}>
       <div className={clsx("flex min-w-0", className)} data-brne="popover">
         <PopoverTrigger
-          className={trigger === undefined ? clsx(
-            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all",
-            "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-          ) : triggerClassName ?? ""}
+          className={trigger === undefined ? buttonVariants({ variant: "outline" }) : triggerClassName ?? ""}
           {...(trigger === undefined ? {} : { "aria-label": label, title: label })}
           data-brne="popover-trigger"
         >
@@ -48,7 +47,7 @@ function Popover({ label, children, className, trigger, triggerClassName, defaul
         collisionPadding={8}
         aria-label={label}
         className={clsx(
-          "m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md border border-input bg-popover p-3 text-sm text-popover-foreground brne-raised outline-none",
+          "m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md p-3 text-sm brne-overlay outline-none",
           width ?? "w-64",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}

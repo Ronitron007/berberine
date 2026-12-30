@@ -9,6 +9,7 @@ const IN_SCOPE = [
 
 const EXCLUDED = [
   /^berberine\/shell\/src\/berberine-tokens\.css$/u,
+  /^berberine\/shell\/src\/skin\/base\.css$/u,
   /^berberine\/mcp\/widget\/widget\.d\.ts$/u,
   /^berberine\/mcp\/widget\/template\//u,
   /^berberine\/mcp\/widget\/seed\/[^/]+\/page\/(?:index\.html|main\.tsx|styles\.css)$/u,

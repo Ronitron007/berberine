@@ -17,27 +17,25 @@ type ButtonProps = React.ComponentProps<"button"> &
 const ToolbarItemContext = React.createContext<React.ComponentType<{ disabled: boolean; render: React.ReactElement }> | null>(null);
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-semibold whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 data-disabled:pointer-events-none data-disabled:opacity-45 aria-invalid:border-destructive-text [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-semibold whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "border brne-accent",
-        destructive:
-          "border border-destructive bg-destructive text-destructive-foreground brne-raised active:brne-pressed",
-        outline:
-          "border border-input bg-card brne-raised hover:bg-accent active:bg-well active:brne-pressed",
-        secondary: "border border-input bg-secondary text-secondary-foreground brne-raised hover:bg-secondary/80 active:brne-pressed",
-        ghost: "border border-transparent bg-transparent hover:bg-accent",
+        default: "brne-raised brne-tone-accent",
+        destructive: "brne-raised brne-tone-danger",
+        outline: "brne-raised",
+        secondary: "brne-raised brne-tone-quiet",
+        ghost: "border border-transparent brne-flat",
         link: "text-foreground underline-offset-4 hover:underline",
       },
       size: {
         default: "h-8 px-3 py-0 has-[>svg]:px-2.5",
-        xs: "h-6 gap-1 rounded px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded px-2.5 text-xs has-[>svg]:px-2",
+        xs: "h-6 gap-1 px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-7 gap-1 px-2.5 text-xs has-[>svg]:px-2",
         lg: "h-9 px-4 has-[>svg]:px-3.5",
         icon: "size-8",
-        "icon-xs": "size-6 rounded [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-7 rounded",
+        "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-7",
         "icon-lg": "size-9",
       },
     },

@@ -472,6 +472,16 @@
         "$value": "{palette.bb-ink}",
         "$description": "The text on the warning tone."
       },
+      "bb-warning-dot": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The dot of a warning state."
+      },
+      "bb-warning-dot-line": {
+        "$type": "color",
+        "$value": "{palette.bb-bark}",
+        "$description": "The line of the dot of a warning state."
+      },
       "bb-warning-text": {
         "$type": "color",
         "$value": "{palette.bb-light-warn-text}",
@@ -744,6 +754,16 @@
         "$type": "color",
         "$value": "{palette.bb-bone}",
         "$description": "The text on the warning tone."
+      },
+      "bb-warning-dot": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The dot of a warning state."
+      },
+      "bb-warning-dot-line": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The line of the dot of a warning state."
       },
       "bb-warning-text": {
         "$type": "color",

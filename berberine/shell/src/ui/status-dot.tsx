@@ -20,7 +20,7 @@ const TONES = {
   default: "border-muted-foreground",
   info: "border-info bg-info",
   success: "border-success bg-success",
-  warning: "border-primary-border bg-primary",
+  warning: "border-warning-dot-line bg-warning-dot",
   destructive: "border-destructive-text bg-destructive-text",
 };
 

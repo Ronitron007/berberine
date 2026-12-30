@@ -1,4 +1,4 @@
-@layer brne-core, ui-sdk, theme, base, components, utilities;
+@layer brne-core, ui-sdk, theme, base, components, brne-skin, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -8,6 +8,7 @@
 
 @import "./dist/tokens/berberine-tokens.css" layer(theme);
 @import "./dist/tokens/glass.css";
+@import "./dist/tokens/skin-base.css";
 
 @source "./src/ui";
 @source "./src/components";
@@ -49,6 +50,8 @@
   --color-warning: var(--warning);
   --color-warning-fill: var(--warning-fill);
   --color-warning-border: var(--warning-border);
+  --color-warning-dot: var(--bb-warning-dot);
+  --color-warning-dot-line: var(--bb-warning-dot-line);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -63,6 +66,7 @@
   --radius-lg: var(--dsw-radius-lg);
   --radius-xl: var(--dsw-radius-xl);
   --radius-2xl: var(--dsw-radius-panel);
+  --radius-knob: var(--bb-radius-knob, 999px);
 }
 
 body {

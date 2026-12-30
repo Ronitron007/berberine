@@ -156,7 +156,7 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
   );
   return (
     <Tabs ref={root} value={active} onValueChange={open} activation="manual" tabIndex={-1} className={clsx("flex h-8 min-w-0 items-center gap-1", className)} data-brne="closable-tabs">
-      {tabs.length === 0 ? null : <div className="h-8 min-w-0 rounded-md border border-input brne-well">{bar}<KeyHelp id={keys} rename={onRename !== undefined} move={onMove !== undefined} /></div>}
+      {tabs.length === 0 ? null : <div className="h-8 min-w-0 rounded-md brne-track">{bar}<KeyHelp id={keys} rename={onRename !== undefined} move={onMove !== undefined} /></div>}
       {onAdd === undefined ? null : <Tooltip text={addLabel}><Button variant="ghost" size="icon-sm" onClick={onAdd} disabled={disabled} data-brne="closable-tabs-add"><PlusIcon aria-hidden="true" /></Button></Tooltip>}
     </Tabs>
   );

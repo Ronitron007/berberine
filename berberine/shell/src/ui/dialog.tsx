@@ -4,6 +4,8 @@ import { Dialog as DialogRoot, DialogBackdrop, DialogClose, DialogContent, Dialo
 
 import { clsx } from "clsx";
 
+import { buttonVariants } from "./button.tsx";
+
 export interface DialogProps {
   /** The text of the button that opens the box. */
   label: string;
@@ -26,10 +28,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
     <DialogRoot>
       <div className={clsx("flex min-w-0", className)} data-brne="dialog">
         <DialogTrigger
-          className={clsx(
-            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all",
-            "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-          )}
+          className={buttonVariants({ variant: "outline" })}
           data-brne="dialog-trigger"
         >
           {label}
@@ -38,7 +37,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
       <DialogBackdrop className="fixed inset-0 bg-backdrop transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
       <DialogContent
         className={clsx(
-          "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg border border-input bg-popover p-4 text-popover-foreground brne-raised outline-none",
+          "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg p-4 brne-overlay outline-none",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-brne="dialog-content"
@@ -47,10 +46,10 @@ function Dialog({ label, title, children, className }: DialogProps) {
           <DialogTitle className="m-0 font-brand text-sm font-semibold">{title}</DialogTitle>
           <DialogClose
             aria-label="Close"
-            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
+            className="group flex size-6 shrink-0 items-center justify-center rounded-sm brne-flat focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
             data-brne="dialog-close"
           >
-            <XIcon className="size-4" aria-hidden="true" />
+            <XIcon className="size-4 text-muted-foreground group-hover:text-inherit" aria-hidden="true" />
           </DialogClose>
         </div>
         <div className="flex min-w-0 flex-col gap-3">{children}</div>

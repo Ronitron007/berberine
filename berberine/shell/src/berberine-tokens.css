@@ -164,6 +164,10 @@ body {
   --dsw-alias-state-warn-primary: var(--bb-root);
   /* The text on the warning tone. */
   --dsw-alias-state-warn-label: var(--bb-ink);
+  /* The dot of a warning state. */
+  --bb-warning-dot: var(--bb-hive);
+  /* The line of the dot of a warning state. */
+  --bb-warning-dot-line: var(--bb-bark);
   /* The warning text on a page or a card. */
   --bb-warning-text: var(--bb-light-warn-text);
   /* The fill of a warning Alert. */
@@ -277,6 +281,10 @@ body {
     --dsw-alias-state-warn-primary: var(--bb-root);
     /* The text on the warning tone. */
     --dsw-alias-state-warn-label: var(--bb-bone);
+    /* The dot of a warning state. */
+    --bb-warning-dot: var(--bb-hive);
+    /* The line of the dot of a warning state. */
+    --bb-warning-dot-line: var(--bb-root);
     /* The warning text on a page or a card. */
     --bb-warning-text: var(--bb-root);
     /* The fill of a warning Alert. */

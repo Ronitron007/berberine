@@ -58,9 +58,9 @@ function Tile({ image, name, picture, onOpen, onRemove }: TileProps) {
         aria-label={`Show ${name}`}
         title={image.name}
         onClick={onOpen}
-        className={clsx("flex size-full items-center justify-center rounded-md border border-input text-muted-foreground brne-raised", FOCUS, picture === undefined ? "animate-pulse bg-foreground/12 motion-reduce:animate-none" : "bg-well")}
+        className={clsx("flex size-full items-center justify-center rounded-md brne-raised", FOCUS, picture === undefined && "animate-pulse bg-foreground/12 motion-reduce:animate-none")}
       >
-        {picture === null ? <ImageOffIcon aria-hidden="true" className="size-5" /> : null}
+        {picture === null ? <ImageOffIcon aria-hidden="true" className="size-5 text-muted-foreground" /> : null}
         {typeof picture === "string" ? <img src={picture} alt="" draggable={false} className="size-full rounded-[inherit] object-cover" /> : null}
       </button>
       {onRemove === undefined ? null : (
@@ -68,7 +68,7 @@ function Tile({ image, name, picture, onOpen, onRemove }: TileProps) {
           type="button"
           aria-label={`Remove ${name}`}
           onClick={onRemove}
-          className={clsx("absolute end-0 top-0 flex size-6 items-center justify-center rounded-sm rounded-se-md border border-input bg-card text-foreground transition-colors hover:bg-accent", FOCUS, "focus-visible:z-1")}
+          className={clsx("absolute end-0 top-0 flex size-6 items-center justify-center rounded-sm rounded-se-md transition-colors brne-raised", FOCUS, "focus-visible:z-1")}
           data-brne="image-upload-remove"
         >
           <XIcon aria-hidden="true" className="size-3" />
@@ -103,23 +103,25 @@ function Tiles({ images, pictureOf, onOpen, onRemove }: TilesProps) {
   );
 }
 
+const QUIET = "text-muted-foreground group-hover/add:text-inherit group-data-drag-accept/drop:text-inherit";
+
 /** The button that opens the file picker: the whole width with a hint while there is no image, and then a tile. */
 function Add({ small, hidden, max, disabled }: { small: boolean; hidden: boolean; max: number; disabled: boolean }) {
   const name = max === 1 ? "Add an image" : "Add images";
   const look = clsx(
-    "border border-dashed border-input brne-well text-muted-foreground transition-colors disabled:pointer-events-none disabled:opacity-45",
-    "hover:bg-accent hover:text-foreground group-data-drag-accept/drop:border-solid group-data-drag-accept/drop:border-primary-border group-data-drag-accept/drop:bg-accent group-data-drag-accept/drop:text-foreground motion-reduce:transition-none",
+    "group/add border-dashed brne-well transition-colors disabled:pointer-events-none disabled:opacity-45",
+    "hover:bg-accent group-data-drag-accept/drop:border-solid group-data-drag-accept/drop:border-primary-border group-data-drag-accept/drop:bg-accent motion-reduce:transition-none",
     FOCUS,
   );
   if (small) {
-    return <FileInputTrigger aria-label={name} disabled={disabled} className={clsx("flex size-16 shrink-0 items-center justify-center rounded-md", hidden ? "sr-only" : look)} data-brne="image-upload-add"><ImagePlusIcon aria-hidden="true" className="size-5" /></FileInputTrigger>;
+    return <FileInputTrigger aria-label={name} disabled={disabled} className={clsx("flex size-16 shrink-0 items-center justify-center rounded-md", hidden ? "sr-only" : look)} data-brne="image-upload-add"><ImagePlusIcon aria-hidden="true" className={clsx("size-5", QUIET)} /></FileInputTrigger>;
   }
   return (
     <FileInputTrigger disabled={disabled} className={clsx("flex min-h-16 w-full min-w-0 items-center justify-center gap-2.5 rounded-md px-3 py-2 text-start", look)} data-brne="image-upload-add">
-      <ImagePlusIcon aria-hidden="true" className="size-5 shrink-0" />
+      <ImagePlusIcon aria-hidden="true" className={clsx("size-5 shrink-0", QUIET)} />
       <span className="flex min-w-0 flex-col">
-        <span className="text-xs font-semibold text-foreground">{name}</span>
-        <span className="text-[11px] leading-4 group-data-drag-accept/drop:hidden">or paste, or drop {max === 1 ? "one" : "them"} here</span>
+        <span className="text-xs font-semibold">{name}</span>
+        <span className={clsx("text-[11px] leading-4 group-data-drag-accept/drop:hidden", QUIET)}>or paste, or drop {max === 1 ? "one" : "them"} here</span>
         <span className="hidden text-[11px] leading-4 group-data-drag-accept/drop:block">Drop to add</span>
       </span>
     </FileInputTrigger>

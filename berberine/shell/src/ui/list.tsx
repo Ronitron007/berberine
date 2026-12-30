@@ -73,10 +73,11 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
     <li
       aria-current={onPress === undefined ? current : undefined}
       className={clsx(
-        "group/row relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center has-focus-visible:z-1",
-        selected && "brne-well after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
+        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center has-focus-visible:z-1 brne-flat",
+        selected && "after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
         className,
       )}
+      data-chosen={selected ? "" : undefined}
       data-brne="list-row"
     >
       {slot(leading, "list-row-leading", "col-start-1 px-2.5")}
@@ -84,8 +85,9 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
         <button
           type="button"
           aria-current={current}
+          data-covers=""
           onClick={onPress}
-          className={clsx(box, "rounded-sm text-start transition-colors group-hover/row:bg-accent active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}
+          className={clsx(box, "rounded-sm text-start transition-colors brne-flat focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}
           data-brne="list-row-button"
         >
           {text}

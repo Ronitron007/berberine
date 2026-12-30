@@ -22,5 +22,5 @@ export const Tones: Story = { render: () => (
 ), play: async ({ canvas }) => {
   const badges = ['Merged', 'Waits for you', 'Draft', 'Failed'].map((text) => canvas.getByText(text))
   for (const badge of badges) await expect(contrast(badge)).toBeGreaterThanOrEqual(4.5)
-  await expect(new Set(badges.map((badge) => getComputedStyle(badge).backgroundColor)).size).toBe(4)
+  await expect(new Set(badges.map((badge) => { const style = getComputedStyle(badge); return `${style.backgroundColor} ${style.color}` })).size).toBe(4)
 } }

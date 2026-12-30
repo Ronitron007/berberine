@@ -4,3 +4,4 @@
 @source "./preview.tsx";
 
 body { background: color-mix(in srgb, var(--background) 92%, var(--foreground)); }
+[data-skin-changes] :is(*, ::before, ::after) { transition: none !important; }

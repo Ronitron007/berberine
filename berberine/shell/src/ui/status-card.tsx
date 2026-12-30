@@ -54,7 +54,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
       aria-labelledby={props["aria-labelledby"] ?? (named && props["aria-label"] === undefined ? name : undefined)}
       aria-describedby={props["aria-describedby"] ?? (status === undefined ? undefined : state)}
       className={clsx(
-        "flex min-w-0 flex-col gap-2 rounded-lg border border-input bg-card p-2.5 text-card-foreground brne-raised",
+        "flex min-w-0 flex-col gap-2 rounded-lg p-2.5 brne-plate",
         className,
       )}
       data-brne="status-card"

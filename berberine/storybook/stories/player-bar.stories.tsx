@@ -13,7 +13,7 @@ type Story = StoryObj<typeof PlayerBar>
 const part = (name: string) => document.querySelector<HTMLElement>(`[data-brne=player-bar-${name}]`)!
 const thumb = () => part('thumb').getBoundingClientRect()
 const track = () => part('thumb').parentElement!.getBoundingClientRect()
-const place = () => (thumb().left + thumb().width / 2 - track().left) / track().width
+const place = () => { const { clientLeft, clientWidth } = part('thumb').parentElement!; return (thumb().left + thumb().width / 2 - track().left - clientLeft) / clientWidth }
 let next: (length: number) => void
 const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms) })
 

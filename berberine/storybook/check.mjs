@@ -7,7 +7,7 @@ const TIME_ZONE = { light: 'Pacific/Kiritimati', dark: 'Pacific/Pago_Pago' }
 const LOCALE = { light: 'en-US', dark: 'de-DE' }
 const MOTION = { light: 'no-preference', dark: 'reduce' }
 
-const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, url: { type: 'string', default: 'http://localhost:6016' } } })
+const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, skin: { type: 'string', default: 'berberine' }, url: { type: 'string', default: 'http://localhost:6016' } } })
 if (values.shots !== undefined) mkdirSync(values.shots, { recursive: true })
 const { entries } = await (await fetch(`${values.url}/index.json`)).json()
 const ids = Object.values(entries).filter((entry) => entry.type === 'story' && entry.id.includes(values.only)).map((entry) => entry.id)
@@ -83,7 +83,7 @@ for (const colorScheme of ['light', 'dark']) {
         },
       })
     })
-    await page.goto(`${values.url}/iframe.html?id=${id}&viewMode=story`)
+    await page.goto(`${values.url}/iframe.html?id=${id}&viewMode=story&globals=skin:${values.skin}`)
     await page.waitForFunction(() => globalThis.storyEnd !== undefined, undefined, { timeout: 30_000 }).catch(() => { problems.push('the story did not end in 30 s') })
     const end = await page.evaluate(() => globalThis.storyEnd)
     if (end?.problem !== undefined) problems.push(end.problem)
@@ -105,5 +105,5 @@ for (const colorScheme of ['light', 'dark']) {
 }
 await browser.close()
 for (const failure of failures) console.error(failure)
-console.log(`storybook check: ${ids.length} stories in 2 skins, ${failures.length} failed`)
+console.log(`storybook check: ${ids.length} stories in the skin ${values.skin}, light and dark, ${failures.length} failed`)
 process.exitCode = failures.length === 0 ? 0 : 1

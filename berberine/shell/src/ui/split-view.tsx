@@ -145,7 +145,7 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
         minSize={25}
         className={clsx(
           "flex flex-col",
-          narrow && "absolute inset-y-0 end-0 z-3 w-[85%] max-w-72 border-s border-input bg-card brne-raised transition-[translate] duration-150 motion-reduce:transition-none",
+          narrow && "absolute inset-y-0 end-0 z-3 w-[85%] max-w-72 border-y-0 border-e-0 brne-plate transition-[translate] duration-150 motion-reduce:transition-none",
           narrow && !over && "translate-x-[calc(100%+4px)]",
         )}
         data-brne="split-view-side"

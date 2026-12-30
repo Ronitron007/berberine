@@ -37,8 +37,8 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
     >
       <CollapsibleTrigger
         className={clsx(
-          "group flex h-8 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm font-semibold brne-raised transition-colors",
-          "hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
+          "group flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-sm font-semibold brne-raised transition-colors",
+          "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
         )}
         data-brne="collapsible-trigger"
       >

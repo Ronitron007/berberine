@@ -1,7 +1,11 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { skinTokens } from '../src/skin/compile.ts'
+import { ROLES } from '../src/skin/contract.ts'
+import { faultsOf, readSkin } from '../src/skin/load.ts'
+import { apart, ratio, resolve } from './colours.mjs'
 
 const SHELL = fileURLToPath(new URL('../', import.meta.url))
 const read = (path) => readFileSync(`${SHELL}${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -25,40 +29,6 @@ const DARK = { ...LIGHT, ...block(DARK_MEDIA[1], 'body') }
 const MAPS = {
   'src/styles.css': block(read('src/styles.css'), 'body', '--background'),
   'page.css': block(read('page.css'), 'body', '--background'),
-}
-
-function resolve(value, vars, seen = []) {
-  const text = value.trim()
-  const hex = /^#([0-9a-f]{6})$/i.exec(text)
-  if (hex !== null) return [0, 2, 4].map((at) => parseInt(hex[1].slice(at, at + 2), 16))
-  const ref = /^var\((--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(text)
-  if (ref !== null) {
-    if (seen.includes(ref[1])) throw new Error(`a var() loop: ${[...seen, ref[1]].join(' -> ')}`)
-    if (vars[ref[1]] !== undefined) return resolve(vars[ref[1]], vars, [...seen, ref[1]])
-    if (ref[2] !== undefined) return resolve(ref[2], vars, seen)
-    throw new Error(`${ref[1]} has no berberine value (${[...seen, ref[1]].join(' -> ')})`)
-  }
-  const mix = /^color-mix\(in srgb,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*(.+)\)$/.exec(text)
-  if (mix !== null) {
-    const a = resolve(mix[1], vars, seen)
-    const b = resolve(mix[3], vars, seen)
-    const p = Number(mix[2]) / 100
-    return a.map((channel, at) => channel * p + b[at] * (1 - p))
-  }
-  throw new Error(`can not read the colour ${text}`)
-}
-
-function luminance(rgb) {
-  const [r, g, b] = rgb.map((channel) => {
-    const c = channel / 255
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-function ratio(a, b) {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
 }
 
 const TEXT = 4.5
@@ -137,14 +107,43 @@ const PAIRS = [
   ['Popover and Dialog: focus outline in the popup', 'var(--ring)', 'var(--popover)', NON_TEXT],
 ]
 
-const SKINS = { light: LIGHT, dark: DARK }
+const FOLDER = 'src/skin/skins/'
+const LOOKS = readdirSync(`${SHELL}${FOLDER}`).map((file) => readSkin(JSON.parse(read(`${FOLDER}${file}`))))
+const painted = (own, palette) => palette === undefined ? own : { ...own, ...Object.fromEntries(skinTokens(palette).map(([name, value]) => [`--${name}`, value])) }
+const COLOURS = LOOKS.flatMap(({ name, colours }) => Object.entries({ light: LIGHT, dark: DARK }).map(([mode, own]) => [`${name}, ${mode}`, painted(own, colours?.[mode])]))
 
-describe.each(Object.entries(MAPS))('contrast of the tokens through %s', (_file, map) => {
-  describe.each(Object.entries(SKINS))('%s', (_skin, tokens) => {
+describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
+  describe.each(Object.entries(MAPS))('through %s', (_file, map) => {
     const vars = { ...tokens, ...map }
-    it.each(PAIRS)('%s', (_name, front, back, least) => {
-      const value = ratio(resolve(front, vars), resolve(back, vars))
-      expect(Math.round(value * 100) / 100, `${front} on ${back}`).toBeGreaterThanOrEqual(least)
+    it.each(PAIRS)('%s', (_pair, front, back, least) => {
+      expect(ratio(resolve(front, vars), resolve(back, vars)), `${front} on ${back}`).toBeGreaterThanOrEqual(least)
     })
+  })
+})
+
+const APART = 0.07
+const GROUPS = [
+  ['the series of a chart', ['--bb-chart-1', '--bb-chart-2', '--bb-chart-4', '--bb-chart-5']],
+  ['the dots of a state', ['--bb-info-text', '--bb-success-text', '--bb-warning-dot', '--dsw-alias-state-error-primary']],
+  ['the main Button and the danger Button', ['--dsw-alias-button-primary-fill', '--bb-error-fill']],
+]
+
+describe.each(COLOURS)('the colours of %s', (_name, tokens) => {
+  it.each(GROUPS)('a person can tell %s apart', (_group, names) => {
+    const close = names.flatMap((a, at) => names.slice(at + 1).filter((b) => apart(resolve(`var(${a})`, tokens), resolve(`var(${b})`, tokens)) < APART).map((b) => `${a} and ${b}`))
+    expect(close).toEqual([])
+  })
+})
+
+describe.each(LOOKS)('the colours of $name', ({ colours }) => {
+  it.each(LOOKS)('a person can read and use them on the surface of $name', ({ surface }) => {
+    expect(faultsOf({ colours, surface })).toEqual([])
+  })
+})
+
+describe('the first token of a role', () => {
+  const vars = { ...LIGHT, ...MAPS['page.css'] }
+  it.each(Object.entries(ROLES))('of %s has the value that a part reads', (_role, { reads, sets }) => {
+    expect(resolve(`var(${reads})`, vars)).toEqual(resolve(`var(--${sets[0]})`, vars))
   })
 })
