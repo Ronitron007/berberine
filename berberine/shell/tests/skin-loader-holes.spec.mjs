@@ -100,6 +100,7 @@ describe('a popup with a sheen', () => {
 
   it('is not darker than the page in the dark mode', () => {
     expect(shaded('shade/70')).toThrow('surface.overlay.rest: the light of a popup')
+    expect(skinWith('frost', ({ surface }) => { surface.overlay.rest.sheen = { angle: 180, stops: [{ at: 0, colour: 'shine/40' }, { at: 100, colour: 'well' }] } })).toThrow('surface.overlay.rest: the light of a popup')
   })
 })
 

@@ -178,7 +178,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   }
   if (mode === 'dark') {
     const ground = Math.max(luminance(fill(plate, page)), luminance(page))
-    for (const { material, body, grounds: shaded } of popups) yield { path: at(material, 'rest'), what: 'the light of a popup against the light of the page and the card below it in the dark mode', score: (Math.min(luminance(body), Math.max(...shaded.map(({ colour }) => luminance(colour)))) + 0.05) / (ground + 0.05), least: 1 }
+    for (const { material, body, grounds: shaded } of popups) yield { path: at(material, 'rest'), what: 'the light of a popup against the light of the page and the card below it in the dark mode', score: (Math.min(...[body, ...shaded.map(({ colour }) => colour)].map(luminance)) + 0.05) / (ground + 0.05), least: 1 }
   }
   const over = [{ path: at('bar', 'scrolled'), recipe: bar.scrolled ?? bar.rest }, ...POPUPS.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ path: at(material, 'rest'), recipe: looks.rest }] })]
   for (const { path, recipe } of over) {
