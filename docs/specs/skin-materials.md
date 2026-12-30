@@ -421,8 +421,6 @@ The second improvement round changes the default look only in these cases.
 
 - The press area of a Checkbox and of a Switch is as big as its box. A skin can make the box 24 points, but the default is smaller.
 
-- The main Button has no hover look in the base look.
-
 - A skin cannot pick a font for one text style. The titles and the numbers have the title font, and all other text has the text font.
 
 - The text of a chart, of a Heatmap, and of an Avatar keeps its size, because the room for it is fixed.
