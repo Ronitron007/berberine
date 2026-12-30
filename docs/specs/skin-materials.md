@@ -222,7 +222,9 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - The classes are in the layer `brne-skin`. Thus a class of an agent, such as `text-lg`, always wins. Before this version, the order in the sheet decided.
 
-- The sheet writes the line as a multiple of the size. A child with another size then gets a line that fits, as with `text-sm` today.
+- The sheet writes the line as a multiple of the size, rounded up at the fourth decimal. A longer number loses its last digits in the build, and the text then stands half a point too high.
+
+- The multiple has a second use. A child with another size then gets a line that fits, as with `text-sm` today.
 
 - `Text` with the size `xs` or `sm` reads `caption` and `body`. The sizes `base`, `lg`, and `xl` are a choice of the agent, and a skin does not change them.
 
@@ -367,16 +369,25 @@ The first improvement round compared 332 stories with the version before it, in 
 | A class of an agent on a part, such as `h-6` on a Button | It could lose against the size of the part | It wins |
 | `border-b` of an agent on a Toolbar | It had the colour of the text or of the page | It has the line of the bar |
 
+The second improvement round changes the default look only in these cases.
+
+| Part | Before | Now |
+|---|---|---|
+| Each control, with Reduce Motion | The knob of a Switch, the bar of a Progress, the mark of a SegmentedControl, and a pressed Button moved slowly | They jump to their place |
+| A text class of an agent on a part, such as `text-lg` on a Button | It could lose against the text of the part | It wins |
+
 ## Checks `materials.checks`
 
 | Check | It fails when |
 |---|---|
 | The contract spec of the shell | A skin file breaks the schema, a skin of an earlier round does not load, a refusal does not fire, a size loses against the wrong class, or a generated file in git is old |
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
+| The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, or a material can still move with Reduce Motion |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
 | `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one |
+| The stories `Text Styles` and `Motion` | A popup does not have the time of the skin, or does not come to rest at its place |
 | The stories of Page | Content does not go behind a glass bar, the focus stays behind a bar, or a child that fills the middle does not fit |
-| `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin |
+| `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin. In the dark run, which has Reduce Motion, it also fails when any part has a transition that moves it |
 
 ## What this level cannot do `materials.limits`
 

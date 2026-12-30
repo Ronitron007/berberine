@@ -23,7 +23,10 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === '' ? '' : `: ${String(detail).slice(0, 2000)}`}`)
 }
 
-const PARTS = `import { Button } from '@berberine/shell/ui/button.tsx'
+const PARTS = `import { Alert, AlertTitle } from '@berberine/shell/ui/alert.tsx'
+import { Badge } from '@berberine/shell/ui/badge.tsx'
+import { Button } from '@berberine/shell/ui/button.tsx'
+import { CardTitle } from '@berberine/shell/ui/card.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
 
@@ -33,6 +36,10 @@ export function Parts() {
       <Button id="press">Save</Button>
       <Button id="danger" variant="destructive">Delete</Button>
       <Button id="plain" variant="outline">Later</Button>
+      <Button id="large" className="text-lg font-normal">Large</Button>
+      <Badge id="label" variant="outline">Draft</Badge>
+      <Alert id="alert" variant="destructive"><AlertTitle>Not saved</AlertTitle></Alert>
+      <CardTitle id="title">Notes</CardTitle>
       <Checkbox id="mark" aria-label="Done" />
       <Input id="field" aria-label="Name" />
       <Input id="wrong" aria-label="Wrong" aria-invalid="true" className="border-border shadow-sm" />
@@ -55,6 +62,10 @@ later.colours.light.onAccent = '#FFFFFF'
 later.colours.light.control = '#F1E3EF'
 later.shape.sizes.field = { height: 47, side: 21 }
 later.surface.check.rest.lineStyle = 'dotted'
+later.colours.light.errorNote = '#FBE0F4'
+later.colours.light.clearFill = '#E9F7E0'
+later.type.styles = { title: { size: 19, line: 24 }, control: { size: 15, line: 20, weight: 500 } }
+later.motion.control.time = 210
 const skin = readSkin(later)
 const other = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/frost.json'), 'utf8')))
 
@@ -93,15 +104,20 @@ function serve(folder) {
 const READ = () => {
   const of = (id) => {
     const style = getComputedStyle(document.getElementById(id))
-    return Object.fromEntries(['backgroundColor', 'color', 'height', 'paddingLeft', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily'].map((key) => [key, style[key]]))
+    return Object.fromEntries(['backgroundColor', 'color', 'height', 'paddingLeft', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily', 'fontSize', 'lineHeight', 'fontWeight', 'transitionDuration'].map((key) => [key, style[key]]))
   }
   const plain = of('plain')
-  document.body.style.setProperty('--control', 'initial')
+  const label = of('label')
+  const alert = of('alert')
+  const newer = ['--control', '--error-note', '--clear-fill']
+  for (const name of newer) document.body.style.setProperty(name, 'initial')
   document.body.getBoundingClientRect()
   for (const change of document.getAnimations()) change.finish()
   const older = of('plain')
-  document.body.style.removeProperty('--control')
-  return { plain, older, mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
+  const olderLabel = of('label')
+  const olderAlert = of('alert')
+  for (const name of newer) document.body.style.removeProperty(name)
+  return { plain, older, label, olderLabel, alert, olderAlert, large: of('large'), title: of('title'), mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
 }
 
 const sheet = (path) => readFileSync(join(ROOT, 'berberine/shell', path), 'utf8')
@@ -130,7 +146,7 @@ try {
     await page.close()
     return read
   }
-  const [plain, whole, colours, surface, shape, type, dark, forced, mixed] = await Promise.all([look(), look(LAYERS), look(['colours']), look(['surface']), look(['shape']), look(['type']), look(LAYERS, { colorScheme: 'dark' }), look(LAYERS, { forcedColors: 'active' }), look([`colours:${skin.name}`, `surface:${other.name}`])])
+  const [plain, whole, colours, surface, shape, type, dark, forced, mixed, motion] = await Promise.all([look(), look(LAYERS), look(['colours']), look(['surface']), look(['shape']), look(['type']), look(LAYERS, { colorScheme: 'dark' }), look(LAYERS, { forcedColors: 'active' }), look([`colours:${skin.name}`, `surface:${other.name}`]), look(['motion'])])
 
   check('the built page wears a skin that came after the build', whole.press.borderTopWidth === '3px' && whole.press.borderTopLeftRadius === '13px' && whole.press.fontFamily.includes('Courier New') && whole.press.backgroundColor === 'rgb(138, 28, 124)' && whole.press.color === 'rgb(255, 255, 255)', JSON.stringify(whole.press))
   check('a box of the author with a material follows the skin', plain.own.borderTopStyle === 'solid' && whole.own.borderTopStyle === 'dashed', JSON.stringify([plain.own, whole.own]))
@@ -138,6 +154,10 @@ try {
   check('the colours alone change no surface', colours.press.backgroundColor === whole.press.backgroundColor && colours.press.borderTopWidth === plain.press.borderTopWidth && colours.press.borderTopLeftRadius === plain.press.borderTopLeftRadius, JSON.stringify(colours.press))
   check('the surface alone changes no colour, corner, or font', surface.press.borderTopWidth === '3px' && surface.press.backgroundColor === plain.press.backgroundColor && surface.press.borderTopLeftRadius === plain.press.borderTopLeftRadius && surface.press.fontFamily === plain.press.fontFamily, JSON.stringify(surface.press))
   check('a plain Button has the fill of its own role, and the fill of a card in a page from before that role', whole.plain.backgroundColor === 'rgb(241, 227, 239)' && whole.older.backgroundColor === 'rgb(255, 253, 245)' && plain.plain.backgroundColor === plain.older.backgroundColor, JSON.stringify([whole.plain, whole.older]))
+  check('an error message and a quiet Badge have fills of their own, and the old fills in a page from before these roles', whole.alert.backgroundColor === 'rgb(251, 224, 244)' && whole.olderAlert.backgroundColor === 'rgb(255, 253, 245)' && whole.label.backgroundColor === 'rgb(233, 247, 224)' && whole.olderLabel.backgroundColor === 'rgba(0, 0, 0, 0)' && plain.label.backgroundColor === plain.olderLabel.backgroundColor && plain.alert.backgroundColor === plain.olderAlert.backgroundColor, JSON.stringify([whole.alert, whole.olderAlert, whole.label, whole.olderLabel]))
+  check('a title and a Button have the text style that the skin gives them', plain.title.fontSize === plain.own.fontSize && type.title.fontSize === '19px' && type.title.lineHeight.startsWith('24') && plain.press.fontSize === '14px' && type.press.fontSize === '15px' && type.press.fontWeight === '500', JSON.stringify([plain.title, type.title, plain.press, type.press]))
+  check('a text class of the author wins against the skin', [plain, whole].every(({ large }) => large.fontSize === '18px' && large.fontWeight === '400'), JSON.stringify([plain.large, whole.large]))
+  check('the motion alone changes only the time', motion.press.transitionDuration === '0.21s' && plain.press.transitionDuration === '0.15s' && JSON.stringify({ ...motion.press, transitionDuration: '' }) === JSON.stringify({ ...plain.press, transitionDuration: '' }), JSON.stringify([plain.press, motion.press]))
   check('a Checkbox has a look of its own', whole.mark.borderTopStyle === 'dotted' && whole.field.borderTopStyle === 'solid' && plain.mark.borderTopStyle === 'solid', JSON.stringify(whole.mark))
   check('a field has the size that the skin gives it', plain.field.height === '32px' && shape.field.height === '47px' && shape.field.paddingLeft === '21px' && surface.field.height === '32px', JSON.stringify([plain.field, shape.field]))
   check('the shape alone changes only the corners and the sizes', shape.press.borderTopLeftRadius === '13px' && shape.press.backgroundColor === plain.press.backgroundColor && shape.press.fontFamily === plain.press.fontFamily, JSON.stringify(shape.press))

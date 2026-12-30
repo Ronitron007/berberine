@@ -43,27 +43,27 @@
 .brne-note:where([data-highlighted]) { background-color: var(--brne-tone-hover); color: var(--brne-tone-ink); --muted-foreground: var(--brne-tone-muted); border-color: var(--brne-tone-line) }
 .brne-note:where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen]) { background-color: var(--primary); color: var(--primary-foreground); --muted-foreground: var(--primary-foreground); border-color: var(--primary-border) }
 .brne-bar:where(:not(.brne-bar *)) { background-color: transparent; background-image: none; color: inherit; --muted-foreground: inherit; border-color: var(--border, var(--input)); border-width: calc(var(--brne-faces-start, 0) * 1px) 0 calc(var(--brne-faces-end, 0) * 1px); --brne-line: 1px; border-style: solid; box-shadow: none; backdrop-filter: none }
-.brne-text-title { font-size: 0.875rem; line-height: calc(20 / 14); font-weight: var(--font-weight-semibold, 600) }
-.brne-text-heading { font-size: 0.75rem; line-height: calc(16 / 12); font-weight: var(--font-weight-semibold, 600) }
-.brne-text-body { font-size: 0.875rem; line-height: calc(20 / 14) }
-.brne-text-caption { font-size: 0.75rem; line-height: calc(16 / 12) }
+.brne-text-title { font-size: 0.875rem; line-height: 1.4286; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-heading { font-size: 0.75rem; line-height: 1.3334; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-body { font-size: 0.875rem; line-height: 1.4286 }
+.brne-text-caption { font-size: 0.75rem; line-height: 1.3334 }
 .brne-text-label { font-size: 0.6875rem }
-.brne-text-field { font-size: 0.875rem; line-height: calc(20 / 14) }
-.brne-text-control { font-size: 0.875rem; line-height: calc(20 / 14); font-weight: var(--font-weight-semibold, 600) }
-.brne-text-control-small { font-size: 0.75rem; line-height: calc(16 / 12); font-weight: var(--font-weight-semibold, 600) }
-.brne-text-tag { font-size: 0.6875rem; line-height: calc(16 / 11); font-weight: var(--font-weight-semibold, 600) }
-.brne-text-number { font-size: 1.5rem; line-height: calc(32 / 24); font-weight: var(--font-weight-semibold, 600) }
-.brne-text-number-large { font-size: 2.25rem; line-height: calc(40 / 36); font-weight: var(--font-weight-semibold, 600) }
-.brne-text-number-hero { font-size: 3.75rem; line-height: calc(75 / 60); font-weight: var(--font-weight-semibold, 600) }
+.brne-text-field { font-size: 0.875rem; line-height: 1.4286 }
+.brne-text-control { font-size: 0.875rem; line-height: 1.4286; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-control-small { font-size: 0.75rem; line-height: 1.3334; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-tag { font-size: 0.6875rem; line-height: 1.4546; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-number { font-size: 1.5rem; line-height: 1.3334; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-number-large { font-size: 2.25rem; line-height: 1.1112; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-number-hero { font-size: 3.75rem; line-height: 1.25; font-weight: var(--font-weight-semibold, 600) }
 .brne-own-card { font-size: inherit; line-height: 1 }
 .brne-own-status { line-height: 1.375 }
 .brne-own-dialog { font-family: var(--bb-font-brand) }
 .brne-own-empty { font-weight: 500 }
 .brne-own-alert { font-weight: 500; letter-spacing: -0.025em }
-.brne-own-tip { font-size: 0.6875rem; line-height: 1.4545454545454546 }
-.brne-own-hint { line-height: 1.4545454545454546 }
-.brne-own-option { font-size: 0.75rem; line-height: 1.3333333333333333 }
-.brne-own-chip { font-size: 0.6875rem }
+.brne-own-tip { font-size: 0.6875rem; line-height: 1.4546 }
+.brne-own-hint { line-height: 1.4546 }
+.brne-own-option { font-size: 0.75rem; line-height: 1.3334 }
+.brne-own-chip { font-size: 0.6875rem; line-height: inherit }
 .brne-enter { transition-property: opacity, transform; transition-duration: var(--brne-panel-time, 100ms); transition-timing-function: var(--brne-panel-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-ending-style]) { transition-duration: var(--brne-leave-time, 100ms); transition-timing-function: var(--brne-leave-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-starting-style], [data-ending-style]) { opacity: 0 }

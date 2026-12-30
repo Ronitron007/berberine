@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin } from '../src/skin/compile.ts'
 import { MATERIAL_NAMES } from '../src/skin/contract.ts'
 import { readSkin } from '../src/skin/load.ts'
-import { EXCEPTIONS, TEXT_NAMES, TEXTS, textClass } from '../src/skin/text.ts'
-import { base, only, PARTS, PARTS_AND_SCRIPTS } from './skin-files.mjs'
+import { EXCEPTIONS, ratioOf, TEXT_NAMES, TEXTS, textClass } from '../src/skin/text.ts'
+import { base, NAMED_PARTS, only, PARTS, PARTS_AND_SCRIPTS } from './skin-files.mjs'
 
 const type = { text: ['Menlo'], code: ['Courier New'], strong: 600, controlCase: 'none', controlSpacing: 0 }
 const calm = { time: 120, curve: [0.2, 0, 0, 1] }
@@ -29,14 +29,27 @@ describe('the text styles', () => {
     expect([...read('own')].sort()).toEqual(Object.keys(EXCEPTIONS).map((name) => `brne-own-${name}`).sort())
   })
 
+  it('are in place of each fixed size, except where the room for the text is fixed', () => {
+    const fixed = NAMED_PARTS.flatMap(([part, source]) => [...source.matchAll(/(?<=[\s"'`])text-(?:\[\d+px\]|xs|sm|base|lg|\d?xl)(?=[\s"'`])/g)].map(([size]) => `${part} ${size}`))
+    expect([...new Set(fixed)].sort()).toEqual(['avatar text-[10px]', 'avatar text-base', 'avatar text-xs', 'chart text-xs', 'composer text-[10px]', 'date-picker text-[10px]', 'date-picker text-xs', 'heatmap text-[10px]', 'stat text-lg', 'text text-2xl', 'text text-base', 'text text-lg'])
+  })
+
   it('have a rule of the app for each style, below each skin', () => {
     const own = partOf(compileBase(readSkin(base)), 'base')
     for (const name of [...TEXT_NAMES.map(textClass), ...Object.keys(EXCEPTIONS).map((part) => `brne-own-${part}`)]) expect(own, name).toContain(`.${name} { `)
-    expect(partOf(styled({ caption: { size: 13, line: 18 } }), 'look')).toContain('.brne-text-caption { font-size: 13px; line-height: calc(18 / 13) }')
+    expect(partOf(styled({ caption: { size: 13, line: 18 } }), 'look')).toContain('.brne-text-caption { font-size: 13px; line-height: 1.3847 }')
+  })
+
+  it('give each line the whole height that it names, in the steps of 1/64 px that a browser counts in', () => {
+    for (const { bounds } of Object.values(TEXTS)) for (let size = bounds.size[0]; size <= bounds.size[1]; size += 1) for (let line = size; line <= bounds.line[1]; line += 1) {
+      const ratio = ratioOf(line, size)
+      expect(ratio, `${line} on ${size}`).toMatch(/^\d(?:\.\d{1,4})?$/)
+      expect(Math.floor(Number((Number(ratio) * size * 64).toFixed(6))) / 64, `${line} on ${size}`).toBe(line)
+    }
   })
 
   it('take a size, a line, a weight, and a spacing from a skin', () => {
-    expect(styled({ numberLarge: { size: 44, line: 48, weight: 300, spacing: -0.02 } })).toContain('.brne-text-number-large { font-size: 44px; line-height: calc(48 / 44); font-weight: 300; letter-spacing: -0.02em }')
+    expect(styled({ numberLarge: { size: 44, line: 48, weight: 300, spacing: -0.02 } })).toContain('.brne-text-number-large { font-size: 44px; line-height: 1.091; font-weight: 300; letter-spacing: -0.02em }')
   })
 
   it('give the text of the page itself the size of the body', () => {

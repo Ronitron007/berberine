@@ -1,5 +1,6 @@
 import { type SyntheticEvent, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, waitFor } from 'storybook/test'
 import { MATERIALS, type Material, MATERIAL_NAMES, type Tone } from '../../shell/src/skin/contract.ts'
 import { TEXT_NAMES, TEXTS, textClass } from '../../shell/src/skin/text.ts'
 import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
@@ -105,4 +106,22 @@ function Movements() {
   )
 }
 
-export const Motion: Story = { render: () => <Movements /> }
+const SLOW = { timeout: 5_000 }
+const milliseconds = (time: string) => Number.parseFloat(time) * (time.endsWith('ms') ? 1 : 1000)
+const timeOf = (step: string, own: string) => milliseconds(getComputedStyle(document.body).getPropertyValue(`--brne-${step}-time`) || own)
+
+export const Motion: Story = { render: () => <Movements />, play: async ({ canvas }) => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const knob = getComputedStyle(canvas.getByRole('switch').firstElementChild ?? document.body)
+  await expect(milliseconds(knob.transitionDuration)).toBeCloseTo(timeOf('control', '150ms'))
+  await expect(knob.transitionProperty.includes('transform')).toBe(!still)
+  for (const [name, part] of [['Popover', 'popover-content'], ['Dialog', 'dialog-content']] as const) {
+    await userEvent.click(canvas.getByRole('button', { name }))
+    const box = await waitFor(() => { const found = document.querySelector(`[data-brne=${part}]`); if (found === null) throw new Error(`no ${part}`); return found }, SLOW)
+    const look = getComputedStyle(box)
+    await expect(milliseconds(look.transitionDuration)).toBeCloseTo(still ? 0 : timeOf('panel', '100ms'))
+    await waitFor(async () => { await expect([look.opacity, look.transform]).toEqual(['1', 'none']) }, SLOW)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => { await expect(document.querySelector(`[data-brne=${part}]`)).toBeNull() }, SLOW)
+  }
+} }

@@ -24,17 +24,20 @@ export type TextName = keyof typeof TEXTS
 export const TEXT_NAMES = Object.keys(TEXTS) as TextName[]
 export const textClass = (name: TextName) => `brne-text-${name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`
 
-interface Exception { size?: number | 'inherit', line?: number, weight?: number, spacing?: number, font?: 'title' }
+const RATIO_STEPS = 10_000
+export const ratioOf = (line: number, size: number) => String(Math.ceil(line / size * RATIO_STEPS) / RATIO_STEPS)
+
+interface Exception { size?: number | 'inherit', line?: string, weight?: number, spacing?: number, font?: 'title' }
 export const EXCEPTIONS = {
-  card: { size: 'inherit', line: 1 },
-  status: { line: 1.375 },
+  card: { size: 'inherit', line: ratioOf(13, 13) },
+  status: { line: ratioOf(11, 8) },
   dialog: { font: 'title' },
   empty: { weight: 500 },
   alert: { weight: 500, spacing: -0.025 },
-  tip: { size: 11, line: 16 / 11 },
-  hint: { line: 16 / 11 },
-  option: { size: 12, line: 16 / 12 },
-  chip: { size: 11 },
+  tip: { size: 11, line: ratioOf(16, 11) },
+  hint: { line: ratioOf(16, 11) },
+  option: { size: 12, line: ratioOf(16, 12) },
+  chip: { size: 11, line: 'inherit' },
 } satisfies Record<string, Exception>
 
 const LONG: readonly TextName[] = ['body', 'caption']

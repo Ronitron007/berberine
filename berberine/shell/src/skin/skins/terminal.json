@@ -62,7 +62,7 @@
       "chosen": { "fill": "onAccent" }
     },
     "handle": {
-      "rest": { "fill": "accent", "ink": "onAccent" }
+      "rest": { "fill": "accent", "ink": "onAccent", "line": "accentLine", "lineWidth": 1 }
     },
     "meter": {
       "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 90, "every": 8, "stops": [{ "at": 0, "colour": "none" }, { "at": 75, "colour": "none" }, { "at": 75, "colour": "page" }, { "at": 100, "colour": "page" }] } }

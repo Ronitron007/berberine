@@ -23,6 +23,17 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | The form of a class decides its place in the sheet | Tailwind puts `h-(--name)` before `h-8`, and `h-[var(--name)]` after it. With the second form, the class of an author loses. | Each size of a part has the form with round brackets. A test asks Tailwind for the order of each one. |
 | A colour that falls back in one place only | A page from before the role `control` has no value for it, so a plain Button had no fill. | The compiler writes the fallback in each place that reads the role. `tools/skin-served.mjs` reads a page without the role. |
 
+## In the text and the motion `skins.pitfalls.text`
+
+| Pitfall | What happens | What holds it |
+|---|---|---|
+| The build makes a number shorter | `calc(32 / 24)` became `1.33333`. The line had 31.99992 points in place of 32, and the text moved by half a point in more than 20 stories. | The sheet has the multiple rounded up at the fourth decimal. A test counts each pair of size and line. |
+| An option of a list has a fixed line in its padding | A skin with a bigger line makes the option higher than its size says. | The padding reads the line of the option itself, with `1lh`. |
+| A text style adds a line height where there was none | The words of a chip took the line of the text around them. A selection of these words became less high. The pixel check found it, and a person would not. | A second check compares the computed text of each element in each story with the version before. The chip keeps the line around it. |
+| A popup grows while the part measures it | A measure of the screen gives the small box, and the popup stands beside its place. | UI SDK measures the box without the movement. A run in Chrome compared the last place of a Popover, a Dialog, and a list with each kind of entry. |
+| A popup moves with the same property that puts it in the middle | A Dialog uses `translate` to stand in the middle. A slide with `translate` moves it out of the window. | The entry uses `transform`, and no part uses it for a place. |
+| Titles that differ by one point | A Card has a title of 13 points and a StatusCard one of 14. One style for both changes the default look. | The part keeps its own default in a second class, below each skin. |
+
 ## In the recipes `skins.pitfalls.recipes`
 
 | Pitfall | What happens | What holds it |
@@ -60,6 +71,9 @@ This page lists what went wrong, or almost went wrong, while berberine moved its
 | A bar needs a layer of its own | The middle of each Page became a layer, also in the base look. A box of an agent that covered the window then lay below the two bars. No pixel check found it, because no story had such a box. | The layers exist only under a glass bar. A story puts such a box in the middle. |
 | A part measures the content, and the content changes with no scroll | The bar shows that content is below it after the content is gone. | The Page observes the size of its bars, of its middle, and of each child of the middle. It also looks again, one time for each frame, when the content changes. The first version cancelled the waiting frame at each change. A clock that changes in each frame then kept the bar at its old look. |
 | A small size cuts the focus mark | The bar of Bevel had 4 points at its ends, and a focus mark needs 5. The bar cut the mark of each Button in it. The stories in the default look did not show it. | The least size of a bar is 5. Each story runs in each skin before a round ends. |
+| A part has a transition class of its own | The mark of a SegmentedControl still moved with Reduce Motion, although it had `motion-reduce:transition-none`. A second class, for the time after the first draw, came later in the sheet and won. | One fixed rule with `!important` for each material. The Storybook check reads each element of each story with Reduce Motion on. |
+| Two parts share a material | The handle of a Slider could not have the accent, because the same colour hides the knob of a Switch that is on. | A finer material for each one, with the shared one below it. |
+| A handle has only a fill | The yellow handle of Terminal is clear on its own black. With the colours of another skin on the same surface, the contrast was 1.44. | The contrast check measures each surface with the colours of each skin. The handle has a line in `accentLine` now, which each palette keeps visible. |
 | A size that a part holds in two places | A bigger Checkbox had the small tick, and the thumb of a wider Switch stopped before the end. | The part calculates the second size from the first one. |
 | A widget author draws a surface by hand | The skin does not reach it. A scene is right to stay as it is. A home-made Card is not. | The author can put a material class on a box. The line in the agent guide is a later step. |
 

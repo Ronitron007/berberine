@@ -1,7 +1,7 @@
 import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
-import { EXCEPTIONS, TEXT_NAMES, TEXTS, textClass, type TextStyle } from './text.ts'
+import { EXCEPTIONS, ratioOf, TEXT_NAMES, TEXTS, textClass, type TextStyle } from './text.ts'
 
 export const SKIN_LAYER = 'brne-skin'
 export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
@@ -106,18 +106,18 @@ const LEADING = TEXT_NAMES.filter((name) => TEXTS[name].font === 'title')
 const TITLE_FONT = 'font-family: var(--bb-font-brand)'
 const lines = (of: [property: string, value: string | undefined][]) => of.flatMap(([property, value]) => value === undefined ? [] : [`${property}: ${value}`]).join('; ')
 const em = (value: number | undefined) => value === undefined ? undefined : `${String(value)}em`
-const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', `${String(size)}px`], ['line-height', `calc(${String(line)} / ${String(size)})`], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
+const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', `${String(size)}px`], ['line-height', ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
 
 function ownText(): string {
   const rem = (size: number) => `${String(size / 16)}rem`
   return [
     ...TEXT_NAMES.map((name) => {
       const { size, line, strong } = { line: undefined, strong: false, ...TEXTS[name].own }
-      return `.${textClass(name)} { ${lines([['font-size', rem(size)], ['line-height', line === undefined ? undefined : `calc(${String(line)} / ${String(size)})`], ['font-weight', strong ? 'var(--font-weight-semibold, 600)' : undefined]])} }`
+      return `.${textClass(name)} { ${lines([['font-size', rem(size)], ['line-height', line === undefined ? undefined : ratioOf(line, size)], ['font-weight', strong ? 'var(--font-weight-semibold, 600)' : undefined]])} }`
     }),
     ...Object.entries(EXCEPTIONS).map(([part, own]) => {
       const { size, line, weight, spacing, font } = { size: undefined, line: undefined, weight: undefined, spacing: undefined, font: undefined, ...own }
-      return `.brne-own-${part} { ${[...(font === undefined ? [] : [TITLE_FONT]), lines([['font-size', typeof size === 'number' ? rem(size) : size], ['line-height', line === undefined ? undefined : String(line)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])].filter((rule) => rule !== '').join('; ')} }`
+      return `.brne-own-${part} { ${[...(font === undefined ? [] : [TITLE_FONT]), lines([['font-size', typeof size === 'number' ? rem(size) : size], ['line-height', line], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])].filter((rule) => rule !== '').join('; ')} }`
     }),
   ].join('\n')
 }

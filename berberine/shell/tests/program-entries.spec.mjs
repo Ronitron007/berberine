@@ -179,7 +179,7 @@ describe('the new arguments of the old entries', () => {
   it('Stat: unit, change, tone, and size', async () => {
     const { page, errors } = await draw('root = Card([Stat("Weight", 72, "since May", "kg", "-2", "success", "hero")])')
     expect(errors).toEqual([])
-    expect(page.querySelector('[data-brne=stat-value]')?.className).toContain('text-6xl')
+    expect(page.querySelector('[data-brne=stat-value]')?.className).toContain('brne-text-number-hero')
     expect(page.querySelector('[data-brne=stat-unit]')?.textContent).toBe('kg')
     const change = page.querySelector('[data-brne=stat-change]')
     expect([change?.textContent, change?.className.includes('text-success')]).toEqual(['-2', true])
