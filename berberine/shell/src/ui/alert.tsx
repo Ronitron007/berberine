@@ -4,16 +4,16 @@ import * as React from "react";
 import { clsx } from "clsx";
 
 const alertVariants = cva(
-  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md border px-3 py-2 text-xs has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-2.5 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md px-(--brne-notice-side,--spacing(3)) py-(--brne-notice-ends,--spacing(2)) text-xs has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-(--brne-notice-gap,--spacing(2.5)) [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   {
     variants: {
       variant: {
-        default: "bg-card border-input text-card-foreground",
+        default: "brne-note",
         destructive:
-          "bg-card border-destructive-text text-destructive-text *:data-[slot=alert-description]:text-destructive-text/90 [&>svg]:text-current",
-        info: "bg-info-fill border-info-border text-info [&>svg]:text-current",
-        success: "bg-success-fill border-success-border text-success [&>svg]:text-current",
-        warning: "bg-warning-fill border-warning-border text-warning [&>svg]:text-current",
+          "brne-note brne-tone-error *:data-[slot=alert-description]:text-destructive-text/90",
+        info: "brne-note brne-tone-info",
+        success: "brne-note brne-tone-success",
+        warning: "brne-note brne-tone-warning",
       },
     },
     defaultVariants: {

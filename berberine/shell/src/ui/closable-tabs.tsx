@@ -134,7 +134,7 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
         const item = event.target.closest<HTMLElement>("[data-brne=closable-tab]");
         if (item !== null && event.target.matches(":focus-visible")) reveal(event.currentTarget, item);
       }}
-      className="relative -my-1 flex h-[38px] gap-0.5 overflow-x-auto overflow-y-hidden px-1.5 py-1.5 select-none [scrollbar-width:none]"
+      className="relative -my-1 flex h-[calc(var(--brne-tabs-height,--spacing(8))+6px)] gap-0.5 overflow-x-auto overflow-y-hidden px-1.5 py-1.5 select-none [scrollbar-width:none]"
       data-brne="closable-tabs-list"
     >
       {drag === null ? null : <span aria-hidden="true" className="absolute inset-y-1 rounded-sm border-2 border-dashed border-focus" style={drag.slot} data-brne="closable-tabs-mark" />}
@@ -155,8 +155,8 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
     </TabsList>
   );
   return (
-    <Tabs ref={root} value={active} onValueChange={open} activation="manual" tabIndex={-1} className={clsx("flex h-8 min-w-0 items-center gap-1", className)} data-brne="closable-tabs">
-      {tabs.length === 0 ? null : <div className="h-8 min-w-0 rounded-md border border-input brne-well">{bar}<KeyHelp id={keys} rename={onRename !== undefined} move={onMove !== undefined} /></div>}
+    <Tabs ref={root} value={active} onValueChange={open} activation="manual" tabIndex={-1} className={clsx("flex h-(--brne-tabs-height,--spacing(8)) min-w-0 items-center gap-1", className)} data-brne="closable-tabs">
+      {tabs.length === 0 ? null : <div className="h-(--brne-tabs-height,--spacing(8)) min-w-0 rounded-md brne-track">{bar}<KeyHelp id={keys} rename={onRename !== undefined} move={onMove !== undefined} /></div>}
       {onAdd === undefined ? null : <Tooltip text={addLabel}><Button variant="ghost" size="icon-sm" onClick={onAdd} disabled={disabled} data-brne="closable-tabs-add"><PlusIcon aria-hidden="true" /></Button></Tooltip>}
     </Tabs>
   );

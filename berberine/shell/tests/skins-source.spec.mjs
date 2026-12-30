@@ -10,7 +10,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 const SHELL = fileURLToPath(new URL('../', import.meta.url))
 const TSX = createRequire(import.meta.url).resolve('tsx/cli')
 const SCRIPT = join(SHELL, 'scripts', 'skins.ts')
-const OUTPUTS = ['berberine-tokens.css', 'skins.json']
+const OUTPUTS = ['berberine-tokens.css', 'skins.json', 'skin/base.css']
 const folder = mkdtempSync(join(tmpdir(), 'berberine-skins-'))
 afterAll(() => { rmSync(folder, { recursive: true, force: true }) })
 

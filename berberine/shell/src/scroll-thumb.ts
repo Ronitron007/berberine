@@ -2,12 +2,12 @@ import './scroll-thumb.css'
 
 function indicator(axis: 'x' | 'y') {
   const thumb = document.createElement('div')
-  thumb.className = 'brne-thumb'
+  thumb.className = 'brne-scroll-thumb'
   thumb.setAttribute('aria-hidden', 'true')
   let idle: number | undefined
   function hide() {
     window.clearTimeout(idle)
-    thumb.classList.remove('brne-thumb-visible')
+    thumb.classList.remove('brne-scroll-thumb-visible')
   }
   function show(node: Element, bounds: DOMRect) {
     const vertical = axis === 'y'
@@ -24,7 +24,7 @@ function indicator(axis: 'x' | 'y') {
     thumb.style.width = vertical ? '3px' : `${size}px`
     thumb.style.height = vertical ? `${size}px` : '3px'
     if (!thumb.isConnected) document.body.append(thumb)
-    thumb.classList.add('brne-thumb-visible')
+    thumb.classList.add('brne-scroll-thumb-visible')
     window.clearTimeout(idle)
     idle = window.setTimeout(hide, 600)
   }

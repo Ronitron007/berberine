@@ -94,6 +94,8 @@ body {
   --dsw-alias-bg-base: var(--bb-light-page);
   /* A card. */
   --dsw-alias-bg-layer-1: var(--bb-light-page);
+  /* The fill of a plain control, such as a plain Button. */
+  --bb-control: var(--bb-light-page);
   /* A popover. */
   --dsw-alias-bg-layer-2: var(--bb-light-fill);
   /* The well: the fill of a field. */
@@ -102,6 +104,8 @@ body {
   --dsw-alias-interactive-bg-hover: var(--bb-light-hover);
   /* The secondary fill and the muted fill. */
   --dsw-alias-interactive-bg-hover-solid: var(--bb-light-fill);
+  /* The quiet fill of a chosen item. */
+  --bb-chosen: var(--bb-light-fill);
   /* The fill of a shell notice. */
   --dsw-alias-state-warn-bg: var(--bb-light-fill);
   /* The fill of the program text and the state viewer. */
@@ -140,6 +144,8 @@ body {
   --dsw-alias-border-l1: var(--bb-light-hair);
   /* The line of a field. */
   --dsw-alias-border-l2: var(--bb-light-line);
+  /* The line between two rows or two parts of a page. */
+  --bb-divider: var(--bb-light-line);
   /* A strong line. */
   --dsw-alias-border-l3: var(--bb-root);
   /* The border of a Slider or Switch thumb: it is on the accent fill in each skin. */
@@ -164,6 +170,10 @@ body {
   --dsw-alias-state-warn-primary: var(--bb-root);
   /* The text on the warning tone. */
   --dsw-alias-state-warn-label: var(--bb-ink);
+  /* The dot of a warning state. */
+  --bb-warning-dot: var(--bb-hive);
+  /* The line of the dot of a warning state. */
+  --bb-warning-dot-line: var(--bb-bark);
   /* The warning text on a page or a card. */
   --bb-warning-text: var(--bb-light-warn-text);
   /* The fill of a warning Alert. */
@@ -207,6 +217,8 @@ body {
     --dsw-alias-bg-base: var(--bb-charcoal-bg);
     /* A card. */
     --dsw-alias-bg-layer-1: var(--bb-charcoal-plate);
+    /* The fill of a plain control, such as a plain Button. */
+    --bb-control: var(--bb-charcoal-plate);
     /* A popover. */
     --dsw-alias-bg-layer-2: var(--bb-charcoal-bg2);
     /* The well: the fill of a field. */
@@ -215,6 +227,8 @@ body {
     --dsw-alias-interactive-bg-hover: var(--bb-charcoal-hover);
     /* The secondary fill and the muted fill. */
     --dsw-alias-interactive-bg-hover-solid: var(--bb-charcoal-bg2);
+    /* The quiet fill of a chosen item. */
+    --bb-chosen: var(--bb-charcoal-bg2);
     /* The fill of a shell notice. */
     --dsw-alias-state-warn-bg: var(--bb-charcoal-bg2);
     /* The fill of the program text and the state viewer. */
@@ -253,6 +267,8 @@ body {
     --dsw-alias-border-l1: var(--bb-charcoal-hair);
     /* The line of a field. */
     --dsw-alias-border-l2: var(--bb-charcoal-line);
+    /* The line between two rows or two parts of a page. */
+    --bb-divider: var(--bb-charcoal-line);
     /* A strong line. */
     --dsw-alias-border-l3: var(--bb-hive);
     /* The border of a Slider or Switch thumb: it is on the accent fill in each skin. */
@@ -277,6 +293,10 @@ body {
     --dsw-alias-state-warn-primary: var(--bb-root);
     /* The text on the warning tone. */
     --dsw-alias-state-warn-label: var(--bb-bone);
+    /* The dot of a warning state. */
+    --bb-warning-dot: var(--bb-hive);
+    /* The line of the dot of a warning state. */
+    --bb-warning-dot-line: var(--bb-root);
     /* The warning text on a page or a card. */
     --bb-warning-text: var(--bb-root);
     /* The fill of a warning Alert. */

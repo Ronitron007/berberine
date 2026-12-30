@@ -53,9 +53,9 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         <SelectLabel className="text-[11px] text-muted-foreground data-disabled:opacity-45">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input brne-well px-2.5 text-sm whitespace-nowrap transition-all",
+            "flex h-(--brne-field-height,--spacing(8)) w-full min-w-0 items-center justify-between gap-2 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) text-sm whitespace-nowrap transition-all",
             "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-            "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45 aria-invalid:border-destructive-text",
+            "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45",
           )}
           data-brne="select-trigger"
         >
@@ -67,7 +67,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         sideOffset={4}
         collisionPadding={8}
         className={clsx(
-          "m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md border border-input bg-popover p-1 text-popover-foreground brne-raised",
+          "m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md brne-overlay p-1",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-brne="select-content"
@@ -78,7 +78,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
             value={option.value}
             label={option.label}
             disabled={option.disabled === true}
-            className="relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-xs outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45"
+            className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1rem+--spacing(3)))-1rem)/2)] pr-8 pl-(--brne-option-side,--spacing(2)) text-xs outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-45"
           >
             <span className="min-w-0 truncate">{option.label}</span>
             <SelectItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center">

@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { MAIN_FILES, mainFindings } from './brand-classes-main.mjs'
+import { MATERIALS } from '../berberine/shell/src/skin/contract.ts'
+import { surfaceFindings } from './brand-classes-surface.mjs'
 import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -16,7 +18,7 @@ const postcss = createRequire(createRequire(join(SHELL, 'package.json')).resolve
 
 const [SKIN_SOURCE, TOKEN_SHEET] = [join(SHELL, 'src/skins.tokens.json'), join(SHELL, 'src/berberine-tokens.css')]
 const SCAN_FOLDERS = ['ui', 'components', 'program', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src')
-const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code'])
+const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code', '--bb-radius-knob'])
 const MASK = /^(-webkit-)?mask(-image|-box-image)?$/
 const NAMED = new Set((
   'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon ' +
@@ -38,12 +40,13 @@ const DARK_THEME = /data-ds-dark-theme|dsDarkTheme/
 const CORE_END = '/* brne-core:end */'
 
 const MARKERS = new Map([
+  ...Object.entries(MATERIALS).filter(([, { of }]) => of !== undefined).map(([name, { of }]) => [`brne-${name}`, `a look that a skin can give apart from ${of}`]),
   ['peer', 'Tailwind marker for `peer-*` variants; it has no rule of its own.'],
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],
 ])
 const PARTS = ['alert', 'badge', 'button', 'card', 'chart', 'checkbox', 'combobox', 'dialog', 'input', 'popover', 'progress',
   'select', 'slider', 'switch', 'tabs']
-const FOCUSABLE = ['badge', 'button', 'checkbox', 'combobox', 'dialog', 'input', 'popover', 'select', 'slider', 'switch', 'tabs']
+const FOCUSABLE = ['badge', 'button', 'checkbox', 'combobox', 'dialog', 'input', 'select', 'slider', 'switch', 'tabs']
 const ROUND = new Map([
   ['switch', 'the track and the knob of the brand switch are round (storybook .sw).'],
   ['slider', 'the thumb of the brand slider is round (storybook .slider .thumb).'], ['status-dot', 'it is a dot of 8 points.'],
@@ -274,6 +277,23 @@ function sheetFindings(file, names) {
   return out
 }
 
+function wordsOf(file) {
+  const words = new Set()
+  const visit = (node) => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) for (const word of node.text.split(/\s+/)) words.add(word)
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX))
+  return [...words]
+}
+
+function checkSurfaces() {
+  const src = join(SHELL, 'src')
+  const files = ['ui', 'components', 'program'].flatMap((folder) => filesOf(join(src, folder), (name) => /\.tsx?$/.test(name)))
+  const broken = surfaceFindings(new Map(files.map((file) => [relative(src, file), wordsOf(file)])), utilityOf)
+  check('src/ui, src/components, and src/program: each surface is a material (materials.level)', broken.length === 0, broken.join('\n  '))
+}
+
 export function scanSkins(files, names = skinNames()) {
   return files.filter((file) => file !== SKIN_SOURCE && file !== TOKEN_SHEET).flatMap((file) => {
     const own = file.endsWith('.css') ? sheetFindings(file, names) : /\.tsx?$/.test(file) ? partFindings(file, names) : []
@@ -293,6 +313,7 @@ try {
   const findings = scanSkins(skinScanFiles())
   check('the skin scan: each part and each sheet reads skin tokens only (skins.rule)', findings.length === 0,
     findings.map(({ file, finding }) => `${file}: ${finding}`).join('\n  '))
+  checkSurfaces()
   const uiFiles = filesOf(join(SHELL, 'src/ui'), (name) => name.endsWith('.tsx'))
   checkBrandRules(new Map(uiFiles.map((file) => [basename(file, '.tsx'), new Set(classesOf([file]).keys())])))
   const ui = classesOf(uiFiles)

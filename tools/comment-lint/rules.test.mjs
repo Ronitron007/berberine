@@ -37,6 +37,7 @@ describe('isChecked', () => {
   it('skips the generated tokens sheet, the types in the guide for agents, and the files that the install compares by hash', () => {
     for (const path of [
       'berberine/shell/src/berberine-tokens.css',
+      'berberine/shell/src/skin/base.css',
       'berberine/mcp/widget/widget.d.ts',
       'berberine/mcp/widget/template/page/main.tsx',
       'berberine/mcp/widget/template/src/index.ts',

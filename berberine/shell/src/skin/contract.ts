@@ -1,0 +1,245 @@
+import { z } from 'zod'
+import { size, sizes } from './sizes.ts'
+
+export const LAYERS = ['colours', 'surface', 'shape', 'type'] as const
+export type Layer = (typeof LAYERS)[number]
+
+export const ROLES = {
+  page: { reads: '--background', sets: ['dsw-alias-bg-base', 'dsw-alias-label-primary-inverted'], about: 'the window behind the boxes' },
+  card: { reads: '--card', sets: ['dsw-alias-bg-layer-1'], about: 'the fill of a box' },
+  control: { reads: '--control', sets: ['bb-control'], falls: 'card', about: 'the fill of a plain control at rest, such as a plain Button or a chip' },
+  popover: { reads: '--popover', sets: ['dsw-alias-bg-layer-2'], about: 'the fill of a box that floats' },
+  fill: { reads: '--secondary', sets: ['dsw-alias-interactive-bg-hover-solid', 'dsw-alias-state-warn-bg', 'dsw-alias-markdown-inline-code', 'bb-info-fill'], about: 'a quiet fill, such as a second Button' },
+  chosen: { reads: '--chosen', sets: ['bb-chosen'], falls: 'fill', about: 'the quiet fill of a chosen item, such as a chosen row. It is not a warning' },
+  hover: { reads: '--accent', sets: ['dsw-alias-interactive-bg-hover'], about: 'the fill under the pointer' },
+  well: { reads: '--well', sets: ['dsw-alias-bg-skeleton', 'bb-glass-mist'], about: 'the fill of a field and of a groove' },
+  veil: { reads: '--backdrop', sets: ['bb-backdrop'], about: 'the sheet behind a Dialog' },
+  text: { reads: '--foreground', sets: ['dsw-alias-label-primary', 'dsw-alias-link', 'dsw-alias-state-business-primary', 'dsw-alias-state-warn-label', 'bb-info-text'], about: 'text' },
+  muted: { reads: '--muted-foreground', sets: ['dsw-alias-label-tertiary', 'dsw-alias-label-secondary', 'dsw-alias-state-idle-primary', 'bb-chart-5'], about: 'text of less weight' },
+  accent: { reads: '--primary', sets: ['dsw-alias-button-primary-fill', 'dsw-alias-brand-primary', 'bb-chart-1'], about: 'the one loud colour' },
+  onAccent: { reads: '--primary-foreground', sets: ['dsw-alias-button-primary-text'], about: 'text on the accent' },
+  accentLine: { reads: '--primary-border', sets: ['dsw-alias-button-primary-border', 'dsw-alias-border-l3'], about: 'the line of an accent surface, and the accent as text' },
+  accentPressed: { reads: '--primary-pressed', sets: ['bb-accent-pressed', 'bb-chart-3'], about: 'the accent while it is pressed' },
+  line: { reads: '--input', sets: ['dsw-alias-border-l2'], about: 'the line of a control or a box. A person must see it on a card' },
+  divider: { reads: '--border', sets: ['bb-divider'], falls: 'line', about: 'the line between two rows or two parts of a page. It may be quiet' },
+  hairline: { reads: '--dsw-alias-border-l1', sets: ['dsw-alias-border-l1', 'bb-info-border'], about: 'a faint line, such as the edge of a lit pane' },
+  thumbLine: { reads: '--thumb-border', sets: ['bb-thumb-border'], about: 'the line of a thumb, also on the accent' },
+  focus: { reads: '--ring', sets: ['bb-focus'], about: 'the focus mark' },
+  error: { reads: '--destructive-text', sets: ['dsw-alias-state-error-primary'], about: 'error text' },
+  errorFill: { reads: '--destructive', sets: ['bb-error-fill', 'bb-chart-4'], about: 'the fill of a control that destroys' },
+  onError: { reads: '--destructive-foreground', sets: ['bb-on-berry'], about: 'text on the error fill' },
+  success: { reads: '--success', sets: ['bb-success-text', 'dsw-alias-state-success-primary', 'bb-chart-2'], about: 'success text' },
+  successFill: { reads: '--success-fill', sets: ['bb-success-fill'], about: 'the fill of a success note' },
+  successLine: { reads: '--success-border', sets: ['bb-success-border'], about: 'the line of a success note' },
+  warning: { reads: '--warning', sets: ['bb-warning-text', 'bb-warning-dot', 'bb-warning-dot-line', 'dsw-alias-state-warn-primary', 'dsw-alias-state-done-primary'], about: 'warning text, and the dot of a warning state' },
+  warningFill: { reads: '--warning-fill', sets: ['bb-warning-fill'], about: 'the fill of a warning note' },
+  warningLine: { reads: '--warning-border', sets: ['bb-warning-border'], about: 'the line of a warning note' },
+  shade: { reads: '--bb-depth-shadow', sets: ['bb-depth-shadow'], about: 'the dark side of depth' },
+  shine: { reads: '--bb-depth-hilite', sets: ['bb-depth-hilite'], about: 'the light side of depth' },
+  accentShade: { reads: '--bb-accent-press-shadow', sets: ['bb-accent-press-shadow'], about: 'the dark side of a pressed accent' },
+  accentShine: { reads: '--bb-accent-hilite', sets: ['bb-accent-hilite'], about: 'the light side of an accent' },
+  glow: { reads: '--bb-glow-brand', sets: ['bb-glow-brand'], about: 'a soft light of the accent' },
+  errorGlow: { reads: '--bb-glow-error', sets: ['bb-glow-error'], about: 'a soft light of an error' },
+} as const
+export type Role = keyof typeof ROLES
+export function fallOf(role: Role): Role | undefined {
+  const about = ROLES[role]
+  return 'falls' in about ? about.falls : undefined
+}
+export const ROLE_NAMES = Object.keys(ROLES) as Role[]
+const SEE_THROUGH = ['divider', 'veil', 'shade', 'shine', 'accentShade', 'accentShine', 'glow', 'errorGlow'] as const satisfies Role[]
+
+export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'muted', 'line', 'mark', 'shine', 'shade'] as const
+export type ToneKey = (typeof TONE_KEYS)[number]
+export type Ref = Role | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
+
+const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
+export const mutedOf = (ink: Ref): Ref => ink === 'tone.ink' ? 'tone.muted' : KEEPS_MUTED.includes(ink) ? 'muted' : ink
+
+const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Ref, over: Partial<Record<ToneKey, Ref>> = {}): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, mark, muted: 'muted', shine: 'shine', shade: 'shade', ...over })
+export const TONES = {
+  neutral: tone('control', 'hover', 'well', 'text', 'line', 'text'),
+  quiet: tone('fill', 'fill/80', 'fill/80', 'text', 'line', 'text'),
+  accent: tone('accent', 'accent', 'accentPressed', 'onAccent', 'accentLine', 'accentLine', { muted: 'onAccent', shine: 'accentShine', shade: 'accentShade' }),
+  danger: tone('errorFill', 'errorFill', 'errorFill', 'onError', 'errorFill', 'error', { muted: 'onError' }),
+  error: tone('card', 'card', 'card', 'error', 'error', 'error'),
+  success: tone('successFill', 'successFill', 'successFill', 'success', 'successLine', 'success'),
+  warning: tone('warningFill', 'warningFill', 'warningFill', 'warning', 'warningLine', 'warning'),
+  info: tone('fill', 'fill', 'fill', 'text', 'hairline', 'text'),
+  clear: tone('none', 'hover', 'hover', 'text', 'line', 'text'),
+} as const
+export type Tone = keyof typeof TONES
+
+export const STATES = ['rest', 'hover', 'pressed', 'chosen', 'scrolled'] as const
+export type State = (typeof STATES)[number]
+const PRESSABLE = ':where(button, a[href], summary, label, [role=button], [role=tab], [role=option], [role=gridcell], [role=menuitem], [role=radio], [role=checkbox], [role=switch]):where(:not(:disabled, [aria-disabled=true], [data-disabled]))'
+export const STATE_SELECTORS: Record<State, readonly string[]> = {
+  rest: [''],
+  hover: [`${PRESSABLE}:where(:hover, :hover > [data-covers])`, ':where([data-highlighted])'],
+  pressed: [`${PRESSABLE}:where(:active)`],
+  chosen: [':where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen])'],
+  scrolled: [':where([data-scrolled])'],
+}
+
+const ONE_TONE: readonly Tone[] = ['neutral']
+interface Traits { tones?: readonly Tone[], line?: boolean, shifts?: boolean, outermost?: boolean }
+const material = <const S extends readonly State[]>(about: string, states: S, { tones = ONE_TONE, line = true, shifts = false, outermost = false }: Traits = {}) => ({ about, states, tones, line, shifts, outermost, of: undefined })
+const finer = <const P extends 'track' | 'overlay', const S extends readonly State[]>(of: P, about: string, states: S) => ({ ...material(about, states), of })
+export const MATERIALS = {
+  plate: material('a box that groups things, such as a Card', ['rest']),
+  overlay: material('a box that floats over the page: Popover, the list of a Select, and a Dialog or a Tooltip with no look of its own', ['rest']),
+  raised: material('a control that a person presses, such as a Button or a Toggle', ['rest', 'hover', 'pressed', 'chosen'], { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true }),
+  flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', ['rest', 'hover', 'chosen'], { line: false }),
+  well: material('a place that takes a value: Input, Textarea, Select', ['rest']),
+  track: material('a groove that holds something: Slider, Progress, the bar of the Tabs, and a Checkbox or a Switch with no look of its own', ['rest', 'chosen']),
+  choice: material('an item in a track, such as one tab', ['rest', 'hover', 'chosen']),
+  thumb: material('a thing that slides in a track', ['rest', 'chosen']),
+  meter: material('the filled part of a track', ['rest'], { line: false }),
+  note: material('a label or a message with a tone: Badge, Alert, a chip', ['rest', 'hover', 'chosen'], { tones: Object.keys(TONES) as Tone[] }),
+  bar: material('a strip of controls that stays while content scrolls: the top and the bottom of a Page, a Toolbar, a PlayerBar', ['rest', 'scrolled'], { outermost: true }),
+  check: finer('track', 'a mark that is on or off: Checkbox, Switch', ['rest', 'chosen']),
+  tip: finer('overlay', 'the small box of a Tooltip', ['rest']),
+  dialog: finer('overlay', 'the box of a Dialog', ['rest']),
+}
+export type Material = keyof typeof MATERIALS
+export const MATERIAL_NAMES = Object.keys(MATERIALS) as Material[]
+
+const REF = new RegExp(`^(?:none|inherit|(?:${ROLE_NAMES.join('|')}|tone\\.(?:${TONE_KEYS.join('|')}))(?:/(?:[1-9]?\\d|100))?)$`)
+const ref = z.custom<Ref>((value) => typeof value === 'string' && REF.test(value), 'name a colour role or a tone, such as card, shade/40, or tone.fill')
+const shadow = z.strictObject({ x: size(-8, 8), y: size(-8, 16), blur: size(0, 40).default(0), spread: size(-8, 4).default(0), colour: ref, inset: z.boolean().default(false) })
+const sheen = z.strictObject({ angle: size(0, 360), every: size(2, 40).optional(), stops: z.array(z.strictObject({ at: size(0, 100), colour: ref })).min(2).max(6) })
+const change = z.strictObject({
+  fill: ref,
+  sheen: sheen.nullable(),
+  ink: ref,
+  line: ref,
+  lineWidth: size(0, 3),
+  lineStyle: z.enum(['solid', 'dashed', 'dotted', 'double']),
+  lineSides: z.enum(['all', 'bottom', 'facing']),
+  shadow: z.array(shadow).max(6),
+  blur: size(0, 40),
+  shift: z.tuple([size(-4, 4), size(-4, 4)]),
+}).partial()
+const rest = change.required({ fill: true, ink: true })
+export type Change = z.output<typeof change>
+export type Recipe = { [Key in keyof Change]-?: Exclude<Change[Key], undefined> }
+const NO_LINE = { line: 'none', lineWidth: 0, lineStyle: 'solid', lineSides: 'all' } as const
+const NO_SHIFT = { shift: [0, 0] } as const
+const CLEAR = new RegExp(`^(?:none|${SEE_THROUGH.join('|')})$`)
+const NO_INK = /\/|^tone\.(?!(?:ink|muted|mark)$)/
+export const POPUPS = ['overlay', 'dialog', 'tip'] as const satisfies Material[]
+const BOXES: readonly Material[] = ['plate', ...POPUPS]
+const SOFT = 8
+const HALF = 50
+
+export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional(), scrolled: change.optional() })
+export type Looks = z.output<typeof looks>
+
+function restOf(name: Material, given: Looks['rest']): Change {
+  const { line, shifts } = MATERIALS[name]
+  return { sheen: null, shadow: [], blur: 0, ...(line ? NO_LINE : {}), ...(shifts ? { shift: [...NO_SHIFT.shift] } : {}), ...given }
+}
+
+const BUILDS_ON: Record<State, State[]> = { rest: ['rest'], hover: ['rest', 'hover'], pressed: ['rest', 'hover', 'pressed'], chosen: ['rest', 'chosen'], scrolled: ['rest', 'scrolled'] }
+
+export function recipesOf(name: Material, looks: Looks): [State, Change][] {
+  const recipes: Partial<Record<State, Change | undefined>> = { ...looks, rest: restOf(name, looks.rest) }
+  return STATES.filter((state) => recipes[state] !== undefined).map((state) => [state, Object.assign({}, ...BUILDS_ON[state].map((step) => recipes[step]))])
+}
+
+const TONE_SHOWS = /^tone\.(?:fill|hover|pressed|mark)(?:\/(?:[5-9]\d|100))?$/
+const THIN = /\/[1-4]?\d$/
+const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || TONE_SHOWS.test(colour) || THIN.test(colour))
+
+const MAY_STAY: readonly State[] = ['pressed', 'scrolled']
+const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
+export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
+export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
+
+function* throughFaults(path: string[], recipe: Change): Generator<{ path: string[], message: string }> {
+  const { fill = 'none', blur = 0 } = recipe
+  if (seesThrough(recipe) && (blur < SOFT || strengthOf(fill) < HALF)) yield { path, message: `text over text can not be read. A box or a bar that content shows through needs a blur of ${String(SOFT)} or more and a strength of ${String(HALF)} or more` }
+}
+
+function* barFaults(looks: Looks): Generator<{ path: string[], message: string }> {
+  const last = lastOf(looks)
+  if (last.fill === 'none' && looks.rest.fill !== 'none') yield { path: ['scrolled', 'fill'], message: 'content scrolls below the bar now, so give it a fill, or leave the fill out' }
+  if (last.fill !== 'none' && !seesThrough(last) && (last.blur ?? 0) > 0) yield { path: ['scrolled', 'blur'], message: 'a full fill hides the blur. Write a strength, such as card/72' }
+  yield* throughFaults(['scrolled'], last)
+}
+
+function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: boolean): Generator<{ path: string[], message: string }> {
+  const { states, tones, line, shifts, outermost } = MATERIALS[name]
+  const toned = tones.length > 1
+  const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
+  for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}${MAY_STAY.includes(state) ? '. Write {} when it does not change' : ''}` }
+  if (given.chosen !== undefined && Object.keys(given.chosen).length === 0) yield { path: ['chosen'], message: `a person must see that ${name} is chosen` }
+  for (const [state, recipe] of recipesOf(name, { rest: first, ...others })) {
+    if (needsLine && (recipe.lineWidth ?? 0) < 1) yield { path: [state, 'lineWidth'], message: `${name} needs a line of 1 or more, because an error shows on it` }
+    if (toned && state !== 'chosen' && !showsTone(recipe)) yield { path: [state], message: `${name} must show its tone in its fill, or in its ink as tone.mark, so that a danger control does not look safe` }
+  }
+  for (const [state, recipe] of Object.entries(given)) {
+    if (recipe === undefined) continue
+    if (!states.some((known) => known === state)) yield { path: [state], message: `${name} has no state ${state}` }
+    for (const [key, value] of Object.entries(recipe)) {
+      if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
+      if (key === 'lineSides' && state === 'scrolled') yield { path: [state, key], message: 'only the look at rest sets the sides of the line, so that the bar keeps its height' }
+      if (key === 'lineSides' && value === 'facing' && !outermost) yield { path: [state, key], message: 'only a bar has a side that faces the content' }
+      if (key === 'fill' && outermost && typeof value === 'string' && value !== 'none' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a full colour, with a strength when content must show through, such as card/72` }
+      if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }
+      if (key === 'lineWidth' && state !== 'rest') yield { path: [state, key], message: 'only the look at rest sets the width of the line, so that a control keeps its size' }
+      if (key === 'ink' && typeof value === 'string' && (NO_INK.test(value) || CLEAR.test(value))) yield { path: [state, key], message: 'text needs a full colour. Of a tone, take tone.ink, tone.muted, or tone.mark' }
+      if (name === 'choice' && state === 'hover' && key !== 'ink') yield { path: [state, key], message: 'the pointer can change only the ink of a choice, because its label can be apart from its body' }
+      if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }
+      if (!toned && JSON.stringify(value).includes('"tone.')) yield { path: [state, key], message: `${name} has no tone, so name a colour role` }
+      if (key !== 'ink' && JSON.stringify(value).includes('"inherit"')) yield { path: [state, key], message: 'only ink can be inherit' }
+    }
+  }
+}
+const surface = z.partialRecord(z.enum(MATERIAL_NAMES), looks).superRefine((materials, context) => {
+  for (const name of MATERIAL_NAMES) {
+    const given = materials[name]
+    if (given === undefined) continue
+    const needsLine = name === 'well' || name === 'check' || (name === 'track' && materials.check === undefined)
+    for (const { path, message } of [...faults(name, given, needsLine), ...(name === 'bar' ? barFaults(given) : []), ...(POPUPS.some((popup) => popup === name) ? throughFaults(['rest'], given.rest) : [])]) context.addIssue({ code: 'custom', path: [name, ...path], message })
+  }
+})
+export type Surface = z.output<typeof surface>
+export function lookOf(surface: Surface, name: Material): Looks | undefined {
+  const { of } = MATERIALS[name]
+  return surface[name] ?? (of === undefined ? undefined : surface[of])
+}
+
+const palette = z.partialRecord(z.enum(ROLE_NAMES), z.string().regex(/^#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?$/, 'write a colour as #RRGGBB, or #RRGGBBAA')).superRefine((colours, context) => {
+  for (const role of ROLE_NAMES) if (colours[role] === undefined && fallOf(role) === undefined) context.addIssue({ code: 'custom', path: [role], message: `give a colour for ${ROLES[role].about}` })
+  for (const role of ROLE_NAMES) if (colours[role]?.length === 9 && !SEE_THROUGH.some((name) => name === role)) context.addIssue({ code: 'custom', path: [role], message: 'this colour can not be see-through' })
+}).transform((colours) => Object.fromEntries(ROLE_NAMES.map((role) => [role, colours[role] ?? colours[fallOf(role) ?? role]])) as Record<Role, string>)
+export type Palette = z.output<typeof palette>
+
+export const CORNERS = ['xs', 'sm', 'md', 'lg', 'xl', 'panel', 'knob'] as const
+const shape = z.strictObject({
+  corners: z.strictObject({ xs: size(0, 8), sm: size(0, 14), md: size(0, 16), lg: size(0, 20), xl: size(0, 24), panel: size(0, 28), knob: size(0, 999) }),
+  density: size(0.875, 1.125),
+  sizes: sizes.optional(),
+})
+const font = z.string().regex(/^[A-Za-z][A-Za-z0-9 -]{0,40}$/, 'write the name of one font')
+const type = z.strictObject({
+  text: z.array(font).min(1).max(6),
+  title: z.array(font).min(1).max(6).optional(),
+  code: z.array(font).min(1).max(6),
+  strong: z.number().int().min(400).max(800),
+  controlCase: z.enum(['none', 'uppercase', 'lowercase']).default('none'),
+  controlSpacing: size(-0.02, 0.12).default(0),
+})
+
+export const skinSchema = z.strictObject({
+  version: z.literal(1, 'this app reads version 1. Update the app to read a newer skin'),
+  name: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).max(40),
+  title: z.string().min(1).max(40),
+  about: z.string().max(200).default(''),
+  colours: z.strictObject({ light: palette, dark: palette }).optional(),
+  surface: surface.optional(),
+  shape: shape.optional(),
+  type: type.optional(),
+})
+export type Skin = z.output<typeof skinSchema>

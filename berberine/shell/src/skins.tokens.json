@@ -297,6 +297,11 @@
         "$value": "{palette.bb-light-page}",
         "$description": "A card."
       },
+      "bb-control": {
+        "$type": "color",
+        "$value": "{palette.bb-light-page}",
+        "$description": "The fill of a plain control, such as a plain Button."
+      },
       "dsw-alias-bg-layer-2": {
         "$type": "color",
         "$value": "{palette.bb-light-fill}",
@@ -316,6 +321,11 @@
         "$type": "color",
         "$value": "{palette.bb-light-fill}",
         "$description": "The secondary fill and the muted fill."
+      },
+      "bb-chosen": {
+        "$type": "color",
+        "$value": "{palette.bb-light-fill}",
+        "$description": "The quiet fill of a chosen item."
       },
       "dsw-alias-state-warn-bg": {
         "$type": "color",
@@ -412,6 +422,11 @@
         "$value": "{palette.bb-light-line}",
         "$description": "The line of a field."
       },
+      "bb-divider": {
+        "$type": "color",
+        "$value": "{palette.bb-light-line}",
+        "$description": "The line between two rows or two parts of a page."
+      },
       "dsw-alias-border-l3": {
         "$type": "color",
         "$value": "{palette.bb-root}",
@@ -471,6 +486,16 @@
         "$type": "color",
         "$value": "{palette.bb-ink}",
         "$description": "The text on the warning tone."
+      },
+      "bb-warning-dot": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The dot of a warning state."
+      },
+      "bb-warning-dot-line": {
+        "$type": "color",
+        "$value": "{palette.bb-bark}",
+        "$description": "The line of the dot of a warning state."
       },
       "bb-warning-text": {
         "$type": "color",
@@ -570,6 +595,11 @@
         "$value": "{palette.bb-charcoal-plate}",
         "$description": "A card."
       },
+      "bb-control": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-plate}",
+        "$description": "The fill of a plain control, such as a plain Button."
+      },
       "dsw-alias-bg-layer-2": {
         "$type": "color",
         "$value": "{palette.bb-charcoal-bg2}",
@@ -589,6 +619,11 @@
         "$type": "color",
         "$value": "{palette.bb-charcoal-bg2}",
         "$description": "The secondary fill and the muted fill."
+      },
+      "bb-chosen": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-bg2}",
+        "$description": "The quiet fill of a chosen item."
       },
       "dsw-alias-state-warn-bg": {
         "$type": "color",
@@ -685,6 +720,11 @@
         "$value": "{palette.bb-charcoal-line}",
         "$description": "The line of a field."
       },
+      "bb-divider": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-line}",
+        "$description": "The line between two rows or two parts of a page."
+      },
       "dsw-alias-border-l3": {
         "$type": "color",
         "$value": "{palette.bb-hive}",
@@ -744,6 +784,16 @@
         "$type": "color",
         "$value": "{palette.bb-bone}",
         "$description": "The text on the warning tone."
+      },
+      "bb-warning-dot": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The dot of a warning state."
+      },
+      "bb-warning-dot-line": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The line of the dot of a warning state."
       },
       "bb-warning-text": {
         "$type": "color",

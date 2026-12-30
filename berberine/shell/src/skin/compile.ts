@@ -1,0 +1,181 @@
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { lengths } from './sizes.ts'
+
+export const SKIN_LAYER = 'brne-skin'
+export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
+const PART_ORDER = `@layer ${SKIN_LAYER}.tone, ${SKIN_LAYER}.base, ${SKIN_LAYER}.look, ${SKIN_LAYER}.fixed;`
+const within = (part: 'tone' | 'base' | 'look' | 'fixed', css: string) => `@layer ${SKIN_LAYER}.${part} {\n${css}\n}\n`
+export const attribute = (layer: Layer) => `data-skin-${layer}`
+const chosen = (skin: Skin, layer: Layer) => `:root[${attribute(layer)}="${skin.name}"]`
+
+function roleValue(role: Role): string {
+  const falls = fallOf(role)
+  return falls === undefined ? `var(${ROLES[role].reads})` : `var(${ROLES[role].reads}, ${roleValue(falls)})`
+}
+
+export function colourOf(ref: Ref): string {
+  if (ref === 'none') return 'transparent'
+  if (ref === 'inherit') return 'inherit'
+  const [name = '', strength] = ref.split('/')
+  const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : roleValue(name as Role)
+  return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
+}
+
+const OWN_MUTED = `var(--${ROLES.muted.sets[0]})`
+const mutedInk = (ink: Ref) => mutedOf(ink) === 'muted' ? OWN_MUTED : colourOf(mutedOf(ink))
+
+const facing = (width: string) => `calc(var(--brne-faces-start, 0) * ${width}) 0 calc(var(--brne-faces-end, 0) * ${width})`
+const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
+
+function sheen(value: Recipe['sheen']): string {
+  if (value === null) return 'none'
+  const { angle, every, stops } = value
+  const unit = every === undefined ? '%' : 'px'
+  const place = (at: number) => `${String(every === undefined ? at : at * every / 100)}${unit}`
+  return `${every === undefined ? '' : 'repeating-'}linear-gradient(${String(angle)}deg, ${stops.map((stop) => `${colourOf(stop.colour)} ${place(stop.at)}`).join(', ')})`
+}
+
+const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
+  fill: (value) => `background-color: ${colourOf(value)}`,
+  sheen: (value) => `background-image: ${sheen(value)}`,
+  ink: (value, { fill = 'none' }) => `color: ${value === 'muted' && fill !== 'none' ? OWN_MUTED : colourOf(value)}; --muted-foreground: ${value === 'inherit' || (value === 'muted' && fill === 'none') ? 'inherit' : mutedInk(value)}`,
+  line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colourOf(value)}` : colourOf(value)}`,
+  lineWidth: (value, { lineSides }) => `border-width: ${lineSides === 'facing' ? facing(`${String(value)}px`) : px(value)}; --brne-line: ${String(value)}px`,
+  lineStyle: (value) => `border-style: ${value}`,
+  lineSides: () => '',
+  shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colourOf(one.colour)}`).join(', ')}`,
+  blur: (value) => `backdrop-filter: ${value === 0 ? 'none' : `blur(${px(value)})`}`,
+  shift: ([x, y]) => `translate: ${x === 0 && y === 0 ? 'none' : `${px(x)} ${px(y)}`}`,
+}
+
+const keysOf = (recipe: object) => Object.keys(recipe) as (keyof Recipe)[]
+
+function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
+  return keysOf(DRAW).filter((key) => keys.has(key)).map((key) => {
+    const value = recipe[key]
+    if (value === undefined) return ''
+    return (DRAW[key] as (value: unknown, all: Change) => string)(value, recipe)
+  }).filter((line) => line !== '').join('; ')
+}
+
+const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 'check', 'tip', 'dialog']
+const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
+const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
+
+function materialRules(name: Material, looks: Looks, scope: string): string[] {
+  const { rest: _rest, ...changes } = looks
+  const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
+  if (moving.has('lineSides')) for (const key of ['line', 'lineWidth'] as const) moving.add(key)
+  return recipesOf(name, looks).map(([state, recipe]) => {
+    const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : recipe.ink === 'muted' && moving.has('fill') ? new Set([...moving, 'ink'] as const) : moving)
+    const { outermost } = MATERIALS[name]
+    const rules = (part: string, look: string) => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
+      const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector} { ${look} }`
+      return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
+    })
+    const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
+    const solid = SOLID.includes(name) && recipe.fill?.includes('/') ? rules(name, DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe)).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`) : []
+    const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
+    return [...rules(name, body), ...room, ...label, ...solid].join('\n')
+  }).filter((rule) => rule !== '')
+}
+
+export function compileSurface(surface: Surface, scope = ''): string {
+  return MATERIAL_NAMES.flatMap((name) => surface[name] === undefined ? [] : materialRules(name, surface[name], scope)).join('\n')
+}
+
+export function skinTokens(palette: Palette): [string, string][] {
+  return (Object.keys(ROLES) as Role[]).flatMap((role) => ROLES[role].sets.map((token): [string, string] => [token, palette[role]]))
+}
+
+const block = (selector: string, pairs: [string, string][]) => `${selector} { ${pairs.map(([name, value]) => `--${name}: ${value}`).join('; ')} }`
+const fonts = (list: string[], last: string) => [...list.map((name) => `"${name}"`), last].join(', ')
+
+function barLayers(bar: Looks | undefined, body: string): string[] {
+  if (bar === undefined) return []
+  const under = seesThrough(lastOf(bar))
+  const over = under || [bar.rest, lastOf(bar)].some(({ shadow = [] }) => shadow.some(({ inset }) => !inset))
+  const given = [...(over ? ['--brne-bar-over'] : []), ...(under ? ['--brne-bar-under'] : [])]
+  const all = (value: string) => `${body} { ${given.map((name) => `${name}: ${value}`).join('; ')} }`
+  return given.length === 0 ? [] : [all('1'), `@media (prefers-reduced-transparency: reduce), (forced-colors: active), print { ${all('initial')} }`]
+}
+
+const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
+  colours: ({ light, dark }, scope) => [
+    block(`${scope} body`, skinTokens(light)),
+    `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
+  ].join('\n'),
+  surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`)].join('\n'),
+  shape: ({ corners, density, sizes = {} }, scope) => block(`${scope} body`, [
+    ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
+    ['spacing', `${String(density * 0.25)}rem`],
+    ...lengths(sizes, 'brne'),
+  ]),
+  type: ({ text, title, code, strong, controlCase, controlSpacing }, scope) => [
+    block(`${scope} body`, [
+      ['dsw-font-family', fonts(text, 'system-ui, sans-serif')],
+      ['bb-font-brand', fonts(title ?? text, 'system-ui, sans-serif')],
+      ['ds-font-family-code', fonts(code, 'ui-monospace, monospace')],
+      ['font-weight-semibold', String(strong)],
+    ]),
+    `${scope} :is(.brne-raised, .brne-choice, .brne-choice-label) { text-transform: ${controlCase}; letter-spacing: ${String(controlSpacing)}em }`,
+  ].join('\n'),
+}
+
+export function compileSkin(skin: Skin): string {
+  const rules = LAYERS.map((layer) => {
+    const value = skin[layer]
+    return value === undefined ? '' : (COMPILE[layer] as (value: unknown, scope: string) => string)(value, chosen(skin, layer))
+  })
+  return `${LAYER_ORDER}\n${PART_ORDER}\n${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
+}
+
+const all = (list: readonly Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')
+const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].tones.length > 1)
+
+function toneRules(): string {
+  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, TONES[tone][key] === 'muted' ? OWN_MUTED : colourOf(TONES[tone][key])])
+  return [
+    block(`:where(${all(toned)})`, values('neutral')),
+    ...(Object.keys(TONES) as (keyof typeof TONES)[]).map((tone) => block(`.brne-tone-${tone}`, values(tone))),
+  ].join('\n')
+}
+
+const OUTSIDE: Material[] = ['plate', 'overlay', 'raised', 'thumb']
+const INSIDE: Material[] = ['well', 'track']
+const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
+
+function fixedRules(): string {
+  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
+  const edge = (colour: string) => `.brne-bar:where([data-brne=page-top], [data-brne=page-bottom]) { border-width: ${facing('max(var(--brne-line, 0px), 1px)')} !important; border-style: solid !important; border-color: ${colour} !important }`
+  const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
+  return [
+    `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
+    `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
+    `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
+    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
+  ].join('\n')
+}
+
+export function compileBase(base: Skin): string {
+  if (base.surface === undefined) throw new Error('skin: the base look needs a surface')
+  const { surface: given } = base
+  const missing = MATERIAL_NAMES.filter((name) => lookOf(given, name) === undefined)
+  if (missing.length > 0) throw new Error(`skin: the base look has no ${missing.join(', ')}`)
+  return [
+    `${PART_ORDER}\n`,
+    within('tone', toneRules()),
+    within('base', compileSurface(base.surface)),
+    within('fixed', fixedRules()),
+  ].join('')
+}
+
+export type Mix = Partial<Record<Layer, string>>
+
+export function wear(root: HTMLElement, mix: Mix): void {
+  for (const layer of LAYERS) {
+    const name = mix[layer]
+    if (name === undefined) root.removeAttribute(attribute(layer))
+    else root.setAttribute(attribute(layer), name)
+  }
+}

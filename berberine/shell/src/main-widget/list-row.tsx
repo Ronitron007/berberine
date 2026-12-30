@@ -58,8 +58,7 @@ function RowToggle({ widget, group, control, name }: { widget: Widget, group: Gr
   const pressed = eyePressed(widget)
   const label = eyeLabel(widget, name)
   return (
-    <button type="button" className={busy ? 'brnem-eye brne-raised aria-pressed:brne-pressed' : 'brnem-eye brne-raised aria-pressed:brne-pressed active:brne-pressed'}
-      aria-disabled={busy} aria-pressed={pressed} aria-label={label} title={label}
+    <button type="button" className="brnem-eye brne-raised" aria-disabled={busy} aria-pressed={pressed} aria-label={label} title={label}
       onClick={() => { if (!busy) void control.run(eye) }} data-brne="eye" data-action={eye}>
       {pressed ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
     </button>

@@ -32,7 +32,7 @@ function Toolbar({ label, children, disabled = false, className }: ToolbarProps)
     <ToolbarRoot
       aria-label={label}
       disabled={disabled}
-      className={clsx("flex min-w-0 flex-wrap items-center gap-1.5", className)}
+      className={clsx("flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5)) rounded-md brne-bar", className)}
       data-brne="toolbar"
     >
       <ToolbarItemContext value={ToolbarButton}>{children}</ToolbarItemContext>
@@ -42,7 +42,7 @@ function Toolbar({ label, children, disabled = false, className }: ToolbarProps)
 
 /** A thin line between two groups of items in a Toolbar. */
 function ToolbarSeparator() {
-  return <ToolbarSeparatorRoot className="mx-0.5 h-5 w-px shrink-0 bg-input" data-brne="toolbar-separator" />;
+  return <ToolbarSeparatorRoot className="mx-0.5 h-5 w-px shrink-0 bg-border" data-brne="toolbar-separator" />;
 }
 
 export { Toolbar, ToolbarSeparator };

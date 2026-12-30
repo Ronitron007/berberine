@@ -73,7 +73,7 @@ export const Checkbox = defineComponent({
 const controlFallback = (label: string) => (
   <div className="flex min-w-0 flex-col gap-1" aria-busy="true">
     <span className="text-xs text-muted-foreground">{label}</span>
-    <div className="h-8 w-full rounded-md border border-input opacity-50" />
+    <div className="h-(--brne-field-height,--spacing(8)) w-full rounded-md brne-well opacity-50" />
   </div>
 )
 

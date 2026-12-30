@@ -1,7 +1,7 @@
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html, body, body * { scrollbar-width: none; scrollbar-gutter: auto; }
 }
-.brne-thumb {
+.brne-scroll-thumb {
   position: fixed;
   inset: 0 auto auto 0;
   z-index: 2147483647;
@@ -11,13 +11,13 @@
   opacity: 0;
   transition: opacity 140ms ease-out;
 }
-.brne-thumb-visible { opacity: 0.32; transition: none; }
+.brne-scroll-thumb-visible { opacity: 0.32; transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  .brne-thumb { transition: none; }
+  .brne-scroll-thumb { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .brne-thumb-visible { opacity: 1; }
+  .brne-scroll-thumb-visible { opacity: 1; }
 }
 @media (forced-colors: active), (prefers-contrast: more), (prefers-contrast: less), (prefers-contrast: custom) {
-  .brne-thumb { display: none; }
+  .brne-scroll-thumb { display: none; }
 }

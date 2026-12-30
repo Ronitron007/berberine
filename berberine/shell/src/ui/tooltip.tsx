@@ -39,7 +39,7 @@ function Tooltip({ text, shortcut, children, disabled = false }: TooltipProps) {
       <TooltipContent
         sideOffset={6}
         collisionPadding={8}
-        className="m-0 max-w-56 wrap-anywhere rounded-sm border border-input bg-popover px-2 py-1 text-[11px] leading-4 text-popover-foreground brne-raised transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
+        className="m-0 max-w-(--brne-tip-width,--spacing(56)) wrap-anywhere rounded-sm px-2 py-1 text-[11px] leading-4 brne-overlay brne-tip transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
         data-brne="tooltip"
       >
         {text}

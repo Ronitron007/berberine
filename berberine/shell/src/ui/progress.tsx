@@ -20,12 +20,12 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
-      className={clsx("relative h-2 w-full overflow-hidden rounded-sm border border-input brne-well", className)}
+      className={clsx("relative h-(--brne-progress-height,--spacing(2)) min-h-[calc(var(--brne-line,0px)*2+2px)] w-full overflow-hidden rounded-sm brne-track", className)}
       {...props}
     >
       <ProgressPrimitive.Indicator
         data-slot="progress-indicator"
-        className="h-full w-full flex-1 bg-primary transition-all"
+        className="h-full w-full flex-1 brne-meter transition-all"
         style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
       />
     </ProgressPrimitive.Root>

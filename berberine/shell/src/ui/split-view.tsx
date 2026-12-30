@@ -135,7 +135,7 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
       {narrow ? null : (
         <ResizableHandle
           aria-label={`Resize ${label}`}
-          className="relative z-1 my-1.5 w-px bg-input transition-colors focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-dragging:bg-focus data-hovering:bg-focus"
+          className="relative z-1 my-1.5 w-px bg-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-dragging:bg-focus data-hovering:bg-focus"
           data-brne="split-view-handle"
         />
       )}
@@ -145,7 +145,7 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
         minSize={25}
         className={clsx(
           "flex flex-col",
-          narrow && "absolute inset-y-0 end-0 z-3 w-[85%] max-w-72 border-s border-input bg-card brne-raised transition-[translate] duration-150 motion-reduce:transition-none",
+          narrow && "absolute inset-y-0 end-0 z-3 w-[85%] max-w-72 border-y-0 border-e-0 brne-plate transition-[translate] duration-150 motion-reduce:transition-none",
           narrow && !over && "translate-x-[calc(100%+4px)]",
         )}
         data-brne="split-view-side"

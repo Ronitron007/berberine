@@ -104,13 +104,13 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
         className="min-w-0 flex-1"
         data-brne="player-bar-slider"
       >
-        <SliderControl className="flex h-6 w-full cursor-pointer items-center data-disabled:cursor-default">
-          <SliderTrack className="h-2 w-full rounded-sm border border-input brne-well">
-            <SliderIndicator className="rounded-xs bg-primary" />
+        <SliderControl className="flex h-[max(--spacing(6),var(--brne-slider-thumb-height,0px))] w-full cursor-pointer items-center data-disabled:cursor-default">
+          <SliderTrack className="h-(--brne-slider-track,--spacing(2)) min-h-[calc(var(--brne-line,0px)*2+2px)] w-full rounded-sm brne-track">
+            <SliderIndicator className="rounded-xs brne-meter" />
             {fixed ? null : (
               <SliderThumb
                 aria-label="Position"
-                className="h-4 w-2 rounded-xs border border-thumb-border bg-foreground brne-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+                className="h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(2)) min-w-[calc(var(--brne-line,0px)*2+4px)] rounded-xs brne-thumb has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
                 data-brne="player-bar-thumb"
               />
             )}
@@ -145,8 +145,8 @@ function PlayerBar({ label, playing, onPlayingChange, position, duration, onSeek
   );
   const rate = `${speed.toLocaleString()}×`;
   return (
-    <div role="group" aria-label={label} className={clsx("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1", className)} data-brne="player-bar">
-      <div className="flex grow items-center gap-1.5">
+    <div role="group" aria-label={label} className={clsx("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-md brne-bar", className)} data-brne="player-bar">
+      <div className="flex grow items-center gap-(--brne-group-gap,--spacing(1.5))">
         <div className="flex-1" />
         {skipButton(-skip, "Back", <RotateCcwIcon aria-hidden="true" />)}
         <Tooltip text={playing ? "Pause" : "Play"}>

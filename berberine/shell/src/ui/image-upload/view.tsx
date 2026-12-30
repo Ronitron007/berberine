@@ -76,7 +76,7 @@ function View({ images, pictureOf, open, onOpenChange }: ViewProps) {
           move();
         }}
         className={clsx(
-          "fixed inset-2 m-auto flex h-auto max-h-none w-auto max-w-5xl flex-col rounded-lg border border-input bg-popover p-0 text-popover-foreground brne-raised overflow-hidden outline-none",
+          "fixed inset-2 m-auto flex h-auto max-h-none w-auto max-w-5xl flex-col rounded-lg p-0 brne-overlay overflow-hidden outline-none",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-brne="image-upload-view"

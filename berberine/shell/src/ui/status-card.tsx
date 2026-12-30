@@ -54,7 +54,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
       aria-labelledby={props["aria-labelledby"] ?? (named && props["aria-label"] === undefined ? name : undefined)}
       aria-describedby={props["aria-describedby"] ?? (status === undefined ? undefined : state)}
       className={clsx(
-        "flex min-w-0 flex-col gap-2 rounded-lg border border-input bg-card p-2.5 text-card-foreground brne-raised",
+        "flex min-w-0 flex-col gap-(--brne-notice-gap,--spacing(2)) rounded-lg [--brne-pad:var(--brne-notice-ends,--spacing(2.5))_var(--brne-notice-side,--spacing(2.5))] p-(--brne-pad) brne-plate",
         className,
       )}
       data-brne="status-card"
@@ -64,7 +64,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
       {head || named ? (
         <div className="flex min-w-0 flex-col gap-1" data-brne="status-card-head">
           {head ? (
-            <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground" data-brne="status-card-top">
+            <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5)) text-xs text-muted-foreground" data-brne="status-card-top">
               {status === undefined ? null : (
                 <Badge
                   id={state}
@@ -92,7 +92,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
         </div>
       )}
       {nothing(actions) ? null : (
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-brne="status-card-actions">
+        <div className="flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))" data-brne="status-card-actions">
           {actions}
         </div>
       )}

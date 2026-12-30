@@ -2,6 +2,7 @@ import { pageLocale } from "@ui-sdk/core";
 import { datePattern, formatDate } from "@ui-sdk/react/date";
 import {
   CalendarDay,
+  type CalendarDayState,
   CalendarGrid,
   CalendarHeading,
   CalendarNext,
@@ -60,19 +61,22 @@ export type DatePickerProps = {
 );
 
 const INPUT = clsx(
-  "h-8 w-full min-w-0 flex-1 rounded-md border border-input brne-well px-2 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
+  "h-(--brne-field-height,--spacing(8)) w-full min-w-0 flex-1 rounded-md brne-well px-2 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
   "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-  "aria-invalid:border-destructive-text disabled:cursor-not-allowed disabled:opacity-45",
+  "disabled:cursor-not-allowed disabled:opacity-45",
 );
-const DAY = clsx(
-  "h-6 w-7.5 cursor-default rounded-sm border border-transparent p-0 align-middle hover:bg-accent data-outside:text-muted-foreground data-today:font-bold data-today:underline data-today:underline-offset-2",
-  "data-range-middle:rounded-none data-range-middle:bg-primary/25 data-preview:bg-primary/25",
-  "not-data-range-middle:data-selected:border-primary-border not-data-range-middle:data-selected:bg-primary not-data-range-middle:data-selected:text-primary-foreground",
-  "data-disabled:pointer-events-none data-disabled:opacity-45",
-  "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-  "not-data-range-middle:data-selected:focus-visible:-outline-offset-4 not-data-range-middle:data-selected:focus-visible:outline-primary-foreground",
-);
+const DAY = "h-6 w-7.5 cursor-default p-0 align-middle data-today:font-bold data-today:underline data-today:underline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-45 focus-visible:outline-2";
+const DAY_LOOK = {
+  open: "rounded-sm border border-transparent brne-flat data-preview:bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",
+  between: "border border-transparent bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",
+  picked: "rounded-sm brne-note brne-tone-accent focus-visible:-outline-offset-4 focus-visible:outline-current",
+};
 const MONTH_BUTTON = buttonVariants({ variant: "ghost", size: "icon-xs" });
+
+function dayClass({ selected, inRange, rangeStart, rangeEnd }: CalendarDayState): string {
+  const between = inRange && !rangeStart && !rangeEnd;
+  return clsx(DAY, DAY_LOOK[between ? "between" : selected ? "picked" : "open"]);
+}
 
 /** What a person can type, in the order of the language of the page, such as "Type a day as MM/DD/YYYY, from 10/05/2026." */
 function rule(locale: string | undefined, range: boolean, min: string | undefined, max: string | undefined): string {
@@ -93,7 +97,7 @@ function Month({ label }: { label: string }) {
       aria-label={label}
       sideOffset={4}
       collisionPadding={8}
-      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md border border-input bg-popover p-2 text-popover-foreground brne-raised transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
+      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay p-2 transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
       data-brne="date-picker-content"
     >
       <div className="flex items-center justify-between gap-2">
@@ -103,7 +107,7 @@ function Month({ label }: { label: string }) {
       </div>
       <CalendarGrid className="mx-auto border-separate border-spacing-0 text-center text-xs tabular-nums">
         <CalendarWeekdays>{(index) => <CalendarWeekday index={index} className="h-4 text-[10px] font-normal text-muted-foreground" />}</CalendarWeekdays>
-        <CalendarWeeks>{(cell) => <CalendarDay value={cell.date} className={DAY} data-brne="date-picker-day" />}</CalendarWeeks>
+        <CalendarWeeks>{(cell) => <CalendarDay value={cell.date} className={dayClass} data-brne="date-picker-day" />}</CalendarWeeks>
       </CalendarGrid>
     </DatePickerContent>
   );
@@ -161,7 +165,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
           const problem = state.invalid ? rule(locale, range, min, max) : invalid ? error : undefined;
           return (
             <>
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-(--brne-group-gap,--spacing(1.5))">
                 {range ? <span id={firstId} hidden>first day</span> : null}
                 <DatePickerInput {...(range ? { "aria-labelledby": `${labelId} ${firstId}` } : {})} placeholder={datePattern(locale).placeholder} className={INPUT} data-brne="date-picker-input" />
                 {range ? (
@@ -178,7 +182,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
                     />
                   </>
                 ) : null}
-                <DatePickerTrigger aria-label={`${label}, choose ${range ? "two days" : "a day"}`} className={buttonVariants({ variant: "outline", size: "icon" })} data-brne="date-picker-trigger"><CalendarIcon aria-hidden="true" /></DatePickerTrigger>
+                <DatePickerTrigger aria-label={`${label}, choose ${range ? "two days" : "a day"}`} className={clsx(buttonVariants({ variant: "outline", size: "icon" }), "h-(--brne-field-height,--spacing(8)) w-(--brne-field-height,--spacing(8))")} data-brne="date-picker-trigger"><CalendarIcon aria-hidden="true" /></DatePickerTrigger>
               </div>
               <Month label={label} />
               {problem === undefined ? null : <FieldError id={problemId} match className="text-[11px] leading-4 text-destructive-text">{problem}</FieldError>}
