@@ -35,15 +35,15 @@
       "rest": { "fill": "popover/88", "sheen": { "angle": 165, "stops": [{ "at": 0, "colour": "shine/40" }, { "at": 55, "colour": "shine/0" }] }, "ink": "text", "line": "shine", "lineWidth": 1, "shadow": [{ "x": 0, "y": 14, "blur": 36, "spread": -6, "colour": "shade/40" }, { "x": 0, "y": 2, "blur": 6, "colour": "shade/20" }], "blur": 24 }
     },
     "raised": {
-      "rest": { "fill": "tone.fill", "sheen": { "angle": 180, "stops": [{ "at": 0, "colour": "tone.shine/24" }, { "at": 100, "colour": "tone.shine/0" }] }, "ink": "tone.ink", "line": "shine/70", "lineWidth": 1, "shadow": [{ "x": 0, "y": 1, "colour": "tone.shine/60", "inset": true }, { "x": 0, "y": 4, "blur": 10, "spread": -2, "colour": "shade/30" }] },
-      "hover": { "fill": "tone.hover", "sheen": null, "shadow": [{ "x": 0, "y": 1, "colour": "tone.shine/60", "inset": true }, { "x": 0, "y": 6, "blur": 16, "spread": -3, "colour": "shade/40" }], "shift": [0, -1] },
+      "rest": { "fill": "tone.fill", "sheen": { "angle": 180, "stops": [{ "at": 0, "colour": "tone.shine/24" }, { "at": 100, "colour": "tone.shine/0" }] }, "ink": "tone.ink", "line": "shine/70", "lineWidth": 1, "shadow": [{ "x": 0, "y": 1, "colour": "tone.shine/60", "inset": true }, { "x": 0, "y": 0, "spread": 1, "colour": "hairline/70" }, { "x": 0, "y": 4, "blur": 10, "spread": -2, "colour": "shade/30" }] },
+      "hover": { "fill": "tone.hover", "sheen": null, "shadow": [{ "x": 0, "y": 1, "colour": "tone.shine/60", "inset": true }, { "x": 0, "y": 0, "spread": 1, "colour": "hairline/70" }, { "x": 0, "y": 6, "blur": 16, "spread": -3, "colour": "shade/40" }], "shift": [0, -1] },
       "pressed": { "fill": "tone.pressed", "sheen": null, "shadow": [{ "x": 0, "y": 2, "blur": 6, "colour": "tone.shade/40", "inset": true }], "shift": [0, 0] },
       "chosen": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 180, "stops": [{ "at": 0, "colour": "accentShine/14" }, { "at": 100, "colour": "accentShine/0" }] }, "shadow": [{ "x": 0, "y": 2, "blur": 14, "colour": "glow" }] }
     },
     "flat": {
       "rest": { "fill": "none", "ink": "inherit" },
       "hover": { "fill": "hover", "ink": "text", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/18" }] },
-      "chosen": { "fill": "popover", "ink": "text", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/22" }] }
+      "chosen": { "fill": "popover", "ink": "text", "shadow": [{ "x": 0, "y": 0, "spread": 1, "colour": "accent/55", "inset": true }, { "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/22" }] }
     },
     "well": {
       "rest": { "fill": "well/70", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 2, "blur": 6, "colour": "shade/16", "inset": true }] }
@@ -71,7 +71,7 @@
     },
     "bar": {
       "rest": { "fill": "none", "ink": "inherit", "line": "none", "lineWidth": 1, "lineSides": "facing" },
-      "scrolled": { "fill": "card/72", "line": "shine", "shadow": [{ "x": 0, "y": 6, "blur": 18, "spread": -6, "colour": "shade/18" }], "blur": 20 }
+      "scrolled": { "fill": "card/84", "line": "shine", "shadow": [{ "x": 0, "y": 6, "blur": 18, "spread": -6, "colour": "shade/18" }], "blur": 20 }
     },
     "dialog": {
       "rest": { "fill": "popover", "ink": "text", "line": "shine", "lineWidth": 1, "shadow": [{ "x": 0, "y": 16, "blur": 40, "spread": -6, "colour": "shade/40" }] }

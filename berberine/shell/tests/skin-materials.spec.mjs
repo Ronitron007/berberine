@@ -138,10 +138,12 @@ describe('a skin file that a person shares', () => {
     ['a track with no line, while a Checkbox shows an error on it', (skin) => { skin.surface.track.rest.lineWidth = 0 }, 'surface.track.rest.lineWidth'],
     ['a Checkbox with no line', (skin) => { skin.surface.check = structuredClone(skin.surface.track); skin.surface.check.rest.lineWidth = 0 }, 'surface.check.rest.lineWidth'],
     ['a Tooltip that shows the page through it', (skin) => { skin.surface.tip = { rest: { fill: 'popover/60', ink: 'text' } } }, 'surface.tip.rest: text over text'],
-    ['a part name', (skin) => { skin.surface.button = skin.surface.raised }, 'surface'],
+    ['a bar whose line changes the height while content scrolls', (skin) => { skin.surface.bar.scrolled = { lineSides: 'all' } }, 'surface.bar.scrolled.lineSides: only the look at rest'],
+    ['a part name', (skin) => { skin.surface.button = skin.surface.raised }, 'surface.button: this app does not know this field'],
+    ['a layer of a newer app', (skin) => { skin.motion = {} }, 'motion: this app does not know this field. Check the name, remove the field, or update the app'],
     ['a font with a quote', (skin) => { skin.type = { text: ['a"; } * { display: none'], code: ['Menlo'], strong: 600 } }, 'type.text.0'],
     ['a name that leaves the selector', (skin) => { skin.name = 'x"] *' }, 'name'],
-    ['a version that this app does not know', (skin) => { skin.version = 2 }, 'version'],
+    ['a version that this app does not know', (skin) => { skin.version = 2 }, 'version: this app reads version 1. Update the app'],
   ])('is refused with %s', (_name, edit, path) => {
     expect(change(edit)).toThrow(path)
   })
@@ -154,7 +156,8 @@ describe('a skin file that a person shares', () => {
     ['a Button that is too low to press', sized({ button: { ...ink.shape.sizes.button, xs: { height: 16, side: 8 } } }), 'shape.sizes.button.xs.height: write a number from 24 to 40'],
     ['a small Button that is higher than the next size', sized({ button: { ...ink.shape.sizes.button, xs: { height: 34, side: 8 } } }), 'shape.sizes.button.sm.height: sm can not be lower than xs (34)'],
     ['a kind of part with a field left out', sized({ field: { height: 32 } }), 'shape.sizes.field.side'],
-    ['a kind of part that does not exist', sized({ banner: { height: 32 } }), 'shape.sizes'],
+    ['a kind of part that does not exist', sized({ banner: { height: 32 } }), 'shape.sizes.banner: this app does not know this field'],
+    ['a page with no room for a focus mark', sized({ page: { side: 0 } }), 'shape.sizes.page.side: write a number from 6 to 32'],
     ['a size with a unit', sized({ field: { height: '32px', side: 10 } }), 'shape.sizes.field.height: write a number from 28 to 56'],
     ['a switch with no room for its thumb', sized({ switch: { width: 40, height: 18, gap: 4 } }), 'shape.sizes.switch.gap: the gap leaves a thumb of 4'],
     ['a switch whose thumb does not move', sized({ switch: { width: 28, height: 24, gap: 1 } }), 'shape.sizes.switch.width: write 32 or more'],
@@ -190,7 +193,14 @@ describe('a skin file that a person shares', () => {
     ['a Tooltip that is lost in the dark', (skin) => { skin.surface.tip.rest = { fill: 'onAccent', ink: 'text' }; skin.colours.dark.onAccent = '#080808' }, 'surface.tip.rest: the light of a popup'],
     ['a thumb that is lost on a switch that is on', (skin) => { skin.surface.thumb.chosen = { fill: 'accent', line: 'accent' } }, 'surface.thumb.chosen: the contrast of its line or fill on the track of a Switch'],
     ['a ghost Button that is lost on its bar', (skin) => { skin.surface.bar.scrolled = { fill: 'hover', ink: 'text' } }, 'surface.flat.hover: the change from the look at rest'],
-    ['a glass bar that hides its own text over dark content', (skin) => { skin.surface.bar.scrolled = { fill: 'muted/60', ink: 'text', blur: 12 } }, 'surface.bar.scrolled: the contrast of the text'],
+    ['a glass bar that hides its own text over dark content', (skin) => { skin.surface.bar.scrolled = { fill: 'control/50', ink: 'accentLine', blur: 12 } }, 'surface.bar.scrolled: the contrast of its text while text shows through it'],
+    ['a glass bar that hides its muted text over dark content', (skin) => { skin.surface.bar.scrolled = { fill: 'card/50', ink: 'text', blur: 8 } }, 'surface.bar.scrolled: the contrast of its muted text while text shows through it'],
+    ['a tick in the colour of its Checkbox', (skin) => { skin.surface.check.chosen = { fill: 'accent', ink: 'accent' } }, 'surface.check.chosen: the contrast of the tick'],
+    ['a tick in the colour of a Checkbox with no look of its own', (skin) => { delete skin.surface.check; skin.surface.track.chosen = { fill: 'accent', ink: 'accent' } }, 'surface.track.chosen: the contrast of the tick'],
+    ['a pointer look that blurs what a full fill hides', (skin) => { skin.surface.raised.hover = { blur: 1 } }, 'surface.raised.hover: the change from the look at rest'],
+    ['a chosen look that changes a line in no colour', (skin) => { Object.assign(skin.surface.choice, { rest: { fill: 'none', ink: 'text', line: 'none', lineWidth: 1 }, chosen: { lineStyle: 'dashed' } }) }, 'surface.choice.chosen: the change from the look at rest'],
+    ['a chosen look with a shadow that nobody can see', (skin) => { skin.surface.note.chosen = { shadow: [{ x: 1, y: 1, colour: 'shade/1' }] } }, 'surface.note.chosen: the change from the look at rest'],
+    ['a chosen look with a clear sheen', (skin) => { skin.surface.track.chosen = { sheen: { angle: 0, stops: [{ at: 0, colour: 'none' }, { at: 100, colour: 'none' }] } } }, 'surface.track.chosen: the change from the look at rest'],
   ])('is refused with %s', (_name, edit, message) => {
     expect(change(edit, ink)).toThrow(message)
   })
@@ -206,6 +216,20 @@ describe('a skin file that a person shares', () => {
     expect(compileSkin(quiet)).toContain('--bb-divider: #11111118')
     expect(readSkin(mvp).colours.light.divider).toBe(mvp.colours.light.line)
     for (const part of ['list', 'separator', 'split-view', 'toolbar']) expect(readFileSync(`${SRC}ui/${part}.tsx`, 'utf8'), part).not.toMatch(/(?:bg|divide|border-[tb])-input/)
+  })
+
+  it('can turn a track dark, because a choice takes the ink of its track', () => {
+    expect(change((skin) => {
+      skin.surface.track = { rest: { fill: 'text', ink: 'page', line: 'line', lineWidth: 1 }, chosen: { fill: 'accent', ink: 'onAccent' } }
+      skin.surface.choice = { rest: { fill: 'none', ink: 'inherit', line: 'none', lineWidth: 1 }, hover: { ink: 'fill' }, chosen: { fill: 'card', ink: 'text', line: 'line' } }
+      skin.surface.thumb = { rest: { fill: 'page', ink: 'text', line: 'page', lineWidth: 1 }, chosen: { fill: 'onAccent', line: 'onAccent' } }
+      skin.surface.check = { rest: { fill: 'text', ink: 'page', line: 'line', lineWidth: 1 }, chosen: { fill: 'accent', ink: 'onAccent' } }
+    }, ink)).not.toThrow()
+  })
+
+  it('can give a Dialog the fill that a Popover has today', () => {
+    const { fill, line, lineWidth } = base.surface.overlay.rest
+    for (const name of ['dialog', 'tip']) expect(() => readSkin({ version: 1, name: 'one-box', title: 'One box', surface: { [name]: { rest: { fill, ink: 'text', line, lineWidth, shadow: base.surface.overlay.rest.shadow } } } }), name).not.toThrow()
   })
 
   it('can take the line of the track away when a Checkbox has a look of its own', () => {
@@ -231,6 +255,28 @@ describe('a skin file that a person shares', () => {
     const empty = readSkin({ version: 1, name: 'empty', title: 'Empty' })
     for (const layer of LAYERS) expect(empty[layer]).toBeUndefined()
     expect(compileSkin(empty)).not.toContain('.brne-')
+  })
+})
+
+describe('the sheet of a skin', () => {
+  const ink = load('ink.json')
+  const ruleOf = (edit, name) => compileSkin(change(edit, ink)()).split('\n').find((line) => line.includes(`.brne-${name}`))
+
+  it('gives a bar with no line a width of 0, and not a calculation that a browser drops', () => {
+    expect(ruleOf((skin) => { skin.surface.bar.rest = { fill: 'card', ink: 'text', lineSides: 'facing' } }, 'bar')).toContain('border-width: calc(var(--brne-faces-start, 0) * 0px) 0 calc(var(--brne-faces-end, 0) * 0px)')
+  })
+
+  it('gives muted text on a full fill the colour of the skin, and on no fill the muted text of the box around it', () => {
+    const ofWell = (rest) => ruleOf((skin) => { Object.assign(skin.surface.choice.rest, rest) }, 'choice')
+    expect(ofWell({ fill: 'card', ink: 'muted' })).toMatch(/ color: var\(--dsw-alias-label-tertiary\); --muted-foreground: var\(--dsw-alias-label-tertiary\)/)
+    expect(ofWell({ fill: 'none', ink: 'muted' })).toMatch(/ color: var\(--muted-foreground\); --muted-foreground: inherit/)
+  })
+
+  it('takes the content out from under a glass bar when a person asks for less transparency', () => {
+    const css = compileSkin(readSkin(load('frost.json')))
+    expect(css).toContain('body { --brne-bar-under: 1 }')
+    expect(css).toMatch(/@media \(prefers-reduced-transparency: reduce\), \(forced-colors: active\) \{ [^}]*body \{ --brne-bar-under: initial \} \}/)
+    expect(compileSkin(readSkin(ink))).not.toContain('--brne-bar-under')
   })
 })
 

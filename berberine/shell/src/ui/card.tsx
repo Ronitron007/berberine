@@ -72,7 +72,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={clsx("flex items-center px-(--brne-card-side,--spacing(6)) [.border-t]:pt-6", className)}
+      className={clsx("flex items-center px-(--brne-card-side,--spacing(6)) [.border-t]:pt-(--brne-card-ends,--spacing(6))", className)}
       {...props}
     />
   );

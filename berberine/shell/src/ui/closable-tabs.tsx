@@ -134,7 +134,7 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
         const item = event.target.closest<HTMLElement>("[data-brne=closable-tab]");
         if (item !== null && event.target.matches(":focus-visible")) reveal(event.currentTarget, item);
       }}
-      className="relative -my-1 flex h-[calc(var(--brne-tabs-height,2rem)+6px)] gap-0.5 overflow-x-auto overflow-y-hidden px-1.5 py-1.5 select-none [scrollbar-width:none]"
+      className="relative -my-1 flex h-[calc(var(--brne-tabs-height,--spacing(8))+6px)] gap-0.5 overflow-x-auto overflow-y-hidden px-1.5 py-1.5 select-none [scrollbar-width:none]"
       data-brne="closable-tabs-list"
     >
       {drag === null ? null : <span aria-hidden="true" className="absolute inset-y-1 rounded-sm border-2 border-dashed border-focus" style={drag.slot} data-brne="closable-tabs-mark" />}
