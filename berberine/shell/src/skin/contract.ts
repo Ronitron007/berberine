@@ -159,9 +159,10 @@ export function recipesOf(name: Material, looks: Looks): [State, Change][] {
   return STATES.filter((state) => recipes[state] !== undefined).map((state) => [state, Object.assign({}, ...BUILDS_ON[state].map((step) => recipes[step]))])
 }
 
-const TONE_SHOWS = /^tone\.(?:fill|hover|pressed|mark)(?:\/(?:[5-9]\d|100))?$/
+const TONE_BODY = /^tone\.(?:fill|hover|pressed|mark)(?:\/|$)/
+export const toneShareOf = (ref: Ref) => TONE_BODY.test(ref) ? strengthOf(ref) / 100 : 0
 const THIN = /\/[1-4]?\d$/
-const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || TONE_SHOWS.test(colour) || THIN.test(colour))
+const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (toneShareOf(fill) >= HALF / 100 || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || toneShareOf(colour) >= HALF / 100 || THIN.test(colour))
 
 const MAY_STAY: readonly State[] = ['scrolled']
 export const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']

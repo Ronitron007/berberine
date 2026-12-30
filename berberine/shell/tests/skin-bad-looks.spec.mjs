@@ -156,6 +156,12 @@ describe('a skin with a colour that does the wrong job is refused', () => {
     expect(found.join()).not.toContain('the distance of the fill of the tone')
   })
 
+  it('but not when a pale Button of the tone has a gloss', () => {
+    const sheen = { angle: 180, stops: [{ at: 0, colour: 'tone.shine/40' }, { at: 100, colour: 'tone.shine/0' }] }
+    const found = refusals('plain', ({ surface }) => { Object.assign(surface.raised.rest, { fill: 'tone.fill/40', ink: 'tone.mark', sheen }) })
+    expect(found.join()).not.toContain('the distance of the fill of the tone')
+  })
+
   it('when a divider is stronger than the text', () => {
     expect(starts(light('plain', { text: '#3A3A3D', divider: '#000000' }))).toEqual(['colours.light.divider'])
   })

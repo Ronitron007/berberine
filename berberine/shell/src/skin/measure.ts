@@ -1,6 +1,6 @@
 import { apart, type Colour, fade, GLARE, luminance, over, ratio, readColour, redness } from './colour.ts'
 import { average, BOX, drawn, type DrawnSheen, PATCHES } from './sheen.ts'
-import { BY_ITS_TRACK, type Change, HALF, type Looks, type Material, MATERIAL_NAMES, MATERIALS, mutedOf, type Palette, POPUPS, recipesOf, type Ref, type Role, seesThrough, type State, STATES, strengthOf, type Surface, type Tone, type ToneKey, TONES } from './contract.ts'
+import { BY_ITS_TRACK, type Change, HALF, type Looks, type Material, MATERIAL_NAMES, MATERIALS, mutedOf, type Palette, POPUPS, recipesOf, type Ref, type Role, seesThrough, type State, STATES, type Surface, type Tone, type ToneKey, TONES, toneShareOf } from './contract.ts'
 
 export const MODES = ['light', 'dark'] as const
 export type Mode = (typeof MODES)[number]
@@ -136,10 +136,9 @@ const MESSAGES = ['error', 'success', 'warning'] as const satisfies Tone[]
 const MUST_SHOW = [['hover', 'rest'], ['pressed', 'hover'], ['chosen', 'rest']] as const satisfies [State, State][]
 
 function toneShare({ fill = 'none', sheen = null }: Change): number {
-  const share = (ref: Ref) => ref.startsWith('tone.') ? strengthOf(ref) / 100 : 0
-  const stops = sheen?.stops.map(({ at, colour }) => ({ at, colour: [0, 0, 0, share(colour)] as const })) ?? []
+  const stops = sheen?.stops.map(({ at, colour }) => ({ at, colour: [0, 0, 0, toneShareOf(colour)] as const })) ?? []
   const over = sheen === null ? 0 : average(drawn({ ...sheen, stops }).patches)[3]
-  return 1 - (1 - share(fill)) * (1 - over)
+  return 1 - (1 - toneShareOf(fill)) * (1 - over)
 }
 
 type Worn = Partial<Record<State, Change>> & { rest: Change }
