@@ -47,7 +47,7 @@ One agent marked each guideline for its effect on the look, its effect on use, a
 | `next` | 53 | The new look does it |
 | `today` | 9 | The parts did it before |
 | `checked` | 6 | The checker holds it |
-| `guide` | 7 | It is about the content of a page, so it belongs in the guide for agents |
+| `guide` | 7 | It is about the content of a page. The guide of `widget_guide` for the mode `create` says it. |
 | `part` | 1 | It needs a change in the code of a part |
 | `open` | 1 | It is a choice of the operator (`guidelines.open`) |
 
@@ -125,5 +125,3 @@ Round 2 gained most from the sizes and the bars that a skin can set. The rest ne
 - Does Plain replace the look of today, and with it the soft depth of `design.decisions`?
 
 - Can the install answer of an agent page have hints from the checker? `design.agents` says that no gate warns about design.
-
-- `CardHeader` in `berberine/shell/src/ui/card.tsx` has no space at its sides, so a title touches the edge of its card. The look of today needs its own fix.
