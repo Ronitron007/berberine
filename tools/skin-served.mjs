@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compileSkin, wear } from '../berberine/shell/src/skin/compile.ts'
-import { LAYERS, readSkin } from '../berberine/shell/src/skin/contract.ts'
+import { LAYERS } from '../berberine/shell/src/skin/contract.ts'
+import { readSkin } from '../berberine/shell/src/skin/load.ts'
 import { gatePage } from './fixtures/page-gates.mjs'
 import { LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
 
@@ -23,6 +24,7 @@ function check(name, ok, detail = '') {
 }
 
 const PARTS = `import { Button } from '@berberine/shell/ui/button.tsx'
+import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
 
 export function Parts() {
@@ -30,6 +32,8 @@ export function Parts() {
     <div className="flex flex-col gap-2 p-4">
       <Button id="press">Save</Button>
       <Button id="danger" variant="destructive">Delete</Button>
+      <Button id="plain" variant="outline">Later</Button>
+      <Checkbox id="mark" aria-label="Done" />
       <Input id="field" aria-label="Name" />
       <Input id="wrong" aria-label="Wrong" aria-invalid="true" className="border-border shadow-sm" />
       <div id="own" className="brne-plate p-2">A box of the author</div>
@@ -46,7 +50,11 @@ later.type.text = ['Courier New']
 later.surface.raised.rest.lineWidth = 3
 later.surface.plate.rest.lineStyle = 'dashed'
 later.colours.light.accent = '#8A1C7C'
+later.colours.light.accentPressed = '#6E1463'
 later.colours.light.onAccent = '#FFFFFF'
+later.colours.light.control = '#F1E3EF'
+later.shape.sizes.field = { height: 47, side: 21 }
+later.surface.check.rest.lineStyle = 'dotted'
 const skin = readSkin(later)
 const other = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/frost.json'), 'utf8')))
 
@@ -85,9 +93,15 @@ function serve(folder) {
 const READ = () => {
   const of = (id) => {
     const style = getComputedStyle(document.getElementById(id))
-    return Object.fromEntries(['backgroundColor', 'color', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily'].map((key) => [key, style[key]]))
+    return Object.fromEntries(['backgroundColor', 'color', 'height', 'paddingLeft', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'borderTopLeftRadius', 'boxShadow', 'fontFamily'].map((key) => [key, style[key]]))
   }
-  return { press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
+  const plain = of('plain')
+  document.body.style.setProperty('--control', 'initial')
+  document.body.getBoundingClientRect()
+  for (const change of document.getAnimations()) change.finish()
+  const older = of('plain')
+  document.body.style.removeProperty('--control')
+  return { plain, older, mark: of('mark'), press: of('press'), danger: of('danger'), field: of('field'), wrong: of('wrong'), own: of('own') }
 }
 
 const sheet = (path) => readFileSync(join(ROOT, 'berberine/shell', path), 'utf8')
@@ -123,7 +137,10 @@ try {
   check('a danger Button stays apart from the main Button', whole.danger.backgroundColor !== whole.press.backgroundColor, JSON.stringify(whole.danger))
   check('the colours alone change no surface', colours.press.backgroundColor === whole.press.backgroundColor && colours.press.borderTopWidth === plain.press.borderTopWidth && colours.press.borderTopLeftRadius === plain.press.borderTopLeftRadius, JSON.stringify(colours.press))
   check('the surface alone changes no colour, corner, or font', surface.press.borderTopWidth === '3px' && surface.press.backgroundColor === plain.press.backgroundColor && surface.press.borderTopLeftRadius === plain.press.borderTopLeftRadius && surface.press.fontFamily === plain.press.fontFamily, JSON.stringify(surface.press))
-  check('the shape alone changes only the corners', shape.press.borderTopLeftRadius === '13px' && shape.press.backgroundColor === plain.press.backgroundColor && shape.press.fontFamily === plain.press.fontFamily, JSON.stringify(shape.press))
+  check('a plain Button has the fill of its own role, and the fill of a card in a page from before that role', whole.plain.backgroundColor === 'rgb(241, 227, 239)' && whole.older.backgroundColor === 'rgb(255, 253, 245)' && plain.plain.backgroundColor === plain.older.backgroundColor, JSON.stringify([whole.plain, whole.older]))
+  check('a Checkbox has a look of its own', whole.mark.borderTopStyle === 'dotted' && whole.field.borderTopStyle === 'solid' && plain.mark.borderTopStyle === 'solid', JSON.stringify(whole.mark))
+  check('a field has the size that the skin gives it', plain.field.height === '32px' && shape.field.height === '47px' && shape.field.paddingLeft === '21px' && surface.field.height === '32px', JSON.stringify([plain.field, shape.field]))
+  check('the shape alone changes only the corners and the sizes', shape.press.borderTopLeftRadius === '13px' && shape.press.backgroundColor === plain.press.backgroundColor && shape.press.fontFamily === plain.press.fontFamily, JSON.stringify(shape.press))
   check('the type alone changes only the letters', type.press.fontFamily.includes('Courier New') && type.press.backgroundColor === plain.press.backgroundColor && type.press.borderTopLeftRadius === plain.press.borderTopLeftRadius, JSON.stringify(type.press))
   check('the colours of one skin go with the surface of another', mixed.press.backgroundColor === whole.press.backgroundColor && mixed.press.borderTopWidth === '1px' && mixed.press.boxShadow !== whole.press.boxShadow && mixed.press.boxShadow !== plain.press.boxShadow, JSON.stringify(mixed.press))
   check('the dark mode has colours of its own', dark.own.backgroundColor !== whole.own.backgroundColor && dark.own.color !== whole.own.color, JSON.stringify(dark.own))

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { MAIN_FILES, mainFindings } from './brand-classes-main.mjs'
+import { MATERIALS } from '../berberine/shell/src/skin/contract.ts'
 import { surfaceFindings } from './brand-classes-surface.mjs'
 import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
 
@@ -39,6 +40,7 @@ const DARK_THEME = /data-ds-dark-theme|dsDarkTheme/
 const CORE_END = '/* brne-core:end */'
 
 const MARKERS = new Map([
+  ...Object.entries(MATERIALS).filter(([, { of }]) => of !== undefined).map(([name, { of }]) => [`brne-${name}`, `a look that a skin can give apart from ${of}`]),
   ['peer', 'Tailwind marker for `peer-*` variants; it has no rule of its own.'],
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],
 ])
