@@ -104,6 +104,8 @@ body {
   --dsw-alias-interactive-bg-hover: var(--bb-light-hover);
   /* The secondary fill and the muted fill. */
   --dsw-alias-interactive-bg-hover-solid: var(--bb-light-fill);
+  /* The quiet fill of a chosen item. */
+  --bb-chosen: var(--bb-light-fill);
   /* The fill of a shell notice. */
   --dsw-alias-state-warn-bg: var(--bb-light-fill);
   /* The fill of the program text and the state viewer. */
@@ -225,6 +227,8 @@ body {
     --dsw-alias-interactive-bg-hover: var(--bb-charcoal-hover);
     /* The secondary fill and the muted fill. */
     --dsw-alias-interactive-bg-hover-solid: var(--bb-charcoal-bg2);
+    /* The quiet fill of a chosen item. */
+    --bb-chosen: var(--bb-charcoal-bg2);
     /* The fill of a shell notice. */
     --dsw-alias-state-warn-bg: var(--bb-charcoal-bg2);
     /* The fill of the program text and the state viewer. */

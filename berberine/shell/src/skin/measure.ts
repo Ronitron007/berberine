@@ -14,7 +14,7 @@ const APART = 0.07
 const CHANGE = 0.03
 
 const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
-  { least: TEXT, front: ['text', 'muted'], back: ['page', 'card', 'control', 'popover', 'well', 'fill'] },
+  { least: TEXT, front: ['text', 'muted'], back: ['page', 'card', 'control', 'popover', 'well', 'fill', 'chosen'] },
   { least: TEXT, front: ['text'], back: ['hover'] },
   { least: TEXT, front: ['error', 'success', 'warning'], back: ['page', 'card', 'popover'] },
   { least: TEXT, front: ['success', 'muted'], back: ['successFill'] },
@@ -24,10 +24,11 @@ const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
   { least: MARK, front: ['focus'], back: ['page', 'card', 'popover', 'well'] },
 ]
 
-const DIFFERENT: { roles: Role[], where: string }[] = [
+const DIFFERENT: { roles: Role[], where: string, least?: number }[] = [
   { roles: ['accent', 'success', 'errorFill', 'muted'], where: 'the series of a chart' },
   { roles: ['text', 'success', 'warning', 'error'], where: 'the dots of a state' },
   { roles: ['accent', 'warning'], where: 'a warning beside the main Button' },
+  { roles: ['warningFill', 'chosen'], where: 'a warning beside a chosen item', least: CHANGE },
 ]
 
 export function* colourMeasures(palette: Palette, mode: Mode): Generator<Measure> {
@@ -35,8 +36,8 @@ export function* colourMeasures(palette: Palette, mode: Mode): Generator<Measure
   for (const { least, front, back } of PAIRS) {
     for (const role of front) for (const ground of back) yield { path: ['colours', mode, role], what: `the contrast on ${ground}`, score: ratio(colour(role), colour(ground)), least }
   }
-  for (const { roles, where } of DIFFERENT) {
-    for (const [at, role] of roles.entries()) for (const other of roles.slice(at + 1)) yield { path: ['colours', mode, other], what: `the distance from ${role}, which shows in ${where},`, score: apart(colour(role), colour(other)), least: APART }
+  for (const { roles, where, least = APART } of DIFFERENT) {
+    for (const [at, role] of roles.entries()) for (const other of roles.slice(at + 1)) yield { path: ['colours', mode, other], what: `the distance from ${role}, which shows in ${where},`, score: apart(colour(role), colour(other)), least }
   }
 }
 

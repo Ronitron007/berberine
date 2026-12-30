@@ -210,6 +210,14 @@ describe('a skin file that a person shares', () => {
     expect(readSkin(mvp).colours.light.control).toBe(mvp.colours.light.card)
   })
 
+  it('can have a quiet fill of its own for a chosen item, which is never the fill of a warning', () => {
+    const paint = (colour) => change((skin) => { skin.colours.light.chosen = colour; skin.surface.flat.chosen = { fill: 'chosen', ink: 'text' } }, ink)
+    expect(compileSkin(paint('#E9E4FF')())).toMatch(/\.brne-flat[^\n]*\[data-chosen\]\) \{ background-color: var\(--chosen, var\(--secondary\)\)/)
+    expect(readSkin(ink).colours.light.chosen).toBe(ink.colours.light.fill)
+    expect(paint(ink.colours.light.warningFill)).toThrow('colours.light.chosen: the distance from warningFill')
+    expect(paint('#8A8A8A')).toThrow('colours.light.muted: the contrast on chosen')
+  })
+
   it('can have quiet dividers beside fields that a person finds', () => {
     const quiet = change((skin) => { skin.colours.light.divider = '#11111118' }, ink)()
     expect(quiet.colours.light.line).toBe(ink.colours.light.line)

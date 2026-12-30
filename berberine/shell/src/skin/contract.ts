@@ -10,6 +10,7 @@ export const ROLES = {
   control: { reads: '--control', sets: ['bb-control'], falls: 'card', about: 'the fill of a plain control at rest, such as a plain Button or a chip' },
   popover: { reads: '--popover', sets: ['dsw-alias-bg-layer-2'], about: 'the fill of a box that floats' },
   fill: { reads: '--secondary', sets: ['dsw-alias-interactive-bg-hover-solid', 'dsw-alias-state-warn-bg', 'dsw-alias-markdown-inline-code', 'bb-info-fill'], about: 'a quiet fill, such as a second Button' },
+  chosen: { reads: '--chosen', sets: ['bb-chosen'], falls: 'fill', about: 'the quiet fill of a chosen item, such as a chosen row. It is not a warning' },
   hover: { reads: '--accent', sets: ['dsw-alias-interactive-bg-hover'], about: 'the fill under the pointer' },
   well: { reads: '--well', sets: ['dsw-alias-bg-skeleton', 'bb-glass-mist'], about: 'the fill of a field and of a groove' },
   veil: { reads: '--backdrop', sets: ['bb-backdrop'], about: 'the sheet behind a Dialog' },

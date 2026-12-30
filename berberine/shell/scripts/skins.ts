@@ -3,7 +3,6 @@ import { join, resolve } from 'node:path'
 import StyleDictionary from 'style-dictionary'
 import type { Dictionary, TransformedToken } from 'style-dictionary/types'
 import { compileBase } from '../src/skin/compile.ts'
-import { readSkin } from '../src/skin/load.ts'
 
 const SHELL = join(import.meta.dirname, '..')
 function option(name: string, fallback: string): string {
@@ -120,6 +119,7 @@ const dictionary = new StyleDictionary({
   },
 })
 await dictionary.buildAllPlatforms()
+const { readSkin } = await import('../src/skin/load.ts')
 mkdirSync(join(OUT, 'skin'), { recursive: true })
 writeFileSync(join(OUT, 'skin', 'base.css'), `${BASE_HEADER}\n${compileBase(readSkin(JSON.parse(readFileSync(BASE, 'utf8'))))}`)
 console.log(`skins: wrote berberine-tokens.css, skins.json, and skin/base.css into ${OUT}`)
