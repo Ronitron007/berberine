@@ -43,7 +43,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
           <DialogTitle className="m-0 brne-text-title brne-own-dialog">{title}</DialogTitle>
           <DialogClose
             aria-label="Close"
-            className="group relative flex size-6 brne-reach shrink-0 items-center justify-center rounded-sm brne-flat focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
+            className="group flex size-6 brne-reach shrink-0 items-center justify-center rounded-sm brne-flat focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
             data-brne="dialog-close"
           >
             <XIcon className="size-4 text-muted-foreground group-hover:text-inherit" aria-hidden="true" />

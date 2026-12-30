@@ -14,7 +14,7 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     <SwitchPrimitive.Root
       data-slot="switch"
       className={clsx(
-        "peer relative brne-reach brne-track brne-check inline-flex h-(--brne-switch-height,--spacing(4.5)) w-(--brne-switch-width,--spacing(8)) shrink-0 items-center rounded-knob p-(--brne-switch-gap,1px) transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
+        "peer brne-reach brne-track brne-check inline-flex h-(--brne-switch-height,--spacing(4.5)) w-(--brne-switch-width,--spacing(8)) shrink-0 items-center rounded-knob p-(--brne-switch-gap,1px) transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
