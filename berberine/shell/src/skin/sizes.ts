@@ -27,7 +27,7 @@ export const sizes = z.strictObject({
   tip: z.strictObject({ width: size(160, 400) }),
   group: z.strictObject({ gap: size(4, 16) }),
   bar: z.strictObject({ side: size(4, 24), ends: size(4, 16) }),
-  page: z.strictObject({ side: size(0, 32), width: size(480, 1600).optional() }),
+  page: z.strictObject({ side: size(6, 32), width: size(480, 1600).optional() }),
 }).partial().superRefine(({ button, switch: toggle, slider }, context) => {
   const refuse = (path: string[], message: string) => { context.addIssue({ code: 'custom', path, message }) }
   const rising = button === undefined ? [] : (['xs', 'sm', 'md', 'lg'] as const).map((name) => ({ name, height: button[name].height }))

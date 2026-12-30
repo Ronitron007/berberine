@@ -102,6 +102,7 @@ body {
   --border: var(--bb-divider);
   --input: var(--dsw-alias-border-l2);
   --control: var(--bb-control);
+  --chosen: var(--bb-chosen);
   --well: var(--dsw-alias-bg-skeleton);
   --ring: var(--bb-focus);
   --backdrop: var(--bb-backdrop);

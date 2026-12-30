@@ -322,6 +322,11 @@
         "$value": "{palette.bb-light-fill}",
         "$description": "The secondary fill and the muted fill."
       },
+      "bb-chosen": {
+        "$type": "color",
+        "$value": "{palette.bb-light-fill}",
+        "$description": "The quiet fill of a chosen item."
+      },
       "dsw-alias-state-warn-bg": {
         "$type": "color",
         "$value": "{palette.bb-light-fill}",
@@ -614,6 +619,11 @@
         "$type": "color",
         "$value": "{palette.bb-charcoal-bg2}",
         "$description": "The secondary fill and the muted fill."
+      },
+      "bb-chosen": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-bg2}",
+        "$description": "The quiet fill of a chosen item."
       },
       "dsw-alias-state-warn-bg": {
         "$type": "color",

@@ -52,7 +52,7 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
         <span id={labelId} className="truncate text-muted-foreground">{label}</span>
         <SliderValue className="tabular-nums" data-brne="slider-value" />
       </div>
-      <SliderControl className="flex h-6 w-full cursor-pointer items-center data-disabled:cursor-not-allowed">
+      <SliderControl className="flex h-[max(--spacing(6),var(--brne-slider-thumb-height,0px))] w-full cursor-pointer items-center data-disabled:cursor-not-allowed">
         <SliderTrack className="h-(--brne-slider-track,--spacing(2)) min-h-[calc(var(--brne-line,0px)*2+2px)] w-full grow rounded-sm brne-track">
           <SliderIndicator className="rounded-sm brne-meter" />
           <SliderThumb

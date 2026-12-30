@@ -42,17 +42,36 @@ export const ContentBelowTheBars: Story = { play: async () => {
   await waitFor(() => expect(scrolled()).toEqual([false, true]))
 } }
 export const NothingToScroll: Story = { args: { children: lines(2) }, play: async () => { await expect(scrolled()).toEqual([false, false]) } }
+export const GrowsInside: Story = { args: { children: <div className="h-full" data-testid="full">{lines(2)}</div> }, play: async ({ canvas }) => {
+  await expect(scrolled()).toEqual([false, false])
+  const more = document.createElement('div')
+  more.style.height = '900px'
+  canvas.getByTestId('full').append(more)
+  await waitFor(() => expect(scrolled()).toEqual([false, true]))
+  more.remove()
+  await waitFor(() => expect(scrolled()).toEqual([false, false]))
+} }
+export const OverlayOfAnAuthor: Story = { args: { children: <div className="fixed inset-0 z-10 grid place-items-center bg-background text-sm" data-testid="cover">Drop a file here</div> }, play: async ({ canvas }) => {
+  if (getComputedStyle(document.body).getPropertyValue('--brne-bar-under') === '1') return
+  const cover = canvas.getByTestId('cover')
+  await expect(document.elementFromPoint(20, box('top').top + 4)).toBe(cover)
+  await expect(document.elementFromPoint(20, box('bottom').bottom - 4)).toBe(cover)
+} }
 export const Keyboard: Story = { args: { top: <Toolbar label="Notes"><Button size="sm" variant="ghost">New note</Button><Button size="sm" variant="ghost">Share</Button></Toolbar>, children: <div className="flex flex-col items-start gap-2">{Array.from({ length: 30 }, (_, index) => <Button key={index} variant="outline">Note {index + 1}</Button>)}</div> }, play: async () => {
+  const room = getComputedStyle(part('middle')).marginTop === '0px' ? 0 : 5
+  let seen = 0
   for (const back of [false, true]) {
     for (let press = 0; press < 32; press += 1) {
       await userEvent.tab({ shift: back })
       const at = document.activeElement
       if (at === null || !part('middle').contains(at) || at === part('middle')) continue
       const { top, bottom } = at.getBoundingClientRect()
-      await expect(top).toBeGreaterThanOrEqual(box('top').bottom)
-      await expect(bottom).toBeLessThanOrEqual(box('bottom').top)
+      await expect(top - room).toBeGreaterThanOrEqual(box('top').bottom)
+      await expect(bottom + room).toBeLessThanOrEqual(box('bottom').top)
+      seen += 1
     }
   }
+  await expect(seen).toBeGreaterThan(50)
 } }
 export const OnlyTheMiddle: Story = { args: { top: undefined, bottom: undefined, children: lines(3) }, play: async () => {
   await expect(box('middle').height).toBe(window.innerHeight)

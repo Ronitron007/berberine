@@ -10,6 +10,7 @@ export const ROLES = {
   control: { reads: '--control', sets: ['bb-control'], falls: 'card', about: 'the fill of a plain control at rest, such as a plain Button or a chip' },
   popover: { reads: '--popover', sets: ['dsw-alias-bg-layer-2'], about: 'the fill of a box that floats' },
   fill: { reads: '--secondary', sets: ['dsw-alias-interactive-bg-hover-solid', 'dsw-alias-state-warn-bg', 'dsw-alias-markdown-inline-code', 'bb-info-fill'], about: 'a quiet fill, such as a second Button' },
+  chosen: { reads: '--chosen', sets: ['bb-chosen'], falls: 'fill', about: 'the quiet fill of a chosen item, such as a chosen row. It is not a warning' },
   hover: { reads: '--accent', sets: ['dsw-alias-interactive-bg-hover'], about: 'the fill under the pointer' },
   well: { reads: '--well', sets: ['dsw-alias-bg-skeleton', 'bb-glass-mist'], about: 'the fill of a field and of a groove' },
   veil: { reads: '--backdrop', sets: ['bb-backdrop'], about: 'the sheet behind a Dialog' },
@@ -182,6 +183,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: b
     if (!states.some((known) => known === state)) yield { path: [state], message: `${name} has no state ${state}` }
     for (const [key, value] of Object.entries(recipe)) {
       if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
+      if (key === 'lineSides' && state === 'scrolled') yield { path: [state, key], message: 'only the look at rest sets the sides of the line, so that the bar keeps its height' }
       if (key === 'lineSides' && value === 'facing' && !outermost) yield { path: [state, key], message: 'only a bar has a side that faces the content' }
       if (key === 'fill' && outermost && typeof value === 'string' && value !== 'none' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a full colour, with a strength when content must show through, such as card/72` }
       if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }
@@ -231,7 +233,7 @@ const type = z.strictObject({
 })
 
 export const skinSchema = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(1, 'this app reads version 1. Update the app to read a newer skin'),
   name: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).max(40),
   title: z.string().min(1).max(40),
   about: z.string().max(200).default(''),

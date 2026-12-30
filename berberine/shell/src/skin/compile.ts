@@ -24,6 +24,7 @@ export function colourOf(ref: Ref): string {
 const OWN_MUTED = `var(--${ROLES.muted.sets[0]})`
 const mutedInk = (ink: Ref) => mutedOf(ink) === 'muted' ? OWN_MUTED : colourOf(mutedOf(ink))
 
+const facing = (width: string) => `calc(var(--brne-faces-start, 0) * ${width}) 0 calc(var(--brne-faces-end, 0) * ${width})`
 const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
 
 function sheen(value: Recipe['sheen']): string {
@@ -37,9 +38,9 @@ function sheen(value: Recipe['sheen']): string {
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
   fill: (value) => `background-color: ${colourOf(value)}`,
   sheen: (value) => `background-image: ${sheen(value)}`,
-  ink: (value) => `color: ${colourOf(value)}; --muted-foreground: ${value === 'muted' || value === 'inherit' ? 'inherit' : mutedInk(value)}`,
+  ink: (value, { fill = 'none' }) => `color: ${value === 'muted' && fill !== 'none' ? OWN_MUTED : colourOf(value)}; --muted-foreground: ${value === 'inherit' || (value === 'muted' && fill === 'none') ? 'inherit' : mutedInk(value)}`,
   line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colourOf(value)}` : colourOf(value)}`,
-  lineWidth: (value, { lineSides }) => `border-width: ${lineSides === 'facing' ? `calc(var(--brne-faces-start, 0) * ${px(value)}) 0 calc(var(--brne-faces-end, 0) * ${px(value)})` : px(value)}; --brne-line: ${String(value)}px`,
+  lineWidth: (value, { lineSides }) => `border-width: ${lineSides === 'facing' ? facing(`${String(value)}px`) : px(value)}; --brne-line: ${String(value)}px`,
   lineStyle: (value) => `border-style: ${value}`,
   lineSides: () => '',
   shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colourOf(one.colour)}`).join(', ')}`,
@@ -59,7 +60,7 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
 
 const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 'check', 'tip', 'dialog']
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
-const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2))'
+const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
@@ -95,7 +96,7 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     block(`${scope} body`, skinTokens(light)),
     `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
   ].join('\n'),
-  surface: (value, scope) => [compileSurface(value, `${scope} `), ...(value.bar !== undefined && seesThrough(lastOf(value.bar)) ? [`${scope} body { --brne-bar-under: 1 }`] : [])].join('\n'),
+  surface: (value, scope) => [compileSurface(value, `${scope} `), ...(value.bar !== undefined && seesThrough(lastOf(value.bar)) ? [`${scope} body { --brne-bar-under: 1 }`, `@media (prefers-reduced-transparency: reduce), (forced-colors: active) { ${scope} body { --brne-bar-under: initial } }`] : [])].join('\n'),
   shape: ({ corners, density, sizes = {} }, scope) => block(`${scope} body`, [
     ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
     ['spacing', `${String(density * 0.25)}rem`],
@@ -137,12 +138,13 @@ const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
 
 function fixedRules(): string {
   const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
+  const edge = (colour: string) => `.brne-bar:where(:not(.brne-bar *)) { border-width: ${facing('max(var(--brne-line, 0px), 1px)')} !important; border-style: solid !important; border-color: ${colour} !important }`
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
     `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
-    `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } }`,
-    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important } ${boxed} { border: 1px solid CanvasText !important } .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
+    `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
+    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
   ].join('\n')
 }
 

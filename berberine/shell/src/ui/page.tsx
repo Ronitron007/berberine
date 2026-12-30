@@ -22,8 +22,8 @@ export interface PageProps {
 }
 
 const UNDER = "[--brne-under-top:calc(var(--brne-page-top,0px)*var(--brne-bar-under,0))] [--brne-under-bottom:calc(var(--brne-page-bottom,0px)*var(--brne-bar-under,0))]";
-const EDGE = "relative z-1 flex min-h-0 min-w-0 flex-col gap-2 overflow-auto brne-bar px-(--brne-bar-side,--spacing(3)) py-(--brne-bar-ends,--spacing(2)) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
-const MIDDLE = "isolate -mt-(--brne-under-top) -mb-(--brne-under-bottom) min-h-[calc(--spacing(16)+var(--brne-under-top)+var(--brne-under-bottom))] min-w-0 flex-1 basis-0 scroll-pt-(--brne-under-top) scroll-pb-(--brne-under-bottom) overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const EDGE = "z-(--brne-bar-under,auto) flex min-h-0 min-w-0 flex-col gap-2 overflow-auto brne-bar px-(--brne-bar-side,--spacing(3)) py-(--brne-bar-ends,--spacing(2)) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const MIDDLE = "z-[calc(var(--brne-bar-under)-1)] -mt-(--brne-under-top) -mb-(--brne-under-bottom) min-h-[calc(--spacing(16)+var(--brne-under-top)+var(--brne-under-bottom))] min-w-0 flex-1 basis-0 scroll-pt-[calc(var(--brne-under-top)+var(--brne-bar-under,0)*6px)] scroll-pb-[calc(var(--brne-under-bottom)+var(--brne-bar-under,0)*6px)] overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const FLUSH = "pt-(--brne-under-top) pb-(--brne-under-bottom)";
 const ROOM = "px-[max(var(--brne-page-side,--spacing(3)),calc((100%-var(--brne-page-width,100%))/2))] pt-[calc(var(--brne-under-top)+var(--brne-page-side,--spacing(3)))] pb-[calc(var(--brne-under-bottom)+var(--brne-page-side,--spacing(3)))]";
 
@@ -48,14 +48,20 @@ function useBars(hasTop: boolean, hasBottom: boolean) {
       sizes.disconnect();
       for (const element of [top.current, main, bottom.current, ...main.children]) if (element !== null) sizes.observe(element);
     };
-    const children = new MutationObserver(watch);
+    let frame = 0;
+    const content = new MutationObserver((changes) => {
+      if (changes.some(({ target }) => target === main)) watch();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(look);
+    });
     measure();
     watch();
-    children.observe(main, { childList: true });
+    content.observe(main, { childList: true, characterData: true, subtree: true });
     main.addEventListener("scroll", look, { passive: true });
     return () => {
       sizes.disconnect();
-      children.disconnect();
+      content.disconnect();
+      cancelAnimationFrame(frame);
       main.removeEventListener("scroll", look);
     };
   }, [hasTop, hasBottom]);
