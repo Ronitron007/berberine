@@ -37,13 +37,13 @@ const preview: Preview = {
   initialGlobals: { skin: BASE, mode: 'system', kit: 'today', ...Object.fromEntries(LAYERS.map((layer) => [layer, SAME])) },
   decorators: [function WidgetWindow(Story, { globals, parameters, viewMode }) {
     const mode = globals['mode'] as Mode
-    const { skin, colours, surface, shape, type } = globals as Choice
+    const { skin, colours, surface, shape, type, motion } = globals as Choice
     useInsertionEffect(() => {
       atOnce(() => {
-        applySkin({ skin, colours, surface, shape, type })
+        applySkin({ skin, colours, surface, shape, type, motion })
         applyMode(mode)
       })
-    }, [skin, colours, surface, shape, type, mode])
+    }, [skin, colours, surface, shape, type, motion, mode])
     useInsertionEffect(() => { document.body.dataset['kit'] = String(globals['kit']) }, [globals])
     if (parameters['bare'] === true) return <Story />
     return (

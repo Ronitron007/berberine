@@ -120,9 +120,9 @@ function Add({ small, hidden, max, disabled }: { small: boolean; hidden: boolean
     <FileInputTrigger disabled={disabled} className={clsx("flex min-h-16 w-full min-w-0 items-center justify-center gap-2.5 rounded-md px-3 py-2 text-start", look)} data-brne="image-upload-add">
       <ImagePlusIcon aria-hidden="true" className={clsx("size-5 shrink-0", QUIET)} />
       <span className="flex min-w-0 flex-col">
-        <span className="text-xs font-semibold">{name}</span>
-        <span className={clsx("text-[11px] leading-4 group-data-drag-accept/drop:hidden", QUIET)}>or paste, or drop {max === 1 ? "one" : "them"} here</span>
-        <span className="hidden text-[11px] leading-4 group-data-drag-accept/drop:block">Drop to add</span>
+        <span className="brne-text-control-small">{name}</span>
+        <span className={clsx("brne-text-label brne-own-hint group-data-drag-accept/drop:hidden", QUIET)}>or paste, or drop {max === 1 ? "one" : "them"} here</span>
+        <span className="hidden brne-text-label brne-own-hint group-data-drag-accept/drop:block">Drop to add</span>
       </span>
     </FileInputTrigger>
   );
@@ -224,7 +224,7 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, save, loa
       className={clsx("flex min-w-0 flex-col gap-1", className)}
       data-brne="image-upload"
     >
-      <div className={hideLabel ? "sr-only" : clsx("flex min-w-0 justify-between gap-2 text-[11px] text-muted-foreground", disabled && "opacity-45")}>
+      <div className={hideLabel ? "sr-only" : clsx("flex min-w-0 justify-between gap-2 brne-text-label text-muted-foreground", disabled && "opacity-45")}>
         <span id={labelId} className="min-w-0 wrap-anywhere">{label}</span>
         {max === 1 || images.length === 0 ? null : <span className="shrink-0 tabular-nums">{images.length} of {max}</span>}
       </div>
@@ -233,7 +233,7 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, save, loa
         {Array.from({ length: reading }, (_, at) => <span key={at} aria-hidden="true" className="size-16 animate-pulse rounded-md bg-foreground/12 motion-reduce:animate-none" data-brne="image-upload-reading" />)}
         {images.length >= max || (disabled && images.length > 0) ? null : <Add small={images.length + reading > 0} hidden={images.length + reading >= max} max={max} disabled={disabled} />}
       </FileInputDropzone>
-      {problem === "" ? null : <p role="alert" className="m-0 text-[11px] leading-4 wrap-anywhere text-destructive-text" data-brne="image-upload-problem">{problem}</p>}
+      {problem === "" ? null : <p role="alert" className="m-0 brne-text-label brne-own-hint wrap-anywhere text-destructive-text" data-brne="image-upload-problem">{problem}</p>}
       <View images={images} pictureOf={pictureOf} open={open} onOpenChange={show} />
     </FileInput>
   );

@@ -23,7 +23,7 @@ export interface StatProps {
   className?: string;
 }
 
-const SIZES = { default: "text-2xl", lg: "text-4xl", hero: "text-6xl leading-tight" };
+const SIZES = { default: "brne-text-number", lg: "brne-text-number-large", hero: "brne-text-number-hero" };
 const TONES = { default: "text-foreground", success: "text-success", warning: "text-warning", destructive: "text-destructive-text" };
 
 /**
@@ -33,18 +33,18 @@ const TONES = { default: "text-foreground", success: "text-success", warning: "t
  * @program Stat
  */
 function Stat({ label, value, unit, change, changeTone = "default", note, size = "default", className }: StatProps) {
-  const number = <strong className={clsx(SIZES[size], "font-semibold tabular-nums truncate")} data-brne="stat-value">{String(value)}</strong>;
+  const number = <strong className={clsx(SIZES[size], "tabular-nums truncate")} data-brne="stat-value">{String(value)}</strong>;
   return (
     <div className={clsx("flex flex-col gap-0.5 min-w-0", className)} data-brne="stat">
-      <span className="text-xs text-muted-foreground truncate">{label}</span>
+      <span className="brne-text-caption text-muted-foreground truncate">{label}</span>
       {unit === undefined ? number : (
         <span className="flex min-w-0 items-baseline gap-1">
           {number}
-          <span className={clsx("shrink-0 text-muted-foreground", size === "default" ? "text-sm" : "text-lg")} data-brne="stat-unit">{unit}</span>
+          <span className={clsx("shrink-0 text-muted-foreground", size === "default" ? "brne-text-body" : "text-lg")} data-brne="stat-unit">{unit}</span>
         </span>
       )}
       {change === undefined && nothing(note) ? null : (
-        <span className="text-xs text-muted-foreground">
+        <span className="brne-text-caption text-muted-foreground">
           {change === undefined ? null : <span className={clsx("font-semibold tabular-nums", TONES[changeTone])} data-brne="stat-change">{change}</span>}
           {change === undefined || nothing(note) ? null : " "}
           {note}

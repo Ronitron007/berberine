@@ -145,14 +145,14 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
         minSize={25}
         className={clsx(
           "flex flex-col",
-          narrow && "absolute inset-y-0 end-0 z-3 w-[85%] max-w-72 border-y-0 border-e-0 brne-plate transition-[translate] duration-150 motion-reduce:transition-none",
-          narrow && !over && "translate-x-[calc(100%+4px)]",
+          narrow && "absolute inset-y-0 end-0 z-3 w-[85%] max-w-72 border-y-0 border-e-0 brne-plate transition-[translate] motion-reduce:transition-none",
+          narrow && (over ? "duration-(--brne-panel-time,150ms) ease-(--brne-panel-curve,var(--default-transition-timing-function))" : "translate-x-[calc(100%+4px)] duration-(--brne-leave-time,150ms) ease-(--brne-leave-curve,var(--default-transition-timing-function))"),
         )}
         data-brne="split-view-side"
       >
         <aside ref={list} id={id} aria-label={label} inert={narrow && !over} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
           <div className="flex h-9 shrink-0 items-center gap-2 ps-3 pe-2">
-            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">{label}</span>
+            <span className="min-w-0 flex-1 truncate brne-text-heading text-muted-foreground">{label}</span>
             {narrow ? (
               <Tooltip text={`Close ${label}`}><Button ref={closer} variant="ghost" size="icon-xs" onClick={() => { change(false); }} data-brne="split-view-close"><XIcon aria-hidden="true" /></Button></Tooltip>
             ) : null}

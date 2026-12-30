@@ -36,16 +36,16 @@ function Message({ author, avatar, time, children, quote, actions, className }: 
       <Avatar name={author} {...avatar} size="sm" silent />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-h-6 min-w-0 items-center gap-2">
-          <span id={name} className="truncate text-xs font-semibold" title={author}>{author}</span>
-          {time === undefined ? null : <TimeText value={time} className="shrink-0 text-[11px] text-muted-foreground" />}
+          <span id={name} className="truncate brne-text-heading" title={author}>{author}</span>
+          {time === undefined ? null : <TimeText value={time} className="shrink-0 brne-text-label text-muted-foreground" />}
         </div>
         {quote === undefined ? null : (
-          <blockquote className="line-clamp-2 border-s-2 border-input ps-2 text-xs text-muted-foreground wrap-anywhere" data-brne="message-quote">
+          <blockquote className="line-clamp-2 border-s-2 border-input ps-2 brne-text-caption text-muted-foreground wrap-anywhere" data-brne="message-quote">
             {quote.author === undefined ? null : <span className="font-semibold">{quote.author}: </span>}
             {quote.text}
           </blockquote>
         )}
-        {nothing(children) ? null : <div className="text-sm whitespace-pre-line wrap-anywhere" data-brne="message-text">{children}</div>}
+        {nothing(children) ? null : <div className="brne-text-body whitespace-pre-line wrap-anywhere" data-brne="message-text">{children}</div>}
         {nothing(actions) ? null : <div className="flex flex-wrap items-center gap-1.5 pt-0.5" data-brne="message-actions">{actions}</div>}
       </div>
     </article>

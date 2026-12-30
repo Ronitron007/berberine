@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor } from 'storybook/test'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { ClampedText } from '@berberine/shell/ui/clamped-text.tsx'
+import { lineOf } from './line-of.ts'
 
 const LONG = 'The council read the plan two times. Opus finds the order of the units good, and it asks for a check of the old data first. Fable wants the window before the data, because a person sees the window. Both say that the third unit is too large for one change.'
 
@@ -14,15 +15,15 @@ const button = () => document.querySelector<HTMLElement>('[data-brne=clamped-tex
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 100) })
 
 export const Default: Story = { play: async ({ canvas }) => {
-  await expect(body().offsetHeight).toBe(60)
+  await expect(body().offsetHeight).toBe(Math.round(3 * lineOf(body())))
   await expect(body()).toHaveTextContent(LONG)
   const more = canvas.getByRole('button', { name: 'Show more' })
   await userEvent.click(more)
   await expect(body().offsetHeight).toBe(body().scrollHeight)
-  await expect(body().offsetHeight).toBeGreaterThan(100)
+  await expect(body().offsetHeight).toBeGreaterThan(3 * lineOf(body()))
   await expect(canvas.getByRole('button', { name: 'Show less' })).toHaveFocus()
   await userEvent.keyboard('{Enter}')
-  await expect(body().offsetHeight).toBe(60)
+  await expect(body().offsetHeight).toBe(Math.round(3 * lineOf(body())))
   await expect(canvas.getByRole('button', { name: 'Show more' })).toHaveFocus()
 } }
 export const ShortTexts: Story = { render: () => (
@@ -45,7 +46,7 @@ function Changes() {
   return (
     <div className="flex flex-col items-start gap-2">
       <div className="flex gap-2">
-        <Button size="sm" variant="outline" onClick={() => { setWidth(width === 280 ? 120 : 280) }}>Width</Button>
+        <Button size="sm" variant="outline" onClick={() => { setWidth(width === 280 ? 80 : 280) }}>Width</Button>
         <Button size="sm" variant="outline" onClick={() => { setText(text === LONG ? 'Short.' : LONG) }}>Text</Button>
       </div>
       <div style={{ width }}><ClampedText lines={2} text={text} /></div>

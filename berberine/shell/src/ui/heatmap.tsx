@@ -45,7 +45,7 @@ function Heatmap({ label, hideLabel = false, rows, columns, values, unit, classN
     <div className={clsx("flex min-w-0 flex-col gap-1.5", className)} data-brne="heatmap">
       <div className="min-w-0 overflow-x-auto">
         <table className="border-separate border-spacing-0.5 text-[10px] leading-3 text-muted-foreground">
-          <caption className={hideLabel ? "sr-only" : "pb-1 text-start text-[11px]"}>{label}</caption>
+          <caption className={hideLabel ? "sr-only" : "pb-1 text-start brne-text-label"}>{label}</caption>
           <thead>
             <tr>
               <td />

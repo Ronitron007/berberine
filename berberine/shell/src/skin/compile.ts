@@ -1,5 +1,7 @@
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, BUILDS_ON, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
+import { EXCEPTIONS, ratioOf, TEXT_NAMES, TEXTS, textClass, type TextStyle } from './text.ts'
 
 export const SKIN_LAYER = 'brne-skin'
 export const LAYER_ORDER = `@layer brne-core, ui-sdk, theme, base, components, ${SKIN_LAYER}, utilities;`
@@ -10,19 +12,20 @@ const chosen = (skin: Skin, layer: Layer) => `:root[${attribute(layer)}="${skin.
 
 function roleValue(role: Role): string {
   const falls = fallOf(role)
-  return falls === undefined ? `var(${ROLES[role].reads})` : `var(${ROLES[role].reads}, ${roleValue(falls)})`
+  return falls === undefined ? `var(${ROLES[role].reads})` : `var(${ROLES[role].reads}, ${falls === 'none' ? 'transparent' : roleValue(falls)})`
 }
 
 export function colourOf(ref: Ref): string {
   if (ref === 'none') return 'transparent'
   if (ref === 'inherit') return 'inherit'
   const [name = '', strength] = ref.split('/')
+  const [below, top] = name.split('+') as Role[]
+  if (below !== undefined && top !== undefined) return `color-mix(in srgb, ${roleValue(top)} ${String(strength)}%, ${roleValue(below)})`
   const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : roleValue(name as Role)
   return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
 }
 
-const OWN_MUTED = `var(--${ROLES.muted.sets[0]})`
-const mutedInk = (ink: Ref) => mutedOf(ink) === 'muted' ? OWN_MUTED : colourOf(mutedOf(ink))
+const MUTED_AROUND = 'var(--muted-foreground)'
 
 const facing = (width: string) => `calc(var(--brne-faces-start, 0) * ${width}) 0 calc(var(--brne-faces-end, 0) * ${width})`
 const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
@@ -38,7 +41,9 @@ function sheen(value: Recipe['sheen']): string {
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
   fill: (value) => `background-color: ${colourOf(value)}`,
   sheen: (value) => `background-image: ${sheen(value)}`,
-  ink: (value, { fill = 'none' }) => `color: ${value === 'muted' && fill !== 'none' ? OWN_MUTED : colourOf(value)}; --muted-foreground: ${value === 'inherit' || (value === 'muted' && fill === 'none') ? 'inherit' : mutedInk(value)}`,
+  ink: (value, { fill = 'none' }) => value === 'inherit' || (value === 'muted' && fill === 'none')
+    ? `color: ${value === 'muted' ? MUTED_AROUND : 'inherit'}; --muted-foreground: inherit`
+    : `color: ${colourOf(value)}; --muted-foreground: ${colourOf(mutedOf(value))}`,
   line: (value, { lineSides }) => `border-color: ${lineSides === 'bottom' ? `transparent transparent ${colourOf(value)}` : colourOf(value)}`,
   lineWidth: (value, { lineSides }) => `border-width: ${lineSides === 'facing' ? facing(`${String(value)}px`) : px(value)}; --brne-line: ${String(value)}px`,
   lineStyle: (value) => `border-style: ${value}`,
@@ -62,6 +67,16 @@ const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
 const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
 
+function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Change): [look: string, inside: string][] {
+  if (!MATERIALS[name].shifts || state === 'rest') return []
+  const spans = spansOf(name, looks, BUILDS_ON[state])
+  if (state === 'chosen' || spans.every(({ least, most }) => least === most)) return [['content: none', '::after']]
+  const beyond = (reach: number) => `calc(${String(-reach)}px - var(--brne-line, 0px))`
+  const [across, down] = spans.map(({ least, most }, axis) => ({ before: (shift[axis] ?? 0) - least, after: most - (shift[axis] ?? 0) }))
+  const inset = [down?.before, across?.after, down?.after, across?.before].map((reach = 0) => beyond(reach)).join(' ')
+  return [...(shift.every((step) => step === 0) ? [['translate: 0 0', ''] as [string, string]] : []), [`content: ""; position: absolute; inset: ${inset}`, '::after']]
+}
+
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
@@ -69,14 +84,15 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
   return recipesOf(name, looks).map(([state, recipe]) => {
     const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : recipe.ink === 'muted' && moving.has('fill') ? new Set([...moving, 'ink'] as const) : moving)
     const { outermost } = MATERIALS[name]
-    const rules = (part: string, look: string) => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
-      const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector} { ${look} }`
+    const rules = (part: string, look: string, inside = '') => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
+      const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector}${inside} { ${look} }`
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
-    const solid = SOLID.includes(name) && recipe.fill?.includes('/') ? rules(name, DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe)).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`) : []
+    const full = !SOLID.includes(name) ? '' : recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : recipe.fill === 'none' && (recipe.sheen ?? null) !== null ? DRAW.sheen(null, recipe) : ''
+    const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
-    return [...rules(name, body), ...room, ...label, ...solid].join('\n')
+    return [...rules(name, body), ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
   }).filter((rule) => rule !== '')
 }
 
@@ -100,6 +116,49 @@ function barLayers(bar: Looks | undefined, body: string): string[] {
   return given.length === 0 ? [] : [all('1'), `@media (prefers-reduced-transparency: reduce), (forced-colors: active), print { ${all('initial')} }`]
 }
 
+const LEADING = TEXT_NAMES.filter((name) => TEXTS[name].font === 'title')
+const TITLE_FONT = 'font-family: var(--bb-font-brand)'
+const lines = (of: [property: string, value: string | undefined][]) => of.flatMap(([property, value]) => value === undefined ? [] : [`${property}: ${value}`]).join('; ')
+const em = (value: number | undefined) => value === undefined ? undefined : `${String(value)}em`
+const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', `${String(size)}px`], ['line-height', ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
+
+function ownText(): string {
+  const rem = (size: number) => `${String(size / 16)}rem`
+  return [
+    ...TEXT_NAMES.map((name) => {
+      const { size, line, strong } = { line: undefined, strong: false, ...TEXTS[name].own }
+      return `.${textClass(name)} { ${lines([['font-size', rem(size)], ['line-height', line === undefined ? undefined : ratioOf(line, size)], ['font-weight', strong ? 'var(--font-weight-semibold, 600)' : undefined]])} }`
+    }),
+    ...Object.entries(EXCEPTIONS).map(([part, own]) => {
+      const { size, line, weight, spacing, font } = { size: undefined, line: undefined, weight: undefined, spacing: undefined, font: undefined, ...own }
+      return `.brne-own-${part} { ${[...(font === undefined ? [] : [TITLE_FONT]), lines([['font-size', typeof size === 'number' ? rem(size) : size], ['line-height', line], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])].filter((rule) => rule !== '').join('; ')} }`
+    }),
+  ].join('\n')
+}
+
+const ms = (time: number) => `${String(time)}ms`
+const bezier = (curve: Curve) => `cubic-bezier(${curve.join(', ')})`
+const TODAY = { time: ms(100), curve: bezier([0.4, 0, 0.2, 1]) }
+const AWAY = ':where([data-starting-style], [data-ending-style])'
+const FROM_ITS_CONTROL = { bottom: [0, -1], top: [0, 1], right: [-1, 0], left: [1, 0] } as const
+
+function ownMotion(): string {
+  const pace = (step: 'panel' | 'leave') => `transition-duration: var(--brne-${step}-time, ${TODAY.time}); transition-timing-function: var(--brne-${step}-curve, ${TODAY.curve})`
+  return [
+    `.brne-enter { transition-property: opacity, transform; ${pace('panel')} }`,
+    `.brne-enter:where([data-ending-style]) { ${pace('leave')} }`,
+    `.brne-enter${AWAY} { opacity: 0 }`,
+  ].join('\n')
+}
+
+function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
+  const popup = `${scope} .brne-overlay.brne-enter`
+  if (entry.kind === 'fade') return []
+  if (entry.kind === 'grow') return [`${popup} { transform-origin: var(--transform-origin, center) }`, `${popup}${AWAY} { transform: scale(${String(entry.from)}) }`]
+  const from = ([x, y]: readonly [number, number]) => `transform: translate(${px(x * entry.by)}, ${px(y * entry.by)})`
+  return [`${popup}${AWAY} { ${from([0, 1])} }`, ...Object.entries(FROM_ITS_CONTROL).map(([side, away]) => `${popup}${AWAY}:where([data-side=${side}]) { ${from(away)} }`)]
+}
+
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
   colours: ({ light, dark }, scope) => [
     block(`${scope} body`, skinTokens(light)),
@@ -111,7 +170,7 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     ['spacing', `${String(density * 0.25)}rem`],
     ...lengths(sizes, 'brne'),
   ]),
-  type: ({ text, title, code, strong, controlCase, controlSpacing }, scope) => [
+  type: ({ text, title, code, strong, controlCase, controlSpacing, styles = {} }, scope) => [
     block(`${scope} body`, [
       ['dsw-font-family', fonts(text, 'system-ui, sans-serif')],
       ['bb-font-brand', fonts(title ?? text, 'system-ui, sans-serif')],
@@ -119,6 +178,16 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
       ['font-weight-semibold', String(strong)],
     ]),
     `${scope} :is(.brne-raised, .brne-choice, .brne-choice-label) { text-transform: ${controlCase}; letter-spacing: ${String(controlSpacing)}em }`,
+    `${scope} :is(${LEADING.map((name) => `.${textClass(name)}`).join(', ')}) { ${TITLE_FONT} }`,
+    ...TEXT_NAMES.flatMap((name) => styles[name] === undefined ? [] : [`${name === 'body' ? `${scope} body, ` : ''}${scope} .${textClass(name)} { ${styleLines(styles[name])} }`]),
+  ].join('\n'),
+  motion: ({ control, panel, leave }, scope) => [
+    block(`${scope} body`, [
+      ['default-transition-duration', ms(control.time)],
+      ['default-transition-timing-function', bezier(control.curve)],
+      ...Object.entries({ control, panel, leave }).flatMap(([name, { time, curve }]): [string, string][] => [[`brne-${name}-time`, ms(time)], [`brne-${name}-curve`, bezier(curve)]]),
+    ]),
+    ...entryRules(panel.entry, scope),
   ].join('\n'),
 }
 
@@ -134,7 +203,7 @@ const all = (list: readonly Material[], after = '') => list.map((name) => `.brne
 const toned = MATERIAL_NAMES.filter((name) => MATERIALS[name].tones.length > 1)
 
 function toneRules(): string {
-  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, TONES[tone][key] === 'muted' ? OWN_MUTED : colourOf(TONES[tone][key])])
+  const values = (tone: keyof typeof TONES) => TONE_KEYS.map((key): [string, string] => [`brne-tone-${key}`, colourOf(TONES[tone][key])])
   return [
     block(`:where(${all(toned)})`, values('neutral')),
     ...(Object.keys(TONES) as (keyof typeof TONES)[]).map((tone) => block(`.brne-tone-${tone}`, values(tone))),
@@ -144,6 +213,9 @@ function toneRules(): string {
 const OUTSIDE: Material[] = ['plate', 'overlay', 'raised', 'thumb']
 const INSIDE: Material[] = ['well', 'track']
 const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
+const CHOSEN_ROW = `.brne-flat${STATE_SELECTORS.chosen[0] ?? ''}`
+
+const flatWithoutGlass = `@media (prefers-reduced-transparency: reduce) { ${all([...OUTSIDE, ...INSIDE])} { box-shadow: none } }`
 
 function fixedRules(): string {
   const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
@@ -151,9 +223,10 @@ function fixedRules(): string {
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
-    `@media (prefers-reduced-transparency: reduce) { ${depth} { box-shadow: none !important; backdrop-filter: none !important } }`,
+    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } }`,
+    `@media (prefers-reduced-transparency: reduce) { ${depth} { backdrop-filter: none !important } }`,
     `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
-    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
+    `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${CHOSEN_ROW}:not(:focus-visible) { outline: 1px solid CanvasText !important; outline-offset: -1px !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
   ].join('\n')
 }
 
@@ -165,7 +238,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', compileSurface(base.surface)),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, ownText(), ownMotion()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

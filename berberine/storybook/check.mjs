@@ -60,6 +60,21 @@ function focusMarks(page) {
   })
 }
 
+function movements(page) {
+  return page.evaluate(() => {
+    const MOVES = /^(?:all|transform|translate|scale|rotate|offset.*|inset.*|top|right|bottom|left|(?:min-|max-)?(?:width|height)|margin.*|padding.*|gap)$/
+    const listOf = (value) => value.split(/,\s*/)
+    const moving = new Set()
+    for (const element of document.querySelectorAll('body *:not(.sb-wrapper, .sb-wrapper *)')) {
+      const { transitionProperty, transitionDuration } = getComputedStyle(element)
+      const times = listOf(transitionDuration)
+      const property = listOf(transitionProperty).find((one, at) => MOVES.test(one) && Number.parseFloat(times[at % times.length]) > 0)
+      if (property !== undefined) moving.add(`${element.getAttribute('data-brne') ?? element.getAttribute('data-slot') ?? element.tagName.toLowerCase()} moves (${property}) with less motion on`)
+    }
+    return [...moving]
+  })
+}
+
 const browser = await chromium.launch({ channel: 'chrome' })
 const failures = []
 for (const colorScheme of ['light', 'dark']) {
@@ -97,6 +112,7 @@ for (const colorScheme of ['light', 'dark']) {
     if (seen.width > 320) problems.push(`is ${seen.width} points wide`)
     await tabIn(page)
     if (values.shots !== undefined) await page.screenshot({ path: join(values.shots, `${id}.${colorScheme}.png`) })
+    if (MOTION[colorScheme] === 'reduce') problems.push(...await movements(page))
     problems.push(...await focusMarks(page))
     if (problems.length > 0) failures.push(`${id} (${colorScheme}): ${problems.join(' | ').slice(0, 400)}`)
     await page.close()

@@ -27,8 +27,8 @@ function Empty({ title, hint, icon, action, className }: EmptyProps) {
   return (
     <div className={clsx("flex min-w-0 flex-col items-center justify-center gap-1 py-4 text-center wrap-anywhere", className)} data-brne="empty">
       {nothing(icon) ? null : <span aria-hidden="true" className="mb-1 inline-flex text-muted-foreground [&_svg]:size-6">{icon}</span>}
-      <span className="text-sm font-medium">{title}</span>
-      {hint === undefined ? null : <span className="text-xs text-muted-foreground">{hint}</span>}
+      <span className="brne-text-title brne-own-empty">{title}</span>
+      {hint === undefined ? null : <span className="brne-text-caption text-muted-foreground">{hint}</span>}
       {nothing(action) ? null : <div className="mt-2">{action}</div>}
     </div>
   );

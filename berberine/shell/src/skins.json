@@ -33,6 +33,9 @@
     "bb-focus": "#8A6608",
     "dsw-alias-state-error-primary": "#8E1D1D",
     "bb-error-fill": "#8E1D1D",
+    "bb-error-note": "#F4F5F6",
+    "bb-error-note-line": "#8E1D1D",
+    "bb-clear-fill": "#00000000",
     "bb-on-berry": "#F3F0E6",
     "dsw-alias-state-success-primary": "#5C6B24",
     "bb-success-text": "#5C6B24",
@@ -73,8 +76,8 @@
     "dsw-alias-markdown-inline-code": "#141416",
     "bb-backdrop": "rgba(10, 10, 11, 0.4)",
     "dsw-alias-label-primary": "#E8E2D2",
-    "dsw-alias-label-secondary": "#8A8578",
-    "dsw-alias-label-tertiary": "#8A8578",
+    "dsw-alias-label-secondary": "#948E80",
+    "dsw-alias-label-tertiary": "#948E80",
     "dsw-alias-label-primary-inverted": "#0A0A0B",
     "dsw-alias-link": "#E8E2D2",
     "dsw-alias-state-business-primary": "#E8E2D2",
@@ -94,6 +97,9 @@
     "bb-focus": "#FFC41F",
     "dsw-alias-state-error-primary": "#E5766C",
     "bb-error-fill": "#A33A32",
+    "bb-error-note": "#1A1A1D",
+    "bb-error-note-line": "#E5766C",
+    "bb-clear-fill": "#00000000",
     "bb-on-berry": "#F3F0E6",
     "dsw-alias-state-success-primary": "#7A8A32",
     "bb-success-text": "#9DAF4A",
@@ -109,7 +115,7 @@
     "bb-info-text": "#E8E2D2",
     "bb-info-fill": "#121214",
     "bb-info-border": "#2A2A2E",
-    "dsw-alias-state-idle-primary": "#8A8578",
+    "dsw-alias-state-idle-primary": "#948E80",
     "bb-depth-shadow": "rgba(0, 0, 0, 0.55)",
     "bb-depth-hilite": "rgba(255, 255, 255, 0.05)",
     "bb-glass-mist": "#161618",
@@ -119,6 +125,6 @@
     "bb-chart-2": "#7A8A32",
     "bb-chart-3": "#C99A0E",
     "bb-chart-4": "#A33A32",
-    "bb-chart-5": "#8A8578"
+    "bb-chart-5": "#948E80"
   }
 }

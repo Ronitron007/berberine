@@ -15,7 +15,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     <div data-slot="table-container" className="relative w-full overflow-x-auto">
       <table
         data-slot="table"
-        className={clsx("w-full caption-bottom text-sm", className)}
+        className={clsx("w-full caption-bottom brne-text-body", className)}
         {...props}
       />
     </div>
@@ -91,7 +91,7 @@ function TableCaption({ className, ...props }: React.ComponentProps<"caption">) 
   return (
     <caption
       data-slot="table-caption"
-      className={clsx("mt-4 text-sm text-muted-foreground", className)}
+      className={clsx("mt-4 brne-text-body text-muted-foreground", className)}
       {...props}
     />
   );

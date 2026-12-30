@@ -27,8 +27,8 @@ function KeyValue({ items, className }: KeyValueProps) {
     <dl className={clsx("grid min-w-0 grid-cols-[fit-content(40%)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5", className)} data-brne="key-value">
       {shown.map((item, index) => (
         <div key={index} className="contents">
-          <dt className="text-xs text-muted-foreground wrap-anywhere">{item.label}</dt>
-          <dd className="min-w-0 text-sm wrap-anywhere">{item.value}</dd>
+          <dt className="brne-text-caption text-muted-foreground wrap-anywhere">{item.label}</dt>
+          <dd className="min-w-0 brne-text-body wrap-anywhere">{item.value}</dd>
         </div>
       ))}
     </dl>

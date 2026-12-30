@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-type Range = readonly [least: number, most: number]
+export type Range = readonly [least: number, most: number]
 export function size(least: number, most: number) {
   const message = `write a number from ${String(least)} to ${String(most)}`
   return z.number(message).min(least, message).max(most, message)

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent } from 'storybook/test'
 import { Textarea } from '@berberine/shell/ui/textarea.tsx'
+import { lineOf } from './line-of.ts'
 
 export default { title: 'Type/Textarea', component: Textarea, args: { label: 'Message', value: '', placeholder: 'Write to the board', onValueChange: fn() } } satisfies Meta<typeof Textarea>
 type Story = StoryObj<typeof Textarea>
@@ -15,7 +16,7 @@ export const Default: Story = { render: Live }
 export const GrowsWithTheText: Story = { render: Live, play: async ({ canvas }) => {
   const box = canvas.getByRole('textbox', { name: 'Message' })
   const start = box.offsetHeight
-  await expect(start).toBeGreaterThan(50)
+  await expect(start).toBeGreaterThan(2 * lineOf(box))
   await userEvent.type(box, 'One{Enter}Two{Enter}Three{Enter}Four')
   await expect(box).toHaveValue('One\nTwo\nThree\nFour')
   await expect(box.offsetHeight).toBeGreaterThan(start)

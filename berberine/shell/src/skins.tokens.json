@@ -108,7 +108,7 @@
     },
     "bb-charcoal-muted": {
       "$type": "color",
-      "$value": "#8A8578"
+      "$value": "#948E80"
     },
     "bb-charcoal-line": {
       "$type": "color",
@@ -452,6 +452,21 @@
         "$value": "{palette.bb-berry}",
         "$description": "The error fill."
       },
+      "bb-error-note": {
+        "$type": "color",
+        "$value": "{palette.bb-light-page}",
+        "$description": "The fill of an error Alert."
+      },
+      "bb-error-note-line": {
+        "$type": "color",
+        "$value": "{palette.bb-berry}",
+        "$description": "The line of an error Alert."
+      },
+      "bb-clear-fill": {
+        "$type": "color",
+        "$value": "#00000000",
+        "$description": "The fill of an outline Badge."
+      },
       "bb-on-berry": {
         "$type": "color",
         "$value": "{palette.bb-flashbang}",
@@ -749,6 +764,21 @@
         "$type": "color",
         "$value": "{palette.bb-berry-fill}",
         "$description": "The error fill."
+      },
+      "bb-error-note": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-plate}",
+        "$description": "The fill of an error Alert."
+      },
+      "bb-error-note-line": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-error-text}",
+        "$description": "The line of an error Alert."
+      },
+      "bb-clear-fill": {
+        "$type": "color",
+        "$value": "#00000000",
+        "$description": "The fill of an outline Badge."
       },
       "bb-on-berry": {
         "$type": "color",

@@ -1,6 +1,16 @@
-import type { SyntheticEvent } from 'react'
+import { type SyntheticEvent, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, userEvent, waitFor } from 'storybook/test'
 import { MATERIALS, type Material, MATERIAL_NAMES, type Tone } from '../../shell/src/skin/contract.ts'
+import { TEXT_NAMES, TEXTS, textClass } from '../../shell/src/skin/text.ts'
+import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
+import { Dialog } from '@berberine/shell/ui/dialog.tsx'
+import { Popover } from '@berberine/shell/ui/popover.tsx'
+import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
+import { Select } from '@berberine/shell/ui/select.tsx'
+import { Slider } from '@berberine/shell/ui/slider.tsx'
+import { Switch } from '@berberine/shell/ui/switch.tsx'
+import { Text } from '@berberine/shell/ui/text.tsx'
 import { SKINS } from '../.storybook/skins.ts'
 import { Bench } from './skins.bench.tsx'
 import { type Fixture, FIXTURES } from './skins.fixtures.ts'
@@ -61,3 +71,58 @@ export const Materials: Story = { parameters: { wide: true }, render: () => (
     ))}
   </div>
 ) }
+
+const isNumber = (name: string) => name.startsWith('number')
+
+export const TextStyles: Story = { parameters: { wide: true }, render: () => (
+  <dl className="flex flex-col gap-5">
+    {TEXT_NAMES.map((name) => (
+      <div key={name} className="flex flex-col gap-1">
+        <dt className="text-xs text-muted-foreground">{name}: {TEXTS[name].about}</dt>
+        <dd className={`${textClass(name)} m-0 truncate`}>{isNumber(name) ? '1,284' : 'Lights in the hall go off at eleven'}</dd>
+      </div>
+    ))}
+  </dl>
+) }
+
+const ROOMS = [{ value: 'hall', label: 'Hall' }, { value: 'attic', label: 'Attic' }, { value: 'garden', label: 'Garden' }]
+
+function Movements() {
+  const [room, setRoom] = useState('hall')
+  const [on, setOn] = useState(false)
+  const [light, setLight] = useState(40)
+  return (
+    <div className="flex flex-col gap-4">
+      <SegmentedControl label="Room" options={ROOMS} value={room} onValueChange={setRoom} />
+      <label className="flex items-center justify-between gap-2">Lights <Switch checked={on} onCheckedChange={setOn} /></label>
+      <Slider label="Brightness" min={0} max={100} value={light} onValueCommit={setLight} />
+      <Select label="Room, as a list" options={ROOMS} value={room} onValueChange={setRoom} />
+      <div className="flex gap-2">
+        <Popover label="Popover"><Text>A box beside its button.</Text></Popover>
+        <Dialog label="Dialog" title="Turn off each light?"><Text>A box over the page.</Text></Dialog>
+      </div>
+      <Collapsible title="Schedule"><Text>The lights go off at eleven.</Text></Collapsible>
+    </div>
+  )
+}
+
+const SLOW = { timeout: 5_000 }
+const milliseconds = (time: string) => Number.parseFloat(time) * (time.endsWith('ms') ? 1 : 1000)
+const timeOf = (step: string, own: string) => milliseconds(getComputedStyle(document.body).getPropertyValue(`--brne-${step}-time`) || own)
+
+export const Motion: Story = { render: () => <Movements />, play: async ({ canvas }) => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const knob = getComputedStyle(canvas.getByRole('switch').firstElementChild ?? document.body)
+  await expect(milliseconds(knob.transitionDuration)).toBeCloseTo(timeOf('control', '150ms'))
+  await expect(knob.transitionProperty.includes('transform')).toBe(!still)
+  for (const [name, part] of [['Popover', 'popover-content'], ['Dialog', 'dialog-content']] as const) {
+    await userEvent.click(canvas.getByRole('button', { name }))
+    const box = await waitFor(() => { const found = document.querySelector(`[data-brne=${part}]`); if (found === null) throw new Error(`no ${part}`); return found }, SLOW)
+    const look = getComputedStyle(box)
+    if (still) await expect(look.transitionProperty).toBe('none')
+    else await expect(milliseconds(look.transitionDuration)).toBeCloseTo(timeOf('panel', '100ms'))
+    await waitFor(async () => { await expect([look.opacity, look.transform]).toEqual(['1', 'none']) }, SLOW)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => { await expect(document.querySelector(`[data-brne=${part}]`)).toBeNull() }, SLOW)
+  }
+} }

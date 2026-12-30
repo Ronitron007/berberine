@@ -6,6 +6,7 @@ import { CopyButton } from '@berberine/shell/ui/copy-button.tsx'
 import { Bot } from '@berberine/shell/ui/icons.tsx'
 import { List } from '@berberine/shell/ui/list.tsx'
 import { Message } from '@berberine/shell/ui/message.tsx'
+import { lineOf } from './line-of.ts'
 
 const reply = fn()
 const TIME = '2025-11-04T14:02:00Z'
@@ -23,8 +24,9 @@ const actions = <><Button size="xs" variant="outline" onClick={reply}>Reply</But
 export const Everything: Story = { args: { author: 'Opus', avatar: { mark: <Bot /> }, quote: { author: 'Ada Lovelace', text: 'The plan is good. I start with the window, and then I do the data, the host, and at last the checks of each part.' }, children: 'Yes.\nThen the data can wait.', actions }, play: async ({ canvas }) => {
   const quote = document.querySelector('blockquote')!
   await expect(quote).toHaveTextContent(/^Ada Lovelace: The plan is good/)
-  await expect(quote.clientHeight).toBe(32)
-  await expect(document.querySelector<HTMLElement>('[data-brne=message-text]')!.offsetHeight).toBe(40)
+  await expect(quote.clientHeight).toBe(Math.round(2 * lineOf(quote)))
+  const text = document.querySelector<HTMLElement>('[data-brne=message-text]')!
+  await expect(text.offsetHeight).toBe(Math.round(2 * lineOf(text)))
   await userEvent.click(canvas.getByRole('button', { name: 'Reply' }))
   await expect(reply).toHaveBeenCalledTimes(1)
 } }

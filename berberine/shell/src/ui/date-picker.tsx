@@ -61,7 +61,7 @@ export type DatePickerProps = {
 );
 
 const INPUT = clsx(
-  "h-(--brne-field-height,--spacing(8)) w-full min-w-0 flex-1 rounded-md brne-well px-2 text-sm tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
+  "h-(--brne-field-height,--spacing(8)) w-full min-w-0 flex-1 rounded-md brne-well px-2 brne-text-field tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
   "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
   "disabled:cursor-not-allowed disabled:opacity-45",
 );
@@ -97,12 +97,12 @@ function Month({ label }: { label: string }) {
       aria-label={label}
       sideOffset={4}
       collisionPadding={8}
-      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay p-2 transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none"
+      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay brne-enter p-2"
       data-brne="date-picker-content"
     >
       <div className="flex items-center justify-between gap-2">
         <CalendarPrevious className={MONTH_BUTTON}><ChevronLeftIcon aria-hidden="true" /></CalendarPrevious>
-        <CalendarHeading className="m-0 text-xs font-semibold" />
+        <CalendarHeading className="m-0 brne-text-heading" />
         <CalendarNext className={MONTH_BUTTON}><ChevronRightIcon aria-hidden="true" /></CalendarNext>
       </div>
       <CalendarGrid className="mx-auto border-separate border-spacing-0 text-center text-xs tabular-nums">
@@ -135,7 +135,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
   }, [controller, emptied, held]);
   return (
     <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="date-picker">
-      <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "text-[11px] text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
+      <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
       <DatePickerRoot
         mode={range ? "range" : "single"}
         value={choice.value === null || typeof choice.value === "string" ? choice.value : [choice.value[0], choice.value[1]]}
@@ -185,12 +185,12 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
                 <DatePickerTrigger aria-label={`${label}, choose ${range ? "two days" : "a day"}`} className={clsx(buttonVariants({ variant: "outline", size: "icon" }), "h-(--brne-field-height,--spacing(8)) w-(--brne-field-height,--spacing(8))")} data-brne="date-picker-trigger"><CalendarIcon aria-hidden="true" /></DatePickerTrigger>
               </div>
               <Month label={label} />
-              {problem === undefined ? null : <FieldError id={problemId} match className="text-[11px] leading-4 text-destructive-text">{problem}</FieldError>}
+              {problem === undefined ? null : <FieldError id={problemId} match className="brne-text-label brne-own-hint text-destructive-text">{problem}</FieldError>}
             </>
           );
         }}
       </DatePickerRoot>
-      {help === undefined ? null : <FieldDescription className="m-0 text-[11px] text-muted-foreground">{help}</FieldDescription>}
+      {help === undefined ? null : <FieldDescription className="m-0 brne-text-label text-muted-foreground">{help}</FieldDescription>}
     </Field>
   );
 }

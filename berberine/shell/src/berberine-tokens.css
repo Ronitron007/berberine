@@ -31,7 +31,7 @@
   --bb-charcoal-well: #141416;
   /* The hover fill of the dark skin (skins.hover_fill). */
   --bb-charcoal-hover: #28282C;
-  --bb-charcoal-muted: #8A8578;
+  --bb-charcoal-muted: #948E80;
   --bb-charcoal-line: #7A766C;
   --bb-charcoal-hair: #2A2A2E;
   --bb-charcoal-panel-mist: #161618;
@@ -156,6 +156,12 @@ body {
   --dsw-alias-state-error-primary: var(--bb-berry);
   /* The error fill. */
   --bb-error-fill: var(--bb-berry);
+  /* The fill of an error Alert. */
+  --bb-error-note: var(--bb-light-page);
+  /* The line of an error Alert. */
+  --bb-error-note-line: var(--bb-berry);
+  /* The fill of an outline Badge. */
+  --bb-clear-fill: #00000000;
   /* The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill. */
   --bb-on-berry: var(--bb-flashbang);
   /* The success tone. */
@@ -279,6 +285,12 @@ body {
     --dsw-alias-state-error-primary: var(--bb-charcoal-error-text);
     /* The error fill. */
     --bb-error-fill: var(--bb-berry-fill);
+    /* The fill of an error Alert. */
+    --bb-error-note: var(--bb-charcoal-plate);
+    /* The line of an error Alert. */
+    --bb-error-note-line: var(--bb-charcoal-error-text);
+    /* The fill of an outline Badge. */
+    --bb-clear-fill: #00000000;
     /* The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill. */
     --bb-on-berry: var(--bb-flashbang);
     /* The success tone. */

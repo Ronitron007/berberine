@@ -51,7 +51,7 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
       className={clsx(
         "group/tab relative flex h-full shrink-0 brne-choice-label text-muted-foreground has-focus-visible:z-1",
         drag === "this" && "z-2 cursor-grabbing",
-        drag === "other" && "transition-transform duration-150 ease-out motion-reduce:transition-none",
+        drag === "other" && "transition-transform duration-(--brne-control-time,150ms) ease-(--brne-control-curve,cubic-bezier(0,0,0.2,1)) motion-reduce:transition-none",
       )}
       style={move === 0 ? undefined : { transform: `translateX(${String(move)}px)` }}
       data-brne="closable-tab"
@@ -68,7 +68,7 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
             onKeyDown={onKey}
             data-chosen={drag === "this" ? "" : undefined}
             className={clsx(
-              "flex h-full max-w-44 min-w-0 items-center rounded-sm brne-choice ps-2 pe-6 text-xs font-semibold transition-colors",
+              "flex h-full max-w-44 min-w-0 items-center rounded-sm brne-choice ps-2 pe-6 brne-text-control-small transition-colors",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
             )}
           >
@@ -181,7 +181,7 @@ function Name({ label, onEnd }: NameProps) {
         if (event.key === "Escape") onEnd(null, false);
         else end(false);
       }}
-      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-(--brne-tabs-side,--spacing(2)) text-xs font-semibold tracking-normal normal-case field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-(--brne-tabs-side,--spacing(2)) brne-text-control-small tracking-normal normal-case field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       data-brne="closable-tab-name"
     />
   );

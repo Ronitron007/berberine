@@ -5,7 +5,7 @@ import { clsx } from "clsx";
 import { TriangleAlertIcon } from "lucide-react";
 
 const alertVariants = cva(
-  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md px-(--brne-notice-side,--spacing(3)) py-(--brne-notice-ends,--spacing(2)) text-xs has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-(--brne-notice-gap,--spacing(2.5)) [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
+  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md px-(--brne-notice-side,--spacing(3)) py-(--brne-notice-ends,--spacing(2)) brne-text-caption has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-(--brne-notice-gap,--spacing(2.5)) [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current",
   {
     variants: {
       variant: {
@@ -52,7 +52,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={clsx("col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight", className)}
+      className={clsx("col-start-2 line-clamp-1 min-h-4 brne-text-heading brne-own-alert", className)}
       {...props}
     />
   );
@@ -63,7 +63,7 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
     <div
       data-slot="alert-description"
       className={clsx(
-        "col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed",
+        "col-start-2 grid justify-items-start gap-1 brne-text-body text-muted-foreground [&_p]:leading-relaxed",
         className,
       )}
       {...props}

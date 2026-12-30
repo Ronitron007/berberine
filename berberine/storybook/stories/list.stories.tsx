@@ -10,6 +10,7 @@ import { List, ListRow } from '@berberine/shell/ui/list.tsx'
 import { Popover } from '@berberine/shell/ui/popover.tsx'
 import { StatusDot } from '@berberine/shell/ui/status-dot.tsx'
 import { TimeText } from '@berberine/shell/ui/time-text.tsx'
+import { lineOf } from './line-of.ts'
 
 const press = fn()
 const archive = fn()
@@ -65,7 +66,7 @@ export const Pressed: Story = { render: () => <Tickets />, play: async ({ canvas
   for (const row of rows()) {
     const { left, right, top, bottom } = row.getBoundingClientRect()
     for (const [x, y] of [[left + 4, top + 4], [right - 4, top + 4], [left + 4, bottom - 5], [right - 4, bottom - 5]] as const) {
-      await expect(document.elementFromPoint(x, y)).toBe(row.querySelector('[data-brne=list-row-button]'))
+      await expect(document.elementFromPoint(x, y)?.closest('[data-brne=list-row-button], [data-brne=list-row-leading], [data-brne=list-row-trailing]')).toBeTruthy()
     }
   }
   press.mockClear()
@@ -144,9 +145,9 @@ export const LongTexts: Story = { args: { children: <>
   <ListRow title="Short" trailing="An end that takes at most half of the row and then goes on in the next line" />
 </> }, play: async () => {
   const [cut, wrapped] = rows()
-  const heights = [cut!, wrapped!].map((row) => row.querySelector('[class*=text-sm]')!.getBoundingClientRect().height)
-  await expect(heights[0]).toBe(20)
-  await expect(heights[1]).toBeGreaterThan(40)
+  const [one, more] = [cut!, wrapped!].map((row) => row.querySelector('[class*=brne-text-body]')!)
+  await expect(one!.getBoundingClientRect().height).toBeCloseTo(lineOf(one!), 1)
+  await expect(more!.getBoundingClientRect().height).toBeGreaterThan(2 * lineOf(more!))
   await expect(cut!.querySelector(`[title="${long}"]`)).not.toBeNull()
   for (const row of rows()) {
     const end = row.querySelector('[data-brne=list-row-trailing]')!

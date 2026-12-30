@@ -10,19 +10,19 @@
       "muted": "#545459", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#8A6608",
       "accentPressed": "#C99A0E", "line": "#828388", "divider": "#E1E2E4", "hairline": "#E8E9EB", "thumbLine": "#0A0A0B",
       "focus": "#8A6608", "error": "#8E1D1D", "errorFill": "#F6E3E2", "onError": "#8E1D1D",
-      "success": "#4F6A24", "successFill": "#EEF1E2", "successLine": "#C9D29E", "warning": "#9A3E08",
+      "success": "#4F6A24", "successFill": "#E4EBCF", "successLine": "#C9D29E", "warning": "#9A3E08",
       "warningFill": "#FFDCC2", "warningLine": "#F2B48C", "shade": "#00000080", "shine": "#FFFFFFB3",
-      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#FFC41F33", "errorGlow": "#8E1D1D29"
+      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#FFC41F33", "errorGlow": "#8E1D1D29", "errorNote": "#F6E3E2"
     },
     "dark": {
       "page": "#28282C", "card": "#1A1A1D", "control": "#3E3E43", "popover": "#35353A", "fill": "#48484D", "chosen": "#3F3512",
       "hover": "#4A4A4F", "well": "#151517", "veil": "#0A0A0B66", "text": "#E8E2D2",
-      "muted": "#C1BDB1", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#C99A0E",
+      "muted": "#CDC9BE", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#C99A0E",
       "accentPressed": "#C99A0E", "line": "#7E7E85", "divider": "#3F3F44", "hairline": "#3E3E43", "thumbLine": "#0A0A0B",
       "focus": "#FFC41F", "error": "#FF9A90", "errorFill": "#3A2323", "onError": "#FF9A90",
       "success": "#B2C45E", "successFill": "#1C200F", "successLine": "#3D4620", "warning": "#FFA257",
       "warningFill": "#45290F", "warningLine": "#7A4517", "shade": "#000000", "shine": "#FFFFFF0D",
-      "accentShade": "#000000", "accentShine": "#FFFFFF59", "glow": "#FFC41F24", "errorGlow": "#FF9A9024"
+      "accentShade": "#000000", "accentShine": "#FFFFFF59", "glow": "#FFC41F24", "errorGlow": "#FF9A9024", "errorNote": "#3A2323"
     }
   },
   "surface": {

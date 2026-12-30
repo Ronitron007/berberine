@@ -13,7 +13,8 @@
       "errorFill": "#B3123B", "onError": "#FFFFFF", "success": "#145E46", "successFill": "#CDEFE2",
       "successLine": "#7CC8AE", "warning": "#664300", "warningFill": "#FBE9C4", "warningLine": "#DDB96A",
       "shade": "#2A2560", "shine": "#FFFFFF", "accentShade": "#1B1670B3", "accentShine": "#FFFFFF99",
-      "glow": "#4F46E599", "errorGlow": "#CC1C4866"
+      "glow": "#4F46E599", "errorGlow": "#CC1C4866", "errorNote": "#FFE6EC", "errorNoteLine": "#E59AAE",
+      "clearFill": "#FFFFFF80"
     },
     "dark": {
       "page": "#15122B", "card": "#15122B", "control": "#322C5E", "popover": "#241F47",
@@ -24,7 +25,8 @@
       "errorFill": "#FF6F91", "onError": "#1B0610", "success": "#7FE3BF", "successFill": "#123A30",
       "successLine": "#2F8F73", "warning": "#F5CE80", "warningFill": "#3D2F10", "warningLine": "#9C7B32",
       "shade": "#000000", "shine": "#FFFFFF38", "accentShade": "#00000099", "accentShine": "#FFFFFF66",
-      "glow": "#8B83FF99", "errorGlow": "#FF6F9180"
+      "glow": "#8B83FF99", "errorGlow": "#FF6F9180", "errorNote": "#3A1730", "errorNoteLine": "#A34B66",
+      "clearFill": "#FFFFFF14"
     }
   },
   "surface": {
@@ -60,6 +62,9 @@
     "thumb": {
       "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 2, "blur": 5, "colour": "shade/40" }] },
       "chosen": { "fill": "onAccent", "line": "onAccent" }
+    },
+    "handle": {
+      "rest": { "fill": "popover", "ink": "text", "line": "accentLine", "lineWidth": 2, "shadow": [{ "x": 0, "y": 3, "blur": 10, "colour": "glow" }] }
     },
     "meter": {
       "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 180, "stops": [{ "at": 0, "colour": "accentShine/60" }, { "at": 70, "colour": "accentShine/0" }] }, "shadow": [{ "x": 0, "y": 0, "blur": 10, "colour": "glow" }] }
@@ -102,6 +107,20 @@
   "type": {
     "text": ["Avenir Next"],
     "code": ["SF Mono", "Menlo"],
-    "strong": 600
+    "strong": 600,
+    "styles": {
+      "title": { "size": 17, "line": 24, "weight": 600, "spacing": -0.01 },
+      "heading": { "size": 13, "line": 18, "weight": 600 },
+      "body": { "size": 14, "line": 22 },
+      "caption": { "size": 12, "line": 18 },
+      "number": { "size": 30, "line": 36, "weight": 400, "spacing": -0.02 },
+      "numberLarge": { "size": 44, "line": 50, "weight": 300, "spacing": -0.03 },
+      "numberHero": { "size": 68, "line": 76, "weight": 200, "spacing": -0.04 }
+    }
+  },
+  "motion": {
+    "control": { "time": 180, "curve": [0.2, 0, 0, 1] },
+    "panel": { "time": 240, "curve": [0.2, 1.2, 0.4, 1], "entry": { "kind": "grow", "from": 0.92 } },
+    "leave": { "time": 140, "curve": [0.4, 0, 1, 1] }
   }
 }

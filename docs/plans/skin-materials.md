@@ -36,6 +36,20 @@ A test of the framework asked for these units. Each one is a commit or a part of
 | `materials.finer_looks` | `check`, `tip`, and `dialog`, and the roles `control`, `divider`, and `chosen` | The contract spec, and `tools/skin-served.mjs` with a page that does not know the role | The fallback of the role goes away |
 | `materials.part_sizes` | `shape.sizes` for each kind of part | The order of each class in Tailwind, the bounds, and the size of a field in a served page | A class has square brackets |
 
+## The second improvement round `materials.plan.second_round`
+
+The operator agreed to text styles and motion as the next step. A trial with a real skin asked for the last two units.
+
+Other systems have the same two ideas. The Design Tokens format has a typography token and a transition token. Material, Fluent, Carbon, and Atlassian give a popup one time to come and a shorter time to go. No package limits such values for a skin that a person shares. Thus the fields follow these systems, and the bounds are ours.
+
+| Unit | Change | Check | Mutant that must fail the check |
+|---|---|---|---|
+| `materials.type_styles` | `text.ts`: 12 text styles, and each part reads one | The pixel check shows no change in the default look. The contract spec finds each style in a part, and Tailwind puts a class of an agent after it. | A part gets `text-sm` back. A style loses its default line. |
+| `materials.motion_layer` | `motion.ts`: the layer `motion`, and one class for each popup that comes in | The story `Motion` reads the time and the movement of an open popup in each look | A popup has a time of its own |
+| `materials.still` | With Reduce Motion, no part moves | `berberine/storybook/check.mjs` reads the transitions of each part in the dark run, which has Reduce Motion | The fixed rule goes away |
+| `materials.two_knobs` | `knob` and `handle` | The contract spec, with a skin that gives only one of them | The Switch loses the class `brne-knob` |
+| `materials.note_fills` | The roles `errorNote`, `errorNoteLine`, and `clearFill` | The contract spec, and `tools/skin-served.mjs` with a page that does not know the roles | The fallback of a role goes away |
+
 ## Order `materials.plan.order`
 
 ```mermaid

@@ -57,8 +57,8 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
   const current = selected ? "true" : undefined;
   const text = (
     <span className={clsx("col-start-2 min-w-0 py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))]", nothing(leading) && "ps-(--brne-row-side,--spacing(2.5))", nothing(trailing) && "pe-(--brne-row-side,--spacing(2.5))")}>
-      <span className={clsx(line, "text-sm")} title={wrap ? undefined : title}>{title}</span>
-      {nothing(note) ? null : <span className={clsx(line, "text-xs text-muted-foreground")}>{note}</span>}
+      <span className={clsx(line, "brne-text-body")} title={wrap ? undefined : title}>{title}</span>
+      {nothing(note) ? null : <span className={clsx(line, "brne-text-caption text-muted-foreground")}>{note}</span>}
     </span>
   );
   const press = onPress === undefined ? undefined : (event: MouseEvent<HTMLElement>) => {
@@ -93,7 +93,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
           {text}
         </button>
       )}
-      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 px-(--brne-row-side,--spacing(2.5)) text-xs wrap-anywhere [&>*]:max-w-full")}
+      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 px-(--brne-row-side,--spacing(2.5)) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
     </li>
   );
 }

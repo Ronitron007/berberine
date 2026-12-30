@@ -37,21 +37,21 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
     >
       <CollapsibleTrigger
         className={clsx(
-          "group flex h-(--brne-field-height,--spacing(8)) w-full min-w-0 items-center gap-2 rounded-md px-(--brne-field-side,--spacing(2.5)) text-sm font-semibold brne-raised transition-colors",
+          "group flex h-(--brne-field-height,--spacing(8)) w-full min-w-0 items-center gap-2 rounded-md px-(--brne-field-side,--spacing(2.5)) brne-text-control brne-raised transition-colors",
           "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
         )}
         data-brne="collapsible-trigger"
       >
         <span className="min-w-0 flex-1 truncate text-start">{title}</span>
-        {note === undefined ? null : <span className="shrink-0 text-[11px] font-normal text-muted-foreground">{note}</span>}
-        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+        {note === undefined ? null : <span className="shrink-0 brne-text-label font-normal text-muted-foreground">{note}</span>}
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--brne-panel-time,150ms) ease-(--brne-panel-curve,var(--default-transition-timing-function)) group-data-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       </CollapsibleTrigger>
       <CollapsiblePanel
         keepMounted
-        className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none"
+        className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-(--brne-panel-time,150ms) ease-(--brne-panel-curve,var(--default-transition-timing-function)) data-ending-style:duration-(--brne-leave-time,150ms) data-ending-style:ease-(--brne-leave-curve,var(--default-transition-timing-function)) data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none"
         data-brne="collapsible-panel"
       >
-        <div className="px-(--brne-field-side,--spacing(2.5)) pt-2 pb-1.5 text-sm">{children}</div>
+        <div className="px-(--brne-field-side,--spacing(2.5)) pt-2 pb-1.5 brne-text-body">{children}</div>
       </CollapsiblePanel>
     </CollapsibleRoot>
   );

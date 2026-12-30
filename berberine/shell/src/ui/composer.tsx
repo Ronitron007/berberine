@@ -125,7 +125,7 @@ function Composer({ label, hideLabel = false, value, onValueChange, onSend, send
     >
       {quoted ? (
         <div className="flex min-w-0 items-start gap-1 border-s-2 border-primary-border ps-2" data-brne="composer-quote">
-          <div className="line-clamp-3 min-w-0 flex-1 text-[11px] leading-4 wrap-anywhere text-muted-foreground">{quote}</div>
+          <div className="line-clamp-3 min-w-0 flex-1 brne-text-label brne-own-hint wrap-anywhere text-muted-foreground">{quote}</div>
           {onQuoteRemove === undefined ? null : (
             <Tooltip text="Remove the quote"><Button variant="ghost" size="icon-xs" onClick={removeQuote} disabled={disabled || sending}><XIcon aria-hidden="true" /></Button></Tooltip>
           )}
@@ -145,9 +145,9 @@ function Composer({ label, hideLabel = false, value, onValueChange, onSend, send
         readOnly={sending}
         disabled={disabled}
       />
-      {problem === null ? null : <p role="alert" className="m-0 text-[11px] leading-4 wrap-anywhere text-destructive-text" data-brne="composer-problem">{problem}</p>}
+      {problem === null ? null : <p role="alert" className="m-0 brne-text-label brne-own-hint wrap-anywhere text-destructive-text" data-brne="composer-problem">{problem}</p>}
       <div className="flex min-w-0 items-center gap-2">
-        <div className="min-w-0 flex-1 text-[11px] leading-4 wrap-anywhere text-muted-foreground">{note}</div>
+        <div className="min-w-0 flex-1 brne-text-label brne-own-hint wrap-anywhere text-muted-foreground">{note}</div>
         <ButtonRoot
           disabled={disabled || empty || sending}
           focusableWhenDisabled={!disabled}
