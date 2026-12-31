@@ -125,6 +125,18 @@ try {
     await page.close()
     return read
   }
+  const knobPlaces = async (layers, media) => {
+    const page = await open(layers, media)
+    const places = await page.evaluate(async () => {
+      const control = document.getElementById('switch')
+      const seen = new Set([control.firstElementChild.getBoundingClientRect().left])
+      control.click()
+      for (const end = performance.now() + 500; performance.now() < end; await new Promise(requestAnimationFrame)) seen.add(control.firstElementChild.getBoundingClientRect().left)
+      return seen.size
+    })
+    await page.close()
+    return places
+  }
   const titleFaces = async (layers) => {
     const page = await open(layers)
     const faces = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(({ family }) => family.includes('Bricolage Grotesque')).map(({ status }) => status) })
@@ -369,6 +381,8 @@ try {
   check('a row that opens with its page or with its List, or whose List shows again, stays still', [arriving.first, arriving.opened, arriving.shown].every((seen) => JSON.stringify(seen) === JSON.stringify(STILL)), JSON.stringify(arriving))
   check('nothing arrives in the default look or with Reduce Motion', [silent, calm].every((seen) => Object.values(seen).every((one) => JSON.stringify(one) === JSON.stringify(STILL))), JSON.stringify([silent, calm]))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
+  const slides = [await knobPlaces(), await knobPlaces(LAYERS), await knobPlaces(undefined, { reducedMotion: 'reduce' })]
+  check('the knob of a Switch slides, and it jumps only with Reduce Motion', slides[0] > 3 && slides[1] > 3 && slides[2] === 2, JSON.stringify(slides))
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]
   check('a press that ends away from a Button does not count, also when the skin does not move it', outside.every((clicks) => clicks === null), JSON.stringify(outside))
