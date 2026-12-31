@@ -25,8 +25,8 @@ describe('a look for a state', () => {
     expect(of === undefined || css.includes(`.brne-${of} `)).toBe(of === undefined)
   })
 
-  it('is optional, so a skin that gives none has no rule for it', () => {
-    expect(compileSkin(readSkin(loadSkin('ink.json')))).not.toMatch(/aria-expanded|aria-busy|data-inactive|data-dragging|--brne-fade|--brne-corner: \d/)
+  it('is optional, so a skin that gives none has no rule for it, except one that a person must see', () => {
+    expect(compileSkin(readSkin(loadSkin('ink.json')))).not.toMatch(/aria-busy|data-inactive|data-dragging|--brne-fade|--brne-corner: \d/)
   })
 
   it('that a material does not have is refused', () => {
@@ -112,7 +112,7 @@ describe('the fade of a control that is off', () => {
   const off = { ink: 'muted' }
   const each = (surface) => {
     surface.fade = 100
-    for (const [name, look] of Object.entries({ raised: { fill: 'well', ink: 'muted', line: 'muted', shadow: [] }, flat: off, well: { ...off, lineStyle: 'dotted' }, choice: { ink: 'accentLine' }, note: { ...off, fill: 'fill', line: 'muted' }, meter: { fill: 'muted' }, check: { line: 'muted', fill: 'fill' }, track: { fill: 'muted' } })) {
+    for (const [name, look] of Object.entries({ raised: { fill: 'well', ink: 'muted', line: 'muted', shadow: [] }, flat: off, well: { ...off, lineStyle: 'dotted' }, choice: { ink: 'errorFill' }, note: { ...off, fill: 'fill', line: 'muted' }, meter: { fill: 'muted' }, check: { line: 'muted', fill: 'fill' }, track: { fill: 'muted' } })) {
       surface[name].disabled = look
       if (surface[name].chosen !== undefined && name !== 'track') surface[name]['chosen.disabled'] = { fill: 'muted', ink: 'card' }
     }

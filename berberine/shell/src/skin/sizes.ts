@@ -5,10 +5,11 @@ export function size(least: number, most: number) {
   const message = `write a number from ${String(least)} to ${String(most)}`
   return z.number(message).min(least, message).max(most, message)
 }
+export const iconSize = (range: Range) => size(...range).refine(Number.isInteger, 'write a whole number, so that no edge of an icon is between two pixels')
 const box = (height: Range, side: Range) => z.strictObject({ height: size(...height), side: size(...side) })
 
 const inner = size(2, 12).optional()
-const button = (height: Range, side: Range) => box(height, side).extend({ icon: size(10, 32).optional(), gap: size(2, 16).optional() })
+const button = (height: Range, side: Range) => box(height, side).extend({ icon: iconSize([10, 32]).optional(), gap: size(2, 16).optional() })
 const widest = size(160, 960).optional()
 
 const SWITCH_MARK = 8

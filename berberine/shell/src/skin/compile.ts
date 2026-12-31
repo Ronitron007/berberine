@@ -1,5 +1,5 @@
 import { ARRANGED, formRules, ownForms } from './arrange.ts'
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, laidOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, type ReadSkin, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { iconRule } from './icons.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
@@ -21,9 +21,9 @@ function roleValue(role: Role): string {
 export function colourOf(ref: Ref): string {
   if (ref === 'none') return 'transparent'
   if (ref === 'inherit') return 'inherit'
+  const laid = laidOf(ref)
+  if (laid !== undefined) return `color-mix(in srgb, ${colourOf(laid.top)} ${String(laid.share)}%, ${colourOf(laid.below)})`
   const [name = '', strength] = ref.split('/')
-  const [below, top] = name.split('+') as Role[]
-  if (below !== undefined && top !== undefined) return `color-mix(in srgb, ${roleValue(top)} ${String(strength)}%, ${roleValue(below)})`
   const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : roleValue(name as Role)
   return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
 }
@@ -68,6 +68,10 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
+function solidOf(fill: Ref): Ref {
+  const laid = laidOf(fill)
+  return laid === undefined ? fill.split('/')[0] as Ref : [solidOf(laid.below), `${laid.top}/${String(laid.share)}`].join('+') as Ref
+}
 const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 'check', 'tip', 'dialog']
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
 const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
@@ -105,7 +109,7 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
     })
     const mark = markColour(name, state, recipe, chosen)
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', [DRAW.ink(recipe.ink, recipe), mark].filter((line) => line !== '').join('; ')) : []
-    const full = SOLID.includes(name) && recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : ''
+    const full = SOLID.includes(name) && recipe.fill !== undefined && solidOf(recipe.fill) !== recipe.fill ? DRAW.fill(solidOf(recipe.fill), recipe) : ''
     const overText = name === 'plate' ? rules(name, full, '.brne-over') : []
     const covers = name === 'flat' && state === 'chosen' && mark !== '' ? rules(name, AS_ITS_WORDS, ' > [data-covers]') : []
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
@@ -241,9 +245,10 @@ function pageGround(skin: Skin): string {
   return side === undefined ? '' : `@layer brne-core { ${chosen(skin, 'shape')} .brne-surface { padding: ${px(side)} !important } }\n`
 }
 
-export function compileSkin(skin: Skin): string {
+export function compileSkin({ made, ...skin }: ReadSkin): string {
+  const worn = made === undefined ? skin : { ...skin, surface: made }
   const rules = LAYERS.map((layer) => {
-    const value = skin[layer]
+    const value = worn[layer]
     return value === undefined ? '' : (COMPILE[layer] as (value: unknown, scope: string) => string)(value, chosen(skin, layer))
   })
   return `${LAYER_ORDER}\n${PART_ORDER}\n${OWN_CORNER}${pageGround(skin)}${within('look', rules.filter((rule) => rule !== '').join('\n'))}`

@@ -68,7 +68,7 @@ const SEE_THROUGH = ['divider', 'clearFill', 'veil', 'shade', 'shine', 'accentSh
 
 export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'muted', 'line', 'mark', 'shine', 'shade'] as const
 export type ToneKey = (typeof TONE_KEYS)[number]
-export type Layered = 'accent+onAccent/10' | 'errorFill+onError/10' | 'fill+text/8'
+export type Layered = `${string}+${string}/${number}`
 export type Ref = Role | Layered | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
 
 const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
@@ -226,7 +226,16 @@ const MAY_STAY: readonly State[] = ['scrolled']
 const WITH_A_BODY: readonly State[] = ['rest', 'chosen', 'chosen.inactive', 'chosen.dragged', 'chosen.disabled']
 const CORNER_MOVES: readonly State[] = ['hover', 'pressed', 'chosen', 'chosen.hover', 'chosen.pressed', 'chosen.dragged']
 export const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']
-export const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
+export function laidOf(ref: Ref): { below: Ref, top: Ref, share: number } | undefined {
+  const at = ref.lastIndexOf('+')
+  const [top, share] = ref.slice(at + 1).split('/')
+  return at === -1 ? undefined : { below: ref.slice(0, at) as Ref, top: top as Ref, share: Number(share) }
+}
+export function strengthOf(fill: Ref): number {
+  const laid = laidOf(fill)
+  if (laid !== undefined) return 100 - (100 - strengthOf(laid.below)) * (100 - laid.share) / 100
+  return fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
+}
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
 
@@ -350,3 +359,4 @@ export const skinSchema = z.strictObject({
   if (message !== undefined) context.addIssue({ code: 'custom', path: ['shape', 'icons', 'line'], message })
 })
 export type Skin = z.output<typeof skinSchema>
+export interface ReadSkin extends Skin { made?: Surface }

@@ -1,12 +1,12 @@
 import { z } from 'zod'
-import { type Range, size } from './sizes.ts'
+import { iconSize, type Range, size } from './sizes.ts'
 import type { TextStyle } from './text.ts'
 
 const GRID = 24
 const FAINTEST_LINE = 0.75
 const SIZES = { tiny: [10, 16], small: [12, 18], normal: [14, 24], large: [16, 32], huge: [20, 48] } as const satisfies Record<string, Range>
 const NAMES = ['tiny', 'small', 'normal', 'large', 'huge'] as const
-const OWN = { line: 2, sizes: { tiny: 12, small: 14, normal: 16, large: 20, huge: 24 } } as const
+export const OWN = { line: 2, sizes: { tiny: 12, small: 14, normal: 16, large: 20, huge: 24 } } as const
 const ENDS = { round: 'stroke-linecap: round; stroke-linejoin: round', square: 'stroke-linecap: square; stroke-linejoin: miter' } as const
 
 const lineAt = (line: number, icon: number) => line * icon / GRID
@@ -15,7 +15,7 @@ const tidy = (value: number) => String(Math.round(value * 100) / 100)
 export const icons = z.strictObject({
   line: size(1.25, 3).default(OWN.line),
   ends: z.enum(['round', 'square'], 'write round or square').default('round'),
-  sizes: z.strictObject({ tiny: size(...SIZES.tiny), small: size(...SIZES.small), normal: size(...SIZES.normal), large: size(...SIZES.large), huge: size(...SIZES.huge) }).optional(),
+  sizes: z.strictObject({ tiny: iconSize(SIZES.tiny), small: iconSize(SIZES.small), normal: iconSize(SIZES.normal), large: iconSize(SIZES.large), huge: iconSize(SIZES.huge) }).optional(),
 }).superRefine(({ line, sizes = OWN.sizes }, context) => {
   if (lineAt(line, sizes.tiny) < FAINTEST_LINE) context.addIssue({ code: 'custom', path: ['line'], message: `the line of an icon of ${String(sizes.tiny)} fades away. Write ${tidy(Math.ceil(FAINTEST_LINE * GRID / sizes.tiny * 4) / 4)} or more` })
   for (const [at, name] of NAMES.entries()) {
