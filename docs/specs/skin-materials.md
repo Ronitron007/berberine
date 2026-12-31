@@ -61,6 +61,8 @@ This decision changes one line of `design.tokens`. That spec says that each part
 | `overlay` | `brne-overlay` | A box that floats over the page: Popover, the list of a Select | `rest` | no |
 | `raised` | `brne-raised` | A control that a person presses, such as a Button or a Toggle | `rest`, `hover`, `pressed`, `chosen` | yes |
 | `flat` | `brne-flat` | A control with no body at rest: a ghost Button, a row of a list, an item of a menu | `rest`, `hover`, `chosen` | no |
+| `row` | `brne-flat brne-row` | A row of a Table | `rest`, `hover`, `chosen` | no |
+| `link` | `brne-link` | Words that a person presses: a Button of the kind `link` | `rest`, `hover` | no |
 | `well` | `brne-well` | A place that takes a value: Input, Textarea, Select | `rest` | no |
 | `track` | `brne-track` | A groove that holds something: the Slider, the Progress, the bar of the Tabs | `rest`, `chosen` | no |
 | `choice` | `brne-choice` | An item in a track, such as one tab | `rest`, `hover`, `chosen` | no |
@@ -76,7 +78,7 @@ This decision changes one line of `design.tokens`. That spec says that each part
 
 - The state comes from the attributes that the part has already, such as `aria-pressed`, `data-state`, and `data-highlighted`. One table in the contract file lists the selectors. No part writes a class for a state.
 
-- `hover` and `pressed` apply only to an element that a person can press. A `raised` box with no action shows no hover.
+- `hover` and `pressed` apply only to an element that a person can press. A `raised` box with no action shows no hover. A `row` is the exception. It shows the pointer so that a person can follow the row across the Table.
 
 - One element has one material, and a finer one of that material when it has one. An agent can put a material on a box of its own. The box then follows each skin.
 
@@ -84,13 +86,13 @@ This decision changes one line of `design.tokens`. That spec says that each part
 
 ### Finer materials `materials.finer`
 
-`check` is a finer material of `track`. `dialog` and `tip` are finer materials of `overlay`. `knob` and `handle` are finer materials of `thumb`. A skin can leave them out. The part then has the look of the wider material, as before. A skin that gives one gives the whole look, and nothing comes from the wider material.
+`check` is a finer material of `track`. `dialog` and `tip` are finer materials of `overlay`. `knob` and `handle` are finer materials of `thumb`. `row` is a finer material of `flat`. A skin can leave them out. The part then has the look of the wider material, as before. A skin that gives one gives the whole look, and nothing comes from the wider material.
 
 Thus Tabs and a Checkbox can look different. So can a menu and a Tooltip, and the knob of a Switch and the handle of a Slider.
 
 ### Bars `materials.bar`
 
-- `rest` is the look with no content behind the bar. `scrolled` is the look while content lies behind it.
+- `rest` is the look with no content behind the bar. `scrolled` is the look while content lies behind it. A bar can also have a look for `inactive`. While content lies behind the bar, `scrolled` wins over it.
 
 - A Page finds this by itself. It puts `data-scrolled` on its top when content is above the view, and on its bottom when content is below the view.
 
@@ -116,32 +118,63 @@ A state is an attribute that the part has already. A skin gives a look for a sta
 
 | State | When | Materials |
 |---|---|---|
-| `inactive` | The window does not have the keyboard. The page has the mark `data-inactive`. | `raised`, `flat`, `choice`, `check`, `meter`, `note` |
-| `hover` | The pointer is on it | `plate`, `check` |
-| `focus` | It shows the focus mark. A `well`, a `choice`, and a `handle` also take the focus of a field inside them. | `raised`, `flat`, `well`, `choice`, `note`, `check`, `handle` |
-| `open` | Its popup or its section is open | `raised`, `flat`, `well` |
-| `pressed` | A person holds it down | `plate`, `flat`, `choice`, `note`, `check` |
-| `busy` | It works, such as the send button of a Composer | `raised` |
+| `inactive` | The window does not have the keyboard. The page has the mark `data-inactive`. | `raised`, `flat`, `row`, `link`, `choice`, `check`, `meter`, `note`, `bar` |
+| `hover` | The pointer is on it | `plate`, `check`, and `row` when it is chosen |
+| `focus` | It shows the focus mark. A `well`, a `choice`, and a `handle` also take the focus of a field inside them. | `plate`, `raised`, `flat`, `link`, `well`, `choice`, `note`, `check`, `handle` |
+| `open` | Its popup or its section is open | `raised`, `flat`, `link`, `well` |
+| `pressed` | A person holds it down | `plate`, `flat`, `link`, `choice`, `note`, `check`, `knob` |
+| `busy` | It works, such as the send button of a Composer, or a Button or a Toggle with `busy` | `raised`, `link` |
 | `dragged` | A person drags it | `plate`, `choice` when it is chosen, `handle` |
-| `disabled` | It is off | `raised`, `flat`, `well`, `track`, `choice`, `thumb`, `meter`, `note`, `check`, `knob`, `handle` |
+| `disabled` | It is off | `raised`, `flat`, `link`, `well`, `track`, `choice`, `thumb`, `meter`, `note`, `check`, `knob`, `handle` |
 
 - When two states are true, the later one in this table wins.
 
 - A chosen thing does not take these looks. It has looks of its own, with the names `chosen.hover`, `chosen.disabled`, and so on. Thus a skin that gives a grey `disabled` look does not hide that a Checkbox is on.
 
-- A chosen row of a List that a person can press has two layers. The row has the chosen look, and its button lies over it. The button takes a plain `hover`, as before, and each `chosen` look that the skin gives. It takes no other look of a row that is not chosen.
+- A chosen row of a List that a person can press has two layers. The row has the chosen look, and its button lies over it. The button takes each `chosen` look, also one that berberine makes (`materials.left_out`). It takes no look of a row that is not chosen. In the default look it takes the plain `hover`, as before.
 
-- A plate shows `hover` and `pressed` only when a person can press it, such as a Card that is a button.
+- A plate shows `hover`, `focus`, and `pressed` only when a person can press it, such as a Card with `onPress`. Below its content, such a Card has one real button that covers it. A Button in the Card keeps its own press, and the Card then shows no look for the pointer.
+
+- A busy Button keeps its width, its name, and the focus. A turning mark shows in place of its text, and a press does nothing. With Reduce Motion, the mark stands still.
+
+- The `knob` of a Switch is pressed while a person holds the Switch down.
 
 - The body of a `choice` changes only when it is chosen, and then only for `chosen.inactive`, `chosen.dragged`, and `chosen.disabled`. In each other state only the ink changes, because the label of a SegmentedControl is apart from its body.
 
-- `corner` is the corner in points while a control is under the pointer, pressed, chosen, or dragged. It works on `raised`, `choice`, `check`, and `note`. A Switch keeps the corner of a knob. The corner at rest stays in `shape`. A corner is not enough to tell a state, because another skin can give the shape.
+- `corner` is the corner in points while a control is under the pointer, pressed, chosen, or dragged. It works on `raised`, `flat`, `choice`, `check`, and `note`. On a chosen row of a List, it wins over the corner of the row in `shape.sizes`. A Switch keeps the corner of a knob. The corner at rest stays in `shape`. A corner is not enough to tell a state, because another skin can give the shape.
 
 - `surface.fade` is the strength of a thing that is off, in percent, also of its label. The default is 45. With more than 70, each control needs a `disabled` look that a person can tell from the look at rest.
 
 - The focus mark always shows. A skin sets its colour with `focus`, and its width and its distance in `materials.sizes`. A `focus` look comes on top of the mark and never takes its place.
 
 - The page of a widget sets `data-inactive` when its window loses the keyboard. A widget window rarely has the keyboard, so a person sees this look most of the time. The header of the window is a view of its own. A click on it also takes the keyboard from the page.
+
+### Looks that a skin leaves out `materials.left_out`
+
+A person must see that a control is open, that it takes a press, and that the pointer is on a chosen thing. The table of materials does not ask a skin for these looks. When a skin gives a material but not one of these looks, berberine makes the look.
+
+| Material | Looks that berberine makes |
+|---|---|
+| `plate` | `hover`, `pressed` |
+| `raised` | `open`, `chosen.hover`, `chosen.pressed` |
+| `flat` | `pressed`, `open`, `chosen.hover`, `chosen.pressed` |
+| `row` | `chosen.hover` |
+| `link` | `pressed`, `open` |
+| `note` | `pressed`, `chosen.hover`, `chosen.pressed` |
+
+- `open` is the look at `hover` and the look at `pressed` together, with no change of the corner.
+
+- Each other one starts from the look before it. For `pressed` that is `hover`, and for `chosen.hover` that is `chosen`. berberine lays 7% of the text colour over that fill.
+
+- When the text loses too much contrast on the tint, berberine draws a line of 1 point inside the edge in its place. The line has half of the strength of the text, and then its full strength.
+
+- The loader measures a made look as it measures each other look. When no way gives a look that a person sees, the loader refuses the skin and names the look to write.
+
+- A look that the skin gives stays as it is. The made looks are not in the skin file.
+
+- The default look gets no made look, because it must not change (`materials.base`).
+
+- `choice` and `check` get none. A press on a chosen tab does nothing, and a Checkbox changes at once.
 
 ## Tones `materials.tones`
 
@@ -164,7 +197,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - A person can mix layers: the colours of one skin with the surface of another.
 
-- A recipe has these properties and no other: `fill`, `sheen`, `ink`, `line`, `lineWidth`, `lineStyle`, `lineSides`, `shadow`, `blur`, `shift`, and `corner`.
+- A recipe has these properties and no other: `fill`, `sheen`, `ink`, `line`, `lineWidth`, `lineStyle`, `lineSides`, `shadow`, `blur`, `shift`, `corner`, and `underline`. Only a `link` can have an `underline`.
 
 - A recipe names colours only by role or by tone, such as `tone.fill` or `shade/40`. It holds no colour value. Thus each surface works with each palette.
 
@@ -205,31 +238,31 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | `button` | `height`, `side`, `icon`*, and `gap`* for `xs`, `sm`, `md`, and `lg` | Button, Toggle. `gap` is the space between an icon and the text. |
 | `field` | `height`, `side`, `most`*, `gap`* | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible. `gap` is the space between the label, the control, and the help, also for the label of a Slider, a ChipGroup, and a SegmentedControl. |
 | `chip` | `height`, `side`, `gap`* | ChipGroup. `gap` is the space between the colour, the text, and the number of a chip. |
-| `badge` | `height`, `side`, `gap`* | Badge. `gap` is the space between an icon and the text. |
+| `badge` | `height`, `side`, `gap`* | Badge. `gap` is the space between an icon and the text. The letters of the style `tag` must fit inside its line. |
 | `tabs` | `height`, `side`, `gap`*, `most`*, `segment`* | Tabs, SegmentedControl, ClosableTabs. `segment` is the side of a segment of a SegmentedControl. |
 | `checkbox` | `size` | Checkbox |
 | `switch` | `width`, `height`, `gap`, and `knob`* with `off`, `on`, and `pressed` | Switch. `knob` is the width of the knob in each state. It never covers the `gap` or the line of the Switch, so a surface with a thick line makes a wide knob smaller. |
 | `slider` | `track`, and `width` and `height` of the `thumb` | Slider, PlayerBar |
 | `progress` | `height` | Progress |
-| `row` | `height`, `side`, `start`*, `end`*, `corner`*, `outer`*, `gap`*, `lines`* | List, Table. Only a List has the last six. `gap` is the space between the mark, the text, and the end of a row. `lines` is the space between the title and the note. `corner` is the corner of each row. `outer` is the corner at the two ends of a List. |
-| `divider` | `thick`, `inset` | The lines of a List, a Table, a Separator, and a Toolbar. Only a List has the `inset`, which is the space at the left of the line. |
+| `row` | `height`, `side`, `start`*, `end`*, `corner`*, `outer`*, `gap`*, `trail`*, `lines`* | List, Table. Only a List has the fields with a star. `gap` is the space between the mark, the text, and the end of a row. `trail` is the space before the end of a row. Without it, `gap` counts there too. `lines` is the space between the title and the note. `corner` is the corner of each row. `outer` is the corner at the two ends of a List. |
+| `divider` | `thick`, `inset` | The lines of a List, a Table, a Separator, a Toolbar, and a SplitView. A person drags the line of a SplitView, so it is 1 point thick or more. Only a List has the `inset`, which is the space at the left of the line. |
 | `option` | `height`, `side` | The lists of a Select and a Combobox |
 | `card` | `side`, `ends`, `gap` | Card |
 | `notice` | `side`, `ends`, `gap` | Alert, StatusCard |
-| `popup` | `width`, `side`, `ends`, `gap` | Popover, and the calendar of a DatePicker, which has no `width`. `gap` is the distance from the control, also for a menu. |
+| `popup` | `width`, `side`, `ends`, `bottom`*, `gap` | Popover, and the calendar of a DatePicker, which has no `width`. `bottom` is the space below the content. Without it, `ends` counts there too. `gap` is the distance from the control, also for a menu. |
 | `menu` | `least`, `most`, `side` | The lists of a Select and a Combobox. `least` and `most` are widths. `side` is the space around the options. |
-| `dialog` | `width`, `side`, `gap`, `corner`* | Dialog |
-| `tip` | `width`, `side`*, `ends`*, `gap`* | Tooltip. `gap` is the distance from the control. |
+| `dialog` | `width`, `side`, `gap`, `corner`*, `actions`* | Dialog. `actions` is the space between its Buttons, in the part DialogActions. |
+| `tip` | `width`, `side`*, `ends`*, `bottom`*, `gap`*, `bare`* | Tooltip. `bottom` is the space below the text. `gap` is the distance from a control with a body. `bare` is the distance from words with no body, such as a link. Without `bare`, `gap` counts for both. |
 | `avatar` | `corner`, and `sm`*, `md`*, and `lg`* | Avatar. The last three are the size of the box. |
 | `dot` | `size`, `gap` | StatusDot. `gap` is the space between the dot and its label. |
 | `facts` | `across`, `down` | KeyValue. `across` is the space between a label and its value. `down` is the space between two rows. |
 | `stat` | `lines`, `unit` | Stat. `lines` is the space between the label, the number, and the note. `unit` is the space between the number and its unit. |
 | `cell` | `size`, `gap` | Heatmap. `gap` is the space between two cells. |
-| `chart` | `corner` | The bars of a BarChart |
-| `group` | `gap` | Toolbar, ChipGroup, and other groups of controls. The gap is 6 points or more, so that a person does not press the wrong Button. |
+| `chart` | `corner`, `mark`* | The bars of a BarChart. `mark` is the corner of the small colour marks in the legend and in the Tooltip of each chart. |
+| `group` | `gap` | Toolbar, ChipGroup, and other groups of controls. The gap can be 0. Two Buttons then touch, so each Button and each chip needs an edge that a person sees (`materials.refuses`). |
 | `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
 | `bar` | `side`, `ends` | The top and the bottom of a Page, and a bar with a body |
-| `page` | `side`, `width`*, `gap`* | The middle of a Page. `gap` is the space between the parts of a program, such as between two cards. |
+| `page` | `side`, `width`*, `gap`* | The middle of a Page. `side` is also the space around a widget with no Page. `gap` is the space between the parts of a program, such as between two cards. |
 
 - `side` is the space at the left and at the right. `ends` is the space at the top and at the bottom. Each size is in points.
 
@@ -382,10 +415,11 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 
 | Name | Forms, the default first | Parts |
 |---|---|---|
-| `actions` | `start`, `end`, `fill` | The Buttons at the end of a Card and a StatusCard. With `fill`, they share the whole width. |
+| `actions` | `start`, `end`, `fill` | The Buttons at the end of a Card, a StatusCard, and a Dialog. With `fill`, they share the whole width. |
 | `labels` | `above`, `beside` | The label of a Select, a Combobox, a NumberInput, a DatePicker, a Textarea, a ChipGroup, and a SegmentedControl |
 | `rows` | `lines`, `apart` | List. With `apart`, a small space stands between two rows, and no line. |
 | `tabs` | `fit`, `fill` | Tabs. With `fill`, the bar is as wide as its place. |
+| `popups` | `mixed`, `start`, `center`, `end` | The edge at which a Popover, a menu, and a calendar line up with their button. With `mixed`, a menu starts where its button starts, and a box stands in the middle. |
 | `titles` | `start`, `center` | The title of a Dialog, and the head of a Card with no action |
 | `tick` | `end`, `start` | The mark of the picked option in a Select and a Combobox |
 
@@ -438,6 +472,7 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | Two state dots, or two series of a chart, with almost the same colour. A `series3` that a skin leaves out is free, because it is near to `accent`. | A distance of 0.07 in OKLab |
 | A warning with the colour of the accent | The same distance |
 | A chosen item with the fill of a warning | A distance of 0.03 |
+| A row of a Table whose hover nobody can follow. It only helps to read, so a faint one is right. | A distance of 0.012 |
 | A row whose hover does not show on a popup | A contrast of 1.09 on its fill, and 1.05 on each stop of its sheen |
 | In the dark mode, a popup that is darker than the page and the Card below it, or a Card that is darker than the page | Not darker |
 | A Card that a person cannot find on the window, which has the colour `card`, or a popup that a person cannot find on the window or on a Card | A distance of 0.02 for the fill, the line, or the shadow |
@@ -445,7 +480,15 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | A veil that makes the page lighter | Not lighter |
 | Coloured text that a Card or a popup hides: the text of an error, a success, a warning, an information, or a link. The sheen of the box counts. | 4.5 |
 | A focus mark that a person cannot find on a Card, a popup, a bar, a chosen tab, or a chosen row | 3 |
-| Text over an inner shadow that reaches the text. The loader reads the shadow at 8 points from each edge. | The limits of that text |
+| Text over an inner shadow that reaches the text. The loader takes the distance between the text and the edge from the sizes of the skin, in the smallest control of that material. | The limits of that text |
+| An icon over an inner shadow that reaches the icon, with the distance from the same sizes | 3 |
+| A focus mark in the middle of a shadow of its own colour. The loader reads the shadow where the mark lies, outside a control and inside a tab or a row. | 3 on two of the four sides |
+| A focus mark that a popup, a bar, or a Page cuts, because these boxes scroll | The width and the gap of the mark fit in `side`, `ends`, and `bottom` of the box |
+| A control that is off and stands out more than the same control when it is on. The fill, the line, the shadow, and the text count, with the strength of `surface.fade`. | At most 0.03 more |
+| Two Buttons or two chips that touch, with no edge that a person sees between them. This counts only when `group.gap` is below 1. | A distance of 0.03 |
+| Letters that do not fit inside the line of a Badge | The height without the two lines is the size of `tag` or more |
+| An icon with an edge between two pixels | A whole number for each size of an icon |
+| A state that a skin leaves out, when berberine can not make a look that a person sees (`materials.left_out`) | The limits of that state |
 | A chosen look that is the same as the look at hover | A distance of 0.03 |
 | The ink `muted` on a Card, a popup, a Dialog, or a bar, because its title would look like its quiet text | Not allowed at rest |
 | A `flat` with a body at rest, because it hides the mark of a chosen row and takes the place of the main Button | A fill of 20% or less, and no sheen |
@@ -465,7 +508,7 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | Initials that do not fit in the smallest Avatar of the skin | 1.7 times the size of the letters. With no `sizes.avatar.sm`, the smallest Avatar is 24 times the density. |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
-- The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. On a much bigger box, a pattern with small steps can look different. It refuses a hover that only turns a pattern with steps of 8 points or less, because it compares the mean colour of such a pattern.
+- The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. It also measures a pattern of a small part, such as a Button or a Badge, on a box of 24 by 24 points, and the weaker of the two counts. On a much bigger box, a pattern with small steps can look different. It refuses a hover that only turns a pattern with steps of 8 points or less, because it compares the mean colour of such a pattern.
 
 - Three faults are not refused. berberine takes care of them instead.
 
@@ -517,7 +560,7 @@ flowchart LR
   F[parts: material, tone, state] --> E
 ```
 
-- `contract.ts` holds the materials, the states, the tones, the colour roles, and the schema. `sizes.ts` holds the sizes, `text.ts` the text styles, `motion.ts` the motion, and `fonts.ts` the fonts that the app brings. `sheen.ts` draws a sheen for the loader. The types come from them. `load.ts` and `measure.ts` hold the refusals.
+- `contract.ts` holds the materials, the states, the tones, the colour roles, and the schema. `sizes.ts` holds the sizes, `text.ts` the text styles, `motion.ts` the motion, and `fonts.ts` the fonts that the app brings. `sheen.ts` draws a sheen for the loader. The types come from them. `load.ts`, `measure.ts`, and `fits.ts` hold the refusals. `left-out.ts` makes the looks that a skin leaves out.
 
 - `compile.ts` turns a skin into CSS. It is a pure function. The build, a test, Storybook, and later the app call the same function.
 
@@ -594,8 +637,10 @@ The third improvement round changes a look only in these cases.
 | The contract spec of the shell | A skin file breaks the schema, a skin of an earlier round does not load, a refusal does not fire, a size loses against the wrong class, or a generated file in git is old |
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
 | The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, a row that opens with its List moves, or a material can still move with Reduce Motion |
+| The specs `tests/skin-reach.spec.mjs`, `tests/skin-press.spec.mjs`, `tests/skin-more-states.spec.mjs`, `tests/skin-two-values.spec.mjs`, and `tests/skin-fits.spec.mjs` of the shell | A part does not follow the material, the state, or the size that this document gives it, or two parts that touch look like one |
+| The spec `tests/skin-last-looks.spec.mjs` of the shell | A look that nobody can tell or read loads, or a look that a skin leaves out does not show |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
-| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. It fails too when a row that opens with its List moves, when a new row does not move, or when a row moves with Reduce Motion. |
+| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. It fails too when a row that opens with its List moves, when a new row does not move, or when a row moves with Reduce Motion. `tools/fixtures/skin-reach.mjs` holds its checks for a row of a Table, a link, a Card that a person presses, a busy Button, a bar, a knob, a Tooltip, a popup, a Dialog, and two Buttons that touch. |
 | The stories `Text Styles` and `Motion` | A popup does not have the time of the skin, or does not come to rest at its place |
 | The stories of Page | Content does not go behind a glass bar, the focus stays behind a bar, or a child that fills the middle does not fit |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, loses its focus mark, or has a control with a click box under 24 points at the smallest density. In the dark run, which has Reduce Motion, it also fails when any part has a transition that moves it |
@@ -607,6 +652,12 @@ The third improvement round changes a look only in these cases.
 - Parts share the corner sizes, except an Avatar, a Dialog, a row, and a bar of a chart. A Button as round as a pill gives a Textarea round corners too.
 
 - A `well` has no look for the pointer or for a dragged file. An ImageUpload draws these looks by itself.
+
+- A skin that gives no `link` keeps the link of the default look, because a link has no wider material.
+
+- An icon can lie between two pixels at a density other than 1, when the skin does not give the sizes of the icons. Give `icons.sizes`, and `icon` in each size of `button`.
+
+- The focus mark of a row under the pointer has the colour `focus`, also on a strong fill of `hover`. Only on a chosen row does it take the colour of the text.
 
 - A skin cannot change a structure.
 
