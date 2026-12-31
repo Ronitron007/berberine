@@ -64,11 +64,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-xs: var(--dsw-radius-xs);
-  --radius-sm: var(--dsw-radius-sm);
-  --radius-md: var(--dsw-radius-md);
-  --radius-lg: var(--dsw-radius-lg);
-  --radius-xl: var(--dsw-radius-xl);
+  --radius-xs: var(--brne-corner, var(--dsw-radius-xs));
+  --radius-sm: var(--brne-corner, var(--dsw-radius-sm));
+  --radius-md: var(--brne-corner, var(--dsw-radius-md));
+  --radius-lg: var(--brne-corner, var(--dsw-radius-lg));
+  --radius-xl: var(--brne-corner, var(--dsw-radius-xl));
   --radius-2xl: var(--dsw-radius-panel);
   --radius-knob: var(--bb-radius-knob, 999px);
 }

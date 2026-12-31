@@ -27,7 +27,8 @@ export const Default: Story = { args: { children: <>
   <ListRow title="No mark" note="A row needs only its title" />
 </> }, play: async ({ canvas }) => {
   await expect(within(canvas.getByRole('list', { name: 'Notes' })).getAllByRole('listitem')).toHaveLength(3)
-  await expect(rows().map((row) => getComputedStyle(row).borderBottomWidth)).toEqual(['1px', '1px', '0px'])
+  const line = getComputedStyle(document.body).getPropertyValue('--brne-divider-thick') || '1px'
+  await expect(rows().map((row) => getComputedStyle(row).borderBottomWidth)).toEqual([line, line, '0px'])
   await expect(canvas.queryByRole('button')).toBeNull()
 } }
 
@@ -65,7 +66,9 @@ export const Pressed: Story = { render: () => <Tickets />, play: async ({ canvas
   await expect(rows().map((row) => getComputedStyle(row, '::after').width)).toEqual(['4px', 'auto', 'auto'])
   for (const row of rows()) {
     const { left, right, top, bottom } = row.getBoundingClientRect()
-    for (const [x, y] of [[left + 4, top + 4], [right - 4, top + 4], [left + 4, bottom - 5], [right - 4, bottom - 5]] as const) {
+    const { borderTopLeftRadius, borderBottomLeftRadius } = getComputedStyle(row)
+    const [above, below] = [borderTopLeftRadius, borderBottomLeftRadius].map((corner) => 4 + Number.parseFloat(corner) * 0.3) as [number, number]
+    for (const [x, y] of [[left + above, top + above], [right - above, top + above], [left + below, bottom - below - 1], [right - below, bottom - below - 1]] as const) {
       await expect(document.elementFromPoint(x, y)?.closest('[data-brne=list-row-button], [data-brne=list-row-leading], [data-brne=list-row-trailing]')).toBeTruthy()
     }
   }

@@ -8,9 +8,9 @@ import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compileSkin, wear } from '../berberine/shell/src/skin/compile.ts'
 import { LAYERS } from '../berberine/shell/src/skin/contract.ts'
-import { readSkin } from '../berberine/shell/src/skin/load.ts'
 import { gatePage } from './fixtures/page-gates.mjs'
 import { LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
+import { COMBINED, IN_A_CHOSEN_ROW, other, PARTS, SIGNS, skin, states, still, titled } from './fixtures/skin-parts.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const { chromium } = createRequire(join(ROOT, 'berberine/storybook/package.json'))('playwright-core')
@@ -23,61 +23,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === '' ? '' : `: ${String(detail).slice(0, 2000)}`}`)
 }
 
-const PARTS = `import { Alert, AlertTitle } from '@berberine/shell/ui/alert.tsx'
-import { Badge } from '@berberine/shell/ui/badge.tsx'
-import { Button } from '@berberine/shell/ui/button.tsx'
-import { CardTitle } from '@berberine/shell/ui/card.tsx'
-import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
-import { Input } from '@berberine/shell/ui/input.tsx'
-import { Switch } from '@berberine/shell/ui/switch.tsx'
-
-export function Parts() {
-  return (
-    <div className="flex flex-col gap-2 p-4">
-      <Button id="press">Save</Button>
-      <Button id="tall" size="sm" variant="outline" className="h-10 min-w-20 self-start">On</Button>
-      <div className="flex w-16"><Button id="shared" size="sm" variant="outline" className="flex-1">Show the whole list</Button><Button size="sm" className="flex-1">No</Button></div>
-      <Button id="wide" size="icon-xs" variant="outline" aria-label="Add" className="size-9">+</Button>
-      <Button id="danger" variant="destructive">Delete</Button>
-      <Button id="plain" variant="outline">Later</Button>
-      <Button id="large" className="text-lg font-normal">Large</Button>
-      <Badge id="label" variant="outline">Draft</Badge>
-      <Alert id="alert" variant="destructive"><AlertTitle>Not saved</AlertTitle></Alert>
-      <CardTitle id="title">Notes</CardTitle>
-      <Checkbox id="mark" aria-label="Done" />
-      <Checkbox id="ticked" aria-label="Sent" defaultChecked />
-      <Switch id="switch" aria-label="Lights" />
-      <Input id="field" aria-label="Name" />
-      <Input id="wrong" aria-label="Wrong" aria-invalid="true" className="border-border shadow-sm" />
-      <div className="relative h-10"><Button id="placed" size="icon-xs" aria-label="Close" className="absolute top-1 right-2"><span id="inside">x</span></Button></div>
-      <div id="own" className="brne-plate p-2">A box of the author</div>
-    </div>
-  )
-}
-`
-
-const later = JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/ink.json'), 'utf8'))
-later.name = 'made-later'
-later.title = 'Made later'
-later.shape.corners.md = 13
-later.type.text = ['Courier New']
-later.surface.raised.rest.lineWidth = 3
-later.surface.plate.rest.lineStyle = 'dashed'
-later.colours.light.accent = '#8A1C7C'
-later.colours.light.accentPressed = '#6E1463'
-later.colours.light.onAccent = '#FFFFFF'
-later.colours.light.control = '#F1E3EF'
-later.shape.sizes.field = { height: 47, side: 21 }
-later.surface.check.rest.lineStyle = 'dotted'
-later.colours.light.errorNote = '#FBE0E4'
-later.colours.light.clearFill = '#E9F7E0'
-later.type.styles = { title: { size: 19, line: 24 }, control: { size: 15, line: 20, weight: 500 } }
-later.motion.control.time = 210
-const skin = readSkin(later)
-const other = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/frost.json'), 'utf8')))
-const still = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/terminal.json'), 'utf8')))
-
-const titled = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/plain.json'), 'utf8')))
 const SHELL_ASSETS = join(ROOT, 'berberine/shell/dist/widget/assets')
 
 const PLAIN = `<p className="text-xs" data-brne="note">{props.text}</p>`
@@ -101,7 +46,7 @@ function serve(folder) {
     const api = /^\/api\/widgets\/[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
     if (api === 'stream') { response.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: {"type":"hello","rev":1,"programRev":1}\n\n'); return }
     if (api !== undefined) { send('application/json', JSON.stringify(answers[api])); return }
-    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled].map(compileSkin).join('\n')); return }
+    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states].map(compileSkin).join('\n')); return }
     const asset = /^\/widget\/assets\/([\w.-]+)$/.exec(url.pathname)?.[1]
     if (asset !== undefined && readdirSync(SHELL_ASSETS).includes(asset)) { send(TYPES[extname(asset)] ?? 'application/octet-stream', readFileSync(join(SHELL_ASSETS, asset))); return }
     const file = url.pathname.replace(`/widget/${SLUG}/`, '') || 'index.html'
@@ -179,11 +124,113 @@ try {
     await page.close()
     return read
   }
+  const knobPlaces = async (layers, media) => {
+    const page = await open(layers, media)
+    const places = await page.evaluate(async () => {
+      const control = document.getElementById('switch')
+      const seen = new Set([control.firstElementChild.getBoundingClientRect().left])
+      control.click()
+      for (const end = performance.now() + 500; performance.now() < end; await new Promise(requestAnimationFrame)) seen.add(control.firstElementChild.getBoundingClientRect().left)
+      return seen.size
+    })
+    await page.close()
+    return places
+  }
   const titleFaces = async (layers) => {
     const page = await open(layers)
     const faces = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(({ family }) => family.includes('Bricolage Grotesque')).map(({ status }) => status) })
     await page.close()
     return faces
+  }
+  const shadowOf = (locator) => locator.evaluate((element) => {
+    for (const change of document.getAnimations()) change.finish()
+    const { boxShadow } = getComputedStyle(element)
+    return boxShadow === 'none' ? undefined : Number.parseFloat(boxShadow.replace(/^rgba?\([^)]*\) /, ''))
+  })
+  const chosenRow = async () => {
+    const page = await open([`surface:${states.name}`, `colours:${states.name}`])
+    const [row, button] = ['[aria-label=Open] > li', '[aria-label=Open] > li > button'].map((selector) => page.locator(selector))
+    const read = []
+    for (const [on] of IN_A_CHOSEN_ROW) {
+      await page.mouse.move(1, 1)
+      await button.evaluate((element, on) => {
+        document.documentElement.toggleAttribute('data-inactive', on.includes('inactive'))
+        element.blur()
+        if (on.includes('focus')) element.focus({ focusVisible: true })
+      }, on)
+      if (on.includes('hover')) await button.hover()
+      if (on.includes('pressed')) await page.mouse.down()
+      read.push([await shadowOf(row), await shadowOf(button)])
+      if (on.includes('pressed')) await page.mouse.up()
+    }
+    await page.close()
+    return read
+  }
+  const signOf = async (page, on) => {
+    const control = page.locator('#plain')
+    await page.mouse.move(1, 1)
+    await control.evaluate((element, on) => {
+      const mark = (state, name, value) => { if (on.includes(state)) element.setAttribute(name, value); else element.removeAttribute(name) }
+      document.documentElement.toggleAttribute('data-inactive', on.includes('inactive'))
+      mark('open', 'aria-expanded', 'true')
+      mark('busy', 'aria-busy', 'true')
+      mark('chosen', 'aria-pressed', 'true')
+      mark('disabled', 'disabled', '')
+      element.blur()
+      if (on.includes('focus')) element.focus({ focusVisible: true })
+    }, on)
+    if (on.includes('hover') || on.includes('pressed')) await control.hover()
+    if (on.includes('pressed')) await page.mouse.down()
+    const read = await control.evaluate((element) => {
+      for (const change of document.getAnimations()) change.finish()
+      const { boxShadow, borderTopLeftRadius, opacity, outlineWidth, outlineOffset } = getComputedStyle(element)
+      return { x: boxShadow === 'none' ? undefined : Number.parseFloat(boxShadow.replace(/^rgba?\([^)]*\) /, '')), corner: borderTopLeftRadius, opacity, outlineWidth, outlineOffset }
+    })
+    if (on.includes('pressed')) await page.mouse.up()
+    return read
+  }
+  const eachState = async () => {
+    const page = await open([`surface:${states.name}`, `shape:${states.name}`, `colours:${states.name}`])
+    const read = {}
+    for (const [on] of COMBINED) read[on.join('+')] = await signOf(page, on)
+    await page.close()
+    return read
+  }
+  const measured = async (layers) => {
+    const page = await open(layers)
+    const at = (selector) => page.locator(selector).first()
+    const box = (selector) => at(selector).evaluate((element) => { const { left, top, width, height } = element.getBoundingClientRect(); return { left, top, width, height } })
+    const style = (selector, name) => at(selector).evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), name)
+    const below = async (control, popup) => {
+      await at(control).click()
+      await at(popup).waitFor()
+      await page.waitForTimeout(600)
+      const [from, to] = [await box(control), await box(popup)]
+      const read = { gap: Math.round(Math.max(to.top - from.top - from.height, from.top - to.top - to.height)), width: Math.round(to.width), padding: await style(popup, 'padding') }
+      await page.keyboard.press('Escape')
+      await at(popup).waitFor({ state: 'hidden' })
+      return read
+    }
+    const knob = async (id, during = () => undefined) => {
+      await at(id).hover()
+      await during()
+      await page.waitForTimeout(400)
+      const [track, mark] = [await box(id), await box(`${id} [data-slot=switch-thumb]`)]
+      return { width: Math.round(mark.width), high: Math.round(mark.height), middle: Math.round(mark.left + mark.width / 2 - track.left), across: Math.round(mark.top + mark.height / 2 - track.top) }
+    }
+    const row = '[aria-label=Days] > li'
+    const read = {
+      avatar: await style('[data-brne=avatar]', 'border-top-left-radius'), badge: [await style('#label', 'height'), await style('#label', 'padding-left')], icon: [await style('#icon', 'width'), await style('#small-icon', 'width')],
+      off: await knob('#switch'), on: await knob('#lit'), pressed: await knob('#switch', () => page.mouse.down()),
+      rows: await Promise.all([`${row}:nth-child(1)`, `${row}:nth-child(1) button`, `${row}:nth-child(2)`, `${row}:nth-child(3)`, '[aria-label=Own] > li'].map((selector) => style(selector, 'border-radius'))),
+      line: [await style(row, 'border-bottom-width'), (await style(row, 'border-image-source')).includes('30px'), await style(`${row}:nth-child(3)`, 'border-image-source')],
+      start: [await style(`${row}:nth-child(2) > div > span`, 'padding-left'), await style(`${row}:nth-child(2) > div > span`, 'padding-right')],
+      segments: [await style('[data-brne=segmented-control] [role]', 'column-gap'), await style('[data-brne=segmented-control-item]', 'padding-left'), Math.round((await box('[data-brne=segmented-control] .brne-track')).width), Math.round((await box('[data-brne=segmented-control].max-w-none .brne-track')).width)],
+    }
+    await page.mouse.up()
+    Object.assign(read, { popup: await below('[data-brne=popover-trigger]', '[data-brne=popover-content]'), menu: await below('[data-brne=select-trigger]', '[data-brne=select-content]') })
+    await page.close()
+    return read
   }
   const countClicks = (page) => page.evaluate(() => { document.getElementById('press').addEventListener('click', ({ currentTarget }) => { currentTarget.dataset.clicks = String(Number(currentTarget.dataset.clicks ?? 0) + 1) }) })
   const clicksOutside = async (layers) => {
@@ -246,7 +293,24 @@ try {
   check('the dark mode has colours of its own', dark.own.backgroundColor !== whole.own.backgroundColor && dark.own.color !== whole.own.color, JSON.stringify(dark.own))
   check('a class of the author does not hide an error', [plain, whole, dark].every(({ field, wrong }) => wrong.borderTopColor !== field.borderTopColor), JSON.stringify([plain.wrong, whole.wrong]))
   check('forced colours take the shadow away and keep a line, also with a class of the author', forced.wrong.boxShadow === 'none' && forced.wrong.borderTopStyle === 'solid' && forced.own.borderTopStyle === 'solid', JSON.stringify([forced.wrong, forced.own]))
+  const seen = await eachState()
+  const wrongStates = COMBINED.filter(([on, wins]) => seen[on.join('+')].x !== SIGNS[wins]).map(([on, wins]) => ({ on, wins, read: seen[on.join('+')].x }))
+  check('of two states that are true, the later one of the spec shows, and a chosen Button has looks of its own', wrongStates.length === 0, JSON.stringify(wrongStates))
+  check('the corner of a press ends with the press', seen['open+hover+pressed'].corner === '2px' && seen[''].corner !== '2px' && seen.chosen.corner === seen[''].corner, JSON.stringify(seen))
+  check('a skin sets how strong a control that is off shows, and the size of the focus mark', seen['busy+disabled'].opacity === '0.6' && seen[''].opacity === '1' && seen['hover+focus'].outlineWidth === '4px' && seen['hover+focus'].outlineOffset === '5px', JSON.stringify(seen))
+  const rows = await chosenRow()
+  check('a chosen row keeps its look below the look of its button, which takes a hover and the looks of a chosen thing', JSON.stringify(rows) === JSON.stringify(IN_A_CHOSEN_ROW.map(([, looks]) => looks.map((state) => SIGNS[state]))), JSON.stringify(rows))
+  const [usual, sized] = [await measured(), await measured([`shape:${states.name}`])]
+  const same = (name, today, given) => { check(name, JSON.stringify(today(usual)) === JSON.stringify(given[0]) && JSON.stringify(today(sized)) === JSON.stringify(given[1]), JSON.stringify([today(usual), today(sized)])) }
+  same('a skin sets the corner of an Avatar, the size of a Badge, and the icon of a Button', ({ avatar, badge, icon }) => [avatar, ...badge, ...icon], [['4px', '20px', '8px', '16px', '16px'], ['16px', '26px', '13px', '22px', '14px']])
+  same('the knob of a Switch has a size when it is off, on, and pressed, stays in the middle of its end, and leaves the gap', ({ off, on, pressed }) => [off, on, pressed].map(({ width, high, middle, across }) => [width, high, middle, across]), [[[14, 14, 9, 9], [14, 14, 23, 9], [14, 14, 9, 9]], [[12, 12, 16, 16], [20, 20, 36, 16], [26, 26, 16, 16]]])
+  same('a skin sets the corners of the rows and of the ends of a List, and a corner class of the author wins', ({ rows }) => rows, [['0px', '4px', '0px', '0px', '8px'], ['15px 15px 3px 3px', '15px 15px 3px 3px', '3px', '3px 3px 15px 15px', '9px']])
+  same('a skin sets the line between two rows and the space at the start and the end of a row', ({ line, start }) => [...line, ...start], [['1px', false, 'none', '10px', '10px'], ['2px', true, 'none', '18px', '6px']])
+  same('a skin sets the gap and the side of a segment, and how wide the control becomes, and max-w-none of the author wins', ({ segments }) => segments, [['0px', '4px', 344, 344], ['7px', '9px', 200, 344]])
+  same('a skin sets the distance, the width, and the inner space of a Popover and of a menu', ({ popup, menu }) => [popup, menu], [[{ gap: 4, width: 256, padding: '12px' }, { gap: 4, width: 96, padding: '4px' }], [{ gap: 13, width: 222, padding: '17px 21px' }, { gap: 13, width: 190, padding: '6px' }]])
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
+  const slides = [await knobPlaces(), await knobPlaces(LAYERS), await knobPlaces(undefined, { reducedMotion: 'reduce' })]
+  check('the knob of a Switch slides, and it jumps only with Reduce Motion', slides[0] > 3 && slides[1] > 3 && slides[2] === 2, JSON.stringify(slides))
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]
   check('a press that ends away from a Button does not count, also when the skin does not move it', outside.every((clicks) => clicks === null), JSON.stringify(outside))

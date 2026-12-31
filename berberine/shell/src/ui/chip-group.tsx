@@ -39,7 +39,7 @@ function ChipGroup<Value extends string>({ label, hideLabel = false, options, va
   const labelId = useId();
   return (
     <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="chip-group">
-      <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-45")}>{label}</span>
+      <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>{label}</span>
       <ToggleGroup<Value>
         aria-labelledby={labelId}
         value={[...value]}
@@ -55,8 +55,8 @@ function ChipGroup<Value extends string>({ label, hideLabel = false, options, va
             disabled={option.disabled === true}
             className={clsx(
               "group inline-flex h-(--brne-chip-height,max(24px,--spacing(6))) max-w-full min-w-[24px] items-center gap-1.5 rounded-sm brne-note px-(--brne-chip-side,--spacing(2.5)) brne-text-control-small brne-own-chip transition-all",
-              "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-              "data-disabled:pointer-events-none data-disabled:opacity-45",
+              "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
+              "data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)",
             )}
             data-brne="chip"
           >

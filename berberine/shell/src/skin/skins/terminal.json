@@ -28,6 +28,7 @@
     }
   },
   "surface": {
+    "fade": 60,
     "plate": {
       "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1, "lineStyle": "dashed" }
     },
@@ -38,7 +39,9 @@
       "rest": { "fill": "tone.fill/10", "ink": "tone.mark", "line": "tone.line", "lineWidth": 1 },
       "hover": { "fill": "tone.mark", "ink": "page", "line": "tone.mark" },
       "pressed": { "fill": "tone.mark", "ink": "page", "line": "page", "lineStyle": "dashed" },
-      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" }
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" },
+      "disabled": { "lineStyle": "dotted", "fill": "none" },
+      "busy": { "lineStyle": "dashed", "fill": "none" }
     },
     "flat": {
       "rest": { "fill": "none", "ink": "inherit" },
@@ -46,7 +49,8 @@
       "chosen": { "ink": "text", "shadow": [{ "x": 3, "y": 0, "colour": "accentLine", "inset": true }] }
     },
     "well": {
-      "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1, "lineSides": "bottom" }
+      "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1, "lineSides": "bottom" },
+      "focus": { "fill": "fill", "line": "accentLine" }
     },
     "track": {
       "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1 },
@@ -95,7 +99,12 @@
       "slider": { "track": 4, "thumb": { "width": 8, "height": 18 } },
       "progress": { "height": 12 },
       "notice": { "side": 10, "ends": 6, "gap": 8 },
-      "group": { "gap": 4 }
+      "group": { "gap": 4 },
+      "avatar": { "corner": 0 },
+      "chart": { "corner": 0 },
+      "divider": { "thick": 2, "inset": 0 },
+      "popup": { "width": 256, "side": 10, "ends": 8, "gap": 2 },
+      "menu": { "least": 120, "most": 320, "side": 2 }
     }
   },
   "type": {

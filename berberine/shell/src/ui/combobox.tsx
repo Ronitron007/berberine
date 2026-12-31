@@ -12,6 +12,7 @@ import {
 } from "@ui-sdk/react/combobox";
 
 import { clsx } from "clsx";
+import { useSkinSize } from "./skin-size.ts";
 
 /** One option of a Combobox. */
 export interface ComboboxOption {
@@ -41,6 +42,7 @@ export interface ComboboxProps {
  * @program Combobox
  */
 function Combobox({ label, options, value, onValueChange, placeholder = "Search", disabled = false, className }: ComboboxProps) {
+  const gap = useSkinSize("--brne-popup-gap", 4);
   const items = options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled === true }));
   return (
     <ComboboxRoot
@@ -52,21 +54,21 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
       autoHighlight
       disabled={disabled}
     >
-      <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="combobox">
-        <ComboboxLabel className="brne-text-label text-muted-foreground data-disabled:opacity-45">{label}</ComboboxLabel>
+      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="combobox">
+        <ComboboxLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</ComboboxLabel>
         <div className="relative flex min-w-0 items-center text-muted-foreground">
           <ComboboxInput
             placeholder={placeholder}
             className={clsx(
               "h-(--brne-field-height,--spacing(8)) w-full min-w-0 rounded-md brne-well py-0 pr-8 pl-(--brne-field-side,--spacing(2.5)) brne-text-field transition-all",
-              "placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-              "data-disabled:cursor-not-allowed data-disabled:opacity-45",
+              "placeholder:text-muted-foreground focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
+              "data-disabled:cursor-not-allowed data-disabled:opacity-(--brne-fade,45%)",
             )}
             data-brne="combobox-input"
           />
           <ComboboxTrigger
             aria-label={`Open ${label}`}
-            className="absolute right-1 flex size-[max(24px,--spacing(6))] items-center justify-center rounded-sm brne-flat focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:opacity-45"
+            className="absolute right-1 flex size-[max(24px,--spacing(6))] items-center justify-center rounded-sm brne-flat focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus data-disabled:opacity-(--brne-fade,45%)"
             data-brne="combobox-trigger"
           >
             <ChevronDownIcon className="size-4" aria-hidden="true" />
@@ -74,9 +76,9 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
         </div>
       </div>
       <ComboboxContent
-        sideOffset={4}
+        sideOffset={gap}
         collisionPadding={8}
-        className="m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-1"
+        className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),min(var(--brne-menu-least,0px),100vw-1rem))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
         data-brne="combobox-content"
       >
         <ComboboxList>
@@ -87,7 +89,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
                 value={item.value}
                 label={item.label}
                 disabled={item.disabled === true}
-                className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1lh+--spacing(3)))-1lh)/2)] pr-8 pl-(--brne-option-side,--spacing(2)) brne-text-field brne-own-option outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-45"
+                className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1lh+--spacing(3)))-1lh)/2)] pr-8 pl-(--brne-option-side,--spacing(2)) brne-text-field brne-own-option outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)"
               >
                 <span className="min-w-0 truncate">{item.label}</span>
                 <ComboboxItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center">

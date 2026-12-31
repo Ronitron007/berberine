@@ -81,7 +81,7 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
     <span aria-hidden={!fixed} data-widest={widest} className="shrink-0 brne-text-label tabular-nums text-muted-foreground before:invisible before:block before:h-0 before:content-[attr(data-widest)] last:text-end" data-brne={name}>{text}</span>
   );
   return (
-    <div className={clsx("flex min-w-0 grow-999 basis-64 items-center gap-2.5", disabled && "opacity-45")}>
+    <div className={clsx("flex min-w-0 grow-999 basis-64 items-center gap-2.5", disabled && "opacity-(--brne-fade,45%)")}>
       {time(clockText(Math.floor(shown)), total, "player-bar-time")}
       <Slider<number>
         value={Math.min(shown, length ?? 0)}
@@ -110,7 +110,7 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
             {fixed ? null : (
               <SliderThumb
                 aria-label="Position"
-                className="h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(2)) min-w-[calc(var(--brne-line,0px)*2+4px)] rounded-xs brne-thumb has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+                className="h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(2)) min-w-[calc(var(--brne-line,0px)*2+4px)] rounded-xs brne-thumb has-focus-visible:outline-(length:--brne-focus-width,2px) has-focus-visible:outline-offset-(--brne-focus-gap,3px) has-focus-visible:outline-focus"
                 data-brne="player-bar-thumb"
               />
             )}

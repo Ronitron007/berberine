@@ -23,7 +23,7 @@ function Separator({
       decorative={decorative}
       orientation={orientation}
       className={clsx(
-        "shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px",
+        "shrink-0 bg-border data-[orientation=horizontal]:h-(--brne-divider-thick,1px) data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-(--brne-divider-thick,1px)",
         className,
       )}
       {...props}

@@ -34,17 +34,18 @@ export interface SegmentedControlProps<Value extends string = string> {
 function SegmentedControl<Value extends string>({ label, hideLabel = false, options, value, onValueChange, disabled = false, className }: SegmentedControlProps<Value>) {
   const labelId = useId();
   return (
-    <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="segmented-control">
-      <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-45")}>{label}</span>
+    <div className={clsx("flex max-w-(--brne-tabs-most,none) min-w-0 flex-col gap-1", className)} data-brne="segmented-control">
+      <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>{label}</span>
       <SegmentedControlRoot<Value>
         aria-labelledby={labelId}
         value={value}
         onValueChange={(next) => { if (next !== null) onValueChange(next); }}
         disabled={disabled}
-        className="relative flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-full min-w-0 items-stretch rounded-md brne-track p-[2px]"
+        className="relative flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-full min-w-0 items-stretch gap-(--brne-tabs-gap,0px) rounded-md brne-track p-[2px]"
       >
         <SegmentedControlIndicator
           data-chosen=""
+          data-disabled={disabled || options.some((option) => option.value === value && option.disabled === true) ? "" : undefined}
           className={clsx(
             "absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width)",
             "rounded-sm brne-choice opacity-0 data-visible:opacity-100 data-visible:transition-[left,width] motion-reduce:transition-none",
@@ -56,9 +57,9 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
             value={option.value}
             disabled={option.disabled === true}
             className={clsx(
-              "relative inline-flex min-w-[24px] flex-auto items-center justify-center gap-1 rounded-sm px-1 brne-text-control-small brne-choice-label transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
-              "data-disabled:cursor-not-allowed data-disabled:opacity-45",
-              "has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+              "relative inline-flex min-w-[24px] flex-auto items-center justify-center gap-1 rounded-sm px-(--brne-tabs-segment,--spacing(1)) brne-text-control-small brne-choice-label transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
+              "data-disabled:cursor-not-allowed data-disabled:opacity-(--brne-fade,45%)",
+              "has-focus-visible:outline-(length:--brne-focus-width,2px) has-focus-visible:-outline-offset-(--brne-focus-width,2px) has-focus-visible:outline-focus focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
             )}
             data-brne="segmented-control-item"
           >

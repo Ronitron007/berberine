@@ -69,7 +69,7 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
             data-chosen={drag === "this" ? "" : undefined}
             className={clsx(
               "flex h-full max-w-44 min-w-0 items-center rounded-sm brne-choice ps-2 pe-6 brne-text-control-small transition-colors",
-              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
+              "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)",
             )}
           >
             <span ref={name} className="min-w-0 truncate">{tab.label}</span>
@@ -91,7 +91,7 @@ function Close({ disabled, onClose }: Pick<ItemProps, "disabled" | "onClose">) {
       disabled={disabled}
       onMouseDown={(event) => { event.preventDefault(); }}
       onClick={onClose}
-      className="absolute inset-y-0 end-1 my-auto flex size-4.5 brne-reach items-center rounded-xs brne-flat transition-colors disabled:pointer-events-none disabled:opacity-45"
+      className="absolute inset-y-0 end-1 my-auto flex size-4.5 brne-reach items-center rounded-xs brne-flat transition-colors disabled:pointer-events-none disabled:opacity-(--brne-fade,45%)"
       data-brne="closable-tab-close"
     >
       <XIcon className="mx-auto size-3" />
@@ -181,7 +181,7 @@ function Name({ label, onEnd }: NameProps) {
         if (event.key === "Escape") onEnd(null, false);
         else end(false);
       }}
-      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-(--brne-tabs-side,--spacing(2)) brne-text-control-small tracking-normal normal-case field-sizing-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      className="h-full max-w-44 min-w-24 rounded-sm brne-well px-(--brne-tabs-side,--spacing(2)) brne-text-control-small tracking-normal normal-case field-sizing-content focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus"
       data-brne="closable-tab-name"
     />
   );

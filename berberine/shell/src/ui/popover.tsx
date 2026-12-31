@@ -4,6 +4,7 @@ import { Popover as PopoverRoot, PopoverContent, PopoverTrigger } from "@ui-sdk/
 import { clsx } from "clsx";
 
 import { buttonVariants } from "./button.tsx";
+import { useSkinSize } from "./skin-size.ts";
 
 export interface PopoverProps {
   /** The text of the button that opens the box. It is also the accessible name of the box. */
@@ -31,6 +32,7 @@ export interface PopoverProps {
  * @program Popover
  */
 function Popover({ label, children, className, trigger, triggerClassName, defaultOpen, width }: PopoverProps) {
+  const gap = useSkinSize("--brne-popup-gap", 4);
   return (
     <PopoverRoot defaultOpen={defaultOpen ?? false}>
       <div className={clsx("flex min-w-0", className)} data-brne="popover">
@@ -43,12 +45,12 @@ function Popover({ label, children, className, trigger, triggerClassName, defaul
         </PopoverTrigger>
       </div>
       <PopoverContent
-        sideOffset={4}
+        sideOffset={gap}
         collisionPadding={8}
         aria-label={label}
         className={clsx(
-          "m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md p-3 brne-text-body brne-overlay brne-enter outline-none",
-          width ?? "w-64",
+          "m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md [--brne-pad:var(--brne-popup-ends,--spacing(3))_var(--brne-popup-side,--spacing(3))] p-(--brne-pad) brne-text-body brne-overlay brne-enter outline-none",
+          width ?? "w-(--brne-popup-width,--spacing(64))",
         )}
         data-brne="popover-content"
       >

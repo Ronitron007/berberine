@@ -23,6 +23,7 @@ import { useEffect, useId, useState } from "react";
 import { clsx } from "clsx";
 
 import { buttonVariants } from "./button.tsx";
+import { useSkinSize } from "./skin-size.ts";
 
 export type DatePickerProps = {
   /** The label. It is also the accessible name. */
@@ -62,14 +63,14 @@ export type DatePickerProps = {
 
 const INPUT = clsx(
   "h-(--brne-field-height,--spacing(8)) w-full min-w-0 flex-1 rounded-md brne-well px-2 brne-text-field tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
-  "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-  "disabled:cursor-not-allowed disabled:opacity-45",
+  "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
+  "disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
 );
-const DAY = "h-[max(--spacing(6),24px)] w-7.5 cursor-default p-0 align-middle data-today:font-bold data-today:underline data-today:underline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-45 focus-visible:outline-2";
+const DAY = "h-[max(--spacing(6),24px)] w-7.5 cursor-default p-0 align-middle data-today:font-bold data-today:underline data-today:underline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%) focus-visible:outline-(length:--brne-focus-width,2px)";
 const DAY_LOOK = {
-  open: "rounded-sm border border-transparent brne-flat data-preview:bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",
-  between: "border border-transparent bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",
-  picked: "rounded-sm brne-note brne-tone-accent focus-visible:-outline-offset-4 focus-visible:outline-current",
+  open: "rounded-sm border border-transparent brne-flat data-preview:bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
+  between: "border border-transparent bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
+  picked: "rounded-sm brne-note brne-tone-accent focus-visible:-outline-offset-[calc(var(--brne-focus-width,2px)+2px)] focus-visible:outline-current",
 };
 const MONTH_BUTTON = buttonVariants({ variant: "ghost", size: "icon-xs" });
 
@@ -92,12 +93,13 @@ function rule(locale: string | undefined, range: boolean, min: string | undefine
 
 /** The popup with one month. Its rows are low, so six weeks fit in a window of 300 points. */
 function Month({ label }: { label: string }) {
+  const gap = useSkinSize("--brne-popup-gap", 4);
   return (
     <DatePickerContent
       aria-label={label}
-      sideOffset={4}
+      sideOffset={gap}
       collisionPadding={8}
-      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay brne-enter p-2"
+      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay brne-enter [--brne-pad:var(--brne-popup-ends,--spacing(2))_var(--brne-popup-side,--spacing(2))] p-(--brne-pad)"
       data-brne="date-picker-content"
     >
       <div className="flex items-center justify-between gap-2">
@@ -134,8 +136,8 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
     if (emptied > 0 && held) controller.clear();
   }, [controller, emptied, held]);
   return (
-    <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="date-picker">
-      <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
+    <Field invalid={invalid} disabled={disabled} className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="date-picker">
+      <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)"}>{label}</FieldLabel>
       <DatePickerRoot
         mode={range ? "range" : "single"}
         value={choice.value === null || typeof choice.value === "string" ? choice.value : [choice.value[0], choice.value[1]]}

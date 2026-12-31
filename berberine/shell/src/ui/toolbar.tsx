@@ -42,7 +42,7 @@ function Toolbar({ label, children, disabled = false, className }: ToolbarProps)
 
 /** A thin line between two groups of items in a Toolbar. */
 function ToolbarSeparator() {
-  return <ToolbarSeparatorRoot className="mx-0.5 h-5 w-px shrink-0 bg-border" data-brne="toolbar-separator" />;
+  return <ToolbarSeparatorRoot className="mx-0.5 h-5 w-(--brne-divider-thick,1px) shrink-0 bg-border" data-brne="toolbar-separator" />;
 }
 
 export { Toolbar, ToolbarSeparator };

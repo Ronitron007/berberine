@@ -33,10 +33,10 @@ function Toggle({ label, hideLabel = false, icon, pressed, onPressedChange, disa
       onPressedChange={(next) => { onPressedChange(next); }}
       disabled={disabled}
       className={clsx(
-        "inline-flex h-(--brne-button-sm-height,--spacing(7)) shrink-0 items-center justify-center gap-1 rounded-sm brne-text-control-small whitespace-nowrap brne-raised transition-all [&_svg]:size-3.5",
+        "inline-flex h-(--brne-button-sm-height,--spacing(7)) shrink-0 items-center justify-center gap-1 rounded-sm brne-text-control-small whitespace-nowrap brne-raised transition-all [&_svg]:size-(--brne-button-sm-icon,--spacing(3.5))",
         hideLabel ? "w-(--brne-button-sm-height,--spacing(7))" : "px-(--brne-button-sm-side,--spacing(2.5))",
-        "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-        "data-disabled:pointer-events-none data-disabled:opacity-45",
+        "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
+        "data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)",
         className,
       )}
       data-brne="toggle"

@@ -1,0 +1,103 @@
+import { readFileSync } from 'node:fs'
+import { readSkin } from '../../berberine/shell/src/skin/load.ts'
+
+const load = (name) => JSON.parse(readFileSync(new URL(`../../berberine/shell/src/skin/skins/${name}.json`, import.meta.url), 'utf8'))
+
+export const PARTS = `import { Alert, AlertTitle } from '@berberine/shell/ui/alert.tsx'
+import { Avatar } from '@berberine/shell/ui/avatar.tsx'
+import { Badge } from '@berberine/shell/ui/badge.tsx'
+import { Button } from '@berberine/shell/ui/button.tsx'
+import { CardTitle } from '@berberine/shell/ui/card.tsx'
+import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
+import { Input } from '@berberine/shell/ui/input.tsx'
+import { List, ListRow } from '@berberine/shell/ui/list.tsx'
+import { Popover } from '@berberine/shell/ui/popover.tsx'
+import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
+import { Select } from '@berberine/shell/ui/select.tsx'
+import { Switch } from '@berberine/shell/ui/switch.tsx'
+
+export function Parts() {
+  return (
+    <div className="flex flex-col gap-2 p-4">
+      <Button id="press">Save</Button>
+      <Button id="tall" size="sm" variant="outline" className="h-10 min-w-20 self-start">On</Button>
+      <div className="flex w-16"><Button id="shared" size="sm" variant="outline" className="flex-1">Show the whole list</Button><Button size="sm" className="flex-1">No</Button></div>
+      <Button id="wide" size="icon-xs" variant="outline" aria-label="Add" className="size-9">+</Button>
+      <Button id="danger" variant="destructive">Delete</Button>
+      <Button id="plain" variant="outline">Later</Button>
+      <Button id="large" className="text-lg font-normal">Large</Button>
+      <Badge id="label" variant="outline">Draft</Badge>
+      <Alert id="alert" variant="destructive"><AlertTitle>Not saved</AlertTitle></Alert>
+      <CardTitle id="title">Notes</CardTitle>
+      <Checkbox id="mark" aria-label="Done" />
+      <Checkbox id="ticked" aria-label="Sent" defaultChecked />
+      <Switch id="switch" aria-label="Lights" />
+      <Input id="field" aria-label="Name" />
+      <Input id="wrong" aria-label="Wrong" aria-invalid="true" className="border-border shadow-sm" />
+      <div className="relative h-10"><Button id="placed" size="icon-xs" aria-label="Close" className="absolute top-1 right-2"><span id="inside">x</span></Button></div>
+      <div id="own" className="brne-plate p-2">A box of the author</div>
+      <Avatar name="Ada Lovelace" />
+      <Button id="iconed" variant="outline"><svg id="icon" viewBox="0 0 16 16" /></Button>
+      <Button size="icon-xs" aria-label="Close it"><svg id="small-icon" viewBox="0 0 16 16" /></Button>
+      <Switch id="lit" aria-label="Fan" defaultChecked />
+      <List label="Days">
+        <ListRow title="Monday" onPress={() => undefined} />
+        <ListRow title="Tuesday" />
+        <ListRow title="Wednesday" />
+      </List>
+      <List label="Own"><ListRow title="One" className="rounded-lg" /></List>
+      <List label="Open"><ListRow title="Two" selected onPress={() => undefined} /></List>
+      <SegmentedControl label="Range" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} value="a" onValueChange={() => undefined} />
+      <SegmentedControl label="Wide range" className="max-w-none" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} value="a" onValueChange={() => undefined} />
+      <Popover label="More">A box</Popover>
+      <Select label="Size" options={[{ value: 's', label: 'Small' }]} value="s" onValueChange={() => undefined} className="w-24" />
+    </div>
+  )
+}
+`
+
+const later = load('ink')
+later.name = 'made-later'
+later.title = 'Made later'
+later.shape.corners.md = 13
+later.type.text = ['Courier New']
+later.surface.raised.rest.lineWidth = 3
+later.surface.plate.rest.lineStyle = 'dashed'
+later.colours.light.accent = '#8A1C7C'
+later.colours.light.accentPressed = '#6E1463'
+later.colours.light.onAccent = '#FFFFFF'
+later.colours.light.control = '#F1E3EF'
+later.shape.sizes.field = { height: 47, side: 21 }
+later.surface.check.rest.lineStyle = 'dotted'
+later.colours.light.errorNote = '#FBE0E4'
+later.colours.light.clearFill = '#E9F7E0'
+later.type.styles = { title: { size: 19, line: 24 }, control: { size: 15, line: 20, weight: 500 } }
+later.motion.control.time = 210
+export const skin = readSkin(later)
+export const other = readSkin(load('frost'))
+export const still = readSkin(load('terminal'))
+
+export const titled = readSkin(load('plain'))
+const stately = load('ink')
+stately.name = 'stately'
+const sign = (x) => ({ shadow: [{ x, y: 0, colour: 'text' }], shift: [0, 0] })
+export const SIGNS = { inactive: 1, hover: 2, focus: 3, open: 4, pressed: 5, busy: 6, disabled: 7, chosen: 8, 'chosen.inactive': -1, 'chosen.hover': -2, 'chosen.focus': -3, 'chosen.open': -4, 'chosen.pressed': -5, 'chosen.busy': -6, 'chosen.disabled': -7 }
+for (const [state, x] of Object.entries(SIGNS)) stately.surface.raised[state] = { ...stately.surface.raised[state], ...sign(x) }
+stately.surface.raised.rest.shadow = []
+for (const state of ['inactive', 'hover', 'focus', 'pressed', 'chosen', 'chosen.inactive', 'chosen.focus', 'chosen.pressed']) stately.surface.flat[state] = { ...stately.surface.flat[state], shadow: sign(SIGNS[state]).shadow }
+export const IN_A_CHOSEN_ROW = [[[], ['chosen', undefined]], [['inactive'], ['chosen.inactive', undefined]], [['hover'], ['chosen', 'hover']], [['focus'], ['chosen', 'chosen.focus']], [['hover', 'pressed'], ['chosen', 'chosen.pressed']]]
+stately.surface.raised.pressed.corner = 2
+stately.surface.fade = 60
+Object.assign(stately.shape.sizes, {
+  focus: { width: 4, gap: 5 }, avatar: { corner: 16 }, badge: { height: 26, side: 13 }, divider: { thick: 2, inset: 30 },
+  button: { xs: { height: 24, side: 8, icon: 14 }, sm: { height: 28, side: 10 }, md: { height: 36, side: 12, icon: 22 }, lg: { height: 40, side: 16 } },
+  switch: { width: 52, height: 32, gap: 2, knob: { off: 12, on: 20, pressed: 28 } },
+  row: { height: 44, side: 10, start: 18, end: 6, corner: 3, outer: 15 }, tabs: { height: 36, side: 8, gap: 7, most: 200, segment: 9 },
+  popup: { width: 222, side: 21, ends: 17, gap: 13 }, menu: { least: 190, most: 300, side: 6 },
+})
+export const states = readSkin(stately)
+export const COMBINED = [
+  [[], undefined], [['inactive'], 'inactive'], [['inactive', 'hover'], 'hover'], [['hover', 'focus'], 'focus'], [['focus', 'open'], 'open'], [['open', 'hover', 'pressed'], 'pressed'],
+  [['busy', 'hover'], 'busy'], [['busy', 'disabled'], 'disabled'], [['chosen'], 'chosen'], [['chosen', 'inactive'], 'chosen.inactive'], [['chosen', 'hover'], 'chosen.hover'],
+  [['chosen', 'hover', 'pressed'], 'chosen.pressed'], [['chosen', 'focus'], 'chosen.focus'], [['chosen', 'disabled', 'inactive'], 'chosen.disabled'],
+]

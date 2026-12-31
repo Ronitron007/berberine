@@ -14,14 +14,14 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     <SwitchPrimitive.Root
       data-slot="switch"
       className={clsx(
-        "peer brne-reach brne-track brne-check inline-flex h-(--brne-switch-height,--spacing(4.5)) w-(--brne-switch-width,--spacing(8)) shrink-0 items-center rounded-knob p-(--brne-switch-gap,1px) transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
+        "peer brne-reach brne-track brne-check inline-flex h-(--brne-switch-height,--spacing(4.5)) w-(--brne-switch-width,--spacing(8)) shrink-0 items-center rounded-knob p-(--brne-switch-gap,1px) [--brne-knob-room:calc(var(--brne-switch-height,--spacing(4.5))-2*var(--brne-switch-gap,1px)-2*var(--brne-line,1px))] transition-all focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
         className,
       )}
       {...props}
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="brne-thumb brne-knob pointer-events-none block aspect-square h-full self-baseline rounded-knob transition-transform data-[state=checked]:translate-x-[calc(var(--brne-switch-width,--spacing(8))-var(--brne-switch-height,--spacing(4.5)))]"
+        className="brne-thumb brne-knob pointer-events-none block aspect-square h-[min(var(--brne-knob,var(--brne-knob-room)),var(--brne-knob-room))] mx-[max(0px,calc((var(--brne-knob-room)-var(--brne-knob,var(--brne-knob-room)))/2))] rounded-knob transition-[translate,height,margin] [--brne-knob:var(--brne-switch-knob-off)] data-[state=checked]:[--brne-knob:var(--brne-switch-knob-on)] [button:enabled:active>&]:[--brne-knob:var(--brne-switch-knob-pressed)] data-[state=checked]:translate-x-[calc(var(--brne-switch-width,--spacing(8))-var(--brne-switch-height,--spacing(4.5)))]"
       />
     </SwitchPrimitive.Root>
   );

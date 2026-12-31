@@ -10,7 +10,7 @@ export const Card = defineComponent({
   name: 'Card',
   description: 'The widget body. Children stack top to bottom.',
   props: z.object({ get children() { return nodes() } }),
-  component: ({ props, renderNode }) => <div className="flex flex-col gap-3 min-w-0" data-brne="card">{renderNode(props.children)}</div>,
+  component: ({ props, renderNode }) => <div className="flex flex-col gap-(--brne-page-gap,--spacing(3)) min-w-0" data-brne="card">{renderNode(props.children)}</div>,
 })
 
 export const Row = defineComponent({

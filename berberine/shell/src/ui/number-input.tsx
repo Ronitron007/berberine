@@ -38,7 +38,7 @@ export interface NumberInputProps {
   className?: string;
 }
 
-const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:size-3.5";
+const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%) [&_svg]:size-3.5";
 
 /**
  * A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`.
@@ -49,8 +49,8 @@ const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 item
 function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCommit, min, max, step = 1, unit, placeholder, help, error, disabled = false, className }: NumberInputProps) {
   const invalid = error !== undefined && error !== "";
   return (
-    <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="number-input">
-      <FieldLabel className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
+    <Field invalid={invalid} disabled={disabled} className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="number-input">
+      <FieldLabel className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)"}>{label}</FieldLabel>
       <NumberInputRoot
         value={value}
         onValueChange={(next) => { onValueChange(next); }}
@@ -65,12 +65,12 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
             {...(placeholder === undefined ? {} : { placeholder })}
             className={clsx(
               "h-(--brne-field-height,--spacing(8)) w-20 min-w-0 grow rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) brne-text-field tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
-              "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-              "disabled:cursor-not-allowed disabled:opacity-45",
+              "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
+              "disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
             )}
             data-brne="number-input-control"
           />
-          {unit === undefined ? null : <FieldDescription className="m-0 min-w-0 brne-text-caption wrap-anywhere text-muted-foreground data-disabled:opacity-45">{unit}</FieldDescription>}
+          {unit === undefined ? null : <FieldDescription className="m-0 min-w-0 brne-text-caption wrap-anywhere text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{unit}</FieldDescription>}
           <div className="flex gap-(--brne-group-gap,--spacing(1.5))">
             <NumberInputDecrement aria-label={`Decrease ${label}`} className={STEP}><MinusIcon aria-hidden="true" /></NumberInputDecrement>
             <NumberInputIncrement aria-label={`Increase ${label}`} className={STEP}><PlusIcon aria-hidden="true" /></NumberInputIncrement>

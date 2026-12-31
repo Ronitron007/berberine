@@ -14,8 +14,8 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       type={type}
       data-slot="input"
       className={clsx(
-        "h-(--brne-field-height,--spacing(8)) w-full min-w-0 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) py-0 brne-text-field transition-all selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
-        "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
+        "h-(--brne-field-height,--spacing(8)) w-full max-w-(--brne-field-most,none) min-w-0 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) py-0 brne-text-field transition-all selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
+        "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
         className,
       )}
       {...props}

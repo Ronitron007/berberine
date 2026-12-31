@@ -60,7 +60,7 @@ function Avatar({ name, src, mark, color = colorOf(name), size = "md", silent = 
   return (
     <AvatarRoot
       {...(silent ? { "aria-hidden": true } : { role: "img", title: name })}
-      className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-sm border align-middle font-semibold text-foreground select-none", SIZES[size], className)}
+      className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-(--brne-avatar-corner,var(--dsw-radius-sm)) border align-middle font-semibold text-foreground select-none", SIZES[size], className)}
       style={{ backgroundColor: `color-mix(in srgb, ${color} 30%, var(--card))`, borderColor: `color-mix(in srgb, ${color} 70%, var(--foreground))` }}
       data-brne="avatar"
     >

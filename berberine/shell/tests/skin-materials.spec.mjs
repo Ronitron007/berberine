@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { __unstable__loadDesignSystem } from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin, compileSurface, skinTokens } from '../src/skin/compile.ts'
-import { LAYERS, MATERIAL_NAMES, MATERIALS, ROLES, STATE_SELECTORS, STATES } from '../src/skin/contract.ts'
+import { LAYERS, MATERIAL_NAMES, MATERIALS, ROLES, selectorsOf, STATES } from '../src/skin/contract.ts'
 import { readSkin } from '../src/skin/load.ts'
 import { sizes } from '../src/skin/sizes.ts'
 import { base, FOLDER, loadSkin as load, PARTS, SRC } from './skin-files.mjs'
@@ -23,11 +23,12 @@ describe.each(FILES)('the skin %s', (file) => {
 
   it('draws each material that it names, with a rule for each state that it changes', () => {
     const css = file === 'berberine.json' ? compileBase(skin) : compileSkin(skin)
-    for (const [material, states] of Object.entries(skin.surface ?? {})) {
+    const { fade: _strength, ...surface } = skin.surface ?? {}
+    for (const [material, states] of Object.entries(surface)) {
       const outermost = MATERIALS[material].outermost ? `:where(:not(.brne-${material} *))` : ''
       for (const [state, look] of Object.entries(states)) {
         const drawn = Object.keys(look).length > 0
-        for (const selector of STATE_SELECTORS[state]) expect(css.includes(`.brne-${material}${outermost}${selector} { `), `${material}, ${state}`).toBe(drawn)
+        for (const selector of selectorsOf(material, state)) expect(css.includes(`.brne-${material}${outermost}${selector} { `), `${material}, ${state}`).toBe(drawn)
       }
     }
   })
@@ -148,6 +149,9 @@ describe('a skin file that a person shares', () => {
     ['a size with a unit', sized({ field: { height: '32px', side: 10 } }), 'shape.sizes.field.height: write a number from 28 to 56'],
     ['a switch with no room for its thumb', sized({ switch: { width: 40, height: 18, gap: 4 } }), 'shape.sizes.switch.gap: the gap leaves a thumb of 4'],
     ['a switch whose thumb does not move', sized({ switch: { width: 28, height: 24, gap: 1 } }), 'shape.sizes.switch.width: write 32 or more'],
+    ['an icon that fills its Button', sized({ button: { ...ink.shape.sizes.button, xs: { ...ink.shape.sizes.button.xs, height: 24, icon: 22 } } }), 'shape.sizes.button.xs.icon: write 20 or less'],
+    ['a knob that is higher than its Switch', sized({ switch: { width: 52, height: 24, gap: 2, knob: { off: 12, on: 20, pressed: 21 } } }), 'shape.sizes.switch.knob.pressed: the Switch has room for a knob of 20 or less'],
+    ['a menu whose least width is more than its most', sized({ menu: { least: 300, most: 200, side: 4 } }), 'shape.sizes.menu.least: the least width can not be more than the most (200)'],
     ['a slider thumb that is lower than its track', sized({ slider: { track: 16, thumb: { width: 16, height: 12 } } }), 'shape.sizes.slider.thumb.height'],
   ])('is refused with %s', (_name, edit, message) => {
     expect(change(edit, ink)).toThrow(message)
@@ -310,9 +314,9 @@ describe('the sheet of a skin', () => {
 
 describe('the states', () => {
   it('each material has a look at rest', () => {
-    for (const { states } of Object.values(MATERIALS)) {
+    for (const { states, may } of Object.values(MATERIALS)) {
       expect(states[0]).toBe('rest')
-      expect([...states].sort((a, b) => STATES.indexOf(a) - STATES.indexOf(b))).toEqual([...states])
+      for (const list of [states, may]) expect([...list].sort((a, b) => STATES.indexOf(a) - STATES.indexOf(b))).toEqual([...list])
     }
   })
 })
@@ -337,15 +341,18 @@ describe('a skin that a person made with an older app', () => {
 
 describe('the sizes of a skin', () => {
   const full = {
-    button: { xs: { height: 24, side: 8 }, sm: { height: 28, side: 10 }, md: { height: 32, side: 12 }, lg: { height: 36, side: 16 } },
-    field: { height: 32, side: 10 }, chip: { height: 24, side: 10 }, tabs: { height: 32, side: 8 }, checkbox: { size: 16 }, switch: { width: 32, height: 18, gap: 1 },
-    slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10 }, option: { height: 28, side: 8 },
-    card: { side: 24, ends: 20, gap: 20 }, notice: { side: 12, ends: 8, gap: 10 }, dialog: { width: 384, side: 16, gap: 12 }, tip: { width: 224 },
-    group: { gap: 6 }, bar: { side: 12, ends: 8 }, page: { side: 12, width: 720 },
+    button: { xs: { height: 24, side: 8, icon: 12 }, sm: { height: 28, side: 10, icon: 16 }, md: { height: 32, side: 12, icon: 16 }, lg: { height: 36, side: 16, icon: 16 } },
+    field: { height: 32, side: 10, most: 320 }, chip: { height: 24, side: 10 }, badge: { height: 20, side: 8 }, tabs: { height: 32, side: 8, gap: 2, most: 320, segment: 4 },
+    checkbox: { size: 16 }, switch: { width: 32, height: 18, gap: 1, knob: { off: 8, on: 12, pressed: 14 } },
+    slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10, start: 16, end: 12, corner: 4, outer: 12 }, divider: { thick: 1, inset: 16 }, option: { height: 28, side: 8 },
+    card: { side: 24, ends: 20, gap: 20 }, notice: { side: 12, ends: 8, gap: 10 }, dialog: { width: 384, side: 16, gap: 12, corner: 20 }, tip: { width: 224, side: 8, ends: 4, gap: 6 },
+    popup: { width: 256, side: 12, ends: 12, gap: 4 }, menu: { least: 120, most: 320, side: 4 }, avatar: { corner: 16 }, chart: { corner: 4 },
+    group: { gap: 6 }, focus: { width: 2, gap: 3 }, bar: { side: 12, ends: 8 }, page: { side: 12, width: 720, gap: 12 },
   }
   const written = compileSkin(readSkin({ version: 1, name: 'full', title: 'Full', shape: { corners: base.shape?.corners ?? load('bevel.json').shape.corners, density: 1, sizes: full } }))
   const names = new Set([...written.matchAll(/--(brne-[\w-]+): \d+px/g)].map((match) => match[1]))
-  const uses = PARTS.join('\n').matchAll(/--(brne-(?:button|field|chip|tabs|checkbox|switch|slider|progress|row|option|card|notice|dialog|tip|group|bar|page)-[\w-]+)/g)
+  const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
+  const uses = readers.matchAll(/--(brne-(?:button|field|chip|badge|tabs|checkbox|switch|slider|progress|row|divider|option|card|notice|popup|menu|dialog|tip|avatar|chart|group|focus|bar|page)-[\w-]+)/g)
   const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over'])
   const read = new Set([...uses].map((match) => match[1]).filter((name) => !own.has(name)))
 
@@ -358,11 +365,11 @@ describe('the sizes of a skin', () => {
   })
 
   it('lose to the class of an author, such as h-8 on a Toggle', async () => {
-    const system = await __unstable__loadDesignSystem('@theme { --spacing: 0.25rem; --container-sm: 24rem; }')
-    const classes = [...new Set([...PARTS.join('\n').matchAll(/(?<=[\s"'`])([a-z-]+)-\(--brne-[^\s"'`]+/g)])]
+    const system = await __unstable__loadDesignSystem('@theme { --spacing: 0.25rem; --container-sm: 24rem; --radius-lg: 9px; }')
+    const classes = [...new Set([...PARTS.join('\n').matchAll(/(?<=[\s"'`])([a-z-]+)-\((?:length:)?--brne-[^\s"'`]+/g)])]
     expect(classes.length).toBeGreaterThan(40)
     for (const [sized, utility] of classes) {
-      const [own, plain] = system.getClassOrder([sized, utility === 'ease' ? 'ease-linear' : `${utility}-1`]).map(([, order]) => order)
+      const [own, plain] = system.getClassOrder([sized, { ease: 'ease-linear', rounded: 'rounded-lg' }[utility] ?? `${utility}-1`]).map(([, order]) => order)
       expect(own, sized).toBeTypeOf('bigint')
       expect(own < plain, sized).toBe(true)
     }

@@ -1,4 +1,4 @@
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, mutedOf, type Palette, BUILDS_ON, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, STATE_SELECTORS, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
@@ -51,6 +51,7 @@ const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => stri
   lineSides: () => '',
   shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colourOf(one.colour)}`).join(', ')}`,
   blur: (value) => `backdrop-filter: ${value === 0 ? 'none' : `blur(${px(value)})`}`,
+  corner: (value) => `--brne-corner: ${px(value)}`,
   shift: ([x, y]) => `translate: ${x === 0 && y === 0 ? 'none' : `${px(x)} ${px(y)}`}`,
 }
 
@@ -59,7 +60,7 @@ const keysOf = (recipe: object) => Object.keys(recipe) as (keyof Recipe)[]
 function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   return keysOf(DRAW).filter((key) => keys.has(key)).map((key) => {
     const value = recipe[key]
-    if (value === undefined) return ''
+    if (value === undefined) return key === 'corner' ? '--brne-corner: initial' : ''
     return (DRAW[key] as (value: unknown, all: Change) => string)(value, recipe)
   }).filter((line) => line !== '').join('; ')
 }
@@ -68,10 +69,12 @@ const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
 const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
 
+const UNDER_THE_POINTER: readonly Moment[] = ['hover', 'pressed']
 function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Change): [look: string, inside: string][] {
   if (!MATERIALS[name].shifts || state === 'rest') return []
-  const spans = spansOf(name, looks, BUILDS_ON[state])
-  if (state === 'chosen' || spans.every(({ least, most }) => least === most)) return [['content: none', '::after']]
+  const path = buildsOn(state).filter((step) => step !== 'rest' || !isChosen(state))
+  const spans = spansOf(name, looks, path)
+  if (!UNDER_THE_POINTER.some((moment) => moment === momentOf(state)) || spans.every(({ least, most }) => least === most)) return [['content: none', '::after']]
   const beyond = (reach: number) => `calc(${String(-reach)}px - var(--brne-line, 0px))`
   const [across, down] = spans.map(({ least, most }, axis) => ({ before: (shift[axis] ?? 0) - least, after: most - (shift[axis] ?? 0) }))
   const inset = [down?.before, across?.after, down?.after, across?.before].map((reach = 0) => beyond(reach)).join(' ')
@@ -85,7 +88,7 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
   return recipesOf(name, looks).map(([state, recipe]) => {
     const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : recipe.ink === 'muted' && moving.has('fill') ? new Set([...moving, 'ink'] as const) : moving)
     const { outermost } = MATERIALS[name]
-    const rules = (part: string, look: string, inside = '') => look === '' ? [] : STATE_SELECTORS[state].map((selector) => {
+    const rules = (part: string, look: string, inside = '') => look === '' ? [] : selectorsOf(name, state).map((selector) => {
       const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector}${inside} { ${look} }`
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
@@ -165,7 +168,7 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     block(`${scope} body`, skinTokens(light)),
     `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
   ].join('\n'),
-  surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`)].join('\n'),
+  surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`), ...(value.fade === undefined ? [] : [block(`${scope} body`, [['brne-fade', `${String(value.fade)}%`]])])].join('\n'),
   shape: ({ corners, density, sizes = {} }, scope) => block(`${scope} body`, [
     ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
     ['spacing', `${String(density * 0.25)}rem`],
@@ -193,12 +196,14 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
   ].join('\n'),
 }
 
+const OWN_CORNER = '@property --brne-corner { syntax: "*"; inherits: false }\n'
+
 export function compileSkin(skin: Skin): string {
   const rules = LAYERS.map((layer) => {
     const value = skin[layer]
     return value === undefined ? '' : (COMPILE[layer] as (value: unknown, scope: string) => string)(value, chosen(skin, layer))
   })
-  return `${LAYER_ORDER}\n${PART_ORDER}\n${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
+  return `${LAYER_ORDER}\n${PART_ORDER}\n${OWN_CORNER}${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
 }
 
 const all = (list: readonly Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')
@@ -214,8 +219,8 @@ function toneRules(): string {
 
 const OUTSIDE: Material[] = ['plate', 'overlay', 'raised', 'thumb']
 const INSIDE: Material[] = ['well', 'track']
-const CHOSEN_CHOICE = `.brne-choice${STATE_SELECTORS.chosen[0] ?? ''}`
-const CHOSEN_ROW = `.brne-flat${STATE_SELECTORS.chosen[0] ?? ''}`
+const CHOSEN_CHOICE = `.brne-choice${CHOSEN}`
+const CHOSEN_ROW = `.brne-flat${CHOSEN}`
 
 const LEAST_TARGET = 24
 const [target, half] = [px(LEAST_TARGET), px(LEAST_TARGET / 2)]
