@@ -103,7 +103,8 @@ const SEEN = ({ grooves, labels }) => {
     const [less, more] = [laid(fills(element)), laid([...fills(element), getComputedStyle(element).color])].map(light).sort((a, b) => a - b)
     return (more + 0.05) / (less + 0.05)
   }
-  const each = (list, read) => Object.fromEntries(Object.entries(list).map(([name, selector]) => [name, read(document.querySelector(selector))]))
+  const only = (selector) => document.querySelector(selector) ?? (() => { throw new Error(`the page has no ${selector}`) })()
+  const each = (list, read) => Object.fromEntries(Object.entries(list).map(([name, selector]) => [name, read(only(selector))]))
   return { grooves: each(grooves, (element) => laid(fills(element))), labels: each(labels, contrast) }
 }
 
@@ -188,7 +189,7 @@ try {
         parts.push(await page.evaluate(SEEN, { grooves: GROOVES, labels: LABELS }))
       }
       const name = page === newer ? 'today' : 'before the skins'
-      const moved = Object.keys(GROOVES).filter((groove) => parts[0].grooves[groove].some((part, at) => Math.abs(part - parts[1].grooves[groove][at]) > 16))
+      const moved = Object.keys(GROOVES).filter((groove) => parts[0].grooves[groove].some((part, at) => Math.abs(part - parts[1].grooves[groove][at]) > 2))
       check(`${mode}: with Reduce Transparency, each groove on a page of ${name} keeps its colour`, moved.length === 0, moved.map((groove) => `${groove} ${parts.map(({ grooves }) => grooves[groove].join(',')).join(' then ')}`).join('\n'))
       const faint = parts.flatMap(({ labels }) => Object.entries(labels)).filter(([, contrast]) => contrast < 4.5)
       check(`${mode}: a label that is not chosen on a page of ${name} has a contrast of 4.5, also with Reduce Transparency`, faint.length === 0, JSON.stringify(parts.map(({ labels }) => labels)))

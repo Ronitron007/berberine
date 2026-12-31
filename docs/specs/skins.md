@@ -260,7 +260,7 @@ On 2026-12-31 the operator decided that Plain is the look of berberine. It is al
 
 - What an agent drew itself stays as it is, in an old page and in a new one. The colours follow Plain where the agent used the token names.
 
-- A person can turn on Reduce Transparency in macOS. Then glass has no blur, and a see-through fill gets the full colour that it has on a Card. Thus the groove of tabs keeps its shade, and its labels stay easy to read. Old pages follow the same rule.
+- A person can turn on Reduce Transparency in macOS. Then glass has no blur. The see-through fill of a popup and of a groove gets the full colour that it has on a Card. Thus the groove of tabs keeps its shade, and its labels stay easy to read. On an old page, a popup gets the same colour. A groove there stays see-through, and it looks the same.
 
 - `tools/skin-default.mjs` builds one page on the parts of release 0.3.18 and one on the parts of today. It serves both through the code of Electron main. Each part must have the same colours and shadows on both pages, in light and dark. With Reduce Transparency, each groove must keep its colour, and a label that is not chosen must have a contrast of 4.5.
 
