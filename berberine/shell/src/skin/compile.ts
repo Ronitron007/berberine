@@ -68,6 +68,10 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
+export function onTheCard(fill: Ref, valueOf: (role: Role) => string = roleValue): string {
+  const [name, strength] = fill.split('/')
+  return strength === undefined ? colourOf(fill, valueOf) : `color-mix(in srgb, ${colourOf(name as Ref, valueOf)} ${strength}%, ${colourOf('card', valueOf)})`
+}
 const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 'check', 'tip', 'dialog']
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
 const BODY_ROOM = 'padding: var(--brne-bar-ends, calc(var(--spacing) * 2)) var(--brne-bar-side, calc(var(--spacing) * 2))'
@@ -96,7 +100,7 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
-    const full = SOLID.includes(name) && recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : ''
+    const full = SOLID.includes(name) && recipe.fill?.includes('/') ? `background-color: ${onTheCard(recipe.fill)}` : ''
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
     return [...rules(name, body), ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')

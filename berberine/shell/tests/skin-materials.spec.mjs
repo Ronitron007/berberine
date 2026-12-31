@@ -300,6 +300,12 @@ describe('the sheet of a skin', () => {
     expect(compileSkin(readSkin(load('terminal.json')))).not.toMatch(/--brne-bar-(?:over|under)/)
   })
 
+  it('gives a see-through fill the colour that it has on a Card when a person asks for less transparency', () => {
+    const fillsOf = (name) => compileSkin(readSkin(load('plain.json'))).split('\n').filter((line) => line.includes('prefers-reduced-transparency') && line.includes(`.brne-${name}`)).map((line) => /background-color: ([^}]*?) \}/.exec(line)?.[1])
+    expect(fillsOf('track')).toEqual(['color-mix(in srgb, var(--foreground) 9%, var(--card))'])
+    expect(fillsOf('overlay')).toContain('color-mix(in srgb, var(--popover) 82%, var(--card))')
+  })
+
   it('puts a full bar with a shadow over the content, so that the content does not hide the shadow', () => {
     const css = compileSkin(change((skin) => { skin.surface.bar.scrolled = { fill: 'card', shadow: [{ x: 0, y: 4, blur: 12, colour: 'shade/30' }] } }, ink)())
     expect(css).toContain('body { --brne-bar-over: 1 }')

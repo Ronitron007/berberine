@@ -32,9 +32,12 @@ import { Card, CardContent, CardTitle } from '@berberine/shell/ui/card.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
 import { Popover } from '@berberine/shell/ui/popover.tsx'
+import { Progress } from '@berberine/shell/ui/progress.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
+import { Slider } from '@berberine/shell/ui/slider.tsx'
 import { StatusLine } from '@berberine/shell/ui/status-line.tsx'
 import { Switch } from '@berberine/shell/ui/switch.tsx'
+import { Tabs, TabsList, TabsTrigger } from '@berberine/shell/ui/tabs.tsx'
 import { Textarea } from '@berberine/shell/ui/textarea.tsx'
 
 export function Parts() {
@@ -59,6 +62,9 @@ export function Parts() {
       <Input id="field" aria-label="Name" />
       <Textarea label="Text" value="" onValueChange={() => undefined} />
       <SegmentedControl label="Range" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} value="a" onValueChange={() => undefined} />
+      <Tabs defaultValue="c"><TabsList><TabsTrigger value="c">C</TabsTrigger><TabsTrigger value="d">D</TabsTrigger></TabsList></Tabs>
+      <Slider label="Volume" min={0} max={10} value={4} onValueCommit={() => undefined} />
+      <Progress id="progress" value={40} />
       <div id="line"><StatusLine text={text} /></div>
     </div>
   )
@@ -81,6 +87,24 @@ const READ = (paint) => {
   }
   const items = { chosen: under('A'), other: under('B') }
   return { ...named, ...items, area: of(document.querySelector('textarea')), page: of(document.body) }
+}
+const GROOVES = { tabs: '[data-slot=tabs-list]', segments: '[data-brne=segmented-control] :is(.brne-track, .brne-well)', slider: '[data-brne=slider] :is(.brne-track, .brne-well)', progress: '#progress', checkbox: '#mark', switch: '#switch' }
+const LABELS = { tab: '[data-slot=tabs-list] [aria-selected=false]', segment: '[data-brne=segmented-control-item]:not([data-checked])' }
+const SEEN = ({ grooves, labels }) => {
+  for (const change of document.getAnimations()) change.finish()
+  const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+  const laid = (colours) => {
+    for (const colour of ['#fff', ...colours]) { pen.fillStyle = colour; pen.fillRect(0, 0, 1, 1) }
+    return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3)
+  }
+  const fills = (element) => element === null ? [] : [...fills(element.parentElement), getComputedStyle(element).backgroundColor]
+  const light = (colour) => colour.map((part) => part / 255).map((part) => part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4).reduce((sum, part, at) => sum + part * [0.2126, 0.7152, 0.0722][at], 0)
+  const contrast = (element) => {
+    const [less, more] = [laid(fills(element)), laid([...fills(element), getComputedStyle(element).color])].map(light).sort((a, b) => a - b)
+    return (more + 0.05) / (less + 0.05)
+  }
+  const each = (list, read) => Object.fromEntries(Object.entries(list).map(([name, selector]) => [name, read(document.querySelector(selector))]))
+  return { grooves: each(grooves, (element) => laid(fills(element))), labels: each(labels, contrast) }
 }
 
 function oldKit() {
@@ -132,7 +156,7 @@ try {
   browser = await chromium.launch({ channel: 'chrome' })
   const errors = []
   const open = async (slug, colorScheme) => {
-    const page = await browser.newPage({ viewport: { width: 400, height: 900 }, colorScheme })
+    const page = await browser.newPage({ viewport: { width: 400, height: 1000 }, colorScheme })
     page.on('console', (message) => { if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text()) })
     page.on('pageerror', (error) => { errors.push(String(error)) })
     await page.goto(`${base}/${slug}/?slug=${slug}`)
@@ -157,10 +181,17 @@ try {
       const content = page.locator('[data-brne=popover-content]')
       await content.waitFor()
       const media = await page.context().newCDPSession(page)
+      const parts = []
       for (const value of ['no-preference', 'reduce']) {
         await media.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }, { name: 'prefers-reduced-transparency', value }] })
         seen.push(await content.evaluate((element) => { const { backgroundColor, backdropFilter } = getComputedStyle(element); return `${backgroundColor} ${backdropFilter}` }))
+        parts.push(await page.evaluate(SEEN, { grooves: GROOVES, labels: LABELS }))
       }
+      const name = page === newer ? 'today' : 'before the skins'
+      const moved = Object.keys(GROOVES).filter((groove) => parts[0].grooves[groove].some((part, at) => Math.abs(part - parts[1].grooves[groove][at]) > 16))
+      check(`${mode}: with Reduce Transparency, each groove on a page of ${name} keeps its colour`, moved.length === 0, moved.map((groove) => `${groove} ${parts.map(({ grooves }) => grooves[groove].join(',')).join(' then ')}`).join('\n'))
+      const faint = parts.flatMap(({ labels }) => Object.entries(labels)).filter(([, contrast]) => contrast < 4.5)
+      check(`${mode}: a label that is not chosen on a page of ${name} has a contrast of 4.5, also with Reduce Transparency`, faint.length === 0, JSON.stringify(parts.map(({ labels }) => labels)))
       await media.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] })
       await page.keyboard.press('Escape')
       await content.waitFor({ state: 'hidden' })
