@@ -133,6 +133,8 @@
   "motion": {
     "control": { "time": 120, "curve": [0.2, 0, 0, 1] },
     "panel": { "time": 180, "curve": [0.2, 0, 0, 1], "entry": { "kind": "grow", "from": 0.96 } },
-    "leave": { "time": 120, "curve": [0.2, 0, 0, 1] }
+    "leave": { "time": 120, "curve": [0.2, 0, 0, 1] },
+    "arrive": { "time": 180, "curve": [0.2, 0, 0, 1], "entry": { "kind": "fade" } },
+    "chart": { "time": 300, "curve": [0.2, 0, 0, 1] }
   }
 }

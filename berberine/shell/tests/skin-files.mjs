@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { readSkin } from '../src/skin/load.ts'
 
-export const SRC = fileURLToPath(new URL('../src/', import.meta.url))
+export const SRC = join(import.meta.dirname, '../src/')
 export const FOLDER = `${SRC}skin/skins/`
 export const loadSkin = (file) => JSON.parse(readFileSync(`${FOLDER}${file}`, 'utf8'))
 export const base = loadSkin('berberine.json')

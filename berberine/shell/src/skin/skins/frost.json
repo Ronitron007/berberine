@@ -134,7 +134,9 @@
   "motion": {
     "control": { "time": 180, "curve": [0.2, 0, 0, 1] },
     "panel": { "time": 240, "curve": [0.2, 1.2, 0.4, 1], "entry": { "kind": "grow", "from": 0.92 } },
-    "leave": { "time": 140, "curve": [0.4, 0, 1, 1] }
+    "leave": { "time": 140, "curve": [0.4, 0, 1, 1] },
+    "arrive": { "time": 260, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 8 } },
+    "chart": { "time": 600, "curve": [0.2, 0, 0, 1] }
   },
   "arrangement": { "titles": "center", "tabs": "fill" }
 }

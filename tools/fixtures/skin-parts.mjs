@@ -21,6 +21,7 @@ import { Select } from '@berberine/shell/ui/select.tsx'
 import { Switch } from '@berberine/shell/ui/switch.tsx'
 import { Tabs, TabsList, TabsTrigger } from '@berberine/shell/ui/tabs.tsx'
 import { Textarea } from '@berberine/shell/ui/textarea.tsx'
+import { Later } from './later.tsx'
 
 export function Parts() {
   return (
@@ -71,6 +72,7 @@ export function Parts() {
         <CardFooter className="gap-2"><Button variant="outline">Cancel</Button><Button>Store</Button></CardFooter>
         <Dialog label="Open plan" title="A plan">Text</Dialog>
       </div>
+      <Later />
     </div>
   )
 }

@@ -8,6 +8,8 @@ import * as RechartsPrimitive from "recharts";
 
 import { clsx } from "clsx";
 
+import { useSkinSize, useSkinValue } from "./skin-size.ts";
+
 const THEMES = { light: "", dark: "@media (prefers-color-scheme: dark)" } as const;
 
 export type ChartConfig = {
@@ -102,6 +104,16 @@ ${colorConfig
 };
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
+
+type ChartMotion = Pick<RechartsPrimitive.BarProps, "isAnimationActive" | "animationDuration" | "animationEasing">;
+
+/** The pace of the skin for the bars and the lines of a chart, as in `<Bar {...useChartMotion()} />`. A chart that nobody sees changes at once. */
+function useChartMotion(): ChartMotion {
+  const time = useSkinSize("--brne-chart-time", 0);
+  const curve = useSkinValue("--brne-chart-curve");
+  if (time === 0 || document.visibilityState === "hidden") return { isAnimationActive: false };
+  return { isAnimationActive: "auto", animationDuration: time, animationEasing: curve as NonNullable<ChartMotion["animationEasing"]> };
+}
 
 function ChartTooltipContent({
   active,
@@ -324,6 +336,7 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
 }
 
 export {
+  useChartMotion,
   ChartContainer,
   ChartLegend,
   ChartLegendContent,

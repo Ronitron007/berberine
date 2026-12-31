@@ -368,7 +368,7 @@ describe('the sizes of a skin', () => {
   const names = new Set([...written.matchAll(/--(brne-[\w-]+): \d+px/g)].map((match) => match[1]))
   const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx', 'skin/arrange.ts'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
   const uses = readers.matchAll(/--(brne-(?:button|field|chip|badge|tabs|checkbox|switch|slider|progress|row|divider|option|card|notice|popup|menu|dialog|tip|avatar|dot|facts|stat|cell|chart|group|focus|bar|page)-[\w-]+)/g)
-  const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over'])
+  const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over', 'brne-chart-time', 'brne-chart-curve'])
   const read = new Set([...uses].map((match) => match[1]).filter((name) => !own.has(name)))
 
   it('have a kind for each kind that the contract knows', () => {

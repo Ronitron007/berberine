@@ -129,7 +129,9 @@
   "motion": {
     "control": { "time": 0, "curve": [0, 0, 1, 1] },
     "panel": { "time": 90, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 4 } },
-    "leave": { "time": 0, "curve": [0, 0, 1, 1] }
+    "leave": { "time": 0, "curve": [0, 0, 1, 1] },
+    "arrive": { "time": 90, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 4 } },
+    "chart": { "time": 0, "curve": [0, 0, 1, 1] }
   },
   "arrangement": { "labels": "beside" }
 }

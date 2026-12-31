@@ -176,6 +176,25 @@ function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
   return [`${popup}${AWAY} { ${from([0, 1])} }`, ...Object.entries(FROM_ITS_CONTROL).map(([side, away]) => `${popup}${AWAY}:where([data-side=${side}]) { ${from(away)} }`)]
 }
 
+const READY_AFTER = ms(600)
+const ARRIVAL = [
+  '@property --brne-ready { syntax: "<number>"; inherits: true; initial-value: 0 }',
+  '@keyframes brne-arrive { from { opacity: calc(1 - var(--brne-ready)); transform: translate(0, calc(var(--brne-ready) * var(--brne-arrive-from, 0px))) } }',
+]
+function arriveRules({ time, curve, entry }: NonNullable<Motion['arrive']>, scope: string): string[] {
+  const holders = `${scope} :is(body, .brne-holder)`
+  return [
+    ...ARRIVAL,
+    `${holders} { --brne-ready: 1; transition: --brne-ready 0s ${READY_AFTER} }`,
+    `@starting-style { ${holders} { --brne-ready: 0 } }`,
+    `${scope} .brne-arrive { --brne-arrive-from: ${entry.kind === 'slide' ? `-${px(entry.by)}` : '0px'}; animation: brne-arrive ${ms(time)} ${bezier(curve)} }`,
+  ]
+}
+const chartRules = ({ time, curve }: NonNullable<Motion['chart']>, scope: string) => [
+  block(`${scope} body`, [['brne-chart-time', ms(time)], ['brne-chart-curve', bezier(curve)]]),
+  `${scope} .recharts-tooltip-wrapper[style*=transition] { transition-duration: ${ms(time)} !important; transition-timing-function: ${bezier(curve)} !important }`,
+]
+
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
   colours: ({ light, dark }, scope) => [
     block(`${scope} body`, skinTokens(light)),
@@ -200,13 +219,15 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     `${scope} :is(${LEADING.map((name) => `.${textClass(name)}`).join(', ')}) { ${TITLE_FONT} }`,
     ...TEXT_NAMES.flatMap((name) => styles[name] === undefined ? [] : [`${name === 'body' ? `${scope} body, ` : ''}${scope} .${textClass(name)} { ${styleLines(styles[name])} }`]),
   ].join('\n'),
-  motion: ({ control, panel, leave }, scope) => [
+  motion: ({ control, panel, leave, arrive, chart }, scope) => [
     block(`${scope} body`, [
       ['default-transition-duration', ms(control.time)],
       ['default-transition-timing-function', bezier(control.curve)],
       ...Object.entries({ control, panel, leave }).flatMap(([name, { time, curve }]): [string, string][] => [[`brne-${name}-time`, ms(time)], [`brne-${name}-curve`, bezier(curve)]]),
     ]),
     ...entryRules(panel.entry, scope),
+    ...(arrive === undefined ? [] : arriveRules(arrive, scope)),
+    ...(chart === undefined ? [] : chartRules(chart, scope)),
   ].join('\n'),
   arrangement: (forms, scope) => ARRANGED.flatMap((name) => forms[name] === undefined ? [] : formRules(name, forms[name], `${scope} `)).join('\n'),
 }
@@ -249,7 +270,7 @@ function fixedRules(): string {
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
-    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } }`,
+    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } .brne-arrive { animation: none !important } }`,
     `@media (prefers-reduced-transparency: reduce) { ${depth} { backdrop-filter: none !important } }`,
     `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
     `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${CHOSEN_ROW}:not(:focus-visible) { outline: 1px solid CanvasText !important; outline-offset: -1px !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,

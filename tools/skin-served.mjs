@@ -10,6 +10,7 @@ import { compileSkin, wear } from '../berberine/shell/src/skin/compile.ts'
 import { LAYERS } from '../berberine/shell/src/skin/contract.ts'
 import { gatePage } from './fixtures/page-gates.mjs'
 import { LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
+import { arrivals, LATER, moving, STILL } from './fixtures/skin-arrival.mjs'
 import { COMBINED, IN_A_CHOSEN_ROW, laid, other, PARTS, SIGNS, skin, spread, states, still, titled } from './fixtures/skin-parts.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -46,7 +47,7 @@ function serve(folder) {
     const api = /^\/api\/widgets\/[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
     if (api === 'stream') { response.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: {"type":"hello","rev":1,"programRev":1}\n\n'); return }
     if (api !== undefined) { send('application/json', JSON.stringify(answers[api])); return }
-    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states, laid, spread].map(compileSkin).join('\n')); return }
+    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states, laid, spread, moving].map(compileSkin).join('\n')); return }
     const asset = /^\/widget\/assets\/([\w.-]+)$/.exec(url.pathname)?.[1]
     if (asset !== undefined && readdirSync(SHELL_ASSETS).includes(asset)) { send(TYPES[extname(asset)] ?? 'application/octet-stream', readFileSync(join(SHELL_ASSETS, asset))); return }
     const file = url.pathname.replace(`/widget/${SLUG}/`, '') || 'index.html'
@@ -100,7 +101,7 @@ check('the build has the base look of the source (run build:artifacts)', sheet('
 let browser
 let server
 try {
-  const outcome = await gatePage(work, SLUG, { 'page/parts.tsx': PARTS, 'page/library.tsx': `import { Parts } from './parts.tsx'\n${LIBRARY.replace(PLAIN, '<div data-brne="note">{props.text}<Parts /></div>')}` })
+  const outcome = await gatePage(work, SLUG, { 'page/parts.tsx': PARTS, 'page/later.tsx': LATER, 'page/library.tsx': `import { Parts } from './parts.tsx'\n${LIBRARY.replace(PLAIN, '<div data-brne="note">{props.text}<Parts /></div>')}` })
   check('the page passes the page gates', outcome.build !== undefined, JSON.stringify(outcome.gates.filter((gate) => !gate.ok)))
   const folder = join(work, 'profile', SLUG, outcome.build.name)
   const built = readdirSync(folder, { recursive: true }).map(String).filter((file) => /\.(?:css|js|html)$/.test(file)).map((file) => readFileSync(join(folder, file), 'utf8')).join('\n')
@@ -363,6 +364,11 @@ try {
   check('the focus mark on a chosen tab with a strong fill has the colour of its label, and the mark on a Button keeps its own', inked.marks[0].outlineStyle === 'solid' && inked.marks[0].outlineColor === inked.marks[0].color && inked.marks[1].outlineColor !== inked.marks[1].color && bare.marks[0].outlineColor === bare.marks[1].outlineColor, JSON.stringify([bare.marks, inked.marks]))
   check('a skin sets the line and the size of an icon, and a line of the author wins', JSON.stringify([bare, inked, airy].map(({ lines, chevron }) => [...lines.map(({ strokeWidth }) => strokeWidth), chevron.width])) === JSON.stringify([['2px', '1px', '1px', '16px'], ['2.75px', '1px', '1px', '16px'], ['1.5px', '1px', '1px', '18px']]) && inked.lines[0].strokeLinecap === 'square', JSON.stringify([bare, inked, airy].map(({ lines, chevron }) => [lines, chevron])))
   check('a link has a colour of its own', bare.link.color === plain.title.color && inked.link.color === 'rgb(27, 77, 255)', JSON.stringify([bare.link, plain.title, inked.link]))
+  const [silent, arriving, calm] = [await arrivals(open), await arrivals(open, [`motion:${moving.name}`]), await arrivals(open, [`motion:${moving.name}`], { reducedMotion: 'reduce' })]
+  check('a new row of a List and of a Table and a new Alert move in, and they come to rest', JSON.stringify(arriving.added) === JSON.stringify({ ...STILL, moved: ['alert', 'list-row', 'table-row'] }), JSON.stringify(arriving))
+  check('a row that opens with its page or with its List stays still', [arriving.first, arriving.opened].every((seen) => JSON.stringify(seen) === JSON.stringify(STILL)), JSON.stringify(arriving))
+  check('a List that shows again keeps its rows still', !arriving.shown.moved.includes('list-row') && arriving.shown.old === 0 && arriving.shown.rest, JSON.stringify(arriving.shown))
+  check('nothing arrives in the default look or with Reduce Motion', [silent, calm].every((seen) => Object.values(seen).every((one) => JSON.stringify(one) === JSON.stringify(STILL))), JSON.stringify([silent, calm]))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]
