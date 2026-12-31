@@ -95,14 +95,22 @@ The checker is not a gate. [`docs/explore/guidelines/enforcement.md`](../explore
 
 The score tells how much of the guidelines the skin framework can say. It covers the 452 guidelines that a person can test on one part. A guideline counts in full, in half, or not at all. `berberine/guidelines/SKIN-SHEET.md` gives the rules of the score, and the rules stay the same between rounds.
 
-| Part of the guidelines | Round 1 | Round 2 |
-|---|---|---|
-| All | 12.7% | 20.4% |
-| In both guides | 8.6% | 15.8% |
-| Level `first` | 20.8% | 33.1% |
-| About the look | 15.4% | 24.8% |
+| Part of the guidelines | Round 1 | Round 2 | Round 3 | Round 4 |
+|---|---|---|---|---|
+| All | 12.7% | 20.4% | 23.2% | 23.1% |
+| In both guides | 8.6% | 15.8% | 19.2% | 18.8% |
+| Level `first` | 20.8% | 33.1% | 43.1% | 42.3% |
+| About the look | 15.4% | 24.8% | 28.3% | 28.2% |
 
-Round 2 gained most from the sizes and the bars that a skin can set. The rest needs text styles, motion, and changes inside the parts.
+- Round 2 gained most from the sizes and the bars that a skin can set.
+
+- Round 3 gained most from the text sizes and the motion of a skin.
+
+- Round 4 tests stricter checks of a skin file. The new checks refuse many bad skins, but the score stays almost the same. A limit gets its full points only when no skin can break it. For each of these limits, the judges still found a skin that loads and breaks it.
+
+- The small drop in round 4 comes from one guideline. The click area of a small control is now always at least 24 points. A part holds this limit, and not the skin framework, so the rules of the score give no points for it.
+
+The largest groups of missing points are pieces of the parts, behaviour of the parts, and sizes. After them come the arrangement of the parts, more states, and more motion.
 
 ## Decisions `guidelines.decisions`
 
