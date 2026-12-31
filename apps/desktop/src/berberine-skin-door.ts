@@ -5,9 +5,13 @@ import { serveWebDocument } from './web-document.ts'
 
 export const PAGE_SKIN = skin
 
+const SHELL_ASSET = /^\/widget\/assets\/[\w.-]+$/u
+
+export const isSkinFile = (path: string): boolean => path === skin.sheet || path === skin.oldPage.sheet || SHELL_ASSET.test(path)
+
 async function isOldPage(pageDir: string): Promise<boolean> {
-  const names = await readdir(pageDir, { recursive: true })
-  const sheets = await Promise.all(names.filter((name) => name.endsWith('.css')).map((name) => readFile(join(pageDir, name), 'utf8')))
+  const entries = await readdir(pageDir, { recursive: true, withFileTypes: true })
+  const sheets = await Promise.all(entries.filter((entry) => entry.isFile() && entry.name.endsWith('.css')).map((entry) => readFile(join(entry.parentPath, entry.name), 'utf8')))
   return !sheets.some((sheet) => sheet.includes(skin.oldPage.lacks))
 }
 

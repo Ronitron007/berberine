@@ -32,7 +32,7 @@ const PARTS: readonly OldPart[] = [
   { at: '.bg-popover.brne-raised', is: 'overlay', reads: POPUP, holds: true },
   { at: '.brne-well', is: 'well', reads: FIELD },
   { at: '.brne-accent', is: 'raised', tone: 'accent', reads: ACCENT },
-  { at: 'button.bg-card.brne-raised', is: 'raised', reads: CONTROL },
+  { at: ':is(button, [data-slot=button]).bg-card.brne-raised', is: 'raised', reads: CONTROL },
   { at: '.bg-secondary.brne-raised', is: 'raised', tone: 'quiet', reads: { fill: '--secondary', line: '--input' } },
   { at: '.bg-destructive.brne-raised', is: 'raised', tone: 'danger', reads: { fill: '--destructive', ink: '--destructive-foreground' } },
   { at: '[data-brne=toggle][data-pressed].brne-raised', is: 'raised', as: 'chosen', reads: ACCENT },
@@ -72,7 +72,7 @@ const PARTS: readonly OldPart[] = [
 const WORDS: readonly { at: string, sm?: TextName, xs?: TextName }[] = [
   { at: ':is([data-brne=list-row], [data-brne=status-card], [data-brne=empty], [data-brne=stat], [data-brne=text], [data-brne=message], [data-slot=table], [data-slot=card-description], [data-slot=alert-description], [data-brne=popover-content], [data-brne=dialog-content], [data-brne=collapsible-panel])', sm: 'body', xs: 'caption' },
   { at: ':is([data-slot=input], [data-brne=textarea-control], [data-brne=select-trigger], [data-brne=combobox-input], [data-brne=number-input] input, [data-brne=date-picker] input)', sm: 'field' },
-  { at: ':is([data-slot=button], [data-slot=tabs-trigger], [data-brne=toggle], [data-brne=segmented-control-item], [data-brne=popover-trigger], [data-brne=dialog-trigger], [data-brne=collapsible-trigger], [role=tab])', sm: 'control', xs: 'controlSmall' },
+  { at: ':is([data-slot=button], [data-slot=tabs-trigger], [data-brne=toggle], [data-brne=segmented-control-item], [data-brne=popover-trigger], [data-brne=dialog-trigger], [data-brne=collapsible-trigger], [data-brne=closable-tabs] [role=tab])', sm: 'control', xs: 'controlSmall' },
 ]
 const TITLES = ':is([data-slot=card-title], [data-brne=status-card-title], [data-brne=stat-value], [data-brne=dialog-content] h2)'
 
@@ -133,7 +133,7 @@ export function compileOldPage({ name, surface, type }: Skin): string {
     `${LAYER_ORDER}\n@layer ${OVER_UTILITIES};\n`,
     `${block(`${scope} body`, NEW_NAMES.map((role) => [ROLES[role].reads.slice(2), `var(--${ROLES[role].sets[0]})`]))}\n`,
     `${block(`${scope} body`, ROLE_NAMES.map((role) => [kept(role).slice(2), roleValue(role)]))}\n`,
-    `@layer ${SKIN_LAYER}.look {\n${[...parts.map(({ below }) => below), ...wordRules(type, scope), solid].join('\n')}\n}\n`,
-    `@layer ${OVER_UTILITIES} {\n${[`${scope} :is(.brne-raised, .brne-accent, .brne-well) { box-shadow: none }`, ...parts.map(({ over }) => over)].join('\n')}\n}\n`,
+    `@layer ${SKIN_LAYER}.look {\n${[...parts.map(({ below }) => below), ...wordRules(type, scope)].join('\n')}\n}\n`,
+    `@layer ${OVER_UTILITIES} {\n${[`${scope} :is(.brne-raised, .brne-accent, .brne-well) { box-shadow: none }`, ...parts.map(({ over }) => over), solid].join('\n')}\n}\n`,
   ].join('')
 }

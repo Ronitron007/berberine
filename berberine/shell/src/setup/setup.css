@@ -119,6 +119,7 @@ body {
 .brnes-choices--featured .brnes-choice-name { font-size: 15px; font-weight: 600; }
 .brnes-choices--featured > li:last-child { grid-column: auto; }
 .brnes-choices--featured > li:last-child .brnes-choice { border: 1px solid transparent; background: var(--bb-control); }
+@media (prefers-contrast: more) { .brnes-choice, .brnes-widget, .brnes-choices > li:last-child .brnes-choice { border-color: var(--foreground); } }
 .brnes-choices--featured > li:last-child .brnes-choice:hover { background: var(--accent); }
 .brnes-mark[data-kind='needs-setup'], .brnes-mark[data-kind='needs-repair'] { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--foreground); }
 .brnes-other { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }

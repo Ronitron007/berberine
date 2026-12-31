@@ -31,6 +31,7 @@ import { Button } from '@berberine/shell/ui/button.tsx'
 import { Card, CardContent, CardTitle } from '@berberine/shell/ui/card.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
+import { Popover } from '@berberine/shell/ui/popover.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
 import { StatusLine } from '@berberine/shell/ui/status-line.tsx'
 import { Switch } from '@berberine/shell/ui/switch.tsx'
@@ -44,6 +45,9 @@ export function Parts() {
       <Button id="later" variant="outline">Later</Button>
       <Button id="danger" variant="destructive">Delete</Button>
       <Button id="ghost" variant="ghost">More</Button>
+      <Button id="link" variant="outline" asChild><a href="#link">Open</a></Button>
+      <button id="own" role="tab" type="button" className="text-sm">Own</button>
+      <Popover label="Details" trigger="Details"><p>Inside</p></Popover>
       <Badge id="badge" variant="outline">Draft</Badge>
       <Badge id="filled">New</Badge>
       <Alert id="alert" variant="destructive"><AlertTitle>Not saved</AlertTitle></Alert>
@@ -145,6 +149,24 @@ try {
     const without = differences(await older.evaluate(READ, PAINT))
     await older.evaluate(([mark, was]) => { document.documentElement.setAttribute(mark, was) }, [skin.oldPage.mark, bare])
     check(`${mode}: without its own sheet that page has another paint`, without.length > 10, without.join('\n'))
+    const own = await Promise.all([newer, older].map((page) => page.locator('#own').evaluate((element) => getComputedStyle(element).fontSize)))
+    check(`${mode}: a tab that an agent drew itself keeps its text size on a page from before the skins`, own[0] === own[1], own.join(' and '))
+    const popup = await Promise.all([newer, older].map(async (page) => {
+      const seen = []
+      await page.getByRole('button', { name: 'Details' }).click()
+      const content = page.locator('[data-brne=popover-content]')
+      await content.waitFor()
+      const media = await page.context().newCDPSession(page)
+      for (const value of ['no-preference', 'reduce']) {
+        await media.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }, { name: 'prefers-reduced-transparency', value }] })
+        seen.push(await content.evaluate((element) => { const { backgroundColor, backdropFilter } = getComputedStyle(element); return `${backgroundColor} ${backdropFilter}` }))
+      }
+      await media.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] })
+      await page.keyboard.press('Escape')
+      await content.waitFor({ state: 'hidden' })
+      return seen
+    }))
+    check(`${mode}: an open Popover of a page from before the skins has the glass of today, and none with Reduce Transparency`, popup[0].join() === popup[1].join() && popup[1][0].includes('blur') && popup[1][1].endsWith(' none'), JSON.stringify(popup))
     await Promise.all([[newer, 'today'], [older, 'before the skins']].map(async ([page, name]) => {
       const height = () => page.locator('#line').evaluate((element) => element.getBoundingClientRect().height)
       const empty = await height()

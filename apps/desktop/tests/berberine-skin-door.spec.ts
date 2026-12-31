@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { servePageFile } from '../src/berberine-page-path.ts'
-import { PAGE_SKIN as skin, serveDressed } from '../src/berberine-skin-door.ts'
+import { isSkinFile, PAGE_SKIN as skin, serveDressed } from '../src/berberine-skin-door.ts'
 
 const base = mkdtempSync(join(tmpdir(), 'brne-skin-door-'))
 afterAll(() => { rmSync(base, { recursive: true, force: true }) })
@@ -43,6 +43,19 @@ describe('skins.default: each page wears the default skin', () => {
     expect(await (await get(BEFORE, 'assets/index.css')).text()).toBe('.shadow-raised{box-shadow:none}')
     expect(await (await get(BEFORE, 'index.html', 'HEAD')).text()).toBe('')
     expect((await get(BEFORE, 'none.html')).status).toBe(404)
+  })
+
+  it('reads only the real style sheets of a page to tell its age', async () => {
+    const folder = page('links', '.shadow-raised{box-shadow:none}')
+    mkdirSync(join(folder, 'folder.css'))
+    symlinkSync(join(NOW, 'assets', 'index.css'), join(folder, 'linked.css'))
+    symlinkSync(join(folder, 'gone'), join(folder, 'broken.css'))
+    expect(await (await get(folder, 'index.html')).text()).toContain(skin.oldPage.mark)
+  })
+
+  it('opens only the sheets and the assets of the shell to the check window and the message window', () => {
+    for (const path of [skin.sheet, skin.oldPage.sheet, '/widget/assets/BricolageGrotesque.ttf']) expect(isSkinFile(path)).toBe(true)
+    for (const path of ['/widget/', '/widget/index.html', '/widget/main.html', '/widget/skin.css/', '/widget/assets/..%2fmain.html', '/widget/assets/%2e%2e%2fmain.html', '/api/widgets/main/call']) expect(isSkinFile(path)).toBe(false)
   })
 
   it('dresses a page whose tags have capitals or no attribute', async () => {

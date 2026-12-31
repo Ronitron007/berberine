@@ -266,9 +266,7 @@ On 2026-12-31 the operator decided that Plain is the look of berberine. It is al
 
 A stale page is about the build. The look of a page does not wait for a new build (`skins.default`).
 
-- The CSS of an agent page comes from its build. Thus a page built before this spec keeps the cream in each skin.
-
-- In the dark skin, the header and the window fill of that page are dark. Thus the page shows a cream card in a dark frame (inferred).
+- The CSS of an agent page comes from its build. Without `skins.default`, a page built before this spec kept the cream in each skin, also in a dark frame. Now it gets the colours of Plain.
 
 - The page gates write the shell hash of each build in a record in the folder of the slug, outside the served build (`skins.foresight`). Today the gates keep only the name of the build, which mixes the page files in (`skins.today`).
 

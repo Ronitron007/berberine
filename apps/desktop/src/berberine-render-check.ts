@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path'
 import type { BrowserWindow } from 'electron'
 import { isCheckBuild, servePageFile } from './berberine-page-path.ts'
+import { isSkinFile } from './berberine-skin-door.ts'
 
 export const RENDER_CHECK_HOST = 'widget-check'
 
@@ -137,7 +138,7 @@ export class DesktopRenderCheck {
     if (url.pathname.startsWith(api)) return this.api(job, url.pathname.slice(api.length), request)
     const base = `/widget/${job.slug}/`
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 })
-    if (!url.pathname.startsWith(base)) return url.pathname.startsWith('/widget/') ? shell(request) : new Response(null, { status: 404 })
+    if (!url.pathname.startsWith(base)) return isSkinFile(url.pathname) ? shell(request) : new Response(null, { status: 404 })
     let path: string
     try { path = decodeURIComponent(url.pathname.slice(base.length)) } catch { return new Response(null, { status: 400 }) }
     return servePageFile(request, job.pageDir, path, true)

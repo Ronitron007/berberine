@@ -90,7 +90,7 @@ import { MCP_FORWARDED_ENV, startMcpPortOwner, type McpHostLink, type McpPortOwn
 // berberine-trim: agent_library.build_gate.render. A hidden window checks the built page of a widget bundle.
 import { DesktopRenderCheck, RENDER_CHECK_HOST } from './berberine-render-check.ts'
 import { MESSAGE_PAGE } from './berberine-message-window.ts'
-import { serveDressed } from './berberine-skin-door.ts'
+import { isSkinFile, serveDressed } from './berberine-skin-door.ts'
 // berberine-trim: agent_library.serving. Each widget page has the origin of its slug, dsh-app://w-<slug>.widget.
 import { slugOfHost, withWidgetCsp } from './berberine-origin.ts'
 // berberine-trim: main_widget.menu_bar. On macOS the app lives in the menu bar, and its panel shows the main widget.
@@ -1132,7 +1132,7 @@ async function main(): Promise<void> {
     const url = new URL(request.url)
     // berberine-trim: skins.default. Each berberine page wears the default skin, and the shell holds its sheets.
     const shellRoot = join(resources.dsh, 'node_modules', '@berberine', 'shell', 'dist')
-    if (url.hostname === 'shell' && url.pathname.startsWith('/widget/')) return serveDressed(request, shellRoot)
+    if (url.hostname === 'shell' && isSkinFile(url.pathname)) return serveDressed(request, shellRoot)
     if (request.url === MESSAGE_PAGE) return serveDressed(request, join(app.getAppPath(), 'renderer'))
     // Shell-owned documents live in the application bundle and never pass through the Host.
     if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),
