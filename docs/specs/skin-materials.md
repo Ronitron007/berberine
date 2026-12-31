@@ -194,28 +194,40 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 | Kind | Fields | Parts |
 |---|---|---|
-| `button` | `height` and `side` for `xs`, `sm`, `md`, and `lg` | Button, Toggle |
-| `field` | `height`, `side` | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible |
+| `button` | `height`, `side`, and `icon`* for `xs`, `sm`, `md`, and `lg` | Button, Toggle |
+| `field` | `height`, `side`, `most`* | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible |
 | `chip` | `height`, `side` | ChipGroup |
-| `tabs` | `height`, `side` | Tabs, SegmentedControl, ClosableTabs |
+| `badge` | `height`, `side` | Badge |
+| `tabs` | `height`, `side`, `gap`*, `most`*, `segment`* | Tabs, SegmentedControl, ClosableTabs. `segment` is the side of a segment of a SegmentedControl. |
 | `checkbox` | `size` | Checkbox |
-| `switch` | `width`, `height`, `gap` | Switch |
+| `switch` | `width`, `height`, `gap`, and `knob`* with `off`, `on`, and `pressed` | Switch. `knob` is the width of the knob in each state. |
 | `slider` | `track`, and `width` and `height` of the `thumb` | Slider, PlayerBar |
 | `progress` | `height` | Progress |
-| `row` | `height`, `side` | List, Table |
+| `row` | `height`, `side`, `start`*, `end`*, `corner`*, `outer`* | List, Table. Only a List has the last four. `corner` is the corner of each row. `outer` is the corner at the two ends of a List. |
+| `divider` | `thick`, `inset` | The lines of a List, a Table, a Separator, and a Toolbar. Only a List has the `inset`, which is the space at the left of the line. |
 | `option` | `height`, `side` | The lists of a Select and a Combobox |
 | `card` | `side`, `ends`, `gap` | Card |
 | `notice` | `side`, `ends`, `gap` | Alert, StatusCard |
-| `dialog` | `width`, `side`, `gap` | Dialog |
-| `tip` | `width` | Tooltip |
+| `popup` | `width`, `side`, `ends`, `gap` | Popover, and the calendar of a DatePicker, which has no `width`. `gap` is the distance from the control, also for a menu. |
+| `menu` | `least`, `most`, `side` | The lists of a Select and a Combobox. `least` and `most` are widths. `side` is the space around the options. |
+| `dialog` | `width`, `side`, `gap`, `corner`* | Dialog |
+| `tip` | `width`, `side`*, `ends`*, `gap`* | Tooltip. `gap` is the distance from the control. |
+| `avatar` | `corner` | Avatar |
+| `chart` | `corner` | The bars of a BarChart |
 | `group` | `gap` | Toolbar, ChipGroup, and other groups of controls |
 | `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
 | `bar` | `side`, `ends` | The top and the bottom of a Page, and a bar with a body |
-| `page` | `side`, and `width` when the skin limits it | The middle of a Page |
+| `page` | `side`, `width`*, `gap`* | The middle of a Page. `gap` is the space between the parts of a program, such as between two cards. |
 
 - `side` is the space at the left and at the right. `ends` is the space at the top and at the bottom. Each size is in points.
 
-- A skin names only the kinds that it changes, and gives each field of that kind.
+- A skin names only the kinds that it changes, and gives each field of that kind. A field with a star can stay out.
+
+- `most` is the widest that a part becomes. A part never becomes wider than its place, and a menu never becomes narrower than its control.
+
+- The gap of a popup and the corner of a bar are numbers in code, not in CSS. The part reads them from the page when it draws, so they follow a change of the skin too.
+
+- An agent page sets the space between its own cards. No part does that for it.
 
 - A size is exact. The density moves only the sizes that the skin does not give. If the density also moved a size of the skin, a height of 36 points could become 32.4 points, and its edge would be between two pixels.
 
@@ -227,7 +239,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - The box of `brne-reach` is in the normal flow and makes no layer. Thus a header with no `z-index` covers a control that scrolls under it, as before. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls can add up to 4 points to the length of that box.
 
-- `sizes.ts` holds the bounds. Three relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
+- `sizes.ts` holds the bounds. Some relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. An icon leaves 2 points or more above and below it. A knob is not higher than its room in the Switch. The `least` of a menu is not more than its `most`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 
 ## Text styles `materials.text_styles`
 
@@ -378,7 +390,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | More text styles | One entry in the list of styles, with its default |
 | Motion of one part | A finer entry in `motion`, as with the materials |
 | More colour roles | One entry in the list of roles, with `falls`. The next ones are the text on a full success fill, and the fifth series of a chart. Today `success` is the text of a success message, so its fill must stay pale. The fifth series and the text of an axis share `muted`. |
-| Icons | The size in `shape.sizes`, and the set in `arrangement` |
+| Icons | The sizes outside a Button in `shape.sizes`, and the set in `arrangement` |
 
 ## How it runs `materials.compile`
 
@@ -478,7 +490,7 @@ The third improvement round changes a look only in these cases.
 
 - Parts of one material change together. A skin cannot give an Alert a bar at its side and keep a Badge as it is, because both are a `note`. A finer material is the way out, as `check`, `tip`, and `dialog` show.
 
-- Parts share the corner sizes. A Button as round as a pill gives a Textarea round corners too.
+- Parts share the corner sizes, except an Avatar, a Dialog, a row, and a bar of a chart. A Button as round as a pill gives a Textarea round corners too.
 
 - A `well` has no look for the pointer or for a dragged file. An ImageUpload draws these looks by itself.
 
