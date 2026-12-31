@@ -291,8 +291,12 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | `number` | `brne-text-number` | The number of a Stat | 24, 32 |
 | `numberLarge` | `brne-text-number-large` | The number of a large Stat | 36, 40 |
 | `numberHero` | `brne-text-number-hero` | The number of the biggest Stat | 60, 75 |
+| `axis` | `brne-text-axis` | The words and the numbers of a chart, and the names beside a Heatmap | 12, 16. The names beside a Heatmap have 10, 12. |
+| `initials` | `brne-text-initials` | The letters in an Avatar of the normal size | 12 |
 
 - A style has a `size` and a `line` in points. It can have a `weight`, and a `spacing` of the letters in parts of the size.
+
+- `initials` has no `line`, because its letters stand alone. A small Avatar has 5/6 of its size, and a large one has 4/3 of it.
 
 - A skin names only the styles that it changes. A style that it leaves out stays as it is today.
 
@@ -319,6 +323,8 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | `control` | A Button under the pointer, the knob of a Switch, a tab, the bar of a Progress | 150 ms |
 | `panel` | A popup or a Dialog that comes in, a Collapsible that opens, the side of a SplitView | 100 ms for a popup, 150 ms for the others |
 | `leave` | The same things when they go | The same as `panel` |
+| `arrive` | A row that a List or a Table gets while a person looks at it, and an Alert that appears | They show at once |
+| `chart` | The bars and the lines of a BarChart and a LineChart, and the small box of each chart that follows the pointer | The bars and the lines change at once. The box takes 400 ms. |
 
 - Each one has a `time` in milliseconds and a `curve` of four numbers, as `cubic-bezier` in CSS. A curve can go past its end and come back.
 
@@ -326,15 +332,33 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - A `time` of 0 is allowed. A menu that shows at once and fades away has a `panel` of 0 and a `leave` of 150.
 
-- A skin gives all three fields, because one time alone makes a mix that nobody saw.
+- A skin gives `control`, `panel`, and `leave` together, because one time alone makes a mix that nobody saw. `arrive` and `chart` are optional.
 
 - The class `transition-colors` of an agent follows `control` too, unless the agent gives a time.
+
+### Rows, Alerts, and charts `materials.motion.data`
+
+- `arrive.entry` says how a new row comes in. `{ "kind": "fade" }` and `{ "kind": "slide", "by": 8 }` are the two ways. A slide comes from above, and it fades too.
+
+- A row that opens together with its List does not move. The List becomes ready 600 ms after it shows. Only a row that comes later moves in. The same goes for a List in a tab that opens again. For an Alert, the page is the thing that becomes ready.
+
+- A row that changes its place comes in at its new place, because the browser takes it out and puts it in again.
+
+- A row or an Alert that goes away is gone at once. The page takes it out, so no sheet can move it.
+
+- The bars and the lines of a chart draw themselves when the chart shows. When a value changes, they go from the old value to the new one.
+
+- The curve of `chart` stays between its two ends. A bar that runs past its value tells a wrong number for a moment.
+
+- A chart in a window that nobody sees changes at once. Thus a picture that an agent takes of a minimised window shows the real values.
+
+- An agent that draws its own chart gives the pace to it with `useChartMotion` of `@berberine/shell/ui/chart.tsx`: `<Bar {...useChartMotion()} />`. Without it, such a chart keeps the pace of its library.
 
 ### Reduce Motion `materials.motion.reduced`
 
 - With Reduce Motion of macOS, nothing moves over the screen. The knob of a Switch, the handle of a Slider, the bar of a Progress, and a pressed Button jump to their place. Before this version, they moved.
 
-- A popup and a panel show at once, as before.
+- A popup, a panel, a new row, a new Alert, and a chart show at once.
 
 - A colour can still change slowly, because that is no movement.
 
@@ -422,13 +446,15 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | A text style whose lines lie over each other, or a body, a caption, or a field with lines that are too near | A line of 1 time the size, and 1.2 for `body`, `caption`, and `field` |
 | Small text that is too heavy, or text that is too thin. A text style with no weight of its own can take the weight `strong`. | The weight 700 for a size of 11 or less, and the weight 400 for a size below 20 |
 | An icon with a line that fades away, or that does not fit the words beside it | `materials.icons` |
-| A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
+| A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption`, `label`, and `axis` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
 | A look for a state that is the same as the look that it changes, and a chosen look for a state that is the same as the look of that state when it is not chosen. Also a look for `inactive`, `focus`, or `disabled` that is the same as the chosen look, when the chosen one has no look for that state. | A distance of 0.03 |
 | A control that is off and looks as if it is on. This counts only when `surface.fade` is more than 70. | A distance of 0.07 |
 | The text or the tick of a control that is off, when nobody can find it. The strength of `surface.fade` counts, also when the skin gives no `disabled` look. | 1.5 |
-| A thing that moves at one speed: a control, a panel that comes, or a panel that goes. A popup that only fades has the curve of a panel too, because a Collapsible and a SplitView move with it. | The curve bends by 0.05 or more. With the time 0, each curve is right. |
+| A thing that moves at one speed: a control, a panel that comes, a panel that goes, a row that arrives, or a chart. A popup that only fades has the curve of a panel too, because a Collapsible and a SplitView move with it. | The curve bends by 0.05 or more. With the time 0, each curve is right. |
 | A popup that comes from far away, because it then lies over its own control for a moment | 12 points |
-| A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
+| A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` and `arrive`, 800 ms for `chart` |
+| A chart whose bars run past their value | A curve between 0 and 1 |
+| Initials that do not fit in the smallest Avatar of the skin | 1.7 times the size of the letters |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
 - The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. On a much bigger box, a pattern with small steps can look different. It refuses a hover that only turns a pattern with steps of 8 points or less, because it compares the mean colour of such a pattern.
@@ -559,7 +585,7 @@ The third improvement round changes a look only in these cases.
 | The bad looks spec of the shell, `tests/skin-bad-looks.spec.mjs` | A skin loads with one of these faults: a text that is gone in the middle of a sheen, a state that only its data tells, a colour that does the wrong job, or a thing that moves at one speed |
 | The contract spec of the shell | A skin file breaks the schema, a skin of an earlier round does not load, a refusal does not fire, a size loses against the wrong class, or a generated file in git is old |
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
-| The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, or a material can still move with Reduce Motion |
+| The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, a row that opens with its List moves, or a material can still move with Reduce Motion |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
 | `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. |
 | The stories `Text Styles` and `Motion` | A popup does not have the time of the skin, or does not come to rest at its place |
@@ -578,7 +604,7 @@ The third improvement round changes a look only in these cases.
 
 - A skin cannot pick a font for one text style. The titles and the numbers have the title font, and all other text has the text font.
 
-- The text of a chart, of a Heatmap, and of an Avatar keeps its size, because the room for it is fixed.
+- A row and an Alert cannot leave with a movement. The page takes them out before a sheet can act.
 
 - The gap between a Badge and its text is fixed. Thus a `tag` has 12 points or less.
 

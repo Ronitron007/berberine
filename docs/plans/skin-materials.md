@@ -65,6 +65,18 @@ A score of the framework on `main` gave two lists. The first list names what a s
 
 `materials.inner_sizes` is first, because each other unit can use its fields.
 
+## The fifth improvement round `materials.plan.fifth_round`
+
+Two things were left from the fourth round. A skin could not say how a row, an Alert, or a chart moves. It also could not set the text of a chart, a Heatmap, and an Avatar.
+
+A trial in Chrome gave the way to do the first one. A new row must come in, but the rows that open together with their List must stay still. Thus each List holds a switch in the sheet, and the switch goes on 600 ms after the List shows. No part needs code for it.
+
+| Unit | Change | Checks that go with it | Mutant that must fail the check |
+|---|---|---|---|
+| `materials.arrive` | `motion.arrive`: a new row of a List or of a Table, and an Alert, come in | A row that opens with its List does not move. With Reduce Motion, nothing moves. | The switch of the List goes away |
+| `materials.chart_motion` | `motion.chart`: the bars and the lines of a chart go to their new value, and its small box follows the pointer | A chart in a window that nobody sees shows its last value at once. A bar does not run past its value. | The hook does not look at the window |
+| `materials.data_text` | The text styles `axis` and `initials` | Two wide letters fit in the smallest Avatar. Small letters are not too heavy. | The share of the small Avatar goes away |
+
 ## Order `materials.plan.order`
 
 ```mermaid
