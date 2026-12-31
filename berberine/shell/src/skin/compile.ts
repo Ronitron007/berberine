@@ -54,6 +54,7 @@ const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => stri
   shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colourOf(one.colour)}`).join(', ')}`,
   blur: (value) => `backdrop-filter: ${value === 0 ? 'none' : `blur(${px(value)})`}`,
   corner: (value) => `--brne-corner: ${px(value)}`,
+  underline: (value) => `text-decoration-line: ${value ? 'underline' : 'none'}`,
   shift: ([x, y]) => `translate: ${x === 0 && y === 0 ? 'none' : `${px(x)} ${px(y)}`}`,
 }
 
@@ -224,12 +225,17 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
 
 const OWN_CORNER = '@property --brne-corner { syntax: "*"; inherits: false }\n'
 
+function pageGround(skin: Skin): string {
+  const side = skin.shape?.sizes?.page?.side
+  return side === undefined ? '' : `@layer brne-core { ${chosen(skin, 'shape')} .brne-surface { padding: ${px(side)} !important } }\n`
+}
+
 export function compileSkin(skin: Skin): string {
   const rules = LAYERS.map((layer) => {
     const value = skin[layer]
     return value === undefined ? '' : (COMPILE[layer] as (value: unknown, scope: string) => string)(value, chosen(skin, layer))
   })
-  return `${LAYER_ORDER}\n${PART_ORDER}\n${OWN_CORNER}${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
+  return `${LAYER_ORDER}\n${PART_ORDER}\n${OWN_CORNER}${pageGround(skin)}${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
 }
 
 const all = (list: readonly Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')

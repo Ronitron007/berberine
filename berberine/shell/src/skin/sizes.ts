@@ -39,7 +39,7 @@ export const sizes = z.strictObject({
   facts: z.strictObject({ across: size(8, 32), down: size(2, 16) }),
   stat: z.strictObject({ lines: size(0, 12), unit: size(2, 12) }),
   cell: z.strictObject({ size: size(12, 28), gap: size(0, 6) }),
-  chart: z.strictObject({ corner: size(0, 12) }),
+  chart: z.strictObject({ corner: size(0, 12), mark: size(0, 5).optional() }),
   group: z.strictObject({ gap: size(6, 16) }),
   focus: z.strictObject({ width: size(2, 4), gap: size(1, 6) }),
   bar: z.strictObject({ side: size(5, 24), ends: size(5, 16) }),

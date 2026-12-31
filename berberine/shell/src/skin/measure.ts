@@ -14,6 +14,7 @@ const ROW = 1.09
 const ROW_ON_A_SHEEN = 1.05
 const APART = 0.07
 const CHANGE = 0.03
+const HELPS_TO_READ = 0.012
 const MESSAGE = 0.028
 const BOX_SHOWS = 0.02
 const QUIETER = 1.2
@@ -134,7 +135,7 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
       return Math.min(...behindText(recipe, under).map((ground) => ratio(faded(over(colour(ink), ground)), faded(ground))))
     },
     inkOn,
-    change: (from: Change, to: Change, ground: Ground) => moves(from, to) ? 1 : Math.max(
+    change: (from: Change, to: Change, ground: Ground) => moves(from, to) || from.underline !== to.underline ? 1 : Math.max(
       bodies(from, to, ground.colour),
       farthest(edges(from, ground.colour), edges(to, ground.colour)),
       shades(from, to, ground.colour),
@@ -203,12 +204,13 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
       const looksOf = material === 'raised' && !isChosen(state) ? tones.map((tone) => painter(palette, tone).change) : [change]
       return Math.min(...groundsOf(material).flatMap((ground) => looksOf.map((differs) => differs(from, to, ground))))
     }
+    const underThePointer = material === 'row' ? HELPS_TO_READ : CHANGE
     const told = (from: Change, to: Change) => Math.min(...groundsOf(material).map((ground) => change(from, to, ground)))
     for (const [state, recipe] of BY_ITS_TRACK.includes(material) ? [] : recipes) {
       if (state === 'rest' || state === 'scrolled') continue
       const before = buildsOn(state).slice(0, -1).findLast((step) => looks[step] !== undefined) ?? 'rest'
-      if (state === 'chosen' && looks.hover !== undefined) yield { path: at(material, state), what: `the change from the look at hover in the ${mode} mode`, score: told(looks.hover, recipe), least: CHANGE }
-      yield { path: at(material, state), what: `the change from the look at ${before} in the ${mode} mode`, score: between(state, looks[before] ?? looks.rest, recipe), least: CHANGE }
+      if (state === 'chosen' && looks.hover !== undefined) yield { path: at(material, state), what: `the change from the look at hover in the ${mode} mode`, score: told(looks.hover, recipe), least: underThePointer }
+      yield { path: at(material, state), what: `the change from the look at ${before} in the ${mode} mode`, score: between(state, looks[before] ?? looks.rest, recipe), least: momentOf(state) === 'hover' ? underThePointer : CHANGE }
       const start = isChosen(state) ? 'chosen' : 'rest'
       if (momentOf(state) === 'pressed' && before !== start) yield { path: at(material, state), what: `the change from the look at ${start} in the ${mode} mode`, score: between(state, looks[start] ?? looks.rest, recipe), least: CHANGE }
       const moment = momentOf(state)

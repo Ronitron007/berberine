@@ -21,6 +21,15 @@
       "hover": { "fill": "hover", "ink": "text" },
       "chosen": { "fill": "well", "ink": "text", "shadow": [{ "x": 0, "y": 1, "blur": 2, "colour": "shade", "inset": true }] }
     },
+    "row": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "fill/50" },
+      "chosen": { "fill": "fill" }
+    },
+    "link": {
+      "rest": { "fill": "none", "ink": "link" },
+      "hover": { "underline": true }
+    },
     "well": {
       "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 1, "blur": 2, "colour": "shade", "inset": true }] }
     },

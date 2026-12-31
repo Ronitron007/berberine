@@ -36,7 +36,7 @@ describe.each(FILES)('the skin %s', (file) => {
 
 describe('the base look', () => {
   it('has each material, so a skin can leave any of them out', () => {
-    expect(Object.keys(base.surface).sort()).toEqual(MATERIAL_NAMES.filter((name) => MATERIALS[name].of === undefined).sort())
+    expect(Object.keys(base.surface).sort()).toEqual(MATERIAL_NAMES.filter((name) => MATERIALS[name].of === undefined || name === 'row').sort())
     const short = structuredClone(base)
     delete short.surface.well
     expect(() => compileBase(readSkin(short))).toThrow('the base look has no well')
@@ -361,7 +361,7 @@ describe('the sizes of a skin', () => {
     checkbox: { size: 16 }, switch: { width: 32, height: 18, gap: 1, knob: { off: 8, on: 12, pressed: 14 } },
     slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10, start: 16, end: 12, corner: 4, outer: 12, gap: 12, lines: 2 }, divider: { thick: 1, inset: 16 }, option: { height: 28, side: 8 },
     card: { side: 24, ends: 20, gap: 20 }, notice: { side: 12, ends: 8, gap: 10 }, dialog: { width: 384, side: 16, gap: 12, corner: 20 }, tip: { width: 224, side: 8, ends: 4, gap: 6 },
-    popup: { width: 256, side: 12, ends: 12, gap: 4 }, menu: { least: 120, most: 320, side: 4 }, avatar: { corner: 16, sm: 24, md: 36, lg: 56 }, dot: { size: 8, gap: 6 }, facts: { across: 16, down: 8 }, stat: { lines: 4, unit: 4 }, cell: { size: 20, gap: 3 }, chart: { corner: 4 },
+    popup: { width: 256, side: 12, ends: 12, gap: 4 }, menu: { least: 120, most: 320, side: 4 }, avatar: { corner: 16, sm: 24, md: 36, lg: 56 }, dot: { size: 8, gap: 6 }, facts: { across: 16, down: 8 }, stat: { lines: 4, unit: 4 }, cell: { size: 20, gap: 3 }, chart: { corner: 4, mark: 4 },
     group: { gap: 6 }, focus: { width: 2, gap: 3 }, bar: { side: 12, ends: 8 }, page: { side: 12, width: 720, gap: 12 },
   }
   const written = compileSkin(readSkin({ version: 1, name: 'full', title: 'Full', shape: { corners: base.shape?.corners ?? load('bevel.json').shape.corners, density: 1, sizes: full } }))
