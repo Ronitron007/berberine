@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { clsx } from "clsx";
+import { Opening, useArrival } from "./arrival.ts";
 
 /**
  * Rows and columns of values, with a head.
@@ -10,14 +11,16 @@ import { clsx } from "clsx";
  * @match-rule tag=table
  * @program Table
  */
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({ className, children, ...props }: React.ComponentProps<"table">) {
   return (
-    <div data-slot="table-container" className="brne-holder relative w-full overflow-x-auto">
+    <div data-slot="table-container" className="relative w-full overflow-x-auto">
       <table
         data-slot="table"
         className={clsx("w-full caption-bottom brne-text-body", className)}
         {...props}
-      />
+      >
+        <Opening>{children}</Opening>
+      </table>
     </div>
   );
 }
@@ -49,11 +52,13 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
 }
 
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+  const arrival = useArrival();
   return (
     <tr
       data-slot="table-row"
       className={clsx(
-        "brne-arrive border-b-(length:--brne-divider-thick,1px) transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+        arrival,
+        "border-b-(length:--brne-divider-thick,1px) transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
         className,
       )}
       {...props}

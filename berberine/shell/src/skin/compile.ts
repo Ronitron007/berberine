@@ -176,23 +176,13 @@ function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
   return [`${popup}${AWAY} { ${from([0, 1])} }`, ...Object.entries(FROM_ITS_CONTROL).map(([side, away]) => `${popup}${AWAY}:where([data-side=${side}]) { ${from(away)} }`)]
 }
 
-const READY_AFTER = ms(600)
-const ARRIVAL = [
-  '@property --brne-ready { syntax: "<number>"; inherits: true; initial-value: 0 }',
-  '@keyframes brne-arrive { from { opacity: calc(1 - var(--brne-ready)); transform: translate(0, calc(var(--brne-ready) * var(--brne-arrive-from, 0px))) } }',
+const arriveRules = ({ time, curve, entry }: NonNullable<Motion['arrive']>, scope: string) => [
+  '@keyframes brne-arrive { from { opacity: 0; transform: translate(0, var(--brne-arrive-from)) } }',
+  `${scope} .brne-arrive { --brne-arrive-from: ${entry.kind === 'slide' ? `-${px(entry.by)}` : '0px'}; animation: brne-arrive ${ms(time)} ${bezier(curve)} }`,
 ]
-function arriveRules({ time, curve, entry }: NonNullable<Motion['arrive']>, scope: string): string[] {
-  const holders = `${scope} :is(body, .brne-holder)`
-  return [
-    ...ARRIVAL,
-    `${holders} { --brne-ready: 1; transition: --brne-ready 0s ${READY_AFTER} }`,
-    `@starting-style { ${holders} { --brne-ready: 0 } }`,
-    `${scope} .brne-arrive { --brne-arrive-from: ${entry.kind === 'slide' ? `-${px(entry.by)}` : '0px'}; animation: brne-arrive ${ms(time)} ${bezier(curve)} }`,
-  ]
-}
 const chartRules = ({ time, curve }: NonNullable<Motion['chart']>, scope: string) => [
   block(`${scope} body`, [['brne-chart-time', ms(time)], ['brne-chart-curve', bezier(curve)]]),
-  `${scope} .recharts-tooltip-wrapper[style*=transition] { transition-duration: ${ms(time)} !important; transition-timing-function: ${bezier(curve)} !important }`,
+  `@media (prefers-reduced-motion: no-preference) { ${scope} .recharts-tooltip-wrapper[style*=transition] { transition-duration: ${ms(time)} !important; transition-timing-function: ${bezier(curve)} !important } }`,
 ]
 
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {

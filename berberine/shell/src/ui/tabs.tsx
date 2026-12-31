@@ -2,6 +2,7 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import * as React from "react";
 
 import { clsx } from "clsx";
+import { Opening } from "./arrival.ts";
 
 /**
  * A few views of one page, with a tab for each. For open files, use closable-tabs.
@@ -39,8 +40,8 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
   );
 }
 
-function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content data-slot="tabs-content" className={clsx("flex-1 rounded-sm focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus", className)} {...props} />;
+function TabsContent({ className, children, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return <TabsPrimitive.Content data-slot="tabs-content" className={clsx("flex-1 rounded-sm focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus", className)} {...props}><Opening>{children}</Opening></TabsPrimitive.Content>;
 }
 
 export { Tabs, TabsContent, TabsList, TabsTrigger };

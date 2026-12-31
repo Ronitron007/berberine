@@ -12,7 +12,7 @@ import { defineComponent } from "@openuidev/react-lang";
 import { z } from "zod";
 
 import { node } from "../program/entries.ts";
-import { useRowKeys } from "../program/row-keys.ts";
+import { namesOf, useRowKeys, wordsOf } from "../program/row-keys.ts";
 import { cellText } from "./helpers.ts";
 
 const ColSchema = z.object({
@@ -44,7 +44,7 @@ export const Table = defineComponent({
       return { header: cellText(colProps?.header), type: colProps?.type === "number" ? "number" : "string" };
     });
     const rows = props.rows as unknown[][];
-    const keys = useRowKeys(rows.map((row) => row.map((cell) => isElement(cell) ? "" : cellText(cell)).join("\n")));
+    const keys = useRowKeys(rows.map((row) => namesOf(wordsOf(row), wordsOf(row[0]))));
 
     return (
       <div className="rounded-md border">

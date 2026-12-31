@@ -366,8 +366,7 @@ try {
   check('a link has a colour of its own', bare.link.color === plain.title.color && inked.link.color === 'rgb(27, 77, 255)', JSON.stringify([bare.link, plain.title, inked.link]))
   const [silent, arriving, calm] = [await arrivals(open), await arrivals(open, [`motion:${moving.name}`]), await arrivals(open, [`motion:${moving.name}`], { reducedMotion: 'reduce' })]
   check('a new row of a List and of a Table and a new Alert move in, and they come to rest', JSON.stringify(arriving.added) === JSON.stringify({ ...STILL, moved: ['alert', 'list-row', 'table-row'] }), JSON.stringify(arriving))
-  check('a row that opens with its page or with its List stays still', [arriving.first, arriving.opened].every((seen) => JSON.stringify(seen) === JSON.stringify(STILL)), JSON.stringify(arriving))
-  check('a List that shows again keeps its rows still', !arriving.shown.moved.includes('list-row') && arriving.shown.old === 0 && arriving.shown.rest, JSON.stringify(arriving.shown))
+  check('a row that opens with its page or with its List, or whose List shows again, stays still', [arriving.first, arriving.opened, arriving.shown].every((seen) => JSON.stringify(seen) === JSON.stringify(STILL)), JSON.stringify(arriving))
   check('nothing arrives in the default look or with Reduce Motion', [silent, calm].every((seen) => Object.values(seen).every((one) => JSON.stringify(one) === JSON.stringify(STILL))), JSON.stringify([silent, calm]))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))

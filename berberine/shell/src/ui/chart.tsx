@@ -3,6 +3,7 @@
    The legend (unused by shadcn-widgets@1) keeps the recharts 2 prop verticalAlign. */
 "use client";
 
+import { usePageVisible } from "@berberine/widget-kit";
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 
@@ -111,7 +112,8 @@ type ChartMotion = Pick<RechartsPrimitive.BarProps, "isAnimationActive" | "anima
 function useChartMotion(): ChartMotion {
   const time = useSkinSize("--brne-chart-time", 0);
   const curve = useSkinValue("--brne-chart-curve");
-  if (time === 0 || document.visibilityState === "hidden") return { isAnimationActive: false };
+  const seen = usePageVisible();
+  if (time === 0 || !seen) return { isAnimationActive: false };
   return { isAnimationActive: "auto", animationDuration: time, animationEasing: curve as NonNullable<ChartMotion["animationEasing"]> };
 }
 

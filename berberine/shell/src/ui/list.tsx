@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { clsx } from "clsx";
 
+import { Opening, useArrival } from "./arrival.ts";
 import { nothing } from "./slot.ts";
 
 export interface ListProps {
@@ -46,7 +47,7 @@ export interface ListRowProps {
  * @program List, ListRow
  */
 function List({ label, children, className }: ListProps) {
-  return <ul aria-label={label} className={clsx("brne-rows brne-holder flex min-w-0 flex-col divide-y-(length:--brne-between,var(--brne-divider-thick,1px)) divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
+  return <ul aria-label={label} className={clsx("brne-rows flex min-w-0 flex-col divide-y-(length:--brne-between,var(--brne-divider-thick,1px)) divide-border [&>*]:min-w-0", className)} data-brne="list"><Opening>{children}</Opening></ul>;
 }
 
 const CONTROL = "a[href], button, input, select, textarea, [tabindex], [contenteditable]";
@@ -55,6 +56,7 @@ const ROUND = "[--brne-round:var(--brne-top,var(--brne-row-corner,var(--brne-bas
 
 /** One item of a List. */
 function ListRow({ title, note, leading, trailing, onPress, selected = false, wrap = false, className }: ListRowProps) {
+  const arrival = useArrival();
   const line = wrap ? "block wrap-anywhere" : "block truncate";
   const current = selected ? "true" : undefined;
   const text = (
@@ -75,7 +77,8 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
     <li
       aria-current={onPress === undefined ? current : undefined}
       className={clsx(
-        "brne-arrive relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center [--brne-base-corner:0px] [--brne-top:initial] [--brne-bottom:initial] first:[--brne-top:var(--brne-row-outer)] last:[--brne-bottom:var(--brne-row-outer)] not-last:not-forced-colors:[border-image:linear-gradient(to_right,transparent_var(--brne-divider-inset),var(--border)_0)_0_0_1_0] has-focus-visible:z-1 brne-flat",
+        arrival,
+        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center [--brne-base-corner:0px] [--brne-top:initial] [--brne-bottom:initial] first:[--brne-top:var(--brne-row-outer)] last:[--brne-bottom:var(--brne-row-outer)] not-last:not-forced-colors:[border-image:linear-gradient(to_right,transparent_var(--brne-divider-inset),var(--border)_0)_0_0_1_0] has-focus-visible:z-1 brne-flat",
         ROUND,
         selected && "after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
         className,

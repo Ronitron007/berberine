@@ -3,9 +3,10 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 import { TriangleAlertIcon } from "lucide-react";
+import { useArrival } from "./arrival.ts";
 
 const alertVariants = cva(
-  "brne-arrive relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md px-(--brne-notice-side,--spacing(3)) py-(--brne-notice-ends,--spacing(2)) brne-text-caption has-[>svg]:grid-cols-[var(--brne-icon-normal,calc(var(--spacing)*4))_1fr] has-[>svg]:gap-x-(--brne-notice-gap,--spacing(2.5)) [&>svg]:size-(--brne-icon-normal,--spacing(4)) [&>svg]:translate-y-0.5 [&>svg]:text-current",
+  "relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-md px-(--brne-notice-side,--spacing(3)) py-(--brne-notice-ends,--spacing(2)) brne-text-caption has-[>svg]:grid-cols-[var(--brne-icon-normal,calc(var(--spacing)*4))_1fr] has-[>svg]:gap-x-(--brne-notice-gap,--spacing(2.5)) [&>svg]:size-(--brne-icon-normal,--spacing(4)) [&>svg]:translate-y-0.5 [&>svg]:text-current",
   {
     variants: {
       variant: {
@@ -35,11 +36,12 @@ function Alert({
   children,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+  const arrival = useArrival();
   return (
     <div
       data-slot="alert"
       role="alert"
-      className={clsx(alertVariants({ variant }), className)}
+      className={clsx(arrival, alertVariants({ variant }), className)}
       {...props}
     >
       {variant === "warning" ? <TriangleAlertIcon aria-hidden="true" className="shrink-0 [&:has(~svg)]:hidden" /> : null}

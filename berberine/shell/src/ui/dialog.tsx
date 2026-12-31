@@ -4,6 +4,7 @@ import { Dialog as DialogRoot, DialogBackdrop, DialogClose, DialogContent, Dialo
 
 import { clsx } from "clsx";
 
+import { Opening } from "./arrival.ts";
 import { buttonVariants } from "./button.tsx";
 
 export interface DialogProps {
@@ -49,7 +50,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
             <XIcon className="size-(--brne-icon-normal,--spacing(4)) text-muted-foreground group-hover:text-inherit" aria-hidden="true" />
           </DialogClose>
         </div>
-        <div className="flex min-w-0 flex-col gap-(--brne-dialog-gap,--spacing(3))">{children}</div>
+        <div className="flex min-w-0 flex-col gap-(--brne-dialog-gap,--spacing(3))"><Opening>{children}</Opening></div>
       </DialogContent>
     </DialogRoot>
   );
