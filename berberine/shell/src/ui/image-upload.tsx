@@ -221,7 +221,7 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, save, loa
       announcement={() => null}
       onValueChange={(picked) => { void add(picked); }}
       onReject={(rejected) => { setProblem(whyNot(rejected, max)); }}
-      className={clsx("flex min-w-0 flex-col gap-1", className)}
+      className={clsx("flex min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))", className)}
       data-brne="image-upload"
     >
       <div className={hideLabel ? "sr-only" : clsx("flex min-w-0 justify-between gap-2 brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>

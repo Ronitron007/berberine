@@ -54,7 +54,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
       autoHighlight
       disabled={disabled}
     >
-      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="combobox">
+      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))", className)} data-brne="combobox">
         <ComboboxLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</ComboboxLabel>
         <div className="relative flex min-w-0 items-center text-muted-foreground">
           <ComboboxInput

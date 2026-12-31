@@ -60,7 +60,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
   const text = (
     <span className={clsx("col-start-2 min-w-0 py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))]", nothing(leading) && "ps-(--brne-row-start,var(--brne-row-side,--spacing(2.5)))", nothing(trailing) && "pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5)))")}>
       <span className={clsx(line, "brne-text-body")} title={wrap ? undefined : title}>{title}</span>
-      {nothing(note) ? null : <span className={clsx(line, "brne-text-caption text-muted-foreground")}>{note}</span>}
+      {nothing(note) ? null : <span className={clsx(line, "mt-(--brne-row-lines,0px) brne-text-caption text-muted-foreground")}>{note}</span>}
     </span>
   );
   const press = onPress === undefined ? undefined : (event: MouseEvent<HTMLElement>) => {
@@ -83,7 +83,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
       data-chosen={selected ? "" : undefined}
       data-brne="list-row"
     >
-      {slot(leading, "list-row-leading", "col-start-1 ps-(--brne-row-start,var(--brne-row-side,--spacing(2.5))) pe-(--brne-row-side,--spacing(2.5))")}
+      {slot(leading, "list-row-leading", "col-start-1 ps-(--brne-row-start,var(--brne-row-side,--spacing(2.5))) pe-(--brne-row-gap,var(--brne-row-side,--spacing(2.5)))")}
       {onPress === undefined ? <div className={box}>{text}</div> : (
         <button
           type="button"
@@ -96,7 +96,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
           {text}
         </button>
       )}
-      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 ps-(--brne-row-side,--spacing(2.5)) pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5))) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
+      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 ps-(--brne-row-gap,var(--brne-row-side,--spacing(2.5))) pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5))) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
     </li>
   );
 }

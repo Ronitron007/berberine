@@ -34,7 +34,7 @@ const COLORS = [
   "color-mix(in oklab, var(--chart-1), var(--chart-4))",
   "color-mix(in oklab, var(--chart-1), var(--chart-2))",
 ];
-const SIZES = { sm: "size-6 text-[10px] [&_svg]:size-3.5", md: "size-8 text-xs [&_svg]:size-4", lg: "size-12 text-base [&_svg]:size-6" };
+const SIZES = { sm: "size-(--brne-avatar-sm,--spacing(6)) text-[10px] [&_svg]:size-3.5", md: "size-(--brne-avatar-md,--spacing(8)) text-xs [&_svg]:size-4", lg: "size-(--brne-avatar-lg,--spacing(12)) text-base [&_svg]:size-6" };
 
 /** The same name gives the same colour in each window and on each day. */
 function colorOf(name: string): string | undefined {

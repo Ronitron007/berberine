@@ -99,7 +99,7 @@
       "slider": { "track": 4, "thumb": { "width": 8, "height": 18 } },
       "progress": { "height": 12 },
       "notice": { "side": 10, "ends": 6, "gap": 8 },
-      "group": { "gap": 4 },
+      "group": { "gap": 6 },
       "avatar": { "corner": 0 },
       "chart": { "corner": 0 },
       "divider": { "thick": 2, "inset": 0 },

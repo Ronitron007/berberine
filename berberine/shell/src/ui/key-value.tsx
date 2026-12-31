@@ -24,7 +24,7 @@ function KeyValue({ items, className }: KeyValueProps) {
   const shown = items.filter((item) => !nothing(item.value));
   if (shown.length === 0) return null;
   return (
-    <dl className={clsx("grid min-w-0 grid-cols-[fit-content(40%)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5", className)} data-brne="key-value">
+    <dl className={clsx("grid min-w-0 grid-cols-[fit-content(40%)_minmax(0,1fr)] items-baseline gap-x-(--brne-facts-across,--spacing(3)) gap-y-(--brne-facts-down,--spacing(1.5))", className)} data-brne="key-value">
       {shown.map((item, index) => (
         <div key={index} className="contents">
           <dt className="brne-text-caption text-muted-foreground wrap-anywhere">{item.label}</dt>

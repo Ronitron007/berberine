@@ -44,7 +44,7 @@ function Heatmap({ label, hideLabel = false, rows, columns, values, unit, classN
   return (
     <div className={clsx("flex min-w-0 flex-col gap-1.5", className)} data-brne="heatmap">
       <div className="min-w-0 overflow-x-auto">
-        <table className="border-separate border-spacing-0.5 text-[10px] leading-3 text-muted-foreground">
+        <table className="border-separate border-spacing-(--brne-cell-gap,--spacing(0.5)) text-[10px] leading-3 text-muted-foreground">
           <caption className={hideLabel ? "sr-only" : "pb-1 text-start brne-text-label"}>{label}</caption>
           <thead>
             <tr>
@@ -61,7 +61,7 @@ function Heatmap({ label, hideLabel = false, rows, columns, values, unit, classN
                   const value = typeof found === "number" && Number.isFinite(found) ? found : null;
                   return (
                     <td key={c} title={words(row, column, value, unit)}
-                      className={clsx("size-4 min-w-4 rounded-xs p-0", value === null && "border border-dashed border-input")}
+                      className={clsx("size-(--brne-cell-size,--spacing(4)) min-w-(--brne-cell-size,--spacing(4)) rounded-xs p-0", value === null && "border border-dashed border-input")}
                       style={value === null ? undefined : { backgroundColor: shade(value, low, high) }} data-brne="heatmap-cell">
                       <span className="sr-only">{value === null ? "no value" : String(value)}</span>
                     </td>

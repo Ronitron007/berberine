@@ -35,10 +35,10 @@ const TONES = { default: "text-foreground", success: "text-success", warning: "t
 function Stat({ label, value, unit, change, changeTone = "default", note, size = "default", className }: StatProps) {
   const number = <strong className={clsx(SIZES[size], "tabular-nums truncate")} data-brne="stat-value">{String(value)}</strong>;
   return (
-    <div className={clsx("flex flex-col gap-0.5 min-w-0", className)} data-brne="stat">
+    <div className={clsx("flex flex-col gap-(--brne-stat-lines,--spacing(0.5)) min-w-0", className)} data-brne="stat">
       <span className="brne-text-caption text-muted-foreground truncate">{label}</span>
       {unit === undefined ? number : (
-        <span className="flex min-w-0 items-baseline gap-1">
+        <span className="flex min-w-0 items-baseline gap-(--brne-stat-unit,--spacing(1))">
           {number}
           <span className={clsx("shrink-0 text-muted-foreground", size === "default" ? "brne-text-body" : "text-lg")} data-brne="stat-unit">{unit}</span>
         </span>

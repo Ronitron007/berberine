@@ -220,6 +220,7 @@ export function spansOf(name: Material, looks: Looks, among: readonly State[] = 
 
 function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: boolean): Generator<{ path: string[], message: string }> {
   const { states, may, tones, line, shifts, outermost, corner } = MATERIALS[name]
+  if (first.shift?.some((step) => step !== 0) === true) yield { path: ['rest', 'shift'], message: 'a control at rest stays in its place. Write the shift in a state, such as pressed' }
   const toned = tones.length > 1
   const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
   for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}${MAY_STAY.includes(state) ? '. Write {} when it does not change' : ''}` }

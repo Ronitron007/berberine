@@ -51,7 +51,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
       placeholder={placeholder}
       disabled={disabled}
     >
-      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="select">
+      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))", className)} data-brne="select">
         <SelectLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(

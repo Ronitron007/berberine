@@ -34,7 +34,7 @@ export interface SegmentedControlProps<Value extends string = string> {
 function SegmentedControl<Value extends string>({ label, hideLabel = false, options, value, onValueChange, disabled = false, className }: SegmentedControlProps<Value>) {
   const labelId = useId();
   return (
-    <div className={clsx("flex max-w-(--brne-tabs-most,none) min-w-0 flex-col gap-1", className)} data-brne="segmented-control">
+    <div className={clsx("flex max-w-(--brne-tabs-most,none) min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))", className)} data-brne="segmented-control">
       <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>{label}</span>
       <SegmentedControlRoot<Value>
         aria-labelledby={labelId}

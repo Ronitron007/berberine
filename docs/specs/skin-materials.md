@@ -216,10 +216,11 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | `tip` | `width`, `side`*, `ends`*, `gap`* | Tooltip. `gap` is the distance from the control. |
 | `avatar` | `corner`, and `sm`*, `md`*, and `lg`* | Avatar. The last three are the size of the box. |
 | `dot` | `size`, `gap` | StatusDot. `gap` is the space between the dot and its label. |
-| `facts` | `across`, `down` | KeyValue, Stat. `across` is the space between a label and its value in a KeyValue. `down` is the space between two rows. |
-| `cell` | `size`, `gap` | Heatmap |
+| `facts` | `across`, `down` | KeyValue. `across` is the space between a label and its value. `down` is the space between two rows. |
+| `stat` | `lines`, `unit` | Stat. `lines` is the space between the label, the number, and the note. `unit` is the space between the number and its unit. |
+| `cell` | `size`, `gap` | Heatmap. `gap` is the space between two cells. |
 | `chart` | `corner` | The bars of a BarChart |
-| `group` | `gap` | Toolbar, ChipGroup, and other groups of controls |
+| `group` | `gap` | Toolbar, ChipGroup, and other groups of controls. The gap is 6 points or more, so that a person does not press the wrong Button. |
 | `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
 | `bar` | `side`, `ends` | The top and the bottom of a Page, and a bar with a body |
 | `page` | `side`, `width`*, `gap`* | The middle of a Page. `gap` is the space between the parts of a program, such as between two cards. |
@@ -383,7 +384,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - The skins of each round are frozen in `berberine/shell/tests/fixtures/old-skins/`. A test loads each of them.
 
-- No skin can leave the repository yet. Until that day, a new check may refuse a frozen skin for a fault that a person sees. The test names each of these skins and its fault. Today they are the first Frost and the first two versions of Terminal.
+- No skin can leave the repository yet. Until that day, a new check may refuse a frozen skin for a fault that a person sees. The test names each of these skins and its fault. Today they are the first Frost and the first three versions of Terminal.
 
 - After that day, a change that refuses a frozen skin needs a new `version`.
 

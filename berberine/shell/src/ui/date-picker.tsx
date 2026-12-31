@@ -136,7 +136,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
     if (emptied > 0 && held) controller.clear();
   }, [controller, emptied, held]);
   return (
-    <Field invalid={invalid} disabled={disabled} className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="date-picker">
+    <Field invalid={invalid} disabled={disabled} className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))", className)} data-brne="date-picker">
       <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)"}>{label}</FieldLabel>
       <DatePickerRoot
         mode={range ? "range" : "single"}
@@ -161,7 +161,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
         weekdayFormat="narrow"
         fixedWeeks
         disabled={disabled}
-        className="flex min-w-0 flex-col gap-1"
+        className="flex min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))"
       >
         {(state) => {
           const problem = state.invalid ? rule(locale, range, min, max) : invalid ? error : undefined;
