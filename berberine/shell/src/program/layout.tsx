@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { buttonVariants } from '../ui/button.tsx'
 import { List as UiList, ListRow as UiListRow } from '../ui/list.tsx'
 import { node, nodes } from './entries.ts'
+import { useRowKeys } from './row-keys.ts'
 import type { TriggerPlan } from './value.ts'
 
 export const Card = defineComponent({
@@ -21,17 +22,19 @@ export const Row = defineComponent({
 })
 
 const InList = createContext(false)
-const isListRow = (child: unknown) => typeof child === 'object' && child !== null && (child as Partial<ElementNode>).typeName === 'ListRow'
+const isListRow = (child: unknown): child is ElementNode => typeof child === 'object' && child !== null && (child as Partial<ElementNode>).typeName === 'ListRow'
+const nameOf = (child: unknown) => isListRow(child) ? String(child.props['title']) : ''
 
 export const List = defineComponent({
   name: 'List',
   description: 'Vertical list of rows, for example ListRows from @Each. Separates rows with a hairline.',
   props: z.object({ get children() { return nodes() } }),
   component: ({ props, renderNode }) => {
+    const keys = useRowKeys(props.children.map(nameOf))
     if (!props.children.some(isListRow)) return <div className="flex flex-col divide-y divide-border [&>*]:min-w-0">{renderNode(props.children)}</div>
     return (
       <InList value={true}>
-        <UiList>{props.children.map((child, index) => <Fragment key={index}>{isListRow(child) ? renderNode(child) : <li>{renderNode(child)}</li>}</Fragment>)}</UiList>
+        <UiList>{props.children.map((child, index) => <Fragment key={keys[index]}>{isListRow(child) ? renderNode(child) : <li>{renderNode(child)}</li>}</Fragment>)}</UiList>
       </InList>
     )
   },
