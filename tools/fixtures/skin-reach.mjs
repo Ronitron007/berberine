@@ -7,6 +7,7 @@ import { Card, CardContent } from '@berberine/shell/ui/card.tsx'
 import { Dialog, DialogActions } from '@berberine/shell/ui/dialog.tsx'
 import { List, ListRow } from '@berberine/shell/ui/list.tsx'
 import { Popover } from '@berberine/shell/ui/popover.tsx'
+import { Slider } from '@berberine/shell/ui/slider.tsx'
 import { SplitView } from '@berberine/shell/ui/split-view.tsx'
 import { Switch } from '@berberine/shell/ui/switch.tsx'
 import { Table, TableBody, TableCell, TableRow } from '@berberine/shell/ui/table.tsx'
@@ -19,7 +20,7 @@ export function More() {
   return (
     <div id="more" className="flex flex-col gap-4 pb-80" data-presses={JSON.stringify(presses)}>
       <Table><TableBody><TableRow id="table-row"><TableCell>Bread</TableCell></TableRow><TableRow id="table-chosen" data-state="selected"><TableCell>Milk</TableCell></TableRow></TableBody></Table>
-      <Card id="card" onPress={press('card')} label="Open the plan"><CardContent><Button id="inner" onClick={press('inner')}>Add</Button> <span id="words">A plan</span></CardContent></Card>
+      <Card id="card" className="overflow-hidden" onPress={press('card')} label="Open the plan"><CardContent><Button id="inner" onClick={press('inner')}>Add</Button> <Button id="off" disabled>Later</Button> <span id="words">A plan for the week</span><Slider label="Size" min={0} max={9} value={3} onValueCommit={() => undefined} /></CardContent></Card>
       <Button id="busy" busy onClick={press('busy')}>Send</Button>
       <Button id="ghost" variant="ghost">Skip</Button>
       <Toolbar label="Tools"><Button id="first" size="sm" variant="outline">One</Button><Button id="second" size="sm" variant="outline">Two</Button></Toolbar>
@@ -75,6 +76,8 @@ async function read(open, layers) {
     await page.mouse.up()
     return found
   }
+  const pointTo = async (selector, part = 0.5) => { const { left, right, top, bottom } = await box(selector); await page.mouse.move(left + (right - left) * part, (top + bottom) / 2, { steps: 5 }) }
+  const pressOn = async (selector) => { await pointTo(selector); await page.mouse.down(); await page.mouse.up() }
   const fill = 'background-color'
   const tip = async (selector) => {
     const shown = '[data-brne=tooltip]:not([hidden])'
@@ -98,6 +101,19 @@ async function read(open, layers) {
     corner: [await style('[aria-label=Picked] > li:nth-child(2)', 'border-top-left-radius'), await style('[aria-label=Picked] > li:nth-child(1)', 'border-bottom-left-radius')],
     tips: [await tip('#word'), await tip('#framed')],
   }
+  await away()
+  const alone = await style('#card', fill, 'box-shadow')
+  await pointTo('#off')
+  found.off = JSON.stringify(await style('#card', fill, 'box-shadow')) === JSON.stringify(alone)
+  await pressOn('#off')
+  await pressOn('#card [data-brne=slider] .brne-track')
+  await pointTo('#words', 0.05)
+  await page.mouse.down()
+  await pointTo('#words', 0.9)
+  await page.mouse.up()
+  found.selected = await page.evaluate(() => getSelection().toString().length > 5)
+  await at('#card > [data-covers]').evaluate((cover) => { cover.focus({ focusVisible: true }) })
+  found.mark = await style('#card', 'outline-style', 'outline-width')
   await at('#words').click()
   await at('#inner').click()
   await at('#busy').click({ force: true })
@@ -129,6 +145,8 @@ export async function reached(open, check) {
   both('a link has a line below it under the pointer', ({ link }) => link, ['none', 'underline'], ['none', 'underline'])
   check('a Card that a person can press shows the pointer, and a press that the skin left out', worn.card[1][0] === YELLOW && [plain, worn].every(({ card }) => new Set(card.map(String)).size === 3), JSON.stringify([plain.card, worn.card]))
   both('a press on the Card runs it, a press on its Button runs only that Button, and a busy Button does not run', ({ presses }) => presses, '{"card":1,"inner":1,"busy":0}', '{"card":1,"inner":1,"busy":0}')
+  both('a disabled Button in a Card, a Slider in it, and a selection of its words do not press the Card', ({ off, selected }) => [off, selected], [true, true], [true, true])
+  both('the focus mark of a Card lies outside it, also when the Card cuts its content', ({ mark }) => mark, ['solid', '2px'], ['solid', '3px'])
   check('a busy Button says so, and has the look of the skin', plain.busy[0] === 'true' && worn.busy[0] === 'true' && worn.busy[1] === 'dashed', JSON.stringify([plain.busy, worn.busy]))
   check('a quiet Button shows a press that the skin left out', worn.ghost[0] === 'none' && worn.ghost[1].includes('inset') && plain.ghost.every((shadow) => shadow === 'none'), JSON.stringify([plain.ghost, worn.ghost]))
   check('a knob shows that a person holds it, and a bar shows that its window does not have the keyboard', worn.knob === BLUE && worn.quiet === SKY, JSON.stringify([worn.knob, worn.quiet]))

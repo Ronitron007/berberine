@@ -1,7 +1,7 @@
 import type { Sizes } from './sizes.ts'
 import { readColour } from './colour.ts'
 import { MATERIALS, type Material, type Palette, type Skin, type Tone } from './contract.ts'
-import { CHANGE, type Drawn, type Measure, type Mode, painter, type Room, wear, type WholeSurface } from './measure.ts'
+import { CHANGE, type Drawn, linesAbove, type Measure, type Mode, painter, type Room, wear, type WholeSurface } from './measure.ts'
 import { OWN } from './icons.ts'
 import { TEXTS, type TextName } from './text.ts'
 
@@ -17,6 +17,7 @@ const nearest = (rooms: readonly Room[]): Room => ({ side: Math.min(...rooms.map
 const BUTTONS = { xs: [24, 8, 'controlSmall'], sm: [28, 10, 'controlSmall'], md: [32, 12, 'control'], lg: [36, 16, 'control'] } as const satisfies Record<string, [height: number, side: number, text: TextName]>
 const LEAST_HEIGHT = 24
 const TAB_IN_ITS_BAR = 7
+const OWN_BADGE = 20
 
 export function drawnIn({ shape, type }: Pick<Skin, 'shape' | 'type'>): Omit<Drawn, 'only'> {
   const { density = 1, sizes = {}, icons } = shape ?? {}
@@ -32,12 +33,12 @@ export function drawnIn({ shape, type }: Pick<Skin, 'shape' | 'type'>): Omit<Dra
   })
   const button = { text: nearest(buttons.map(({ text }) => text)), icon: nearest(buttons.map(({ icon }) => icon)) }
   const tab = (sizes.tabs?.height ?? Math.max(32 * density, 30)) - TAB_IN_ITS_BAR
-  const badge = { height: sizes.badge?.height ?? 20 * density, side: sizes.badge?.side ?? 8 * density }
+  const badge = { height: sizes.badge?.height ?? OWN_BADGE * density, side: sizes.badge?.side ?? 8 * density }
   const tabSide = sizes.tabs?.side ?? 8 * density
   return {
     text: {
       raised: button.text,
-      flat: button.text,
+      flat: nearest([button.text, words(sizes.option, [30, 8], 'field')]),
       choice: { ends: inside(tab, lettersOf(styles, 'controlSmall')), side: tabSide },
       note: nearest([words(badge, [0, 0], 'tag'), words(sizes.chip, [24, 10], 'controlSmall')]),
       well: words(sizes.field, [32, 10], 'field'),
@@ -76,8 +77,6 @@ export function* roomFits({ surface, sizes, styles, density }: Fit): Generator<M
       yield { path: ['shape', 'sizes', ...(own === undefined ? ['focus', 'gap'] : [name, side])], what: `the room for a focus mark of ${String(width + gap)} inside the ${side} of a ${name}, which cuts what lies outside,`, score: room * (own === undefined ? density : 1) - width - gap, least: 0 }
     }
   }
-  if (badge !== undefined) {
-    const letters = lettersOf(styles, 'tag')
-    yield { path: ['shape', 'sizes', 'badge', 'height'], what: `the room inside the line of a Badge for letters of ${String(letters)}`, score: badge.height - 2 * (surface.note.rest.lineWidth ?? 0) - letters, least: 0 }
-  }
+  const letters = lettersOf(styles, 'tag')
+  yield { path: badge === undefined ? ['surface', 'note', 'rest', 'lineWidth'] : ['shape', 'sizes', 'badge', 'height'], what: `the room inside the line of a Badge for letters of ${String(letters)}`, score: (badge?.height ?? OWN_BADGE * density) - linesAbove(surface.note.rest) - letters, least: 0 }
 }

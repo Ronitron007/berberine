@@ -125,6 +125,6 @@ export const laid = laidOut('laid', { actions: 'end', labels: 'beside', rows: 'a
 export const spread = laidOut('spread', { actions: 'fill' })
 export const COMBINED = [
   [[], undefined], [['inactive'], 'inactive'], [['inactive', 'hover'], 'hover'], [['hover', 'focus'], 'focus'], [['focus', 'open'], 'open'], [['open', 'hover', 'pressed'], 'pressed'],
-  [['busy', 'hover'], 'busy'], [['busy', 'disabled'], 'disabled'], [['chosen'], 'chosen'], [['chosen', 'inactive'], 'chosen.inactive'], [['chosen', 'hover'], 'chosen.hover'],
+  [['busy', 'hover'], 'busy'], [['busy', 'disabled'], 'busy'], [['chosen'], 'chosen'], [['chosen', 'inactive'], 'chosen.inactive'], [['chosen', 'hover'], 'chosen.hover'],
   [['chosen', 'hover', 'pressed'], 'chosen.pressed'], [['chosen', 'focus'], 'chosen.focus'], [['chosen', 'disabled', 'inactive'], 'chosen.disabled'],
 ]

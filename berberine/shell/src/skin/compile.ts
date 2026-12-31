@@ -91,7 +91,8 @@ function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Ch
 const AS_ITS_WORDS = '--bb-focus: currentColor'
 function markColour(name: Material, state: State, recipe: Change, chosen: Change | undefined): string {
   if (recipe.ink !== undefined && marksInItsInk(name, state, recipe)) return `--bb-focus: ${colourOf(recipe.ink)}`
-  return chosen !== undefined && isChosen(state) && marksInItsInk(name, 'chosen', chosen) ? AS_ITS_WORDS : ''
+  if (chosen !== undefined && isChosen(state) && marksInItsInk(name, 'chosen', chosen)) return AS_ITS_WORDS
+  return name === 'row' && state === 'chosen' ? `--bb-focus: ${colourOf('focus')}` : ''
 }
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
@@ -182,7 +183,7 @@ const busyMark = [
   '@media (prefers-reduced-motion: no-preference) { .brne-busy::before { animation: brne-turn 1s linear infinite } }',
 ].join('\n')
 
-const NEAR = '.brne-group { isolation: isolate } .brne-group > :where(:focus-visible, :has(:focus-visible)) { z-index: 1 }'
+const NEAR = '.brne-group:where(:focus-within) { isolation: isolate } .brne-group > :where(:focus-visible, :has(:focus-visible)) { z-index: 1 }'
 
 function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
   const popup = `${scope} .brne-overlay.brne-enter`
@@ -277,7 +278,7 @@ const reach = `.brne-reach::before { content: ""; float: inline-start; flex: non
 const flatWithoutGlass = `@media (prefers-reduced-transparency: reduce) { ${all([...OUTSIDE, ...INSIDE])} { box-shadow: none } }`
 
 function fixedRules(): string {
-  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
+  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'link', 'choice', 'meter', 'note', 'bar'])
   const edge = (colour: string) => `.brne-bar:where([data-brne=page-top], [data-brne=page-bottom]) { border-width: ${facing('max(var(--brne-line, 0px), 1px)')} !important; border-style: solid !important; border-color: ${colour} !important }`
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [

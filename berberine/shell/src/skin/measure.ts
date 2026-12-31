@@ -79,9 +79,11 @@ const FAINT_SHADE = 0.01
 const DOUBLE_NEEDS = 3
 const FROM_THE_EDGE: Room = { side: 8, ends: 8 }
 const LINE_LEFT = { solid: 1, double: 2 / 3, dashed: 3 / 5, dotted: 1 / 2 } as const
+export const linesAbove = ({ lineWidth = 0, lineSides = 'all' }: Change) => lineWidth * (lineSides === 'all' ? 2 : 1)
 const covered = (gap: number, blur: number) => blur === 0 ? Number(gap < 0) : 1 / (1 + Math.exp(3.4 * gap / blur))
 const farthest = (from: readonly Colour[], to: readonly Colour[], glare = 0) => Math.max(...to.map((one, at) => apart(one, from[at] ?? one, glare)))
-const rootMean = (of: readonly number[]) => Math.sqrt(of.reduce((sum, one) => sum + one * one, 0) / Math.max(of.length, 1))
+const sumOf = (parts: readonly number[]) => parts.reduce((sum, one) => sum + one, 0)
+const rootMean = (of: readonly number[]) => Math.sqrt(sumOf(of.map((one) => one * one)) / Math.max(of.length, 1))
 
 function paints(palette: Palette, tone: Tone) {
   const [sheens, narrow] = [new Map<Change['sheen'], DrawnSheen>(), new Map<Change['sheen'], DrawnSheen>()]
@@ -126,7 +128,7 @@ export function painter(palette: Palette, tone: Tone = 'neutral', boxes: readonl
     const moved = one.x * x + one.y * y
     return over(fade(colour(one.colour), covered(away - one.spread + (inside ? moved : -moved), one.blur)), back)
   }, ground)
-  const behindText = (recipe: Change, under: Colour, room: Room) => seen(recipe, under).flatMap((body) => [body, ...(recipe.shadow?.some(({ inset }) => inset) === true ? SIDES.map(([x, y]) => shadeAt(recipe.shadow, true, [x, y, x === 0 ? room.ends : room.side], body)) : [])])
+  const behindText = (recipe: Change, under: Colour, room: Room) => seen(recipe, under).flatMap((body) => [body, ...(recipe.shadow?.some(({ inset }) => inset) === true ? SIDES.map(([x, y]) => shadeAt(recipe.shadow, true, [x, y, x === 0 ? room.ends - linesAbove(recipe) / 2 : room.side], body)) : [])])
   const shadesAt = (shadow: Change['shadow'], body: Change, under: Colour) => [true, false].flatMap((inside) => EDGES.map(([x, y, away]) => shadeAt(shadow, inside, [x, y, away], inside ? over(sheenOf(body)?.at(BOX.across / 2 + x * (BOX.across / 2 - away), BOX.down / 2 + y * (BOX.down / 2 - away)) ?? readColour('transparent'), fill(body, under)) : under)))
   const shades = (from: Change, to: Change, under: Colour, glare = 0) => farthest(shadesAt(from.shadow, to, under), shadesAt(to.shadow, to, under), glare)
   const grain = (sheen: DrawnSheen | undefined, body: Colour, glare: number) => {
@@ -145,6 +147,7 @@ export function painter(palette: Palette, tone: Tone = 'neutral', boxes: readonl
     return [from, to].some(({ sheen }) => sheen?.every !== undefined) ? Math.min(...boxes.map(inBox)) : inBox(BOX)
   }
   const shows = (recipe: Change, under: Colour, glare = 0) => Math.max(bodies({}, recipe, under, glare), apart(line(recipe, under), under, glare), shades({}, recipe, under, glare))
+  const wordsStand = (recipe: Change, ground: Ground) => { const body = fill(recipe, ground.colour); return apart(over(colour(inkOn(recipe, ground)), body), body) }
   const moves = ({ shift: [x, y] = [0, 0] }: Change, { shift: [across, down] = [0, 0] }: Change) => x !== across || y !== down
   return {
     colourIn: colour,
@@ -163,15 +166,15 @@ export function painter(palette: Palette, tone: Tone = 'neutral', boxes: readonl
     ),
     rim: (recipe: Change, under: Colour) => {
       const body = fill(recipe, under)
-      const inside = (shadow: Change['shadow']) => shadesAt(shadow, recipe, under).slice(0, EDGES.length)
-      return Math.max(apart(edge(recipe, under), body), farthest(inside([]), inside(recipe.shadow)))
+      const inside = (shadow: Change['shadow']) => shadesAt(shadow, recipe, under).filter((_, at) => EDGES[at]?.[1] === 0)
+      return Math.max((recipe.lineSides ?? 'all') === 'all' ? apart(edge(recipe, under), body) : 0, farthest(inside([]), inside(recipe.shadow)))
     },
     around: ({ shadow }: Change, away: number, under: Colour) => SIDES.map(([x, y]) => shadeAt(shadow, away < 0, [x, y, Math.abs(away)], under)),
     reach: ({ shadow }: Change, under: Colour) => Math.max(0, ...SIDES.flatMap(([x, y]) => AWAY.filter((away) => apart(shadeAt(shadow, false, [x, y, away], under), under) >= FAINT_SHADE))),
     parts: (recipe: Change, { colour: under, ink }: Ground) => [fill(recipe, under), line(recipe, under), over(colour(inkOn(recipe, { colour: under, ink })), under)],
     sees: (recipe: Change, under: Colour) => Math.max(ratio(fill(recipe, under), under), ratio(line(recipe, under), under)),
     shows,
-    stands: (recipe: Change, ground: Ground, words: boolean) => Math.max(shows(recipe, ground.colour), words ? apart(over(colour(inkOn(recipe, ground)), ground.colour), ground.colour) : 0),
+    stands: (recipe: Change, ground: Ground, words: boolean) => { const parts = [shows(recipe, ground.colour), words ? wordsStand(recipe, ground) : 0]; return { most: Math.max(...parts), whole: sumOf(parts) } },
   }
 }
 
@@ -181,7 +184,8 @@ const TOLD_APART = [['accent', 'neutral'], ['accent', 'quiet'], ['accent', 'dang
 const MESSAGES = ['error', 'success', 'warning'] as const satisfies Tone[]
 const TURNS_OFF: readonly Material[] = ['raised', 'flat', 'well', 'choice', 'meter', 'note', 'track']
 const SMALL: readonly Material[] = ['raised', 'flat', 'link', 'choice', 'check', 'note', 'thumb', 'knob', 'handle']
-const MARKED_AROUND: readonly Material[] = ['plate', 'raised', 'flat', 'link', 'well', 'check', 'note', 'thumb', 'handle']
+const MARKED_AROUND: readonly Material[] = ['plate', 'raised', 'flat', 'link', 'well', 'note', 'thumb', 'handle']
+const ONLY_NEUTRAL: readonly Tone[] = ['neutral']
 const MARKED_INSIDE: readonly Material[] = ['flat', 'choice']
 const onTwoSides = (sides: readonly number[]) => sides.toSorted((one, other) => other - one)[1] ?? 0
 const LASTS: readonly Moment[] = ['inactive', 'focus', 'disabled']
@@ -204,7 +208,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     painters.set(name, one)
     return one
   }
-  const { fill, seen, sees, shows, faintest, inkOn, reach, around: sidesOf, colourIn } = painted()
+  const { fill, seen, sees, shows, faintest, inkOn, reach, colourIn } = painted()
   const at = (material: Material, state: State) => ['surface', material, state]
   const own = (material: Material): Worn | undefined => surface[material] === undefined ? undefined : wear(material, surface[material])
   const given = MATERIAL_NAMES.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ material, looks }] })
@@ -246,16 +250,17 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
       const [shown, dimmed] = [looks[on], looks[off]]
       if (shown === undefined || dimmed === undefined || material === 'meter') continue
       const words = !NO_TEXT.includes(material)
-      const louder = tones.flatMap((tone) => groundsOf(material).map((ground) => faded * painted(tone).stands(dimmed, ground, words) - painted(tone).stands(shown, ground, words)))
+      const louder = tones.flatMap((tone) => groundsOf(material).map((ground) => { const [off, before] = [painted(tone).stands(dimmed, ground, words), painted(tone).stands(shown, ground, words)]; return Math.min(faded * off.most - before.most, faded * off.whole - before.whole) }))
       yield { path: at(material, off), what: `how much less it stands out than at ${on} in the ${mode} mode`, score: -Math.max(...louder), least: -CHANGE }
     }
     for (const [state, recipe] of recipes) {
       if (['disabled', 'inactive'].includes(momentOf(state) ?? '')) continue
       const own = marksInItsInk(material, state, recipe) || (looks.chosen !== undefined && isChosen(state) && marksInItsInk(material, 'chosen', looks.chosen))
       const mark = (below: Ground) => over(colourIn(own ? inkOn(recipe, below) : 'focus'), below.colour)
-      const seenOn = (away: number, bodies: (below: Ground) => readonly Colour[]) => Math.min(...groundsOf(material).flatMap((below) => bodies(below).map((body) => onTwoSides(sidesOf(recipe, away, body).map((side) => ratio(mark(below), side))))))
+      const shadowTones = JSON.stringify(recipe.shadow ?? []).includes('"tone.') ? tones : ONLY_NEUTRAL
+      const seenOn = (away: number, bodies: (below: Ground) => readonly Colour[]) => Math.min(...shadowTones.flatMap((tone) => groundsOf(material).flatMap((below) => bodies(below).map((body) => onTwoSides(painted(tone).around(recipe, away, body).map((side) => ratio(mark(below), side)))))))
       const shadowed = (inside: boolean) => recipe.shadow?.some(({ inset }) => inset === inside) === true
-      if (MARKED_AROUND.includes(material) && !own && shadowed(false)) yield { path: at(material, state), what: `the contrast of the focus mark on the shadow around it in the ${mode} mode`, score: seenOn(focus.gap + focus.width / 2, ({ colour }) => [colour]), least: MARK }
+      if ([...MARKED_AROUND, markName].includes(material) && !own && shadowed(false)) yield { path: at(material, state), what: `the contrast of the focus mark on the shadow around it in the ${mode} mode`, score: seenOn(focus.gap + focus.width / 2, ({ colour }) => [colour]), least: MARK }
       if (MARKED_INSIDE.includes(material) && shadowed(true)) yield { path: at(material, state), what: `the contrast of the focus mark on the shadow inside it in the ${mode} mode`, score: seenOn(-focus.width / 2, ({ colour }) => seen(recipe, colour)), least: MARK }
     }
     const between = (state: State, from: Change, to: Change) => {
@@ -339,9 +344,9 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const lying = [...groundsIn(plate), ...boxes].map(({ colour }) => colour)
   const ownColour = (role: Role, grounds: readonly Colour[]) => Math.min(...grounds.map((ground) => ratio(readColour(palette[role]), ground)))
   for (const role of ['text', 'muted', 'success', 'warning', 'error', 'info', 'link'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
-  const chosenBodies = (['choice', 'flat'] as const).flatMap((name) => {
-    const looks = wear(name, surface[name])
-    if (looks.chosen === undefined || marksInItsInk(name, 'chosen', looks.chosen)) return []
+  const chosenBodies = (['choice', 'flat', 'row'] as const).flatMap((name) => {
+    const looks = own(name)
+    if (looks?.chosen === undefined || marksInItsInk(name, 'chosen', looks.chosen)) return []
     const worn = STATES.flatMap((state) => { const look = looks[state]; return look === undefined || !isChosen(state) || momentOf(state) === 'disabled' || marksInItsInk(name, state, look) ? [] : [look] })
     return worn.flatMap((look) => groundsOf(name).flatMap(({ colour }) => seen(look, colour)))
   })

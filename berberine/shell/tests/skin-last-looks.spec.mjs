@@ -2,10 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin } from '../src/skin/compile.ts'
 import { faultsOf, readSkin } from '../src/skin/load.ts'
-import { base, loadSkin, refusals } from './skin-files.mjs'
+import { about, base, loadSkin, placesOf, refusals } from './skin-files.mjs'
 
-const placesOf = (found) => [...new Set(found.map((line) => line.split(':')[0]))]
-const about = (found, words) => found.filter((line) => line.includes(words))
 const ring = (colour, more = {}) => ({ x: 0, y: 0, blur: 0, spread: 4, colour, ...more })
 
 describe('a focus mark', () => {
@@ -18,6 +16,19 @@ describe('a focus mark', () => {
 
   it('can touch a shadow on two sides, because the other two show it', () => {
     expect(around(ring('focus', { x: 4, y: 4, spread: 0 }))).toEqual([])
+  })
+
+  it('is not in a shadow of its own colour that only one tone has', () => {
+    const glow = (colour) => about(refusals('plain', ({ surface, shape }) => { surface.raised.rest.shadow = [ring(colour)]; shape.sizes.focus = { width: 2, gap: 1 } }), 'the focus mark on the shadow around it in the dark mode')
+    expect(placesOf(glow('tone.fill'))).toContain('surface.raised.rest')
+    expect(glow('control')).toEqual([])
+  })
+
+  it('shows around a Checkbox with no look of its own', () => {
+    const groove = (colour) => about(refusals('frost', ({ surface }) => { surface.track.rest.shadow = [ring(colour, { spread: 4 })] }), 'the focus mark on the shadow around it')
+    expect(loadSkin('frost.json').surface.check).toBeUndefined()
+    expect(placesOf(groove('focus'))).toContain('surface.track.rest')
+    expect(groove('card')).toEqual([])
   })
 
   it('is not below an inner shadow of its own colour, in a row or a tab', () => {
@@ -35,6 +46,12 @@ describe('a focus mark', () => {
     expect(placesOf(cut({ popup, page: { side: 6 }, bar: { side: 16, ends: 16 }, focus: { width: 3, gap: 4 } }))).toEqual(['shape.sizes.page.side'])
     expect(placesOf(cut({ focus: { width: 4, gap: 6 } }))).toEqual(['shape.sizes.focus.gap'])
   })
+
+  it('has that room in a skin with no colours too', () => {
+    const cut = (sizes) => about(refusals('ink', (skin) => { delete skin.colours; delete skin.surface; Object.assign(skin.shape.sizes, sizes) }), 'which cuts what lies outside')
+    expect(cut({})).toEqual([])
+    expect(placesOf(cut({ page: { side: 6 }, focus: { width: 4, gap: 6 } }))).toContain('shape.sizes.page.side')
+  })
 })
 
 describe('a control that is off', () => {
@@ -50,6 +67,11 @@ describe('a control that is off', () => {
     const words = (ink) => about(off(({ flat }) => { flat.rest.ink = 'muted'; flat.disabled = { ink } }), 'how much less it stands out')
     expect(placesOf(words('text'))).toEqual(['surface.flat.disabled'])
     expect(words('muted')).toEqual([])
+  })
+
+  it('can have quiet words that are lighter than the body of a chosen one', () => {
+    const quiet = refusals('frost', ({ surface }) => { surface.fade = 100; surface.raised['chosen.disabled'] = { fill: 'well', ink: 'muted', line: 'hairline', shadow: [] } })
+    expect(about(quiet, 'surface.raised.chosen.disabled: how much less it stands out')).toEqual([])
   })
 })
 
@@ -75,6 +97,14 @@ describe('an inner shadow', () => {
     const badge = (height) => placesOf(about(refusals('ink', ({ surface, shape }) => { surface.note.rest.shadow = [deep]; shape.sizes.badge = { height, side: 8 }; shape.sizes.chip = { height: 32, side: 12 } }), 'the contrast of the text'))
     expect(badge(18)).toContain('surface.note.rest')
     expect(badge(28)).toEqual([])
+  })
+
+  it('starts inside the line, so a thick line takes room from the words', () => {
+    const rim = { ...deep, y: 3, spread: 0 }
+    const badge = (lineWidth, more = {}) => about(refusals('ink', ({ surface, shape }) => { Object.assign(surface.note.rest, { lineWidth, shadow: [rim], ...more }); shape.sizes.badge = { height: 20, side: 8 }; shape.sizes.chip = { height: 32, side: 12 } }), 'surface.note.rest: the contrast of the text')
+    expect(badge(1)).toEqual([])
+    expect(badge(3)).not.toEqual([])
+    expect(badge(2, { lineSides: 'bottom' })).toEqual([])
   })
 
   it('does not lie over the icon of a small Button', () => {
@@ -119,6 +149,14 @@ describe('a look that a skin leaves out', () => {
     own.surface.raised['chosen.pressed'] = { fill: 'accentPressed', ink: 'onAccent' }
     const { made, ...read } = readSkin(own)
     expect(made.raised['chosen.hover'].fill).toBeUndefined()
+    expect(faultsOf({ ...read, surface: made })).toEqual([])
+  })
+
+  it('goes on with a look that can still change, when another one of the same material has no way left', () => {
+    const own = loadSkin('ink.json')
+    own.surface.flat.hover.shadow = [ring('text/94', { spread: 1, inset: true })]
+    own.surface.flat['chosen.pressed'] = { fill: 'accentPressed', ink: 'onAccent' }
+    const { made, ...read } = readSkin(own)
     expect(faultsOf({ ...read, surface: made })).toEqual([])
   })
 

@@ -73,7 +73,7 @@ export type Ref = Role | Layered | `${Role}/${number}` | `tone.${ToneKey}` | `to
 
 const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
 const AROUND: readonly Ref[] = ['text', 'muted', 'inherit']
-const MARKED_INSIDE: readonly string[] = ['flat', 'choice']
+const MARKED_INSIDE: readonly string[] = ['flat', 'row', 'choice']
 export const marksInItsInk = (name: Material, state: State, { ink = 'inherit' }: Change) => MARKED_INSIDE.includes(name) && isChosen(state) && !AROUND.includes(ink)
 export const mutedOf = (ink: Ref): Ref => ink === 'tone.ink' ? 'tone.muted' : KEEPS_MUTED.includes(ink) ? 'muted' : ink
 
@@ -91,7 +91,7 @@ export const TONES = {
 } as const
 export type Tone = keyof typeof TONES
 
-export const MOMENTS = ['inactive', 'hover', 'focus', 'open', 'pressed', 'busy', 'dragged', 'disabled'] as const
+export const MOMENTS = ['inactive', 'hover', 'focus', 'open', 'pressed', 'dragged', 'disabled', 'busy'] as const
 export type Moment = (typeof MOMENTS)[number]
 export type State = 'rest' | Moment | 'chosen' | `chosen.${Moment}` | 'scrolled'
 const whileChosen = (moment: Moment): State => `chosen.${moment}`
@@ -139,10 +139,10 @@ const finer = <const P extends 'flat' | 'track' | 'overlay' | 'thumb'>(of: P, ab
 export const MATERIALS = {
   plate: material('a box that groups things, such as a Card', { gives: ['rest'], may: ['hover', 'focus', 'pressed', 'dragged'] }),
   overlay: material('a box that floats over the page: Popover, the list of a Select, and a Dialog or a Tooltip with no look of its own', { gives: ['rest'] }),
-  raised: material('a control that a person presses, such as a Button or a Toggle', { gives: ['rest', 'hover', 'pressed', 'chosen'], may: ['inactive', 'focus', 'open', 'busy', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'open', 'pressed', 'busy', 'disabled'] }, { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true, corner: true }),
+  raised: material('a control that a person presses, such as a Button or a Toggle', { gives: ['rest', 'hover', 'pressed', 'chosen'], may: ['inactive', 'focus', 'open', 'disabled', 'busy'], chosenMay: ['inactive', 'hover', 'focus', 'open', 'pressed', 'disabled', 'busy'] }, { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true, corner: true }),
   flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { line: false, corner: true }),
   row: finer('flat', 'a row of a Table', { gives: ['rest', 'hover', 'chosen'], may: ['inactive'], chosenMay: ['inactive', 'hover'] }, { line: false }),
-  link: material('words that a person presses, such as the link variant of a Button', { gives: ['rest', 'hover'], may: ['inactive', 'focus', 'open', 'pressed', 'busy', 'disabled'] }, { line: false, words: true }),
+  link: material('words that a person presses, such as the link variant of a Button', { gives: ['rest', 'hover'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled', 'busy'] }, { line: false, words: true }),
   well: material('a place that takes a value: Input, Textarea, Select', { gives: ['rest'], may: ['focus', 'open', 'disabled'] }, { holds: true }),
   track: material('a groove that holds something: Slider, Progress, the bar of the Tabs, and a Checkbox or a Switch with no look of its own', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }),
   choice: material('an item in a track, such as one tab', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'dragged', 'disabled'] }, { corner: true, holds: true }),

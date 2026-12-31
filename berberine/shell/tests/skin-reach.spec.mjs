@@ -24,6 +24,15 @@ describe('a row of a Table', () => {
     expect(strong.join('\n')).toContain('surface.row.hover: the change from the look at rest')
   })
 
+  it('gives the controls in it a focus mark that a person sees on its own fill, not on the fill of the other rows', () => {
+    const focusOf = (rows, row) => rulesOf(made('ink', ({ surface }) => { surface.flat.chosen = rows; surface.row = { rest: { fill: 'none', ink: 'inherit' }, hover: { fill: 'successFill', ink: 'text' }, chosen: row } }), 'row').filter((line) => line.includes('--bb-focus')).map((line) => /--bb-focus: ([^;}]+?) ?[;}]/.exec(line)[1])
+    const [loud, quiet] = [{ fill: 'accent', ink: 'onAccent' }, { fill: 'infoFill', ink: 'text' }]
+    expect(new Set(focusOf(loud, quiet))).toEqual(new Set(['var(--ring)']))
+    expect(new Set(focusOf(quiet, loud))).toEqual(new Set(['var(--primary-foreground)']))
+    const lost = refusals('ink', ({ surface }) => { surface.row = { rest: { fill: 'none', ink: 'inherit' }, hover: { fill: 'successFill', ink: 'text' }, chosen: { fill: 'focus', ink: 'text' } } })
+    expect(lost.join('\n')).toContain('colours.light.focus: the contrast on a box, a bar, a chosen tab, or a chosen row')
+  })
+
   it('is not measured with the look of the app today below another skin', () => {
     const quiet = { rest: { fill: 'none', ink: 'inherit' }, hover: { fill: 'fill' }, chosen: { fill: 'fill', shadow: [{ x: 0, y: 0, spread: 1, colour: 'text', inset: true }] } }
     expect(refusals('ink', ({ surface, colours }) => { surface.flat = quiet; colours.light.fill = '#E4E4E0' }).filter((fault) => fault.startsWith('surface.row'))).toEqual([])
@@ -35,6 +44,10 @@ describe('the words of a link', () => {
     expect(source.button).toMatch(/link: "brne-link /)
     const css = made('ink', ({ surface }) => { surface.link = { rest: { fill: 'none', ink: 'link', underline: true }, hover: { ink: 'text' }, pressed: { ink: 'muted' } } })
     expect(rulesOf(css, 'link')[0]).toContain('text-decoration-line: underline')
+  })
+
+  it('lose their depth for a person who asks for less', () => {
+    for (const asks of ['forced-colors: active', 'prefers-reduced-transparency: reduce']) expect(compileBase(readSkin(base)).split('\n').filter((line) => line.includes(asks) && line.includes('backdrop-filter: none !important')).join('\n'), asks).toContain('.brne-link')
   })
 
   it.each([

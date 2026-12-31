@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { compileBase } from '../src/skin/compile.ts'
 import { readSkin } from '../src/skin/load.ts'
 import { sizes } from '../src/skin/sizes.ts'
-import { base, PARTS, refusals } from './skin-files.mjs'
+import { about, base, PARTS, refusals } from './skin-files.mjs'
 
 const sized = (name, given, edit = () => undefined) => refusals(name, (skin) => { skin.shape.sizes = { ...skin.shape.sizes, ...given }; edit(skin) })
 
@@ -12,8 +12,9 @@ describe('a size at its end', () => {
     ['group', { gap: 0 }, { gap: 32 }], ['option', { height: 24, side: 6 }, { height: 48, side: 6 }], ['tabs', { height: 32, side: 6 }, { height: 64, side: 6 }], ['badge', { height: 16, side: 4 }, { height: 32, side: 4 }],
     ['slider', { track: 4, thumb: { width: 4, height: 12 } }, { track: 4, thumb: { width: 4, height: 44 } }],
   ])('of %s loads, and one step more does not', (kind, least, most) => {
-    expect(sized('ink', { [kind]: least })).toEqual([])
-    expect(sized('ink', { [kind]: most })).toEqual([])
+    const thinLine = ({ surface }) => { surface.note.rest.lineWidth = 1 }
+    expect(sized('ink', { [kind]: least }, thinLine)).toEqual([])
+    expect(sized('ink', { [kind]: most }, thinLine)).toEqual([])
     const beyond = JSON.parse(JSON.stringify(most).replace(/\d+(?=[^\d]*$)|(?<="height":)\d+(?=,)/, (value) => String(Number(value) + 1)))
     expect(sizes.safeParse({ [kind]: beyond }).success).toBe(false)
   })
@@ -30,6 +31,9 @@ describe('two controls that touch', () => {
     expect(plain({ shadow: [{ x: 0, y: 0, blur: 0, spread: 1, colour: 'text', inset: true }] })).toEqual([])
     expect(plain({ line: 'text', lineWidth: 1 })).toEqual([])
     expect(plain({ shadow: [{ x: 0, y: 2, blur: 4, colour: 'text' }] })).toHaveLength(2)
+    expect(plain({ shadow: [{ x: 0, y: -3, blur: 0, colour: 'text', inset: true }] })).toHaveLength(2)
+    expect(plain({ shadow: [{ x: 3, y: 0, blur: 0, colour: 'text', inset: true }] })).toEqual([])
+    expect(plain({ line: 'text', lineWidth: 1, lineSides: 'bottom' })).toHaveLength(2)
   })
 
   it('counts a chip too, also a chosen one', () => {
@@ -48,8 +52,15 @@ describe('two controls that touch', () => {
 
 describe('a low Badge', () => {
   it('has room for its letters inside its line', () => {
-    expect(sized('ink', { badge: { height: 16, side: 6 } })).toEqual([])
-    const tight = sized('ink', { badge: { height: 16, side: 6 } }, ({ surface, type }) => { surface.note.rest.lineWidth = 3; type.styles = { ...type.styles, tag: { size: 11, line: 14 } } })
-    expect(tight).toEqual(['shape.sizes.badge.height: the room inside the line of a Badge for letters of 11 is -1. It must be 0 or more'])
+    const low = (lineWidth, more = {}) => about(sized('ink', { badge: { height: 16, side: 6 } }, ({ surface }) => { Object.assign(surface.note.rest, { lineWidth, ...more }) }), 'the room inside the line')
+    expect(low(2)).toEqual([])
+    expect(low(3)).toEqual(['shape.sizes.badge.height: the room inside the line of a Badge for letters of 11 is -1. It must be 0 or more'])
+    expect(low(3, { lineSides: 'bottom' })).toEqual([])
+  })
+
+  it('has it with a size of its own too, when the skin packs the page', () => {
+    const packed = (lineWidth) => about(sized('ink', { badge: undefined }, ({ surface, shape, type }) => { shape.density = 0.875; type.styles.tag.size = 12; surface.note.rest.lineWidth = lineWidth }), 'the room inside the line')
+    expect(packed(2)).toEqual([])
+    expect(packed(3)).toEqual(['surface.note.rest.lineWidth: the room inside the line of a Badge for letters of 12 is -0.5. It must be 0 or more'])
   })
 })

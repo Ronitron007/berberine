@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-import { pressedItself } from "./press.ts";
+import { pressedItself, selectedNow } from "./press.ts";
 
 export type CardProps = React.ComponentProps<"div"> & (
   | { onPress?: undefined; label?: undefined }
@@ -20,21 +20,26 @@ export type CardProps = React.ComponentProps<"div"> & (
  * @match-none no tag, role, or type marks a box that groups parts; it is a styled div.
  * @program later: programs.frame
  */
-function Card({ className, onPress, label, onClick, children, ...props }: CardProps) {
+function Card({ className, onPress, label, onClick, onMouseDown, children, ...props }: CardProps) {
+  const selected = React.useRef<readonly unknown[]>([]);
   const cover = React.useRef<HTMLButtonElement>(null);
   const press = onPress === undefined ? onClick : (event: React.MouseEvent<HTMLDivElement>) => {
     onClick?.(event);
-    if (pressedItself(event, cover.current)) onPress();
+    if (pressedItself(event, cover.current, selected.current)) onPress();
   };
   return (
     <div
       data-slot="card"
       className={clsx(
         "flex flex-col gap-(--brne-card-gap,--spacing(5)) rounded-lg py-(--brne-card-ends,--spacing(5)) brne-plate",
-        onPress !== undefined && "relative isolate transition-all",
+        onPress !== undefined && "relative isolate transition-all has-[>[data-covers]:focus-visible]:outline-(length:--brne-focus-width,2px) has-[>[data-covers]:focus-visible]:outline-offset-(--brne-focus-gap,3px) has-[>[data-covers]:focus-visible]:outline-focus [&_:is(:disabled,[data-disabled])]:pointer-events-auto!",
         className,
       )}
       {...props}
+      onMouseDown={(event) => {
+        selected.current = selectedNow();
+        onMouseDown?.(event);
+      }}
       onClick={press}
     >
       {onPress === undefined ? null : (
@@ -43,7 +48,7 @@ function Card({ className, onPress, label, onClick, children, ...props }: CardPr
           type="button"
           aria-label={label}
           data-covers="card"
-          className="absolute -inset-(--brne-line,0px) -z-1 rounded-[inherit] focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus"
+          className="absolute -inset-(--brne-line,0px) -z-1 rounded-[inherit] outline-none"
         />
       )}
       {children}

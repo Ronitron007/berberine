@@ -187,6 +187,11 @@ describe('a thing that moves', () => {
 })
 
 describe('the click box of a control', () => {
+  it('makes a layer in a group only while it has the focus', () => {
+    expect(compileBase(readSkin(base))).toContain('.brne-group:where(:focus-within) { isolation: isolate }')
+    expect(compileBase(readSkin(base))).not.toContain('.brne-group {')
+  })
+
   it('is 24 points or more, and it makes no layer, so a header with no z-index covers it', () => {
     const [rule] = /\.brne-reach::before \{[^}]*\}/.exec(compileBase(readSkin(base))) ?? []
     expect(rule).toContain('width: 24px; min-width: 100%; height: 24px')
