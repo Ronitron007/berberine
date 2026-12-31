@@ -75,7 +75,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
     <li
       aria-current={onPress === undefined ? current : undefined}
       className={clsx(
-        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center [--brne-base-corner:0px] [--brne-top:initial] [--brne-bottom:initial] first:[--brne-top:var(--brne-row-outer)] last:[--brne-bottom:var(--brne-row-outer)] not-last:[border-image:linear-gradient(to_right,transparent_var(--brne-divider-inset),var(--border)_0)_1] has-focus-visible:z-1 brne-flat",
+        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center [--brne-base-corner:0px] [--brne-top:initial] [--brne-bottom:initial] first:[--brne-top:var(--brne-row-outer)] last:[--brne-bottom:var(--brne-row-outer)] not-last:not-forced-colors:[border-image:linear-gradient(to_right,transparent_var(--brne-divider-inset),var(--border)_0)_0_0_1_0] has-focus-visible:z-1 brne-flat",
         ROUND,
         selected && "after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
         className,

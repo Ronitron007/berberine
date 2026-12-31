@@ -94,7 +94,7 @@
       "button": { "xs": { "height": 26, "side": 10 }, "sm": { "height": 30, "side": 14 }, "md": { "height": 36, "side": 18 }, "lg": { "height": 44, "side": 24 } },
       "field": { "height": 36, "side": 14 },
       "tabs": { "height": 36, "side": 14, "gap": 4, "segment": 10 },
-      "switch": { "width": 44, "height": 26, "gap": 2, "knob": { "off": 14, "on": 20, "pressed": 22 } },
+      "switch": { "width": 44, "height": 26, "gap": 1, "knob": { "off": 14, "on": 20, "pressed": 22 } },
       "slider": { "track": 6, "thumb": { "width": 20, "height": 20 } },
       "row": { "height": 44, "side": 14, "corner": 6, "outer": 16 },
       "dialog": {

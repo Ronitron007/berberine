@@ -51,11 +51,11 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
       placeholder={placeholder}
       disabled={disabled}
     >
-      <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="select">
+      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="select">
         <SelectLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(
-            "flex h-(--brne-field-height,--spacing(8)) w-full max-w-(--brne-field-most,none) min-w-0 items-center justify-between gap-2 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) brne-text-field whitespace-nowrap transition-all",
+            "flex h-(--brne-field-height,--spacing(8)) w-full min-w-0 items-center justify-between gap-2 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) brne-text-field whitespace-nowrap transition-all",
             "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
             "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-(--brne-fade,45%)",
           )}
@@ -68,7 +68,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
       <SelectContent
         sideOffset={gap}
         collisionPadding={8}
-        className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),var(--brne-menu-least,0px))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
+        className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),min(var(--brne-menu-least,0px),100vw-1rem))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
         data-brne="select-content"
       >
         {options.map((option) => (

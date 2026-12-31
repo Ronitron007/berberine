@@ -18,7 +18,7 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={clsx(
-        "brne-track inline-flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-fit max-w-(--brne-tabs-most,none) items-center justify-center gap-(--brne-tabs-gap,0px) rounded-md p-[2px]",
+        "brne-track inline-flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-fit max-w-(--brne-tabs-most,none) min-w-min items-center justify-center gap-(--brne-tabs-gap,0px) rounded-md p-[2px]",
         className,
       )}
       {...props}

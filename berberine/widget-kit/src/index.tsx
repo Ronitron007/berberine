@@ -297,6 +297,7 @@ export function followKeyboard(): () => void {
   return () => {
     window.removeEventListener('focus', mark)
     window.removeEventListener('blur', mark)
+    document.documentElement.removeAttribute('data-inactive')
   }
 }
 

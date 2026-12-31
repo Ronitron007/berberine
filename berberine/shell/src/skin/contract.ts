@@ -86,6 +86,9 @@ export const momentOf = (state: State): Moment | undefined => MOMENTS.find((mome
 
 const PRESSABLE = ':where(button, a[href], summary, label, [role=button], [role=tab], [role=option], [role=gridcell], [role=menuitem], [role=radio], [role=checkbox], [role=switch]):where(:not(:disabled, [aria-disabled=true], [data-disabled]))'
 export const CHOSEN = ':where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen])'
+const IN_A_CHOSEN_ROW = '[data-chosen] > [data-covers]'
+const CHOSEN_OR_IN_IT = `:where(${CHOSEN}, ${IN_A_CHOSEN_ROW})`
+const OF_NO_CHOSEN_ROW = `:where(:not(${IN_A_CHOSEN_ROW}))`
 const FOCUS_INSIDE = ':where(:focus-visible, :has(:focus-visible))'
 const WHEN: Record<Moment, readonly string[]> = {
   inactive: [':where([data-inactive] *)'],
@@ -100,7 +103,9 @@ const WHEN: Record<Moment, readonly string[]> = {
 export function selectorsOf(name: Material, state: State): readonly string[] {
   const moment = momentOf(state)
   if (moment === undefined) return [state === 'rest' ? '' : state === 'chosen' ? CHOSEN : ':where([data-scrolled])']
-  return (moment === 'focus' && MATERIALS[name].holds ? [FOCUS_INSIDE] : WHEN[moment]).map((when) => isChosen(state) ? `${CHOSEN}${when}` : when)
+  const whens = moment === 'focus' && MATERIALS[name].holds ? [FOCUS_INSIDE] : WHEN[moment]
+  if (isChosen(state)) return whens.map((when) => `${name === 'flat' && moment !== 'inactive' ? CHOSEN_OR_IN_IT : CHOSEN}${when}`)
+  return whens.map((when) => name === 'flat' && moment !== 'hover' ? `${when}${OF_NO_CHOSEN_ROW}` : when)
 }
 
 const ONE_TONE: readonly Tone[] = ['neutral']
@@ -115,7 +120,7 @@ export const MATERIALS = {
   flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { line: false }),
   well: material('a place that takes a value: Input, Textarea, Select', { gives: ['rest'], may: ['focus', 'open', 'disabled'] }, { holds: true }),
   track: material('a groove that holds something: Slider, Progress, the bar of the Tabs, and a Checkbox or a Switch with no look of its own', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }),
-  choice: material('an item in a track, such as one tab', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'dragged', 'disabled'] }, { corner: true }),
+  choice: material('an item in a track, such as one tab', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'dragged', 'disabled'] }, { corner: true, holds: true }),
   thumb: material('a thing that slides in a track: the knob of a Switch and the handle of a Slider with no look of their own', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }, { holds: true }),
   meter: material('the filled part of a track', { gives: ['rest'], may: ['inactive', 'disabled'] }, { line: false }),
   note: material('a label or a message with a tone: Badge, Alert, a chip', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { tones: Object.keys(TONES) as Tone[], corner: true }),

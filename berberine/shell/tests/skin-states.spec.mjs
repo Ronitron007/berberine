@@ -45,6 +45,31 @@ describe('a look for a state', () => {
     expect(refusals('ink', (surface) => { surface.raised.disabled = grey })).toEqual([])
   })
 
+  it('that lasts and looks as if the thing is chosen is refused, when the chosen one has no look for it', () => {
+    const chosen = { fill: 'accent', ink: 'onAccent' }
+    expect(places(refusals('ink', (surface) => { surface.flat.inactive = chosen }))).toEqual(['surface.flat.inactive'])
+    expect(refusals('ink', (surface) => { surface.flat.inactive = chosen; surface.flat['chosen.inactive'] = { fill: 'fill', ink: 'text' } })).toEqual([])
+    expect(refusals('ink', (surface) => { surface.flat.pressed = chosen })).toEqual([])
+  })
+
+  it('of a press shows on a screen with no hover', () => {
+    const { fill, shadow } = loadSkin('ink.json').surface.raised.rest
+    expect(places(refusals('ink', (surface) => { surface.raised.pressed = { fill, shadow, shift: [0, 0] } }))).toEqual(['surface.raised.pressed'])
+  })
+
+  it('leaves the tick, the knob, and the filled part to be seen', () => {
+    expect(places(refusals('ink', (surface) => { surface.check['chosen.inactive'] = { fill: 'card' } }))).toEqual(['surface.check.chosen.inactive'])
+    expect(places(refusals('ink', (surface) => { surface.check.inactive = { fill: 'accent', line: 'accentLine' } }))).toContain('surface.check.inactive')
+    expect(places(refusals('ink', (surface) => { surface.meter.inactive = { fill: surface.track.rest.fill, sheen: null } }))).toEqual(['surface.meter.inactive'])
+  })
+
+  it('of a row that is chosen never gives way to a look of one that is not, but a hover shows', () => {
+    const [inRow, notInRow] = [', [data-chosen] > [data-covers])', ':where(:not([data-chosen] > [data-covers]))']
+    for (const moment of MATERIALS.flat.may.filter((state) => !state.startsWith('chosen'))) expect(selectorsOf('flat', moment)[0]).toContain(notInRow)
+    for (const state of ['chosen.hover', 'chosen.focus', 'chosen.pressed']) expect(selectorsOf('flat', state)[0]).toContain(inRow)
+    for (const state of ['hover', 'chosen', 'chosen.inactive']) expect(selectorsOf('flat', state)[0]).not.toMatch(/\[data-chosen\] > /)
+  })
+
   it('of a control can not hide its tone, and one that is off may', () => {
     const plain = { ...LIT, fill: 'fill', ink: 'text' }
     expect(refusals('ink', (surface) => { surface.raised.open = plain })).toEqual([expect.stringMatching(/^surface\.raised\.open: raised must show its tone/)])
@@ -80,14 +105,14 @@ describe('the fade of a control that is off', () => {
   const off = { ink: 'muted' }
   const each = (surface) => {
     surface.fade = 100
-    for (const [name, look] of Object.entries({ raised: { fill: 'well', ink: 'muted', line: 'muted', shadow: [] }, flat: off, well: { ...off, lineStyle: 'dotted' }, choice: { ink: 'accentLine' }, note: { ...off, fill: 'fill', line: 'muted' }, meter: { fill: 'muted' }, check: { line: 'muted', fill: 'fill' } })) {
+    for (const [name, look] of Object.entries({ raised: { fill: 'well', ink: 'muted', line: 'muted', shadow: [] }, flat: off, well: { ...off, lineStyle: 'dotted' }, choice: { ink: 'accentLine' }, note: { ...off, fill: 'fill', line: 'muted' }, meter: { fill: 'muted' }, check: { line: 'muted', fill: 'fill' }, track: { fill: 'muted' } })) {
       surface[name].disabled = look
-      if (surface[name].chosen !== undefined) surface[name]['chosen.disabled'] = { fill: 'muted', ink: 'card' }
+      if (surface[name].chosen !== undefined && name !== 'track') surface[name]['chosen.disabled'] = { fill: 'muted', ink: 'card' }
     }
   }
 
   it('can go away only when each control has another look for it', () => {
-    expect(places(refusals('ink', (surface) => { surface.fade = 100 }))).toEqual(['check', 'choice', 'flat', 'meter', 'note', 'raised', 'well'].flatMap((name) => [...(name === 'meter' || name === 'well' ? [] : [`surface.${name}.chosen.disabled`]), `surface.${name}.disabled`]))
+    expect(places(refusals('ink', (surface) => { surface.fade = 100 }))).toEqual(['check', 'choice', 'flat', 'meter', 'note', 'raised', 'track', 'well'].flatMap((name) => [...(['meter', 'track', 'well'].includes(name) ? [] : [`surface.${name}.chosen.disabled`]), `surface.${name}.disabled`]))
     expect(refusals('ink', each)).toEqual([])
   })
 
@@ -95,7 +120,9 @@ describe('the fade of a control that is off', () => {
     expect(compileSkin(readSkin(edited('ink', each)))).toContain('body { --brne-fade: 100% }')
   })
 
-  it('leaves the text to be found', () => {
-    expect(places(refusals('ink', (surface) => { surface.fade = 30; surface.flat.disabled = { fill: 'fill', ink: 'muted' }; surface.raised.disabled = { fill: 'muted', ink: 'text', shadow: [] } }))).toEqual(['surface.raised.disabled'])
+  it('leaves the text to be found, also with no look of its own', () => {
+    expect(places(refusals('ink', (surface) => { surface.fade = 30 }))).toEqual(['surface.note.disabled', 'surface.raised.disabled'])
+    expect(refusals('ink', (surface) => { surface.fade = 40 })).toEqual([])
+    expect(places(refusals('ink', (surface) => { surface.fade = 30; surface.flat.disabled = { fill: 'fill', ink: 'muted' }; surface.raised.disabled = { fill: 'muted', ink: 'text', shadow: [] } }))).toEqual(['surface.note.disabled', 'surface.raised.disabled'])
   })
 })

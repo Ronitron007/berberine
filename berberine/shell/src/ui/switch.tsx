@@ -21,7 +21,7 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="brne-thumb brne-knob pointer-events-none block aspect-square h-(--brne-knob,100%) mx-[calc((var(--brne-knob-room)-var(--brne-knob,var(--brne-knob-room)))/2)] rounded-knob transition-[transform,height,margin] [--brne-knob:var(--brne-switch-knob-off)] data-[state=checked]:[--brne-knob:var(--brne-switch-knob-on)] [button:enabled:active>&]:[--brne-knob:var(--brne-switch-knob-pressed)] data-[state=checked]:translate-x-[calc(var(--brne-switch-width,--spacing(8))-var(--brne-switch-height,--spacing(4.5)))]"
+        className="brne-thumb brne-knob pointer-events-none block aspect-square h-[min(var(--brne-knob,var(--brne-knob-room)),var(--brne-knob-room))] mx-[max(0px,calc((var(--brne-knob-room)-var(--brne-knob,var(--brne-knob-room)))/2))] rounded-knob transition-[transform,height,margin] [--brne-knob:var(--brne-switch-knob-off)] data-[state=checked]:[--brne-knob:var(--brne-switch-knob-on)] [button:enabled:active>&]:[--brne-knob:var(--brne-switch-knob-pressed)] data-[state=checked]:translate-x-[calc(var(--brne-switch-width,--spacing(8))-var(--brne-switch-height,--spacing(4.5)))]"
       />
     </SwitchPrimitive.Root>
   );

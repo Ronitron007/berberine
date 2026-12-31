@@ -54,9 +54,9 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
       autoHighlight
       disabled={disabled}
     >
-      <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="combobox">
+      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="combobox">
         <ComboboxLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</ComboboxLabel>
-        <div className="relative flex max-w-(--brne-field-most,none) min-w-0 items-center text-muted-foreground">
+        <div className="relative flex min-w-0 items-center text-muted-foreground">
           <ComboboxInput
             placeholder={placeholder}
             className={clsx(
@@ -78,7 +78,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
       <ComboboxContent
         sideOffset={gap}
         collisionPadding={8}
-        className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),var(--brne-menu-least,0px))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
+        className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),min(var(--brne-menu-least,0px),100vw-1rem))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
         data-brne="combobox-content"
       >
         <ComboboxList>

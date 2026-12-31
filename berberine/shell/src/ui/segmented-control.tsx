@@ -34,18 +34,18 @@ export interface SegmentedControlProps<Value extends string = string> {
 function SegmentedControl<Value extends string>({ label, hideLabel = false, options, value, onValueChange, disabled = false, className }: SegmentedControlProps<Value>) {
   const labelId = useId();
   return (
-    <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="segmented-control">
+    <div className={clsx("flex max-w-(--brne-tabs-most,none) min-w-0 flex-col gap-1", className)} data-brne="segmented-control">
       <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>{label}</span>
       <SegmentedControlRoot<Value>
         aria-labelledby={labelId}
         value={value}
         onValueChange={(next) => { if (next !== null) onValueChange(next); }}
         disabled={disabled}
-        className="relative flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-full max-w-(--brne-tabs-most,none) min-w-0 items-stretch gap-(--brne-tabs-gap,0px) rounded-md brne-track p-[2px]"
+        className="relative flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-full min-w-0 items-stretch gap-(--brne-tabs-gap,0px) rounded-md brne-track p-[2px]"
       >
         <SegmentedControlIndicator
           data-chosen=""
-          data-disabled={disabled ? "" : undefined}
+          data-disabled={disabled || options.some((option) => option.value === value && option.disabled === true) ? "" : undefined}
           className={clsx(
             "absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width)",
             "rounded-sm brne-choice opacity-0 data-visible:opacity-100 data-visible:transition-[left,width] motion-reduce:transition-none",
