@@ -42,7 +42,7 @@ export function gateTools() {
   }
 }
 
-export async function gatePage(work, slug, files) {
+export async function gatePage(work, slug, files, kit = appKit()) {
   const { runPageGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
   return runPageGates(
     writePageWidget(join(work, slug), slug, files),
@@ -50,6 +50,6 @@ export async function gatePage(work, slug, files) {
     gateTools(),
     () => Promise.resolve({ ok: true, diagnostics: [], warnings: [] }),
     { slugDir: join(work, 'profile', slug), stagingRoot: join(work, 'profile', '.page-staging') },
-    appKit(),
+    kit,
   )
 }

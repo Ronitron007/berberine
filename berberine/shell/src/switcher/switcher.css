@@ -1,4 +1,4 @@
-@import "../berberine-tokens.css";
+@import "../berberine-tokens.css" layer(theme);
 body { --brns-surface: var(--dsw-alias-bg-layer-1); --brns-fg: var(--dsw-alias-label-primary); --brns-muted: var(--dsw-alias-label-secondary); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--brns-fg); font: 13px/18px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; user-select: none; -webkit-user-select: none; cursor: default; }
 #root { height: 100%; }

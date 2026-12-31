@@ -129,14 +129,15 @@ export class DesktopRenderCheck {
     if (this.window !== undefined && !this.window.isDestroyed()) this.window.destroy()
   }
 
-  async handle(request: Request): Promise<Response> {
+  async handle(request: Request, shell: (request: Request) => Promise<Response>): Promise<Response> {
     const job = this.job
     if (job === undefined) return new Response(null, { status: 404 })
     const url = new URL(request.url)
     const api = `/api/widgets/${job.slug}/`
     if (url.pathname.startsWith(api)) return this.api(job, url.pathname.slice(api.length), request)
     const base = `/widget/${job.slug}/`
-    if (!url.pathname.startsWith(base) || !['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 })
+    if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 })
+    if (!url.pathname.startsWith(base)) return url.pathname.startsWith('/widget/') ? shell(request) : new Response(null, { status: 404 })
     let path: string
     try { path = decodeURIComponent(url.pathname.slice(base.length)) } catch { return new Response(null, { status: 400 }) }
     return servePageFile(request, job.pageDir, path, true)

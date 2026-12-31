@@ -28,6 +28,7 @@ function expected(skin: 'light' | 'dark'): Record<string, string> {
     '--surface': values['dsw-alias-bg-layer-1']!,
     '--pop': values['dsw-alias-bg-layer-2']!,
     '--fg': values['dsw-alias-label-primary']!,
+    '--inverted': values['dsw-alias-label-primary-inverted']!,
     '--secondary': values['dsw-alias-label-secondary']!,
     '--muted': values['dsw-alias-label-tertiary']!,
     '--line': values['dsw-alias-border-l1']!,
@@ -49,10 +50,10 @@ describe('the header page', () => {
     expect(block(dark!)['--surface']).toBe('#1A1A1D')
   })
 
-  it('gives the header the card, the menu the popover and the hairline, and the tips the card and the hairline', () => {
+  it('gives the header the card, the menu the popover with a quiet edge, and the tips the text colour as their fill', () => {
     expect(/\[data-bar=header\]\{[^}]*background:var\(--surface\)/.test(PAGE)).toBe(true)
-    expect(/\[data-bar=menu\]\{[^}]*background:var\(--pop\);border:1px solid var\(--line\)/.test(PAGE)).toBe(true)
-    expect(/\[data-bar=tip\]\{[^}]*background:var\(--surface\);border:1px solid var\(--line\)[^}]*color:var\(--secondary\)/.test(PAGE)).toBe(true)
+    expect(/\[data-bar=menu\]\{[^}]*background:var\(--pop\);border:1px solid color-mix\(in srgb,var\(--fg\) 14%,transparent\)/.test(PAGE)).toBe(true)
+    expect(/\[data-bar=tip\]\{[^}]*background:var\(--fg\);[^}]*color:var\(--inverted\)/.test(PAGE)).toBe(true)
   })
 
   it('gives the controls of a header with no focus another colour than the controls of a header with the focus', () => {

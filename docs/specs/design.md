@@ -26,7 +26,7 @@ The names in this spec use the prefix `brne` of `rename.decisions`. Before the r
 
 The operator decided these points on 2026-12-02:
 
-- Frosted glass and neumorphic soft depth are the design language of the parts that berberine ships as its default.
+- Frosted glass and neumorphic soft depth are the design language of the parts that berberine ships as its default. On 2026-12-31 the operator replaced this point with the flat look of the skin Plain (`skins.default`). The parts of this spec about soft depth describe the skin `berberine`, which stays in Storybook.
 
 - The colours come from the name (`rename.colours`). Berberine is a bright yellow plant alkaloid, and people used it as a yellow dye. Under UV light it glows yellow-green. Barberry berries are red.
 

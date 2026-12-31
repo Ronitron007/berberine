@@ -11,7 +11,7 @@ const LEAST_TARGET = 24
 const LEAST_DENSITY = 0.875
 const POPUP_FOLLOWS_MS = 400
 
-const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, skin: { type: 'string', default: 'berberine' }, url: { type: 'string', default: 'http://localhost:6016' } } })
+const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, skin: { type: 'string', default: 'plain' }, url: { type: 'string', default: 'http://localhost:6016' } } })
 if (values.shots !== undefined) mkdirSync(values.shots, { recursive: true })
 const { entries } = await (await fetch(`${values.url}/index.json`)).json()
 const ids = Object.values(entries).filter((entry) => entry.type === 'story' && entry.id.includes(values.only)).map((entry) => entry.id)

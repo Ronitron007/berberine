@@ -89,6 +89,8 @@ import { DesktopHostSupervisor } from './berberine-supervisor.ts'
 import { MCP_FORWARDED_ENV, startMcpPortOwner, type McpHostLink, type McpPortOwner } from './berberine-mcp-port.ts'
 // berberine-trim: agent_library.build_gate.render. A hidden window checks the built page of a widget bundle.
 import { DesktopRenderCheck, RENDER_CHECK_HOST } from './berberine-render-check.ts'
+import { MESSAGE_PAGE } from './berberine-message-window.ts'
+import { serveDressed } from './berberine-skin-door.ts'
 // berberine-trim: agent_library.serving. Each widget page has the origin of its slug, dsh-app://w-<slug>.widget.
 import { slugOfHost, withWidgetCsp } from './berberine-origin.ts'
 // berberine-trim: main_widget.menu_bar. On macOS the app lives in the menu bar, and its panel shows the main widget.
@@ -1128,13 +1130,17 @@ async function main(): Promise<void> {
 
   protocol.handle(SCHEME, (request) => {
     const url = new URL(request.url)
+    // berberine-trim: skins.default. Each berberine page wears the default skin, and the shell holds its sheets.
+    const shellRoot = join(resources.dsh, 'node_modules', '@berberine', 'shell', 'dist')
+    if (url.hostname === 'shell' && url.pathname.startsWith('/widget/')) return serveDressed(request, shellRoot)
+    if (request.url === MESSAGE_PAGE) return serveDressed(request, join(app.getAppPath(), 'renderer'))
     // Shell-owned documents live in the application bundle and never pass through the Host.
     if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),
       // berberine-trim: packaged_app.release_build. The skin tokens of the message window are a build asset too.
       // url.pathname === '/design-platform.css' ? 'lib/welcome' : 'renderer'))
       ['/design-platform.css', '/berberine-tokens.css'].includes(url.pathname) ? 'lib/welcome' : 'renderer'))
     // berberine-trim: agent_library.build_gate.render. The check route serves only the page of the running check.
-    if (url.hostname === RENDER_CHECK_HOST) return renderChecks.handle(request)
+    if (url.hostname === RENDER_CHECK_HOST) return renderChecks.handle(request, shellRequest => serveDressed(shellRequest, shellRoot))
     // berberine-trim: agent_library.serving. A widget origin serves only the page, the shared shell, and the API of its slug.
     const widgetSlug = slugOfHost(url.hostname)
     if (widgetSlug !== undefined) {
@@ -1143,8 +1149,7 @@ async function main(): Promise<void> {
       // Each response of the origin has the CSP header, also a second HTML file of a page.
       return withWidgetCsp(widgetWindows.handle(request, widgetSlug, {
         shell: (shellRequest, index) => {
-          const shellRoot = join(resources.dsh, 'node_modules', '@berberine', 'shell', 'dist')
-          return serveWebDocument(index ? new Request(`${origin}/widget/index.html`, { method: shellRequest.method }) : shellRequest, shellRoot)
+          return serveDressed(index ? new Request(`${origin}/widget/index.html`, { method: shellRequest.method }) : shellRequest, shellRoot)
         },
         // A network error while the Host is down: a 503 closes an EventSource for good.
         forward: forwarded => backend.host === undefined || hostUrl === undefined || hostCookie === undefined
@@ -1159,16 +1164,15 @@ async function main(): Promise<void> {
       // berberine-trim: widget_mvp.shell serves the widget shell from disk, not from the host (widget.shell_url).
       // Vite builds the page with base /widget/ into dist/widget/, so the path /widget/<file> maps to dist/widget/<file>.
       if (url.pathname === '/widget' || url.pathname.startsWith('/widget/')) {
-        const shellRoot = join(resources.dsh, 'node_modules', '@berberine', 'shell', 'dist')
         // berberine-trim: agent_library.serving. The /widget/ route of the origin app has the CSP header of a widget origin.
         // if (url.pathname === '/widget' || url.pathname === '/widget/') {
         //   return serveWebDocument(new Request(`${SCHEME}://app/widget/index.html`, { method: request.method }), shellRoot)
         // }
         // return serveWebDocument(request, shellRoot)
         if (url.pathname === '/widget' || url.pathname === '/widget/') {
-          return withWidgetCsp(serveWebDocument(new Request(`${SCHEME}://app/widget/index.html`, { method: request.method }), shellRoot))
+          return withWidgetCsp(serveDressed(new Request(`${SCHEME}://app/widget/index.html`, { method: request.method }), shellRoot))
         }
-        return withWidgetCsp(serveWebDocument(request, shellRoot))
+        return withWidgetCsp(serveDressed(request, shellRoot))
       }
       if (backend.host === undefined || hostUrl === undefined || hostCookie === undefined) {
         // berberine-trim: widget_mvp.shell answers a network error while the host is down. A 503 closes an EventSource for good.

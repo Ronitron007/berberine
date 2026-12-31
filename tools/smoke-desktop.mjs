@@ -3348,7 +3348,7 @@ async function checkWidget(page, deadline) {
 }
 
 async function checkWidgetSkins(widget, slug, deadline) {
-  const skins = JSON.parse(readFileSync(join(root, 'berberine', 'shell', 'src', 'skins.json'), 'utf8'))
+  const skins = JSON.parse(readFileSync(join(root, 'berberine', 'shell', 'src', 'skin', 'default.json'), 'utf8'))
   const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`
   const themeSource = async () => {
     const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
@@ -3392,9 +3392,9 @@ async function checkWidgetSkins(widget, slug, deadline) {
       }
       note(`widget skin=${skin} card=${String(card)} header=${String(frame?.header)} fill=${String(frame?.fill)} want=${want} ${hex}`)
       if (await pageLoads() !== loadedAt) return `widget: the page of ${slug} loaded again after setSkin ${skin}`
-      if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of skins.json`
-      if (frame?.header !== want) return `widget: with the theme source ${skin}, the header of ${slug} is ${String(frame?.header ?? frame?.error)}, not ${want} of skins.json`
-      if (frame?.fill?.toUpperCase() !== hex.toUpperCase()) return `widget: with the theme source ${skin}, the fill of the page view of ${slug} is ${String(frame?.fill ?? frame?.error)}, not ${hex} of skins.json`
+      if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of the default skin`
+      if (frame?.header !== want) return `widget: with the theme source ${skin}, the header of ${slug} is ${String(frame?.header ?? frame?.error)}, not ${want} of the default skin`
+      if (frame?.fill?.toUpperCase() !== hex.toUpperCase()) return `widget: with the theme source ${skin}, the fill of the page view of ${slug} is ${String(frame?.fill ?? frame?.error)}, not ${hex} of the default skin`
       const shot = await widgetSkinFrame(slug, deadline, 'capture')
       if (shot?.layers !== undefined) await saveWmShot(`${slug}-${skin}.png`, shot, WIDGET_SKIN_SHOTS).catch((error) => { note(`widget skin: no screenshot: ${error instanceof Error ? error.message : String(error)}`) })
     }
