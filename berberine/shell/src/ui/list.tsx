@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { clsx } from "clsx";
 
+import { CONTROL } from "../skin/controls.ts";
 import { Opening, useArrival } from "./arrival.ts";
 import { nothing } from "./slot.ts";
 
@@ -49,8 +50,6 @@ export interface ListRowProps {
 function List({ label, children, className }: ListProps) {
   return <ul aria-label={label} className={clsx("brne-rows flex min-w-0 flex-col divide-y-(length:--brne-between,var(--brne-divider-thick,1px)) divide-border [&>*]:min-w-0", className)} data-brne="list"><Opening>{children}</Opening></ul>;
 }
-
-const CONTROL = "a[href], button, input, select, textarea, [tabindex], [contenteditable]";
 
 const ROUND = "[--brne-round:var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))] rounded-(--brne-round)";
 

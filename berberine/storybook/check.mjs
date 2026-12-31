@@ -90,7 +90,8 @@ function smallTargets(page) {
       const { left, top, width, height } = control.getBoundingClientRect()
       const [x, y] = [left + width / 2, top + height / 2]
       const label = control.closest('label') ?? (control.id === '' ? null : document.querySelector(`label[for="${CSS.escape(control.id)}"]`))
-      const own = (across, down) => { const at = document.elementFromPoint(across, down); return at !== null && (control.contains(at) || label?.contains(at) === true) }
+      const card = control.dataset.covers === 'card' ? control.parentElement : null
+      const own = (across, down) => { const at = document.elementFromPoint(across, down); return at !== null && (control.contains(at) || label?.contains(at) === true || card?.contains(at) === true) }
       if (width < 2 || height < 2 || !own(x, y)) continue
       const steps = (across, down) => { let far = 0; while (far < least && own(x + across * (far + 0.25), y + down * (far + 0.25))) far += 0.5; return far }
       const [wide, high] = [steps(-1, 0) + steps(1, 0), steps(0, -1) + steps(0, 1)]

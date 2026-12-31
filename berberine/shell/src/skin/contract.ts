@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { arrangement } from './arrange.ts'
+import { CONTROL } from './controls.ts'
 import { besideText, icons } from './icons.ts'
 import { motion } from './motion.ts'
 import { size, sizes } from './sizes.ts'
@@ -114,12 +115,16 @@ const WHEN: Record<Moment, readonly string[]> = {
   pressed: [`${PRESSABLE}:where(:active)`],
   busy: [':where([aria-busy=true])'],
   dragged: [':where([data-dragging], [data-dragging] > [role=tab])'],
-  disabled: [':where(:disabled, [aria-disabled=true], [data-disabled])'],
+  disabled: [':where(:disabled, [aria-disabled=true]:not([data-busy]), [data-disabled])'],
 }
+const COVERED = '[data-covers=card]'
+const onTheCard = (doing: string) => `:where(:has(> ${COVERED})${doing}:not(:has(:is(${CONTROL}):not(${COVERED})${doing})))`
+const ON_A_CARD: Partial<Record<Moment, string>> = { hover: onTheCard(':hover'), focus: `:where(:has(> ${COVERED}:focus-visible))`, pressed: onTheCard(':active') }
 export function selectorsOf(name: Material, state: State): readonly string[] {
   const moment = momentOf(state)
   if (moment === undefined) return [state === 'rest' ? '' : state === 'chosen' ? CHOSEN : ':where([data-scrolled])']
-  const whens = moment === 'focus' && MATERIALS[name].holds ? [FOCUS_INSIDE] : moment === 'hover' && ROWS.includes(name) ? [...WHEN.hover, IN_A_TABLE] : WHEN[moment]
+  const more = name === 'plate' ? ON_A_CARD[moment] : moment === 'hover' && ROWS.includes(name) ? IN_A_TABLE : undefined
+  const whens = moment === 'focus' && MATERIALS[name].holds ? [FOCUS_INSIDE] : more === undefined ? WHEN[moment] : [...WHEN[moment], more]
   if (isChosen(state)) return whens.map((when) => `${name === 'flat' && moment !== 'inactive' ? CHOSEN_OR_IN_IT : CHOSEN}${when}`)
   return whens.map((when) => name === 'flat' && moment !== 'hover' ? `${when}${OF_NO_CHOSEN_ROW}` : when)
 }
@@ -130,7 +135,7 @@ interface States { gives: readonly State[], may?: readonly Moment[], chosenMay?:
 const material = (about: string, { gives, may = [], chosenMay = [] }: States, { tones = ONE_TONE, line = true, shifts = false, outermost = false, holds = false, corner = false, words = false }: Traits = {}) => ({ about, states: gives, may: [...may, ...chosenMay.map(whileChosen)], tones, line, shifts, outermost, holds, corner, words, of: undefined })
 const finer = <const P extends 'flat' | 'track' | 'overlay' | 'thumb'>(of: P, about: string, states: States, traits: Traits = {}) => ({ ...material(about, states, traits), of })
 export const MATERIALS = {
-  plate: material('a box that groups things, such as a Card', { gives: ['rest'], may: ['hover', 'pressed', 'dragged'] }),
+  plate: material('a box that groups things, such as a Card', { gives: ['rest'], may: ['hover', 'focus', 'pressed', 'dragged'] }),
   overlay: material('a box that floats over the page: Popover, the list of a Select, and a Dialog or a Tooltip with no look of its own', { gives: ['rest'] }),
   raised: material('a control that a person presses, such as a Button or a Toggle', { gives: ['rest', 'hover', 'pressed', 'chosen'], may: ['inactive', 'focus', 'open', 'busy', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'open', 'pressed', 'busy', 'disabled'] }, { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true, corner: true }),
   flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { line: false }),

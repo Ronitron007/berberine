@@ -4,9 +4,13 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
+import { whileBusy } from "./press.ts";
+
 type ButtonProps = React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
+    /** It works on the last press. A turning mark takes the place of its content, it keeps its size and the focus, and a press does nothing. */
+    busy?: boolean;
   };
 
 /**
@@ -57,6 +61,7 @@ function Button({
   variant = "default",
   size = "default",
   asChild = false,
+  busy = false,
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot : "button";
@@ -65,8 +70,9 @@ function Button({
     "data-slot": "button",
     "data-variant": variant,
     "data-size": size,
-    className: clsx(buttonVariants({ variant, size, className })),
+    className: clsx(buttonVariants({ variant, size, className }), busy && "brne-busy"),
     ...props,
+    ...(busy ? whileBusy : {}),
   };
 
   if (ToolbarItem === null) return <Comp {...button} />;

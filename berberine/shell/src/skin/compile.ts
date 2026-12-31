@@ -169,6 +169,15 @@ function ownMotion(): string {
   ].join('\n')
 }
 
+const BUSY_MARK = 'min(var(--brne-icon-normal, calc(var(--spacing) * 4)), 100% - 4px)'
+const busyMark = [
+  '.brne-busy { position: relative; -webkit-text-fill-color: transparent; text-decoration-color: transparent }',
+  '.brne-busy > * { opacity: 0 }',
+  `.brne-busy::before { content: ""; position: absolute; inset: 0; margin: auto; height: ${BUSY_MARK}; aspect-ratio: 1; border: 2px solid; border-top-color: transparent; border-radius: 50% }`,
+  '@keyframes brne-turn { to { rotate: 1turn } }',
+  '@media (prefers-reduced-motion: no-preference) { .brne-busy::before { animation: brne-turn 1s linear infinite } }',
+].join('\n')
+
 function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
   const popup = `${scope} .brne-overlay.brne-enter`
   if (entry.kind === 'fade') return []
@@ -281,7 +290,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), ownForms()].join('\n')),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), busyMark, ownForms()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

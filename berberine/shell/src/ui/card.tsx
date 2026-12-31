@@ -2,22 +2,52 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
+import { pressedItself } from "./press.ts";
+
+export type CardProps = React.ComponentProps<"div"> & (
+  | { onPress?: undefined; label?: undefined }
+  | {
+      /** A press anywhere on the Card runs it. A control in the Card keeps its own press. */
+      onPress: () => void;
+      /** What the press does, such as "Open the reading list". It is the name of the button for a screen reader. */
+      label: string;
+    }
+);
+
 /**
- * A box with a title, a body, and a bottom, that groups parts which belong together.
+ * A box with a title, a body, and a bottom, that groups parts which belong together. With `onPress`, a person can press it.
  * @match-words card, panel box, grouped box, titled box
  * @match-none no tag, role, or type marks a box that groups parts; it is a styled div.
  * @program later: programs.frame
  */
-function Card({ className, ...props }: React.ComponentProps<"div">) {
+function Card({ className, onPress, label, onClick, children, ...props }: CardProps) {
+  const cover = React.useRef<HTMLButtonElement>(null);
+  const press = onPress === undefined ? onClick : (event: React.MouseEvent<HTMLDivElement>) => {
+    onClick?.(event);
+    if (pressedItself(event, cover.current)) onPress();
+  };
   return (
     <div
       data-slot="card"
       className={clsx(
         "flex flex-col gap-(--brne-card-gap,--spacing(5)) rounded-lg py-(--brne-card-ends,--spacing(5)) brne-plate",
+        onPress !== undefined && "relative isolate transition-all",
         className,
       )}
       {...props}
-    />
+      onClick={press}
+    >
+      {onPress === undefined ? null : (
+        <button
+          ref={cover}
+          type="button"
+          aria-label={label}
+          data-covers="card"
+          className="absolute -inset-(--brne-line,0px) -z-1 rounded-[inherit] focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus"
+        />
+      )}
+      {children}
+    </div>
   );
 }
 
