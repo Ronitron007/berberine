@@ -78,6 +78,21 @@ const other = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/s
 const still = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/terminal.json'), 'utf8')))
 
 const titled = readSkin(JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/plain.json'), 'utf8')))
+const stately = JSON.parse(readFileSync(join(ROOT, 'berberine/shell/src/skin/skins/ink.json'), 'utf8'))
+stately.name = 'stately'
+const sign = (x) => ({ shadow: [{ x, y: 0, colour: 'text' }], shift: [0, 0] })
+const SIGNS = { inactive: 1, hover: 2, focus: 3, open: 4, pressed: 5, busy: 6, disabled: 7, chosen: 8, 'chosen.inactive': -1, 'chosen.hover': -2, 'chosen.focus': -3, 'chosen.open': -4, 'chosen.pressed': -5, 'chosen.busy': -6, 'chosen.disabled': -7 }
+for (const [state, x] of Object.entries(SIGNS)) stately.surface.raised[state] = { ...stately.surface.raised[state], ...sign(x) }
+stately.surface.raised.rest.shadow = []
+stately.surface.raised.pressed.corner = 2
+stately.surface.fade = 60
+stately.shape.sizes.focus = { width: 4, gap: 5 }
+const states = readSkin(stately)
+const COMBINED = [
+  [[], undefined], [['inactive'], 'inactive'], [['inactive', 'hover'], 'hover'], [['hover', 'focus'], 'focus'], [['focus', 'open'], 'open'], [['open', 'hover', 'pressed'], 'pressed'],
+  [['busy', 'hover'], 'busy'], [['busy', 'disabled'], 'disabled'], [['chosen'], 'chosen'], [['chosen', 'inactive'], 'chosen.inactive'], [['chosen', 'hover'], 'chosen.hover'],
+  [['chosen', 'hover', 'pressed'], 'chosen.pressed'], [['chosen', 'focus'], 'chosen.focus'], [['chosen', 'disabled', 'inactive'], 'chosen.disabled'],
+]
 const SHELL_ASSETS = join(ROOT, 'berberine/shell/dist/widget/assets')
 
 const PLAIN = `<p className="text-xs" data-brne="note">{props.text}</p>`
@@ -101,7 +116,7 @@ function serve(folder) {
     const api = /^\/api\/widgets\/[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
     if (api === 'stream') { response.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: {"type":"hello","rev":1,"programRev":1}\n\n'); return }
     if (api !== undefined) { send('application/json', JSON.stringify(answers[api])); return }
-    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled].map(compileSkin).join('\n')); return }
+    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states].map(compileSkin).join('\n')); return }
     const asset = /^\/widget\/assets\/([\w.-]+)$/.exec(url.pathname)?.[1]
     if (asset !== undefined && readdirSync(SHELL_ASSETS).includes(asset)) { send(TYPES[extname(asset)] ?? 'application/octet-stream', readFileSync(join(SHELL_ASSETS, asset))); return }
     const file = url.pathname.replace(`/widget/${SLUG}/`, '') || 'index.html'
@@ -185,6 +200,36 @@ try {
     await page.close()
     return faces
   }
+  const signOf = async (page, on) => {
+    const control = page.locator('#plain')
+    await page.mouse.move(1, 1)
+    await control.evaluate((element, on) => {
+      const mark = (state, name, value) => { if (on.includes(state)) element.setAttribute(name, value); else element.removeAttribute(name) }
+      document.documentElement.toggleAttribute('data-inactive', on.includes('inactive'))
+      mark('open', 'aria-expanded', 'true')
+      mark('busy', 'aria-busy', 'true')
+      mark('chosen', 'aria-pressed', 'true')
+      mark('disabled', 'disabled', '')
+      element.blur()
+      if (on.includes('focus')) element.focus({ focusVisible: true })
+    }, on)
+    if (on.includes('hover') || on.includes('pressed')) await control.hover()
+    if (on.includes('pressed')) await page.mouse.down()
+    const read = await control.evaluate((element) => {
+      for (const change of document.getAnimations()) change.finish()
+      const { boxShadow, borderTopLeftRadius, opacity, outlineWidth, outlineOffset } = getComputedStyle(element)
+      return { x: boxShadow === 'none' ? undefined : Number.parseFloat(boxShadow.replace(/^rgba?\([^)]*\) /, '')), corner: borderTopLeftRadius, opacity, outlineWidth, outlineOffset }
+    })
+    if (on.includes('pressed')) await page.mouse.up()
+    return read
+  }
+  const eachState = async () => {
+    const page = await open([`surface:${states.name}`, `shape:${states.name}`, `colours:${states.name}`])
+    const read = {}
+    for (const [on] of COMBINED) read[on.join('+')] = await signOf(page, on)
+    await page.close()
+    return read
+  }
   const countClicks = (page) => page.evaluate(() => { document.getElementById('press').addEventListener('click', ({ currentTarget }) => { currentTarget.dataset.clicks = String(Number(currentTarget.dataset.clicks ?? 0) + 1) }) })
   const clicksOutside = async (layers) => {
     const page = await open(layers)
@@ -246,6 +291,11 @@ try {
   check('the dark mode has colours of its own', dark.own.backgroundColor !== whole.own.backgroundColor && dark.own.color !== whole.own.color, JSON.stringify(dark.own))
   check('a class of the author does not hide an error', [plain, whole, dark].every(({ field, wrong }) => wrong.borderTopColor !== field.borderTopColor), JSON.stringify([plain.wrong, whole.wrong]))
   check('forced colours take the shadow away and keep a line, also with a class of the author', forced.wrong.boxShadow === 'none' && forced.wrong.borderTopStyle === 'solid' && forced.own.borderTopStyle === 'solid', JSON.stringify([forced.wrong, forced.own]))
+  const seen = await eachState()
+  const wrongStates = COMBINED.filter(([on, wins]) => seen[on.join('+')].x !== SIGNS[wins]).map(([on, wins]) => ({ on, wins, read: seen[on.join('+')].x }))
+  check('of two states that are true, the later one of the spec shows, and a chosen Button has looks of its own', wrongStates.length === 0, JSON.stringify(wrongStates))
+  check('the corner of a press ends with the press', seen['open+hover+pressed'].corner === '2px' && seen[''].corner !== '2px' && seen.chosen.corner === seen[''].corner, JSON.stringify(seen))
+  check('a skin sets how strong a control that is off shows, and the size of the focus mark', seen['busy+disabled'].opacity === '0.6' && seen[''].opacity === '1' && seen['hover+focus'].outlineWidth === '4px' && seen['hover+focus'].outlineOffset === '5px', JSON.stringify(seen))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]

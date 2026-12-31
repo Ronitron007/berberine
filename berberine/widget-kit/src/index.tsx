@@ -289,6 +289,17 @@ function Core({ env }: { env: Env }) {
   )
 }
 
+export function followKeyboard(): () => void {
+  const mark = (): void => { document.documentElement.toggleAttribute('data-inactive', !document.hasFocus()) }
+  mark()
+  window.addEventListener('focus', mark)
+  window.addEventListener('blur', mark)
+  return () => {
+    window.removeEventListener('focus', mark)
+    window.removeEventListener('blur', mark)
+  }
+}
+
 export function mountWidget(page: WidgetPage): void {
   const dw: ShellDiagnostics = {
     catalog: page.catalog, state: 'boot', stream: 'connecting', streamOpens: 0,
@@ -301,6 +312,7 @@ export function mountWidget(page: WidgetPage): void {
   const channel = slug === null ? undefined : openChannel(slug)
   const root = document.getElementById('root')
   if (root === null) throw new Error('widget shell: the page has no #root')
+  followKeyboard()
   createRoot(root).render(
     <CallProvider tools={channel?.tools ?? null}>
       <Core env={{ dw, record, channel, catalog: page.catalog, Child: page.child, pageFailed: query.get('page') === 'failed', openGate: page.openGate === true }} />

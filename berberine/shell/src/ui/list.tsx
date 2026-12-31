@@ -87,7 +87,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
           aria-current={current}
           data-covers=""
           onClick={onPress}
-          className={clsx(box, "rounded-sm text-start transition-colors brne-flat focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}
+          className={clsx(box, "rounded-sm text-start transition-colors brne-flat focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus")}
           data-brne="list-row-button"
         >
           {text}

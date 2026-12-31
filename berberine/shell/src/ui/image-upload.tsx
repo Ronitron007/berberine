@@ -37,7 +37,7 @@ export interface ImageUploadProps {
 
 const READ_MS = 4000;
 const NO_FILES: File[] = [];
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus";
+const FOCUS = "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus";
 const count = (images: number) => `${String(images)} ${images === 1 ? "image" : "images"}`;
 
 interface TileProps {
@@ -109,7 +109,7 @@ const QUIET = "text-muted-foreground group-hover/add:text-inherit group-data-dra
 function Add({ small, hidden, max, disabled }: { small: boolean; hidden: boolean; max: number; disabled: boolean }) {
   const name = max === 1 ? "Add an image" : "Add images";
   const look = clsx(
-    "group/add border-dashed brne-well transition-colors disabled:pointer-events-none disabled:opacity-45",
+    "group/add border-dashed brne-well transition-colors disabled:pointer-events-none disabled:opacity-(--brne-fade,45%)",
     "hover:bg-accent group-data-drag-accept/drop:border-solid group-data-drag-accept/drop:border-primary-border group-data-drag-accept/drop:bg-accent motion-reduce:transition-none",
     FOCUS,
   );
@@ -224,7 +224,7 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, save, loa
       className={clsx("flex min-w-0 flex-col gap-1", className)}
       data-brne="image-upload"
     >
-      <div className={hideLabel ? "sr-only" : clsx("flex min-w-0 justify-between gap-2 brne-text-label text-muted-foreground", disabled && "opacity-45")}>
+      <div className={hideLabel ? "sr-only" : clsx("flex min-w-0 justify-between gap-2 brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>
         <span id={labelId} className="min-w-0 wrap-anywhere">{label}</span>
         {max === 1 || images.length === 0 ? null : <span className="shrink-0 tabular-nums">{images.length} of {max}</span>}
       </div>

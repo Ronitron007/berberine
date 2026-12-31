@@ -1,6 +1,6 @@
 import { apart, type Colour, fade, GLARE, luminance, over, ratio, readColour, redness } from './colour.ts'
 import { average, BOX, drawn, type DrawnSheen, PATCHES } from './sheen.ts'
-import { BY_ITS_TRACK, type Change, HALF, type Looks, type Material, MATERIAL_NAMES, MATERIALS, mutedOf, type Palette, POPUPS, recipesOf, type Ref, type Role, seesThrough, type State, STATES, type Surface, type Tone, type ToneKey, TONES, toneShareOf } from './contract.ts'
+import { buildsOn, BY_ITS_TRACK, type Change, FADE, HALF, isChosen, type Looks, type Material, MATERIAL_NAMES, MATERIALS, momentOf, mutedOf, type Palette, POPUPS, recipesOf, type Ref, type Role, seesThrough, type State, STATES, type Surface, type Tone, type ToneKey, TONES, toneShareOf } from './contract.ts'
 
 export const MODES = ['light', 'dark'] as const
 export type Mode = (typeof MODES)[number]
@@ -20,6 +20,8 @@ const RED = 0.07
 const OTHER_HUE = -0.03
 const DIMS = 0.2
 const LOUD = 0.1
+const FAINT_TEXT = 1.5
+const FADES_ENOUGH = 70
 
 const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
   { least: TEXT, front: ['text', 'muted'], back: ['page', 'card', 'control', 'popover', 'well', 'fill', 'chosen'] },
@@ -115,7 +117,10 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
   return {
     fill,
     seen,
-    faintest: (ink: Ref, recipe: Change, under: Colour) => Math.min(...seen(recipe, under).map((ground) => ratio(over(colour(ink), ground), ground))),
+    faintest: (ink: Ref, recipe: Change, under: Colour, strength = 1) => {
+      const faded = (of: Colour) => over(fade(of, strength), under)
+      return Math.min(...seen(recipe, under).map((ground) => ratio(faded(over(colour(ink), ground)), faded(ground))))
+    },
     inkOn,
     change: (from: Change, to: Change, ground: Ground) => moves(from, to) ? 1 : Math.max(
       bodies(from, to, ground.colour),
@@ -133,7 +138,7 @@ const NO_TEXT: readonly Material[] = ['track', 'check', 'thumb', 'knob', 'handle
 const PLAIN = ['raised', 'note'] as const satisfies Material[]
 const TOLD_APART = [['accent', 'neutral'], ['accent', 'quiet'], ['accent', 'danger'], ['danger', 'neutral'], ['danger', 'quiet']] as const satisfies [Tone, Tone][]
 const MESSAGES = ['error', 'success', 'warning'] as const satisfies Tone[]
-const MUST_SHOW = [['hover', 'rest'], ['pressed', 'hover'], ['chosen', 'rest']] as const satisfies [State, State][]
+const TURNS_OFF: readonly Material[] = ['raised', 'flat', 'well', 'choice', 'meter', 'note']
 
 function toneShare({ fill = 'none', sheen = null }: Change): number {
   const stops = sheen?.stops.map(({ at, colour }) => ({ at, colour: [0, 0, 0, toneShareOf(colour)] as const })) ?? []
@@ -150,6 +155,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const own = (material: Material): Worn | undefined => surface[material] === undefined ? undefined : wear(material, surface[material])
   const given = MATERIAL_NAMES.flatMap((material) => { const looks = own(material); return looks === undefined ? [] : [{ material, looks }] })
   const card: Ground = { colour: readColour(palette.card), ink: 'text' }
+  const faded = (surface.fade ?? FADE) / 100
   const page = readColour(palette.page)
   const plate = wear('plate', surface.plate).rest
   const groundsIn = (recipe: Change, below = card): Ground[] => seen(recipe, below.colour).map((colour) => ({ colour, ink: inkOn(recipe, below) }))
@@ -170,18 +176,28 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     for (const tone of NO_TEXT.includes(material) ? [] : tones) {
       const { faintest, inkOn } = painter(palette, tone)
       const which = tones.length > 1 ? ` of the tone ${tone}` : ''
-      const least = (recipe: Change, inkFor: (ink: Ref) => Ref) => Math.min(...groundsOf(material).map((ground) => faintest(inkFor(inkOn(recipe, ground)), recipe, ground.colour)))
+      const least = (recipe: Change, inkFor: (ink: Ref) => Ref, strength: number) => Math.min(...groundsOf(material).map((ground) => faintest(inkFor(inkOn(recipe, ground)), recipe, ground.colour, strength)))
       for (const [state, recipe] of recipes) {
-        yield { path: at(material, state), what: `the contrast of the text${which} in the ${mode} mode`, score: least(recipe, (ink) => ink), least: TEXT }
-        yield { path: at(material, state), what: `the contrast of the muted text${which} in the ${mode} mode`, score: least(recipe, mutedOf), least: TEXT }
+        const off = momentOf(state) === 'disabled'
+        const [strength, needed] = off ? [faded, FAINT_TEXT] : [1, TEXT]
+        yield { path: at(material, state), what: `the contrast of the text${which} in the ${mode} mode`, score: least(recipe, (ink) => ink, strength), least: needed }
+        yield { path: at(material, state), what: `the contrast of the muted text${which} in the ${mode} mode`, score: least(recipe, mutedOf, strength), least: needed }
       }
     }
-    for (const [state, before] of MUST_SHOW) {
-      const recipe = looks[state]
-      if (recipe === undefined || BY_ITS_TRACK.includes(material)) continue
-      const from = looks[before] ?? looks.rest
-      const looksOf = material === 'raised' && state !== 'chosen' ? tones.map((tone) => painter(palette, tone).change) : [change]
-      yield { path: at(material, state), what: `the change from the look at ${before} in the ${mode} mode`, score: Math.min(...groundsOf(material).flatMap((ground) => looksOf.map((differs) => differs(from, recipe, ground)))), least: CHANGE }
+    const between = (state: State, from: Change, to: Change) => {
+      const looksOf = material === 'raised' && !isChosen(state) ? tones.map((tone) => painter(palette, tone).change) : [change]
+      return Math.min(...groundsOf(material).flatMap((ground) => looksOf.map((differs) => differs(from, to, ground))))
+    }
+    for (const [state, recipe] of BY_ITS_TRACK.includes(material) ? [] : recipes) {
+      if (state === 'rest' || state === 'scrolled') continue
+      const before = buildsOn(state).slice(0, -1).findLast((step) => looks[step] !== undefined) ?? 'rest'
+      yield { path: at(material, state), what: `the change from the look at ${before} in the ${mode} mode`, score: between(state, looks[before] ?? looks.rest, recipe), least: CHANGE }
+      const moment = momentOf(state)
+      if (isChosen(state) && moment !== undefined) yield { path: at(material, state), what: `the change from the look for ${moment} of one that is not chosen in the ${mode} mode`, score: change(looks[moment] ?? looks.rest, recipe, card), least: CHANGE }
+    }
+    if (faded * 100 > FADES_ENOUGH && [...TURNS_OFF, markName].includes(material)) for (const [on, off] of [['rest', 'disabled'], ['chosen', 'chosen.disabled']] as const) {
+      const shown = looks[on]
+      if (shown !== undefined) yield { path: at(material, off), what: `with a fade over ${String(FADES_ENOUGH)}, the change from the look at ${on} in the ${mode} mode`, score: between(off, shown, looks[off] ?? shown), least: APART }
     }
   }
   const { rest: button } = wear('raised', surface.raised)
@@ -204,15 +220,18 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   }
   for (const [material, looks] of [['well', wear('well', surface.well)], [markName, mark]] as const) for (const state of STATES) {
     const recipe = looks[state]
-    if (recipe !== undefined) yield { path: at(material, state), what: `the contrast of its line or fill on a card or a popup in the ${mode} mode`, score: Math.min(...below.map((colour) => sees(recipe, colour))), least: MARK }
+    if (recipe !== undefined && momentOf(state) !== 'disabled') yield { path: at(material, state), what: `the contrast of its line or fill on a card or a popup in the ${mode} mode`, score: Math.min(...below.map((colour) => sees(recipe, colour))), least: MARK }
   }
   yield { path: at('track', 'rest'), what: `the distance of an empty one from the card or the popup below it in the ${mode} mode`, score: Math.min(...below.map((colour) => shows(track.rest, colour))), least: CHANGE }
   const { chosen: on = mark.rest } = mark
   yield { path: at(markName, 'chosen'), what: `the contrast of the tick of a Checkbox in the ${mode} mode`, score: faintest(inkOn(on, card), on, card.colour), least: MARK }
   const thumbOf = (finer: 'knob' | 'handle') => ({ material: surface[finer] === undefined ? 'thumb' as const : finer, thumb: own(finer) ?? wear('thumb', surface.thumb) })
-  for (const [name, finer, groove, state] of [['a Slider', 'handle', track, 'rest'], ['a Switch', 'knob', mark, 'rest'], ['a Switch', 'knob', mark, 'chosen']] as const) {
+  for (const [name, finer, groove, states] of [['a Slider', 'handle', track, ['rest', 'focus', 'dragged']], ['a Switch', 'knob', mark, ['rest', 'chosen']]] as const) {
     const { material, thumb } = thumbOf(finer)
-    yield { path: at(material, state), what: `the contrast of its line or fill on the track of ${name} in the ${mode} mode`, score: Math.min(...seen(groove[state] ?? groove.rest, card.colour).map((under) => sees(thumb[state] ?? thumb.rest, under))), least: MARK }
+    for (const state of states) {
+      if (state !== 'rest' && state !== 'chosen' && thumb[state] === undefined) continue
+      yield { path: at(material, state), what: `the contrast of its line or fill on the track of ${name} in the ${mode} mode`, score: Math.min(...seen(groove[state] ?? groove.rest, card.colour).map((under) => sees(thumb[state] ?? thumb.rest, under))), least: MARK }
+    }
   }
   const grooves = seen(track.rest, card.colour)
   yield { path: at('meter', 'rest'), what: `the distance from the fill of the track in the ${mode} mode`, score: Math.min(...grooves.map((groove) => apart(fill(wear('meter', surface.meter).rest, groove), groove))), least: APART }

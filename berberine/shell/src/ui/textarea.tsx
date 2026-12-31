@@ -36,7 +36,7 @@ function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, pl
   const invalid = error !== undefined && error !== "";
   return (
     <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="textarea">
-      <FieldLabel className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
+      <FieldLabel className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)"}>{label}</FieldLabel>
       <TextareaControl
         value={value}
         onValueChange={(next) => { onValueChange(next); }}
@@ -48,8 +48,8 @@ function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, pl
         style={{ minHeight: `calc(${String(rows)}lh + 0.875rem)` }}
         className={clsx(
           "max-h-[calc(12lh+0.875rem)] w-full min-w-0 resize-none rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) py-1.5 brne-text-field transition-[border-color,opacity] placeholder:text-muted-foreground",
-          "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-          "disabled:cursor-not-allowed disabled:opacity-45",
+          "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
+          "disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
         )}
         data-brne="textarea-control"
       />

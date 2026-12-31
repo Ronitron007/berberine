@@ -8,7 +8,7 @@ export interface TooltipProps {
   shortcut?: string;
   /**
    * One Button or one link. Another child shows no tooltip. For a field, put a small help Button beside it. A Button with
-   * `disabled` shows none: use `aria-disabled` with the class `opacity-45`, and ignore the press.
+   * `disabled` shows none: use `aria-disabled` with the class `opacity-(--brne-fade,45%)`, and ignore the press.
    */
   children: ReactElement;
   /** Shows no tooltip for now, such as for a name that is not cut off. */

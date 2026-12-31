@@ -39,7 +39,7 @@ function Picture({ ref, image, picture, real, onRealChange }: PictureProps) {
         onClick={() => { if (!gone) onRealChange(!real); }}
         onKeyDown={(event) => { if (real && goesAcross(event.key)) event.stopPropagation(); }}
         className={clsx(
-          "m-auto flex rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+          "m-auto flex rounded-sm focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
           real ? "shrink-0 cursor-zoom-out" : "size-full min-w-0",
           !real && !gone && "cursor-zoom-in",
         )}

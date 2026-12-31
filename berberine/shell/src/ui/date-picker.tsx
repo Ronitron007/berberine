@@ -62,13 +62,13 @@ export type DatePickerProps = {
 
 const INPUT = clsx(
   "h-(--brne-field-height,--spacing(8)) w-full min-w-0 flex-1 rounded-md brne-well px-2 brne-text-field tabular-nums transition-[border-color,opacity] placeholder:text-muted-foreground",
-  "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-  "disabled:cursor-not-allowed disabled:opacity-45",
+  "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
+  "disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
 );
-const DAY = "h-[max(--spacing(6),24px)] w-7.5 cursor-default p-0 align-middle data-today:font-bold data-today:underline data-today:underline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-45 focus-visible:outline-2";
+const DAY = "h-[max(--spacing(6),24px)] w-7.5 cursor-default p-0 align-middle data-today:font-bold data-today:underline data-today:underline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%) focus-visible:outline-(length:--brne-focus-width,2px)";
 const DAY_LOOK = {
-  open: "rounded-sm border border-transparent brne-flat data-preview:bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",
-  between: "border border-transparent bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",
+  open: "rounded-sm border border-transparent brne-flat data-preview:bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
+  between: "border border-transparent bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
   picked: "rounded-sm brne-note brne-tone-accent focus-visible:-outline-offset-4 focus-visible:outline-current",
 };
 const MONTH_BUTTON = buttonVariants({ variant: "ghost", size: "icon-xs" });
@@ -135,7 +135,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
   }, [controller, emptied, held]);
   return (
     <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="date-picker">
-      <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
+      <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)"}>{label}</FieldLabel>
       <DatePickerRoot
         mode={range ? "range" : "single"}
         value={choice.value === null || typeof choice.value === "string" ? choice.value : [choice.value[0], choice.value[1]]}

@@ -17,7 +17,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={clsx(
-        "peer brne-reach brne-track brne-check size-(--brne-checkbox-size,--spacing(4)) shrink-0 rounded-xs transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
+        "peer brne-reach brne-track brne-check size-(--brne-checkbox-size,--spacing(4)) shrink-0 rounded-xs transition-all focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
         className,
       )}
       {...props}

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { __unstable__loadDesignSystem } from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin, compileSurface, skinTokens } from '../src/skin/compile.ts'
-import { LAYERS, MATERIAL_NAMES, MATERIALS, ROLES, STATE_SELECTORS, STATES } from '../src/skin/contract.ts'
+import { LAYERS, MATERIAL_NAMES, MATERIALS, ROLES, selectorsOf, STATES } from '../src/skin/contract.ts'
 import { readSkin } from '../src/skin/load.ts'
 import { sizes } from '../src/skin/sizes.ts'
 import { base, FOLDER, loadSkin as load, PARTS, SRC } from './skin-files.mjs'
@@ -27,7 +27,7 @@ describe.each(FILES)('the skin %s', (file) => {
       const outermost = MATERIALS[material].outermost ? `:where(:not(.brne-${material} *))` : ''
       for (const [state, look] of Object.entries(states)) {
         const drawn = Object.keys(look).length > 0
-        for (const selector of STATE_SELECTORS[state]) expect(css.includes(`.brne-${material}${outermost}${selector} { `), `${material}, ${state}`).toBe(drawn)
+        for (const selector of selectorsOf(material, state)) expect(css.includes(`.brne-${material}${outermost}${selector} { `), `${material}, ${state}`).toBe(drawn)
       }
     }
   })
@@ -310,9 +310,9 @@ describe('the sheet of a skin', () => {
 
 describe('the states', () => {
   it('each material has a look at rest', () => {
-    for (const { states } of Object.values(MATERIALS)) {
+    for (const { states, may } of Object.values(MATERIALS)) {
       expect(states[0]).toBe('rest')
-      expect([...states].sort((a, b) => STATES.indexOf(a) - STATES.indexOf(b))).toEqual([...states])
+      for (const list of [states, may]) expect([...list].sort((a, b) => STATES.indexOf(a) - STATES.indexOf(b))).toEqual([...list])
     }
   })
 })
@@ -341,11 +341,11 @@ describe('the sizes of a skin', () => {
     field: { height: 32, side: 10 }, chip: { height: 24, side: 10 }, tabs: { height: 32, side: 8 }, checkbox: { size: 16 }, switch: { width: 32, height: 18, gap: 1 },
     slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10 }, option: { height: 28, side: 8 },
     card: { side: 24, ends: 20, gap: 20 }, notice: { side: 12, ends: 8, gap: 10 }, dialog: { width: 384, side: 16, gap: 12 }, tip: { width: 224 },
-    group: { gap: 6 }, bar: { side: 12, ends: 8 }, page: { side: 12, width: 720 },
+    group: { gap: 6 }, focus: { width: 2, gap: 3 }, bar: { side: 12, ends: 8 }, page: { side: 12, width: 720 },
   }
   const written = compileSkin(readSkin({ version: 1, name: 'full', title: 'Full', shape: { corners: base.shape?.corners ?? load('bevel.json').shape.corners, density: 1, sizes: full } }))
   const names = new Set([...written.matchAll(/--(brne-[\w-]+): \d+px/g)].map((match) => match[1]))
-  const uses = PARTS.join('\n').matchAll(/--(brne-(?:button|field|chip|tabs|checkbox|switch|slider|progress|row|option|card|notice|dialog|tip|group|bar|page)-[\w-]+)/g)
+  const uses = PARTS.join('\n').matchAll(/--(brne-(?:button|field|chip|tabs|checkbox|switch|slider|progress|row|option|card|notice|dialog|tip|group|focus|bar|page)-[\w-]+)/g)
   const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over'])
   const read = new Set([...uses].map((match) => match[1]).filter((name) => !own.has(name)))
 

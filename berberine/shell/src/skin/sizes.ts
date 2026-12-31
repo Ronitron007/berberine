@@ -26,6 +26,7 @@ export const sizes = z.strictObject({
   dialog: z.strictObject({ width: size(240, 640), side: size(12, 32), gap: size(8, 32) }),
   tip: z.strictObject({ width: size(160, 400) }),
   group: z.strictObject({ gap: size(4, 16) }),
+  focus: z.strictObject({ width: size(2, 4), gap: size(1, 6) }),
   bar: z.strictObject({ side: size(5, 24), ends: size(5, 16) }),
   page: z.strictObject({ side: size(6, 32), width: size(480, 1600).optional() }),
 }).partial().superRefine(({ button, switch: toggle, slider }, context) => {

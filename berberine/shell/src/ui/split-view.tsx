@@ -41,7 +41,7 @@ export interface SplitViewProps {
 
 /** A SplitView with less than this width, in pixels, has no room for both areas. */
 const NARROW = 480;
-const SCROLL = "min-h-0 min-w-0 flex-1 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const SCROLL = "min-h-0 min-w-0 flex-1 overflow-auto focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus";
 
 interface Parts {
   root: RefObject<HTMLElement | null>;
@@ -135,7 +135,7 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
       {narrow ? null : (
         <ResizableHandle
           aria-label={`Resize ${label}`}
-          className="relative z-1 my-1.5 w-px bg-border transition-colors focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-dragging:bg-focus data-hovering:bg-focus"
+          className="relative z-1 my-1.5 w-px bg-border transition-colors focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus data-dragging:bg-focus data-hovering:bg-focus"
           data-brne="split-view-handle"
         />
       )}
@@ -150,7 +150,7 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
         )}
         data-brne="split-view-side"
       >
-        <aside ref={list} id={id} aria-label={label} inert={narrow && !over} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+        <aside ref={list} id={id} aria-label={label} inert={narrow && !over} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus">
           <div className="flex h-9 shrink-0 items-center gap-2 ps-3 pe-2">
             <span className="min-w-0 flex-1 truncate brne-text-heading text-muted-foreground">{label}</span>
             {narrow ? (

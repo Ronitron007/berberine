@@ -35,7 +35,7 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
   const labelId = useId();
   return (
     <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="segmented-control">
-      <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-45")}>{label}</span>
+      <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>{label}</span>
       <SegmentedControlRoot<Value>
         aria-labelledby={labelId}
         value={value}
@@ -45,6 +45,7 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
       >
         <SegmentedControlIndicator
           data-chosen=""
+          data-disabled={disabled ? "" : undefined}
           className={clsx(
             "absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width)",
             "rounded-sm brne-choice opacity-0 data-visible:opacity-100 data-visible:transition-[left,width] motion-reduce:transition-none",
@@ -57,8 +58,8 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
             disabled={option.disabled === true}
             className={clsx(
               "relative inline-flex min-w-[24px] flex-auto items-center justify-center gap-1 rounded-sm px-1 brne-text-control-small brne-choice-label transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
-              "data-disabled:cursor-not-allowed data-disabled:opacity-45",
-              "has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+              "data-disabled:cursor-not-allowed data-disabled:opacity-(--brne-fade,45%)",
+              "has-focus-visible:outline-(length:--brne-focus-width,2px) has-focus-visible:-outline-offset-(--brne-focus-width,2px) has-focus-visible:outline-focus focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
             )}
             data-brne="segmented-control-item"
           >

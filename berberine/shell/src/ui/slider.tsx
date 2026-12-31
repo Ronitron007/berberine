@@ -45,7 +45,7 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
         onValueCommit(next);
       }}
       {...ends}
-      className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-45", className)}
+      className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-(--brne-fade,45%)", className)}
       data-brne="slider"
     >
       <div className="flex items-center justify-between gap-2 brne-text-label">
@@ -57,7 +57,7 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
           <SliderIndicator className="rounded-sm brne-meter" />
           <SliderThumb
             aria-labelledby={labelId}
-            className="block h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(4)) min-w-[calc(var(--brne-line,0px)*2+4px)] rounded-knob brne-thumb brne-handle transition-all has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
+            className="block h-(--brne-slider-thumb-height,--spacing(4)) w-(--brne-slider-thumb-width,--spacing(4)) min-w-[calc(var(--brne-line,0px)*2+4px)] rounded-knob brne-thumb brne-handle transition-all has-focus-visible:outline-(length:--brne-focus-width,2px) has-focus-visible:outline-offset-(--brne-focus-gap,3px) has-focus-visible:outline-focus"
             data-brne="slider-thumb"
           />
         </SliderTrack>

@@ -12,7 +12,7 @@ const keyOf = ({ path, what }: Measure) => `${path.join('.')} ${what}`
 const shown = (score: number) => String(Math.floor(score * 1000 + 1e-6) / 1000)
 
 export function faultsOf({ colours, surface }: Pick<Skin, 'colours' | 'surface'>): string[] {
-  const worn = { colours: colours ?? TODAY.colours, surface: { ...TODAY.surface, ...surface } }
+  const worn = { colours: colours ?? TODAY.colours, surface: Object.assign({}, TODAY.surface, surface) }
   const against = (measure: (from: typeof TODAY) => Measure[]) => {
     const floors = new Map(colours === undefined ? [EACH_LOOK, TODAY].flatMap(measure).map((one) => [keyOf(one), one.score]) : [])
     return measure(worn).filter((one) => !(one.score >= Math.min(one.least, floors.get(keyOf(one)) ?? one.least))).map((one) => `${one.path.join('.')}: ${one.what} is ${shown(one.score)}. It must be ${String(one.least)} or more`)
