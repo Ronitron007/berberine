@@ -39,7 +39,7 @@
       "rest": { "fill": "tone.fill/10", "ink": "tone.mark", "line": "tone.line", "lineWidth": 1 },
       "hover": { "fill": "tone.mark", "ink": "page", "line": "tone.mark" },
       "pressed": { "fill": "tone.mark", "ink": "page", "line": "page", "lineStyle": "dashed" },
-      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent", "shadow": [{ "x": 0, "y": -3, "colour": "onAccent", "inset": true }] },
       "disabled": { "lineStyle": "dotted", "fill": "none" },
       "busy": { "lineStyle": "dashed", "fill": "none" }
     },

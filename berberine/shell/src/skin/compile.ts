@@ -1,5 +1,5 @@
 import { ARRANGED, formRules, ownForms } from './arrange.ts'
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, hidesText, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
@@ -82,6 +82,11 @@ function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Ch
   return [...(shift.every((step) => step === 0) ? [['translate: 0 0', ''] as [string, string]] : []), [`content: ""; position: absolute; inset: ${inset}`, '::after']]
 }
 
+function markColour(name: Material, { chosen }: Looks, state: State, recipe: Change): string {
+  if (recipe.ink !== undefined && marksInItsInk(name, state, recipe)) return `--bb-focus: ${colourOf(recipe.ink)}`
+  return chosen !== undefined && state !== 'chosen' && isChosen(state) && marksInItsInk(name, 'chosen', chosen) ? '--bb-focus: inherit' : ''
+}
+
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
@@ -93,11 +98,13 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
       const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector}${inside} { ${look} }`
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
-    const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
+    const mark = markColour(name, looks, state, recipe)
+    const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', [DRAW.ink(recipe.ink, recipe), mark].filter((line) => line !== '').join('; ')) : []
     const full = SOLID.includes(name) && recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : ''
+    const overText = name === 'plate' && !hidesText(recipe) ? rules(name, full, '.brne-over') : []
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
-    return [...rules(name, body), ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
+    return [...rules(name, body), ...rules(name, mark), ...overText, ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
   }).filter((rule) => rule !== '')
 }
 
@@ -125,10 +132,10 @@ const LEADING = TEXT_NAMES.filter((name) => TEXTS[name].font === 'title')
 const TITLE_FONT = 'font-family: var(--bb-font-brand)'
 const lines = (of: [property: string, value: string | undefined][]) => of.flatMap(([property, value]) => value === undefined ? [] : [`${property}: ${value}`]).join('; ')
 const em = (value: number | undefined) => value === undefined ? undefined : `${String(value)}em`
-const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', `${String(size)}px`], ['line-height', ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
+const rem = (size: number) => `${String(size / 16)}rem`
+const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', rem(size)], ['line-height', ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
 
 function ownText(): string {
-  const rem = (size: number) => `${String(size / 16)}rem`
   return [
     ...TEXT_NAMES.map((name) => {
       const { size, line, strong } = { line: undefined, strong: false, ...TEXTS[name].own }

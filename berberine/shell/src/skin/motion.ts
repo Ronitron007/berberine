@@ -7,7 +7,7 @@ const curve = z.tuple([along, across, along, across], 'write a curve as four num
 const step = (most: number) => z.strictObject({ time: size(0, most), curve })
 const entry = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('fade') }),
-  z.strictObject({ kind: z.literal('slide'), by: size(2, 24) }),
+  z.strictObject({ kind: z.literal('slide'), by: size(2, 12) }),
   z.strictObject({ kind: z.literal('grow'), from: size(0.8, 0.98) }),
 ], 'write { "kind": "fade" }, { "kind": "slide", "by": 8 }, or { "kind": "grow", "from": 0.95 }')
 
@@ -19,8 +19,7 @@ function bend([x1, y1, x2, y2]: z.output<typeof curve>): number {
 }
 
 export const motion = z.strictObject({ control: step(300), panel: step(400).extend({ entry }), leave: step(300) }).superRefine(({ control, panel, leave }, context) => {
-  const moving = { control, ...(panel.entry.kind === 'fade' ? {} : { panel, leave }) }
-  for (const [name, { time, curve }] of Object.entries(moving)) {
+  for (const [name, { time, curve }] of Object.entries({ control, panel, leave })) {
     if (time > 0 && bend(curve) < BENDS) context.addIssue({ code: 'custom', path: [name, 'curve'], message: 'a thing that moves at one speed looks like a machine part. Bend the curve, such as [0.2, 0, 0, 1], or write the time 0' })
   }
 })

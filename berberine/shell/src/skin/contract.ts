@@ -61,6 +61,9 @@ export type Layered = 'accent+onAccent/10' | 'errorFill+onError/10' | 'fill+text
 export type Ref = Role | Layered | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
 
 const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
+const AROUND: readonly Ref[] = ['text', 'muted', 'inherit']
+const MARKED_INSIDE: readonly string[] = ['flat', 'choice']
+export const marksInItsInk = (name: Material, state: State, { ink = 'inherit' }: Change) => MARKED_INSIDE.includes(name) && isChosen(state) && !AROUND.includes(ink)
 export const mutedOf = (ink: Ref): Ref => ink === 'tone.ink' ? 'tone.muted' : KEEPS_MUTED.includes(ink) ? 'muted' : ink
 
 const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Ref, over: Partial<Record<ToneKey, Ref>> = {}): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, mark, muted: 'muted', shine: 'shine', shade: 'shade', ...over })
@@ -165,6 +168,9 @@ const CLEAR = new RegExp(`^(?:none|${SEE_THROUGH.join('|')})$`)
 const NO_INK = /\/|^tone\.(?!(?:ink|muted|mark)$)/
 export const POPUPS = ['overlay', 'dialog', 'tip'] as const satisfies Material[]
 const BOXES: readonly Material[] = ['plate', ...POPUPS]
+const HOLDS_A_TITLE: readonly Material[] = ['plate', 'overlay', 'dialog', 'bar']
+const BARE = 20
+const UPRIGHT = 180
 const SOFT = 8
 export const HALF = 50
 
@@ -202,9 +208,10 @@ export const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
 
+export const hidesText = (recipe: Change) => !seesThrough(recipe) || ((recipe.blur ?? 0) >= SOFT && strengthOf(recipe.fill ?? 'none') >= HALF)
+
 function* throughFaults(path: string[], recipe: Change): Generator<{ path: string[], message: string }> {
-  const { fill = 'none', blur = 0 } = recipe
-  if (seesThrough(recipe) && (blur < SOFT || strengthOf(fill) < HALF)) yield { path, message: `text over text can not be read. A box or a bar that content shows through needs a blur of ${String(SOFT)} or more and a strength of ${String(HALF)} or more` }
+  if (!hidesText(recipe)) yield { path, message: `text over text can not be read. A box or a bar that content shows through needs a blur of ${String(SOFT)} or more and a strength of ${String(HALF)} or more` }
 }
 
 function* barFaults(looks: Looks): Generator<{ path: string[], message: string }> {
@@ -222,6 +229,9 @@ export function spansOf(name: Material, looks: Looks, among: readonly State[] = 
 function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: boolean): Generator<{ path: string[], message: string }> {
   const { states, may, tones, line, shifts, outermost, corner } = MATERIALS[name]
   if (first.shift?.some((step) => step !== 0) === true) yield { path: ['rest', 'shift'], message: 'a control at rest stays in its place. Write the shift in a state, such as pressed' }
+  if (name === 'flat' && (strengthOf(first.fill) > BARE || (first.sheen ?? null) !== null)) yield { path: ['rest', 'fill'], message: `flat has no body at rest, so that a chosen row shows below it. Write none, or a strength of ${String(BARE)} or less` }
+  const segments = first.sheen
+  if (name === 'track' && segments !== undefined && segments !== null && segments.angle % UPRIGHT !== 0 && segments.stops.some(({ at, colour }, index) => { const next = segments.stops[index + 1]; return next !== undefined && next.colour !== colour && next.at - at < BARE })) yield { path: ['rest', 'sheen'], message: 'a hard edge across a track makes one of its segments look chosen. Turn the sheen to 180, or put its stops farther apart' }
   const toned = tones.length > 1
   const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
   for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}${MAY_STAY.includes(state) ? '. Write {} when it does not change' : ''}` }
@@ -243,6 +253,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: b
       if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }
       if (key === 'lineWidth' && state !== 'rest') yield { path: [state, key], message: 'only the look at rest sets the width of the line, so that a control keeps its size' }
       if (key === 'ink' && typeof value === 'string' && (NO_INK.test(value) || CLEAR.test(value))) yield { path: [state, key], message: 'text needs a full colour. Of a tone, take tone.ink, tone.muted, or tone.mark' }
+      if (key === 'ink' && value === 'muted' && HOLDS_A_TITLE.includes(name)) yield { path: [state, key], message: `${name} holds a title and a quiet text, and they must not look the same. Write text or inherit` }
       if (name === 'choice' && !WITH_A_BODY.includes(state) && key !== 'ink') yield { path: [state, key], message: 'this state can change only the ink of a choice, because its label can be apart from its body' }
       if (key === 'corner' && !(corner && CORNER_MOVES.includes(state))) yield { path: [state, key], message: corner ? `the corner at rest comes from the shape. A look can change it for ${CORNER_MOVES.join(', ')}` : `the corner of ${name} comes from the shape` }
       if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }

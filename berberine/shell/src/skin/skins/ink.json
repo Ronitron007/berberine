@@ -108,7 +108,7 @@
       "title": { "size": 17, "line": 22, "weight": 700 },
       "heading": { "size": 13, "line": 18, "weight": 800 },
       "control": { "size": 14, "line": 20, "weight": 800 },
-      "tag": { "size": 11, "line": 16, "weight": 800 },
+      "tag": { "size": 11, "line": 16, "weight": 700 },
       "number": { "size": 30, "line": 34, "weight": 700, "spacing": -0.02 },
       "numberLarge": { "size": 44, "line": 48, "weight": 700, "spacing": -0.02 },
       "numberHero": { "size": 72, "line": 78, "weight": 700, "spacing": -0.03 }

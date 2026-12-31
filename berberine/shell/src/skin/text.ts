@@ -40,7 +40,11 @@ export const EXCEPTIONS = {
   chip: { size: 11, line: 'inherit' },
 } satisfies Record<string, Exception>
 
-const LONG: readonly TextName[] = ['body', 'caption']
+const LONG: readonly TextName[] = ['body', 'caption', 'field']
+const SMALL = 11
+const HEAVY = 700
+const THIN_FROM = 20
+const PLAIN_WEIGHT = 400
 const RISING: readonly (readonly [smaller: TextName, bigger: TextName])[] = [['body', 'title'], ['caption', 'body'], ['label', 'body'], ['controlSmall', 'control'], ['number', 'numberLarge'], ['numberLarge', 'numberHero']]
 const LIGHTEST = { text: 400, title: 200 } as const
 
@@ -58,6 +62,12 @@ export const styles = z.strictObject(Object.fromEntries(TEXT_NAMES.map((name) =>
     if (style === undefined) continue
     const least = style.size * (LONG.includes(name) ? 1.2 : 1)
     if (style.line < least) context.addIssue({ code: 'custom', path: [name, 'line'], message: `the lines are too near to each other. Write ${String(Math.ceil(least))} or more for a size of ${String(style.size)}` })
+  }
+  for (const name of TEXT_NAMES) {
+    const { size, weight } = given[name] ?? {}
+    if (size === undefined || weight === undefined) continue
+    if (size <= SMALL && weight > HEAVY) context.addIssue({ code: 'custom', path: [name, 'weight'], message: `the holes of small letters fill up. Write ${String(HEAVY)} or less for a size of ${String(size)}` })
+    if (size < THIN_FROM && weight < PLAIN_WEIGHT) context.addIssue({ code: 'custom', path: [name, 'weight'], message: `thin small letters fade away. Write ${String(PLAIN_WEIGHT)} or more for a size below ${String(THIN_FROM)}` })
   }
   for (const [smaller, bigger] of RISING) {
     if (given[smaller] === undefined && given[bigger] === undefined) continue

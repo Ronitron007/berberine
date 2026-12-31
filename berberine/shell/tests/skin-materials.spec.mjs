@@ -326,6 +326,7 @@ describe('a skin that a person made with an older app', () => {
     'round-one/frost.json': 'surface.flat.chosen: the change from the look at rest in the dark mode is 0.01',
     'round-one/terminal.json': 'surface.raised.rest: the distance of the tone accent from the tone neutral in the light mode is 0.04',
     'round-two/terminal.json': 'shape.sizes.group.gap: write a number from 6 to 16',
+    'round-three/ink.json': 'type.styles.tag.weight: the holes of small letters fill up',
     'round-three/terminal.json': 'shape.sizes.group.gap: write a number from 6 to 16',
   }
   const files = readdirSync(OLD, { recursive: true }).filter((file) => file.endsWith('.json'))

@@ -11,3 +11,8 @@ export const NAMED_PARTS = sourcesOf(/\.tsx$/)
 export const PARTS = NAMED_PARTS.map(([, source]) => source)
 export const PARTS_AND_SCRIPTS = sourcesOf(/\.tsx?$/).map(([, source]) => source).join('\n')
 export const only = (layers) => readSkin({ version: 1, name: 'only', title: 'Only', ...layers })
+export const refusals = (name, edit) => {
+  const skin = structuredClone(loadSkin(`${name}.json`))
+  edit(skin)
+  try { readSkin(skin); return [] } catch (error) { return error.message.replace(/^skin: /, '').split('; ') }
+}

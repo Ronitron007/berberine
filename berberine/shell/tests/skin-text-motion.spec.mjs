@@ -37,7 +37,7 @@ describe('the text styles', () => {
   it('have a rule of the app for each style, below each skin', () => {
     const own = partOf(compileBase(readSkin(base)), 'base')
     for (const name of [...TEXT_NAMES.map(textClass), ...Object.keys(EXCEPTIONS).map((part) => `brne-own-${part}`)]) expect(own, name).toContain(`.${name} { `)
-    expect(partOf(styled({ caption: { size: 13, line: 18 } }), 'look')).toContain('.brne-text-caption { font-size: 13px; line-height: 1.3847 }')
+    expect(partOf(styled({ caption: { size: 13, line: 18 } }), 'look')).toContain('.brne-text-caption { font-size: 0.8125rem; line-height: 1.3847 }')
   })
 
   it('give each line the whole height that it names, in the steps of 1/64 px that a browser counts in', () => {
@@ -49,11 +49,11 @@ describe('the text styles', () => {
   })
 
   it('take a size, a line, a weight, and a spacing from a skin', () => {
-    expect(styled({ numberLarge: { size: 44, line: 48, weight: 300, spacing: -0.02 } })).toContain('.brne-text-number-large { font-size: 44px; line-height: 1.091; font-weight: 300; letter-spacing: -0.02em }')
+    expect(styled({ numberLarge: { size: 44, line: 48, weight: 300, spacing: -0.02 } })).toContain('.brne-text-number-large { font-size: 2.75rem; line-height: 1.091; font-weight: 300; letter-spacing: -0.02em }')
   })
 
   it('give the text of the page itself the size of the body', () => {
-    expect(styled({ body: { size: 13, line: 20 } })).toMatch(/data-skin-type="only"\] body, [^{]*\.brne-text-body \{ font-size: 13px/)
+    expect(styled({ body: { size: 13, line: 20 } })).toMatch(/data-skin-type="only"\] body, [^{]*\.brne-text-body \{ font-size: 0.8125rem/)
   })
 
   it('give each title and each number the title font, and nothing else', () => {
@@ -114,7 +114,7 @@ describe('the motion of a skin', () => {
     ['a curve that goes back in time', (copy) => { copy.panel.curve = [1.4, 0, 0, 1] }, 'motion.panel.curve.0: write a number from 0 to 1'],
     ['a curve with a name', (copy) => { copy.leave.curve = 'ease-in' }, 'motion.leave.curve: write a curve as four numbers'],
     ['no way out', (copy) => { delete copy.leave }, 'motion.leave'],
-    ['a popup that flies over the window', (copy) => { copy.panel.entry = { kind: 'slide', by: 400 } }, 'motion.panel.entry.by: write a number from 2 to 24'],
+    ['a popup that flies over the window', (copy) => { copy.panel.entry = { kind: 'slide', by: 400 } }, 'motion.panel.entry.by: write a number from 2 to 12'],
     ['a popup that spins', (copy) => { copy.panel.entry = { kind: 'spin' } }, 'motion.panel.entry.kind: write { "kind": "fade" }'],
     ['a way in for a small control', (copy) => { copy.control.entry = { kind: 'fade' } }, 'motion.control.entry: this app does not know this field'],
   ])('is refused with %s', (_name, edit, message) => {
