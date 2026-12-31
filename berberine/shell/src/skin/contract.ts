@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { arrangement } from './arrange.ts'
+import { besideText, icons } from './icons.ts'
 import { motion } from './motion.ts'
 import { size, sizes } from './sizes.ts'
-import { styles } from './text.ts'
+import { styles, TEXTS } from './text.ts'
 
 export const LAYERS = ['colours', 'surface', 'shape', 'type', 'motion', 'arrangement'] as const
 export type Layer = (typeof LAYERS)[number]
@@ -291,6 +292,7 @@ const shape = z.strictObject({
   corners: z.strictObject({ xs: size(0, 8), sm: size(0, 14), md: size(0, 16), lg: size(0, 20), xl: size(0, 24), panel: size(0, 28), knob: size(0, 999) }),
   density: size(0.875, 1.125),
   sizes: sizes.optional(),
+  icons: icons.optional(),
 })
 const font = z.string().regex(/^[A-Za-z][A-Za-z0-9 -]{0,40}$/, 'write the name of one font')
 const type = z.strictObject({
@@ -314,5 +316,10 @@ export const skinSchema = z.strictObject({
   type: type.optional(),
   motion: motion.optional(),
   arrangement: arrangement.optional(),
+}).superRefine(({ shape, type }, context) => {
+  if (shape?.icons === undefined || type === undefined) return
+  const { size: letters, weight = type.strong } = { ...TEXTS.control.own, ...type.styles?.control }
+  const message = besideText(shape.icons, { size: letters, weight })
+  if (message !== undefined) context.addIssue({ code: 'custom', path: ['shape', 'icons', 'line'], message })
 })
 export type Skin = z.output<typeof skinSchema>

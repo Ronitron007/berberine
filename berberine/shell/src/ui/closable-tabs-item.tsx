@@ -94,7 +94,7 @@ function Close({ disabled, onClose }: Pick<ItemProps, "disabled" | "onClose">) {
       className="absolute inset-y-0 end-1 my-auto flex size-4.5 brne-reach items-center rounded-xs brne-flat transition-colors disabled:pointer-events-none disabled:opacity-(--brne-fade,45%)"
       data-brne="closable-tab-close"
     >
-      <XIcon className="mx-auto size-3" />
+      <XIcon className="mx-auto size-(--brne-icon-tiny,--spacing(3))" />
     </button>
   );
 }

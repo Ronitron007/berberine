@@ -38,7 +38,7 @@ export interface NumberInputProps {
   className?: string;
 }
 
-const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%) [&_svg]:size-3.5";
+const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%) [&_svg]:size-(--brne-icon-small,--spacing(3.5))";
 
 /**
  * A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`.

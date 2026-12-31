@@ -1,5 +1,6 @@
 import { ARRANGED, formRules, ownForms } from './arrange.ts'
 import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, hidesText, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { iconRule } from './icons.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
@@ -177,11 +178,12 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
   ].join('\n'),
   surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`), ...(value.fade === undefined ? [] : [block(`${scope} body`, [['brne-fade', `${String(value.fade)}%`]])])].join('\n'),
-  shape: ({ corners, density, sizes = {} }, scope) => block(`${scope} body`, [
+  shape: ({ corners, density, sizes = {}, icons }, scope) => [block(`${scope} body`, [
     ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
     ['spacing', `${String(density * 0.25)}rem`],
     ...lengths(sizes, 'brne'),
-  ]),
+    ...lengths(icons?.sizes ?? {}, 'brne-icon'),
+  ]), ...(icons === undefined ? [] : [iconRule(icons, scope)])].join('\n'),
   type: ({ text, title, code, strong, controlCase, controlSpacing, styles = {} }, scope) => [
     ...fontFaces([...text, ...title ?? [], ...code]),
     block(`${scope} body`, [

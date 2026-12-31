@@ -68,7 +68,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
     if (slot.contains(event.target as Node) && slot.querySelector(CONTROL) === null) onPress();
   };
   const slot = (part: ReactNode, name: string, classes: string) => nothing(part) ? null : (
-    <span onClick={press} className={clsx("relative z-1 row-start-1 flex min-h-[min(--spacing(9),var(--brne-row-height,--spacing(10)))] min-w-0 items-center py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))] not-has-[button]:text-muted-foreground [&>time]:text-muted-foreground [&>svg:not([class*='size-'])]:size-4", wrap && "self-start", classes)} data-brne={name}>{part}</span>
+    <span onClick={press} className={clsx("relative z-1 row-start-1 flex min-h-[min(--spacing(9),var(--brne-row-height,--spacing(10)))] min-w-0 items-center py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))] not-has-[button]:text-muted-foreground [&>time]:text-muted-foreground [&>svg:not([class*='size-'])]:size-(--brne-icon-normal,--spacing(4))", wrap && "self-start", classes)} data-brne={name}>{part}</span>
   );
   const box = "col-span-full row-start-1 grid min-h-(--brne-row-height,--spacing(10)) min-w-0 grid-cols-subgrid items-center";
   return (

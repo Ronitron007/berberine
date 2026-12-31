@@ -46,7 +46,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
             className="group flex size-[max(24px,--spacing(6))] shrink-0 items-center justify-center rounded-sm brne-flat focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus"
             data-brne="dialog-close"
           >
-            <XIcon className="size-4 text-muted-foreground group-hover:text-inherit" aria-hidden="true" />
+            <XIcon className="size-(--brne-icon-normal,--spacing(4)) text-muted-foreground group-hover:text-inherit" aria-hidden="true" />
           </DialogClose>
         </div>
         <div className="flex min-w-0 flex-col gap-(--brne-dialog-gap,--spacing(3))">{children}</div>

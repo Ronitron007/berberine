@@ -87,6 +87,7 @@
   "shape": {
     "corners": { "xs": 3, "sm": 5, "md": 7, "lg": 9, "xl": 12, "panel": 14, "knob": 999 },
     "density": 1,
+    "icons": { "line": 2.75, "ends": "square" },
     "sizes": {
       "button": { "xs": { "height": 26, "side": 10 }, "sm": { "height": 30, "side": 12 }, "md": { "height": 36, "side": 16 }, "lg": { "height": 44, "side": 22 } },
       "field": { "height": 36, "side": 12 },

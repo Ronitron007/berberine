@@ -44,7 +44,7 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
       >
         <span className="min-w-0 flex-1 truncate text-start">{title}</span>
         {note === undefined ? null : <span className="shrink-0 brne-text-label font-normal text-muted-foreground">{note}</span>}
-        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--brne-panel-time,150ms) ease-(--brne-panel-curve,var(--default-transition-timing-function)) group-data-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+        <ChevronDownIcon className="size-(--brne-icon-normal,--spacing(4)) shrink-0 text-muted-foreground transition-transform duration-(--brne-panel-time,150ms) ease-(--brne-panel-curve,var(--default-transition-timing-function)) group-data-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       </CollapsibleTrigger>
       <CollapsiblePanel
         keepMounted

@@ -31,7 +31,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={clsx(
-        "brne-choice inline-flex h-[calc(100%-1px)] min-h-[min(100%,24px)] flex-1 items-center justify-center gap-1.5 rounded-sm px-(--brne-tabs-side,--spacing(2)) py-1 brne-text-control-small whitespace-nowrap transition-all focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-(--brne-fade,45%) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "brne-choice inline-flex h-[calc(100%-1px)] min-h-[min(100%,24px)] flex-1 items-center justify-center gap-1.5 rounded-sm px-(--brne-tabs-side,--spacing(2)) py-1 brne-text-control-small whitespace-nowrap transition-all focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-(--brne-fade,45%) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--brne-icon-normal,--spacing(4))",
         className,
       )}
       {...props}

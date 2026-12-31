@@ -62,7 +62,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
           data-brne="select-trigger"
         >
           <SelectValue className="min-w-0 truncate text-start" data-brne="select-value" />
-          <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronDownIcon className="size-(--brne-icon-normal,--spacing(4)) shrink-0 text-muted-foreground" aria-hidden="true" />
         </SelectTrigger>
       </div>
       <SelectContent
@@ -80,8 +80,8 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
             className="brne-tick relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1lh+--spacing(3)))-1lh)/2)] brne-text-field brne-own-option outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)"
           >
             <span className="min-w-0 truncate">{option.label}</span>
-            <SelectItemIndicator className="brne-tick-mark absolute flex size-3.5 items-center justify-center">
-              <CheckIcon className="size-3.5" aria-hidden="true" />
+            <SelectItemIndicator className="brne-tick-mark absolute flex size-(--brne-icon-small,--spacing(3.5)) items-center justify-center">
+              <CheckIcon className="size-(--brne-icon-small,--spacing(3.5))" aria-hidden="true" />
             </SelectItemIndicator>
           </SelectItem>
         ))}
