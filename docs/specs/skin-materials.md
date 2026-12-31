@@ -474,7 +474,7 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | Two state dots, or two series of a chart, with almost the same colour. A `series3` that a skin leaves out is free, because it is near to `accent`. | A distance of 0.07 in OKLab |
 | A warning or a success with the colour of the accent | The same distance |
 | A series of a chart with the colour of the Card | A distance of 0.03 |
-| A bar with no fill, no line, and no shadow while content scrolls below it. A bar can be clear at rest. | A distance of 0.03 |
+| A bar that nobody can tell from the page or from a Card while content scrolls below it. A bar can be clear at rest, and a bar of frosted glass needs no edge. | A distance of 0.03 |
 | A chosen item with the fill of a warning | A distance of 0.03 |
 | A row of a Table whose hover nobody can follow. It only helps to read, so a faint one is right. | A distance of 0.012 |
 | A row whose hover does not show on a popup | A contrast of 1.09 on its fill, and 1.05 on each stop of its sheen |
@@ -488,9 +488,9 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | An icon over an inner shadow that reaches the icon, with the distance from the same sizes | 3 |
 | A focus mark in the middle of a shadow of its own colour. The loader reads the shadow where the mark lies, outside a control and inside a tab or a row. A shadow in the colour of a tone counts for each tone. | 3 on two of the four sides |
 | A focus mark that a popup, a bar, or a Page cuts, because these boxes scroll | The width and the gap of the mark fit in `side`, `ends`, and `bottom` of the box |
-| A control that is off and stands out more than the same control when it is on. The fill, the line, and the shadow count against the colour below the control, and the text counts against its own fill, with the strength of `surface.fade`. The loader refuses it only when its strongest part and the sum of its parts are both more. | At most 0.03 more |
+| A control that is off and stands out more than the same control when it is on. The fill, the line, and the shadow count against the colour below the control, and the text counts against its own fill, with the strength of `surface.fade`. The loader refuses it when its strongest part and the sum of its parts are both more, or when its fill, line, and shadow alone are much more. | At most 0.03 more, and at most 0.33 more for the fill, the line, and the shadow alone |
 | Two Buttons or two chips that touch, with no edge that a person sees between them. A line or an inner shadow at the top or at the bottom is no such edge. This counts only when `group.gap` is below 1. | A distance of 0.03 |
-| Letters that do not fit inside the line of a Badge | The height without its lines is the size of `tag` or more. This counts for the Badge of the base look too, at the density of the skin. |
+| Letters that do not fit inside the line of a Badge | The height without its lines is the size of `tag` or more. A line at the bottom takes the same room at the top. This counts for the Badge of the base look too, at the density of the skin. |
 | An icon with an edge between two pixels | A whole number for each size of an icon |
 | A state that a skin leaves out, when berberine can not make a look that a person sees (`materials.left_out`) | The limits of that state |
 | A chosen look that is the same as the look at hover | A distance of 0.03 |
