@@ -352,7 +352,7 @@ describe('the sizes of a skin', () => {
   }
   const written = compileSkin(readSkin({ version: 1, name: 'full', title: 'Full', shape: { corners: base.shape?.corners ?? load('bevel.json').shape.corners, density: 1, sizes: full } }))
   const names = new Set([...written.matchAll(/--(brne-[\w-]+): \d+px/g)].map((match) => match[1]))
-  const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
+  const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx', 'skin/arrange.ts'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
   const uses = readers.matchAll(/--(brne-(?:button|field|chip|badge|tabs|checkbox|switch|slider|progress|row|divider|option|card|notice|popup|menu|dialog|tip|avatar|dot|facts|stat|cell|chart|group|focus|bar|page)-[\w-]+)/g)
   const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over'])
   const read = new Set([...uses].map((match) => match[1]).filter((name) => !own.has(name)))

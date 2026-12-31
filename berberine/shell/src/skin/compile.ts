@@ -1,3 +1,4 @@
+import { ARRANGED, formRules, ownForms } from './arrange.ts'
 import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
@@ -194,6 +195,7 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     ]),
     ...entryRules(panel.entry, scope),
   ].join('\n'),
+  arrangement: (forms, scope) => ARRANGED.flatMap((name) => forms[name] === undefined ? [] : formRules(name, forms[name], `${scope} `)).join('\n'),
 }
 
 const OWN_CORNER = '@property --brne-corner { syntax: "*"; inherits: false }\n'
@@ -249,7 +251,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion()].join('\n')),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), ownForms()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

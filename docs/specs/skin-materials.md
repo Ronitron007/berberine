@@ -151,7 +151,7 @@ A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral
 
 ## A skin `materials.skin`
 
-A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`, a `name`, a `title`, and one or more of the five layers.
+A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`, a `name`, a `title`, and one or more of the six layers.
 
 | Layer | What it holds |
 |---|---|
@@ -160,6 +160,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 | `shape` | The corner sizes `xs` to `xl`, the corner of a panel, the corner of a thumb, the density of the spacing, and the sizes of the parts (`materials.sizes`) |
 | `type` | The font of text, of a title, and of code, the weight of strong text, the letter case of a control, and the text styles (`materials.text_styles`) |
 | `motion` | The time and the curve of a control, of a panel that comes, and of a panel that goes, and how a popup comes in (`materials.motion`) |
+| `arrangement` | How the pieces of a part stand beside each other (`materials.arrangement`) |
 
 - A person can mix layers: the colours of one skin with the surface of another.
 
@@ -318,6 +319,29 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - Loops, such as the wheel of a Button that waits, belong to berberine. A skin cannot change them.
 
+## Arrangement `materials.arrangement`
+
+The layer `arrangement` tells how the pieces of a part stand beside each other. berberine writes each form, and a skin picks a form by its name. Thus a skin holds no layout of its own.
+
+| Name | Forms, the default first | Parts |
+|---|---|---|
+| `actions` | `start`, `end`, `fill` | The Buttons at the end of a Card and a StatusCard. With `fill`, they share the whole width. |
+| `labels` | `above`, `beside` | The label of a Select, a Combobox, a NumberInput, a DatePicker, a Textarea, a ChipGroup, and a SegmentedControl |
+| `rows` | `lines`, `apart` | List. With `apart`, a small space stands between two rows, and no line. |
+| `tabs` | `fit`, `fill` | Tabs. With `fill`, the bar is as wide as its place. |
+| `titles` | `start`, `center` | The title of a Dialog, and the head of a Card with no action |
+| `tick` | `end`, `start` | The mark of the picked option in a Select and a Combobox |
+
+- A form changes only where a piece stands. It never changes the order in which a screen reader reads, or in which the Tab key moves. The pieces show in that same order, from the top and from the left.
+
+- A label that the author hides takes no place in the form `beside`. That part looks as it does with `above`.
+
+- Each name can stay out. The part then has its default form.
+
+- A layout class that an agent puts on a part wins over a form.
+
+- `arrange.ts` holds the forms. A new form is one entry there. An older app does not know it, and asks for an update.
+
 ## What a skin cannot change `materials.fixed`
 
 - The behaviour, the structure, and the order of the content.
@@ -392,7 +416,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 | Later need | Where it goes |
 |---|---|
-| Arrangement | A layer of its own, `arrangement`, with forms that berberine writes and a skin picks by name |
+| More forms | One entry in `arrange.ts`, with its default first |
 | More states | One entry in the list of states, as `open` |
 | More text styles | One entry in the list of styles, with its default |
 | Motion of one part | A finer entry in `motion`, as with the materials |

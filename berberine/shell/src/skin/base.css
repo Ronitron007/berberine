@@ -73,6 +73,11 @@
 .brne-enter { transition-property: opacity, transform; transition-duration: var(--brne-panel-time, 100ms); transition-timing-function: var(--brne-panel-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-ending-style]) { transition-duration: var(--brne-leave-time, 100ms); transition-timing-function: var(--brne-leave-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-starting-style], [data-ending-style]) { opacity: 0 }
+.brne-actions { justify-content: flex-start }
+.brne-labels { display: flex; flex-direction: column }
+.brne-tabs { width: fit-content }
+.brne-tick { padding-inline: var(--brne-option-side, calc(var(--spacing) * 2)) calc(var(--spacing) * 8) }
+.brne-tick > .brne-tick-mark { inset-inline-end: calc(var(--spacing) * 2) }
 }
 @layer brne-skin.fixed {
 :is(.brne-well, .brne-track, .brne-raised, .brne-flat, .brne-note)[aria-invalid=true] { border-color: var(--destructive-text) !important }

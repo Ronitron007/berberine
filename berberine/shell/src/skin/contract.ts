@@ -1,9 +1,10 @@
 import { z } from 'zod'
+import { arrangement } from './arrange.ts'
 import { motion } from './motion.ts'
 import { size, sizes } from './sizes.ts'
 import { styles } from './text.ts'
 
-export const LAYERS = ['colours', 'surface', 'shape', 'type', 'motion'] as const
+export const LAYERS = ['colours', 'surface', 'shape', 'type', 'motion', 'arrangement'] as const
 export type Layer = (typeof LAYERS)[number]
 
 export const ROLES = {
@@ -301,5 +302,6 @@ export const skinSchema = z.strictObject({
   shape: shape.optional(),
   type: type.optional(),
   motion: motion.optional(),
+  arrangement: arrangement.optional(),
 })
 export type Skin = z.output<typeof skinSchema>

@@ -7,14 +7,19 @@ export const PARTS = `import { Alert, AlertTitle } from '@berberine/shell/ui/ale
 import { Avatar } from '@berberine/shell/ui/avatar.tsx'
 import { Badge } from '@berberine/shell/ui/badge.tsx'
 import { Button } from '@berberine/shell/ui/button.tsx'
-import { CardTitle } from '@berberine/shell/ui/card.tsx'
+import { CardFooter, CardHeader, CardTitle } from '@berberine/shell/ui/card.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
+import { ChipGroup } from '@berberine/shell/ui/chip-group.tsx'
+import { Dialog } from '@berberine/shell/ui/dialog.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
 import { List, ListRow } from '@berberine/shell/ui/list.tsx'
+import { NumberInput } from '@berberine/shell/ui/number-input.tsx'
 import { Popover } from '@berberine/shell/ui/popover.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
 import { Select } from '@berberine/shell/ui/select.tsx'
 import { Switch } from '@berberine/shell/ui/switch.tsx'
+import { Tabs, TabsList, TabsTrigger } from '@berberine/shell/ui/tabs.tsx'
+import { Textarea } from '@berberine/shell/ui/textarea.tsx'
 
 export function Parts() {
   return (
@@ -51,6 +56,18 @@ export function Parts() {
       <SegmentedControl label="Wide range" className="max-w-none" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} value="a" onValueChange={() => undefined} />
       <Popover label="More">A box</Popover>
       <Select label="Size" options={[{ value: 's', label: 'Small' }]} value="s" onValueChange={() => undefined} className="w-24" />
+      <div id="laid" className="flex w-80 flex-col gap-2">
+        <CardHeader><CardTitle>Plan</CardTitle></CardHeader>
+        <NumberInput label="Weight" value={70} onValueChange={() => undefined} unit="kg" help="In the morning" />
+        <NumberInput label="Height" hideLabel value={180} onValueChange={() => undefined} />
+        <Textarea label="Note" value="Two short lines" onValueChange={() => undefined} />
+        <ChipGroup label="Days" options={[{ value: 'm', label: 'Mon' }, { value: 't', label: 'Tue' }]} value={['m']} onValueChange={() => undefined} />
+        <Select label="Unit" options={[{ value: 'k', label: 'Kilogram' }, { value: 'p', label: 'Pound' }]} value="k" onValueChange={() => undefined} />
+        <Tabs defaultValue="a"><TabsList><TabsTrigger value="a">Day</TabsTrigger><TabsTrigger value="b">Week</TabsTrigger></TabsList></Tabs>
+        <List label="Meals"><ListRow title="Lunch" /><ListRow title="Dinner" /></List>
+        <CardFooter className="gap-2"><Button variant="outline">Cancel</Button><Button>Store</Button></CardFooter>
+        <Dialog label="Open plan" title="A plan">Text</Dialog>
+      </div>
     </div>
   )
 }
@@ -96,6 +113,9 @@ Object.assign(stately.shape.sizes, {
   popup: { width: 222, side: 21, ends: 17, gap: 13 }, menu: { least: 190, most: 300, side: 6 },
 })
 export const states = readSkin(stately)
+const laidOut = (name, arrangement) => readSkin({ version: 1, name, title: name, arrangement })
+export const laid = laidOut('laid', { actions: 'end', labels: 'beside', rows: 'apart', tabs: 'fill', titles: 'center', tick: 'start' })
+export const spread = laidOut('spread', { actions: 'fill' })
 export const COMBINED = [
   [[], undefined], [['inactive'], 'inactive'], [['inactive', 'hover'], 'hover'], [['hover', 'focus'], 'focus'], [['focus', 'open'], 'open'], [['open', 'hover', 'pressed'], 'pressed'],
   [['busy', 'hover'], 'busy'], [['busy', 'disabled'], 'disabled'], [['chosen'], 'chosen'], [['chosen', 'inactive'], 'chosen.inactive'], [['chosen', 'hover'], 'chosen.hover'],

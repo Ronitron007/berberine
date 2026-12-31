@@ -131,5 +131,6 @@
     "control": { "time": 0, "curve": [0, 0, 1, 1] },
     "panel": { "time": 0, "curve": [0, 0, 1, 1], "entry": { "kind": "fade" } },
     "leave": { "time": 0, "curve": [0, 0, 1, 1] }
-  }
+  },
+  "arrangement": { "actions": "end", "tick": "start" }
 }

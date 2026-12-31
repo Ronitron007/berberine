@@ -46,7 +46,7 @@ export interface ListRowProps {
  * @program List, ListRow
  */
 function List({ label, children, className }: ListProps) {
-  return <ul aria-label={label} className={clsx("flex min-w-0 flex-col divide-y-(length:--brne-divider-thick,1px) divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
+  return <ul aria-label={label} className={clsx("brne-rows flex min-w-0 flex-col divide-y-(length:--brne-between,var(--brne-divider-thick,1px)) divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
 }
 
 const CONTROL = "a[href], button, input, select, textarea, [tabindex], [contenteditable]";

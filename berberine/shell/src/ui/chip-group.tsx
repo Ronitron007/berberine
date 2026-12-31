@@ -38,7 +38,7 @@ export interface ChipGroupProps<Value extends string = string> {
 function ChipGroup<Value extends string>({ label, hideLabel = false, options, value, onValueChange, multiple = true, disabled = false, className }: ChipGroupProps<Value>) {
   const labelId = useId();
   return (
-    <div className={clsx("flex min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))", className)} data-brne="chip-group">
+    <div className={clsx("brne-labels min-w-0 gap-(--brne-field-gap,--spacing(1))", className)} data-brne="chip-group">
       <span id={labelId} className={hideLabel ? "sr-only" : clsx("brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>{label}</span>
       <ToggleGroup<Value>
         aria-labelledby={labelId}
