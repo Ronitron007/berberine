@@ -397,7 +397,8 @@
   }
 
   :is([data-brne='date-picker'], [data-brne='number-input'], [data-brne='closable-tabs'], [data-brne='chip-group'], [data-brne='player-bar'], [data-brne='toolbar'], [data-brne='status-card-actions'], [data-brne='prev-next']) { --brne-group-gap: 8px; &, .gap-1\.5:not([data-slot='button']), .gap-1:not(.flex-col, [data-slot='button']) { column-gap: 8px; } }
-  [data-brne='chip-group'] .gap-1\.5, [data-brne='toolbar'] { row-gap: 8px; }
+  [data-brne='chip-group'] { --brne-chip-gap: 8px; }
+  [data-brne='toolbar'] { row-gap: 8px; }
 
   [data-brne='message'] {
     [data-brne='message-quote'] { border-color: var(--next-line); line-height: 15px; }
