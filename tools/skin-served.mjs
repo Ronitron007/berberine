@@ -296,6 +296,20 @@ try {
     await page.close()
     return found
   }
+  const drawnMarks = async (layers) => {
+    const page = await open(layers)
+    const style = (selector) => page.locator(selector).first().evaluate((element) => { const { color, outlineColor, outlineStyle, strokeWidth, strokeLinecap, width } = getComputedStyle(element); return { color, outlineColor, outlineStyle, strokeWidth, strokeLinecap, width } })
+    const marks = []
+    for (const control of ['#laid [role=tab]:text-is("Day")', '#plain']) {
+      await page.locator(control).focus()
+      await page.keyboard.press('Shift')
+      await page.waitForTimeout(400)
+      marks.push(await style(control))
+    }
+    const found = { marks, lines: await Promise.all(['usual', 'own', 'classed'].map((name) => style(`#${name}-line`))), chevron: await style('#laid [data-brne=select] [role=combobox] svg'), link: await style('#link') }
+    await page.close()
+    return found
+  }
   const [plain, whole, colours, surface, shape, type, dark, forced, mixed, motion] = await Promise.all([look(), look(LAYERS), look(['colours']), look(['surface']), look(['shape']), look(['type']), look(LAYERS, { colorScheme: 'dark' }), look(LAYERS, { forcedColors: 'active' }), look([`colours:${skin.name}`, `surface:${other.name}`]), look(['motion'])])
 
   check('the built page wears a skin that came after the build', whole.press.borderTopWidth === '3px' && whole.press.borderTopLeftRadius === '13px' && whole.press.fontFamily.includes('Courier New') && whole.press.backgroundColor === 'rgb(138, 28, 124)' && whole.press.color === 'rgb(255, 255, 255)', JSON.stringify(whole.press))
@@ -345,6 +359,10 @@ try {
   check('a skin picks the form of each part', JSON.stringify(forms(moved)) === JSON.stringify({ beside: [true, true, true, true], lost: 0, shared: false, tabs: true, between: 4, middle: true, tickFirst: true, dialogMiddle: true }), JSON.stringify(moved))
   check('the Buttons stand at the start, at the end, or share the width', today.ends[0] < today.ends[1] && moved.ends[0] > moved.ends[1] && filled.shared && filled.ends[0] === filled.ends[1], JSON.stringify([today, moved, filled].map(({ ends }) => ends)))
   check('no form turns the order of the page around, and nothing is wider than its place', [today, moved, filled].every(({ backward, wide }) => backward === 0 && wide), JSON.stringify([today, moved, filled].map(({ backward, wide }) => [backward, wide])))
+  const [bare, inked, airy] = [await drawnMarks(), await drawnMarks(LAYERS), await drawnMarks([`shape:${other.name}`])]
+  check('the focus mark on a chosen tab with a strong fill has the colour of its label, and the mark on a Button keeps its own', inked.marks[0].outlineStyle === 'solid' && inked.marks[0].outlineColor === inked.marks[0].color && inked.marks[1].outlineColor !== inked.marks[1].color && bare.marks[0].outlineColor === bare.marks[1].outlineColor, JSON.stringify([bare.marks, inked.marks]))
+  check('a skin sets the line and the size of an icon, and a line of the author wins', JSON.stringify([bare, inked, airy].map(({ lines, chevron }) => [...lines.map(({ strokeWidth }) => strokeWidth), chevron.width])) === JSON.stringify([['2px', '1px', '1px', '16px'], ['2.75px', '1px', '1px', '16px'], ['1.5px', '1px', '1px', '18px']]) && inked.lines[0].strokeLinecap === 'square', JSON.stringify([bare, inked, airy].map(({ lines, chevron }) => [lines, chevron])))
+  check('a link has a colour of its own', bare.link.color === plain.title.color && inked.link.color === 'rgb(27, 77, 255)', JSON.stringify([bare.link, plain.title, inked.link]))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]

@@ -11,6 +11,7 @@ import { CardFooter, CardHeader, CardTitle } from '@berberine/shell/ui/card.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
 import { ChipGroup } from '@berberine/shell/ui/chip-group.tsx'
 import { Dialog } from '@berberine/shell/ui/dialog.tsx'
+import { Plus } from '@berberine/shell/ui/icons.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
 import { List, ListRow } from '@berberine/shell/ui/list.tsx'
 import { NumberInput } from '@berberine/shell/ui/number-input.tsx'
@@ -45,6 +46,8 @@ export function Parts() {
       <Button id="iconed" variant="outline"><svg id="icon" viewBox="0 0 16 16" /></Button>
       <Button size="icon-xs" aria-label="Close it"><svg id="small-icon" viewBox="0 0 16 16" /></Button>
       <Switch id="lit" aria-label="Fan" defaultChecked />
+      <Plus id="usual-line" /><Plus id="own-line" strokeWidth={1} /><Plus id="classed-line" className="stroke-1" />
+      <Button id="link" variant="link" className="self-start">Read more</Button>
       <List label="Days">
         <ListRow title="Monday" onPress={() => undefined} />
         <ListRow title="Tuesday" />
