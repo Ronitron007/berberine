@@ -56,7 +56,8 @@ describe('text and marks are measured where they lie', () => {
     ['a track with a hard edge across it, which looks like a chosen segment', ({ surface }) => { surface.track.rest.sheen = { angle: 90, stops: HARD_EDGE } }, 'surface.track.rest.sheen: a hard edge across a track'],
     ['a green text that a coloured Card hides', ({ colours, surface }) => { surface.plate.rest.sheen = { angle: 180, stops: [{ at: 0, colour: 'success/40' }, { at: 100, colour: 'success/40' }] }; colours.light.divider = '#777777' }, 'colours.light.success: the contrast on a Card or a popup, with its sheen'],
     ['a small Button whose thick line and inner shadows cover its label', ({ surface, shape }) => { Object.assign(surface.raised.rest, { lineWidth: 3, shadow: [4, -4].map((y) => ({ x: 0, y, spread: 4, colour: 'tone.ink', inset: true })) }); for (const size of ['xs', 'sm']) shape.sizes.button[size].height = 24 }, 'surface.raised.rest: the contrast of the text of the tone neutral in the light mode'],
-    ['a bar with no edge, so that the content below it stops at nothing', ({ surface }) => { surface.bar = { rest: { fill: 'none', ink: 'inherit' }, scrolled: {} } }, 'surface.bar.scrolled: the distance of a bar from the content that scrolls below it in the light mode'],
+    ['a bar with no edge, so that the content below it stops at nothing', ({ surface }) => { surface.bar = { rest: { fill: 'none', ink: 'inherit' }, scrolled: {} } }, 'surface.bar.scrolled: the distance of a bar from the page and the Cards that scroll below it in the light mode'],
+    ['a bar in the colour of the page with no edge', ({ colours, surface }) => { colours.light.page = '#ECE9DB'; surface.bar = { rest: { fill: 'page', ink: 'text' }, scrolled: {} } }, 'surface.bar.scrolled: the distance of a bar from the page and the Cards that scroll below it in the light mode'],
     ['a series of a Chart that has the colour of the Card', ({ colours }) => { colours.light.series4 = colours.light.card }, 'colours.light.series4: the distance from a Card, on which a Chart lies,'],
     ['an inner shadow in the colour of the label that reaches the label', ({ surface }) => { surface.raised.rest.shadow = [{ x: 0, y: 12, colour: 'tone.ink', inset: true }] }, 'surface.raised.rest: the contrast of the text of the tone neutral in the light mode'],
   ])('so %s is refused', (_, edit, fault) => {
@@ -68,6 +69,11 @@ describe('text and marks are measured where they lie', () => {
     ['a warning that is violet', (skin) => both(skin, (palette, mode) => { palette.warning = mode === 'light' ? '#6D28D9' : '#D8B4FE' }), 'colours.light.warning: the strength of the orange'],
   ])('and %s is refused, because it says another thing', (_, edit, fault) => {
     expect(refusals('ink', edit).join('\n')).toContain(fault)
+  })
+
+  it('and a bar of frosted glass needs no edge, because the content shines through it', () => {
+    const frosted = (blur) => refusals('ink', ({ surface }) => { surface.bar = { rest: { fill: 'none', ink: 'text' }, scrolled: { fill: 'card/84', blur } } })
+    expect(frosted(12)).toEqual([])
   })
 
   it('and a success in the colour of the main Button is refused', () => {

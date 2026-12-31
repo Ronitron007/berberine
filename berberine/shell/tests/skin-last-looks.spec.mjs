@@ -63,6 +63,11 @@ describe('a control that is off', () => {
     expect(loud('fill')).toEqual([])
   })
 
+  it('does not take a full colour that one that is on does not have', () => {
+    const full = off(({ flat }) => { flat.rest.ink = 'text'; flat.disabled = { fill: 'errorFill', ink: 'onError' } })
+    expect(placesOf(about(full, 'how much less it stands out'))).toEqual(['surface.flat.disabled'])
+  })
+
   it('does not have stronger words than one that is on', () => {
     const words = (ink) => about(off(({ flat }) => { flat.rest.ink = 'muted'; flat.disabled = { ink } }), 'how much less it stands out')
     expect(placesOf(words('text'))).toEqual(['surface.flat.disabled'])
@@ -104,7 +109,8 @@ describe('an inner shadow', () => {
     const badge = (lineWidth, more = {}) => about(refusals('ink', ({ surface, shape }) => { Object.assign(surface.note.rest, { lineWidth, shadow: [rim], ...more }); shape.sizes.badge = { height: 20, side: 8 }; shape.sizes.chip = { height: 32, side: 12 } }), 'surface.note.rest: the contrast of the text')
     expect(badge(1)).toEqual([])
     expect(badge(3)).not.toEqual([])
-    expect(badge(2, { lineSides: 'bottom' })).toEqual([])
+    expect(badge(1, { lineSides: 'bottom' })).toEqual([])
+    expect(badge(3, { lineSides: 'bottom' })).toEqual(badge(3))
   })
 
   it('does not lie over the icon of a small Button', () => {
@@ -114,6 +120,12 @@ describe('an inner shadow', () => {
     }
     expect(icon(20)).toEqual(['surface.raised.pressed'])
     expect(icon(14)).toEqual([])
+  })
+
+  it('at the side of an icon starts inside the line too', () => {
+    const icon = (lineWidth) => placesOf(about(refusals('ink', ({ surface, shape }) => { Object.assign(surface.raised.rest, { lineWidth, shadow: [{ x: 3, y: 0, colour: 'tone.ink', inset: true }] }); shape.sizes.button = { ...shape.sizes.button, xs: { height: 24, side: 16, icon: 16 } } }), 'the contrast of an icon'))
+    expect(icon(1)).toEqual([])
+    expect(icon(3)).toContain('surface.raised.rest')
   })
 })
 
@@ -158,6 +170,15 @@ describe('a look that a skin leaves out', () => {
     own.surface.flat['chosen.pressed'] = { fill: 'accentPressed', ink: 'onAccent' }
     const { made, ...read } = readSkin(own)
     expect(faultsOf({ ...read, surface: made })).toEqual([])
+  })
+
+  it('does not hide a fault of one material behind a change of another one', () => {
+    const inner = (colour) => [ring(colour, { spread: 1, inset: true })]
+    const found = refusals('ink', ({ colours, surface }) => {
+      Object.assign(colours.light, { chosen: '#E2E2E2', hover: '#F0F0F0', text: '#111111', muted: '#5E5E5E' })
+      Object.assign(surface.flat, { pressed: { fill: 'fill', ink: 'text' }, open: { fill: 'hover', ink: 'text' }, chosen: { fill: 'chosen', ink: 'text', shadow: inner('text/94') }, 'chosen.pressed': { fill: 'chosen', ink: 'text', shadow: inner('text') } })
+    })
+    expect(placesOf(found)).toEqual(['surface.flat.chosen.pressed'])
   })
 
   it('stays out of the data, and a look of the skin stays as it is', () => {

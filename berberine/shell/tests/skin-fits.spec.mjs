@@ -55,7 +55,7 @@ describe('a low Badge', () => {
     const low = (lineWidth, more = {}) => about(sized('ink', { badge: { height: 16, side: 6 } }, ({ surface }) => { Object.assign(surface.note.rest, { lineWidth, ...more }) }), 'the room inside the line')
     expect(low(2)).toEqual([])
     expect(low(3)).toEqual(['shape.sizes.badge.height: the room inside the line of a Badge for letters of 11 is -1. It must be 0 or more'])
-    expect(low(3, { lineSides: 'bottom' })).toEqual([])
+    expect(low(3, { lineSides: 'bottom' })).toEqual(low(3))
   })
 
   it('has it with a size of its own too, when the skin packs the page', () => {

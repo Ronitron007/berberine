@@ -114,7 +114,7 @@ describe('the fade of a control that is off', () => {
     surface.fade = 100
     for (const [name, look] of Object.entries({ raised: { fill: 'well', ink: 'muted', line: 'muted', shadow: [] }, flat: off, well: { ...off, lineStyle: 'dotted' }, choice: { ink: 'errorFill' }, note: { ...off, fill: 'fill', line: 'muted' }, meter: { fill: 'muted' }, check: { line: 'muted', fill: 'fill' }, track: { fill: 'muted' } })) {
       surface[name].disabled = look
-      if (surface[name].chosen !== undefined && name !== 'track') surface[name]['chosen.disabled'] = { fill: 'muted', ink: 'card' }
+      if (surface[name].chosen !== undefined && name !== 'track') surface[name]['chosen.disabled'] = name === 'flat' ? { fill: 'fill', ink: 'muted' } : { fill: 'muted', ink: 'card' }
     }
   }
 

@@ -2,6 +2,7 @@ import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { compileBase, compileSkin } from '../src/skin/compile.ts'
+import { CONTROL } from '../src/skin/controls.ts'
 import { readSkin } from '../src/skin/load.ts'
 import { Button } from '../src/ui/button.tsx'
 import { Card } from '../src/ui/card.tsx'
@@ -40,17 +41,18 @@ describe('a Card that a person can press', () => {
   })
 
   it('leaves a press on a Slider, on a control that the arrow keys reach, and on a control that is off to them', async () => {
-    const others = [h(Slider, { key: 'slider', label: 'Size', min: 0, max: 9, value: 3, onValueCommit: () => undefined }), h('span', { key: 'radio', id: 'radio', role: 'radio', 'aria-checked': false, tabIndex: -1 }, 'Large'), h(Button, { key: 'off', id: 'off', disabled: true }, h('i', { id: 'off-mark' }))]
+    const others = [h(Slider, { key: 'slider', label: 'Size', min: 0, max: 9, value: 3, onValueCommit: () => undefined }), h('span', { key: 'radio', id: 'radio', role: 'radio', 'aria-checked': false, tabIndex: -1 }, 'Large'), h('span', { key: 'switch', id: 'switch', role: 'switch', 'aria-checked': false, 'aria-disabled': true, 'data-disabled': '' }, 'Sound'), h(Button, { key: 'off', id: 'off', disabled: true }, h('i', { id: 'off-mark' }))]
     await show(h(Card, { onPress: calls, label: 'Open' }, others))
-    for (const selector of ['[data-brne=slider] .brne-track', '[data-brne=slider] span', '#radio', '#off', '#off-mark']) await click(selector)
+    for (const selector of ['[data-brne=slider] .brne-track', '[data-brne=slider] span', '#radio', '#switch', '#off', '#off-mark']) await click(selector)
     expect(calls).not.toHaveBeenCalled()
     expect(box.querySelector('[data-slot=card]').className).toContain('[&_:is(:disabled,[data-disabled])]:pointer-events-auto!')
   })
 
   it('runs from a box that only a script can focus', async () => {
-    await show(h(Card, { onPress: calls, label: 'Open' }, h('div', { id: 'box', tabIndex: -1 }, 'Details')))
+    await show(h(Card, { onPress: calls, label: 'Open' }, h('div', { id: 'box', tabIndex: -1 }, 'Details'), h('div', { id: 'part', role: 'region', tabIndex: -1 }, 'More')))
     await click('#box')
-    expect(calls).toHaveBeenCalledTimes(1)
+    await click('#part')
+    expect(calls).toHaveBeenCalledTimes(2)
   })
 
   it('does not run when the pointer selects its text, but a key and a press on the selected text run it', async () => {
@@ -80,7 +82,7 @@ describe('a Card that a person can press', () => {
 
   it('shows the pointer, the focus, and the press on the whole Card, but not while they are on another control', () => {
     const css = compileBase(readSkin(base))
-    for (const doing of [':hover', ':active']) expect(css).toContain(`.brne-plate:where(:has(> [data-covers=card])${doing}:not(:has(:is(a[href], button, input, select, textarea, label, summary, audio, video, [role][tabindex], [tabindex]:not([tabindex="-1"]), [contenteditable], [data-brne=slider]):not([data-covers=card])${doing})))`)
+    for (const doing of [':hover', ':active']) expect(css).toContain(`.brne-plate:where(:has(> [data-covers=card])${doing}:not(:has(:is(${CONTROL}):not([data-covers=card])${doing})))`)
     const skin = loadSkin('ink.json')
     skin.surface.plate.focus = { line: 'accent' }
     expect(compileSkin(readSkin(skin))).toContain('.brne-plate:where(:has(> [data-covers=card]:focus-visible)) {')

@@ -13,13 +13,13 @@ export interface Fit { surface: WholeSurface, sizes: Sizes, styles: Styles, dens
 const OWN_FOCUS = { width: 2, gap: 3 }
 
 const lettersOf = (styles: Styles, name: TextName) => styles[name]?.size ?? TEXTS[name].own.size
-const nearest = (rooms: readonly Room[]): Room => ({ side: Math.min(...rooms.map(({ side }) => side)), ends: Math.min(...rooms.map(({ ends }) => ends)) })
+const nearest = (rooms: readonly Room[]): Room => ({ ...rooms[0], side: Math.min(...rooms.map(({ side }) => side)), ends: Math.min(...rooms.map(({ ends }) => ends)) })
 const BUTTONS = { xs: [24, 8, 'controlSmall'], sm: [28, 10, 'controlSmall'], md: [32, 12, 'control'], lg: [36, 16, 'control'] } as const satisfies Record<string, [height: number, side: number, text: TextName]>
 const LEAST_HEIGHT = 24
 const TAB_IN_ITS_BAR = 7
 const OWN_BADGE = 20
 
-export function drawnIn({ shape, type }: Pick<Skin, 'shape' | 'type'>): Omit<Drawn, 'only'> {
+export function drawnIn({ shape, type }: Pick<Skin, 'shape' | 'type'>): Drawn {
   const { density = 1, sizes = {}, icons } = shape ?? {}
   const styles = type?.styles ?? {}
   const icon = icons?.sizes ?? { tiny: OWN.sizes.tiny * density, normal: OWN.sizes.normal * density }
@@ -29,7 +29,7 @@ export function drawnIn({ shape, type }: Pick<Skin, 'shape' | 'type'>): Omit<Dra
     const [height, side, name] = BUTTONS[size]
     const own = sizes.button?.[size]
     const around = inside(own?.height ?? Math.max(height * density, LEAST_HEIGHT), own?.icon ?? OWN.sizes.normal * density)
-    return { text: words(own, [height, side], name), icon: { side: around, ends: around } }
+    return { text: words(own, [height, side], name), icon: { side: around, ends: around, sideHoldsTheLine: true } }
   })
   const button = { text: nearest(buttons.map(({ text }) => text)), icon: nearest(buttons.map(({ icon }) => icon)) }
   const tab = (sizes.tabs?.height ?? Math.max(32 * density, 30)) - TAB_IN_ITS_BAR

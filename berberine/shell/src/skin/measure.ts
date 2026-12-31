@@ -7,8 +7,8 @@ export type Mode = (typeof MODES)[number]
 export interface Measure { path: string[], what: string, score: number, least: number }
 export type WholeSurface = Surface & Record<{ [Name in Material]: (typeof MATERIALS)[Name]['of'] extends undefined ? Name : never }[Material], Looks>
 export interface Ground { colour: Colour, ink: Ref }
-export interface Room { side: number, ends: number }
-export interface Drawn { text: Partial<Record<Material, Room>>, icon: Partial<Record<Material, Room>>, focus: { width: number, gap: number }, only: readonly Material[] }
+export interface Room { side: number, ends: number, sideHoldsTheLine?: boolean }
+export interface Drawn { text: Partial<Record<Material, Room>>, icon: Partial<Record<Material, Room>>, focus: { width: number, gap: number } }
 
 const TEXT = 4.5
 const MARK = 3
@@ -26,6 +26,7 @@ const SAFE_HUES = [['success', 'green'], ['warning', 'orange']] as const
 const OTHER_HUE = -0.03
 const DIMS = 0.2
 const LOUD = 0.1
+const LOUDER_BODY = 0.3
 const FAINT_TEXT = 1.5
 const FADES_ENOUGH = 70
 
@@ -81,7 +82,7 @@ const FAINT_SHADE = 0.01
 const DOUBLE_NEEDS = 3
 const FROM_THE_EDGE: Room = { side: 8, ends: 8 }
 const LINE_LEFT = { solid: 1, double: 2 / 3, dashed: 3 / 5, dotted: 1 / 2 } as const
-export const linesAbove = ({ lineWidth = 0, lineSides = 'all' }: Change) => lineWidth * (lineSides === 'all' ? 2 : 1)
+export const linesAbove = ({ lineWidth = 0, lineSides = 'all' }: Change) => lineWidth * (lineSides === 'facing' ? 1 : 2)
 const covered = (gap: number, blur: number) => blur === 0 ? Number(gap < 0) : 1 / (1 + Math.exp(3.4 * gap / blur))
 const farthest = (from: readonly Colour[], to: readonly Colour[], glare = 0) => Math.max(...to.map((one, at) => apart(one, from[at] ?? one, glare)))
 const sumOf = (parts: readonly number[]) => parts.reduce((sum, one) => sum + one, 0)
@@ -130,7 +131,7 @@ export function painter(palette: Palette, tone: Tone = 'neutral', boxes: readonl
     const moved = one.x * x + one.y * y
     return over(fade(colour(one.colour), covered(away - one.spread + (inside ? moved : -moved), one.blur)), back)
   }, ground)
-  const behindText = (recipe: Change, under: Colour, room: Room) => seen(recipe, under).flatMap((body) => [body, ...(recipe.shadow?.some(({ inset }) => inset) === true ? SIDES.map(([x, y]) => shadeAt(recipe.shadow, true, [x, y, x === 0 ? room.ends - linesAbove(recipe) / 2 : room.side], body)) : [])])
+  const behindText = (recipe: Change, under: Colour, room: Room) => seen(recipe, under).flatMap((body) => [body, ...(recipe.shadow?.some(({ inset }) => inset) === true ? SIDES.map(([x, y]) => shadeAt(recipe.shadow, true, [x, y, (x === 0 ? room.ends : room.side) - (x === 0 || room.sideHoldsTheLine === true ? linesAbove(recipe) / 2 : 0)], body)) : [])])
   const shadesAt = (shadow: Change['shadow'], body: Change, under: Colour) => [true, false].flatMap((inside) => EDGES.map(([x, y, away]) => shadeAt(shadow, inside, [x, y, away], inside ? over(sheenOf(body)?.at(BOX.across / 2 + x * (BOX.across / 2 - away), BOX.down / 2 + y * (BOX.down / 2 - away)) ?? readColour('transparent'), fill(body, under)) : under)))
   const shades = (from: Change, to: Change, under: Colour, glare = 0) => farthest(shadesAt(from.shadow, to, under), shadesAt(to.shadow, to, under), glare)
   const grain = (sheen: DrawnSheen | undefined, body: Colour, glare: number) => {
@@ -176,7 +177,7 @@ export function painter(palette: Palette, tone: Tone = 'neutral', boxes: readonl
     parts: (recipe: Change, { colour: under, ink }: Ground) => [fill(recipe, under), line(recipe, under), over(colour(inkOn(recipe, { colour: under, ink })), under)],
     sees: (recipe: Change, under: Colour) => Math.max(ratio(fill(recipe, under), under), ratio(line(recipe, under), under)),
     shows,
-    stands: (recipe: Change, ground: Ground, words: boolean) => { const parts = [shows(recipe, ground.colour), words ? wordsStand(recipe, ground) : 0]; return { most: Math.max(...parts), whole: sumOf(parts) } },
+    stands: (recipe: Change, ground: Ground, words: boolean) => { const parts = [shows(recipe, ground.colour), words ? wordsStand(recipe, ground) : 0]; return { body: parts[0] ?? 0, most: Math.max(...parts), whole: sumOf(parts) } },
   }
 }
 
@@ -202,7 +203,7 @@ const oneOfEach = (grounds: readonly Ground[]) => [...new Map(grounds.map((groun
 type Worn = Partial<Record<State, Change>> & { rest: Change }
 export const wear = (name: Material, looks: Looks) => Object.fromEntries(recipesOf(name, looks)) as Worn
 
-export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: Mode, { text = {}, icon = {}, focus = { width: 2, gap: 3 }, only = MATERIAL_NAMES }: Partial<Drawn> = {}): Generator<Measure> {
+export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: Mode, { text = {}, icon = {}, focus = { width: 2, gap: 3 } }: Partial<Drawn> = {}): Generator<Measure> {
   const painters = new Map<string, ReturnType<typeof painter>>()
   const painted = (tone: Tone = 'neutral', small = false) => {
     const name = `${tone} ${String(small)}`
@@ -231,7 +232,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const grounds: Partial<Record<Material, Ground[]>> = { overlay: [card], dialog: [card], tip: [card], bar: [card], plate: [card, ...boxes], choice: oneOfEach(around.flatMap((below) => groundsIn(track.rest, below))), knob: [mark.rest, mark.chosen ?? mark.rest].flatMap((groove) => groundsIn(groove)) }
   const groundsOf = (material: Material) => grounds[material] ?? around
 
-  for (const { material, looks } of given.filter(({ material }) => only.includes(material))) {
+  for (const { material, looks } of given) {
     const { tones } = MATERIALS[material]
     const { change } = painted('neutral', SMALL.includes(material))
     const recipes = STATES.flatMap((state) => looks[state] === undefined ? [] : [[state, looks[state]] as const])
@@ -252,7 +253,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
       const [shown, dimmed] = [looks[on], looks[off]]
       if (shown === undefined || dimmed === undefined || material === 'meter') continue
       const words = !NO_TEXT.includes(material)
-      const louder = tones.flatMap((tone) => groundsOf(material).map((ground) => { const [off, before] = [painted(tone).stands(dimmed, ground, words), painted(tone).stands(shown, ground, words)]; return Math.min(faded * off.most - before.most, faded * off.whole - before.whole) }))
+      const louder = tones.flatMap((tone) => groundsOf(material).map((ground) => { const [off, before] = [painted(tone).stands(dimmed, ground, words), painted(tone).stands(shown, ground, words)]; return Math.max(Math.min(faded * off.most - before.most, faded * off.whole - before.whole), faded * off.body - before.body - LOUDER_BODY) }))
       yield { path: at(material, off), what: `how much less it stands out than at ${on} in the ${mode} mode`, score: -Math.max(...louder), least: -CHANGE }
     }
     for (const [state, recipe] of recipes) {
@@ -347,7 +348,9 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const ownColour = (role: Role, grounds: readonly Colour[]) => Math.min(...grounds.map((ground) => ratio(readColour(palette[role]), ground)))
   for (const role of ['text', 'muted', 'success', 'warning', 'error', 'info', 'link'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
   for (const role of SERIES) yield { path: ['colours', mode, role], what: 'the distance from a Card, on which a Chart lies,', score: Math.min(...[card, ...groundsIn(plate)].map((ground) => apart(readColour(palette[role]), ground.colour))), least: CHANGE }
-  yield { path: at('bar', surface.bar.scrolled === undefined ? 'rest' : 'scrolled'), what: `the distance of a bar from the content that scrolls below it in the ${mode} mode`, score: shows(bar.scrolled ?? bar.rest, card.colour), least: CHANGE }
+  const moving = bar.scrolled ?? bar.rest
+  const shinesThrough = (moving.blur ?? 0) > 0 ? apart(fill(moving, readColour(palette.text)), fill(moving, card.colour)) : 0
+  yield { path: at('bar', surface.bar.scrolled === undefined ? 'rest' : 'scrolled'), what: `the distance of a bar from the page and the Cards that scroll below it in the ${mode} mode`, score: Math.max(shinesThrough, Math.min(...[page, card.colour].map((colour) => shows(moving, colour)))), least: CHANGE }
   const chosenBodies = (['choice', 'flat', 'row'] as const).flatMap((name) => {
     const looks = own(name)
     if (looks?.chosen === undefined || marksInItsInk(name, 'chosen', looks.chosen)) return []
