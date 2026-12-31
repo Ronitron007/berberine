@@ -420,7 +420,8 @@ The third improvement round changes a look only in these cases.
 | A title in Plain, on a page that an agent built | It had the font of the computer | It has Bricolage Grotesque, from the files of the app |
 | A sheen between two colours | The browser mixed the colours in a way that the loader did not measure | The browser mixes them in sRGB, as the loader does |
 | A bar with a sheen and no fill, with Reduce Transparency | It lost its sheen and was clear | It keeps its sheen. No content lies under it then. |
-| Checkbox, Switch, the close mark of a tab, "Show more", and each control in a dense skin | They took a click only on their own box, such as 16 by 16 points | They take a click on 24 by 24 points or more. They look the same. |
+| Checkbox, Switch, the close mark of a tab, and "Show more" | They took a click only on their own box, such as 16 by 16 points | They take a click on 24 by 24 points or more. They look the same. |
+| A small Button, a chip, and a bar of tabs at a low density | At the density 0.875 they were 21 and 28 points high | They are 24 and 30 points high or more. At the default density they look the same. |
 | A SegmentedControl with one-letter options in a box that fits them | Each segment was about 15 points wide | Each segment is 24 points wide or more |
 
 ## Checks `materials.checks`
@@ -433,7 +434,7 @@ The third improvement round changes a look only in these cases.
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
 | The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, or a material can still move with Reduce Motion |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
-| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there. |
+| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. |
 | The stories `Text Styles` and `Motion` | A popup does not have the time of the skin, or does not come to rest at its place |
 | The stories of Page | Content does not go behind a glass bar, the focus stays behind a bar, or a child that fills the middle does not fit |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, loses its focus mark, or has a control with a click box under 24 points at the smallest density. In the dark run, which has Reduce Motion, it also fails when any part has a transition that moves it |
