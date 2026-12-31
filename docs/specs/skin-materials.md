@@ -110,6 +110,37 @@ Thus Tabs and a Checkbox can look different. So can a menu and a Tooltip, and th
 
 - A Toolbar or a PlayerBar that is not in a Page stays at `rest`. A page can put `data-scrolled` on it.
 
+### States `materials.states`
+
+A state is an attribute that the part has already. A skin gives a look for a state, and the look names only what changes. The table of materials lists the states that a skin must give. This table lists the states that a skin can give. Without one, the part looks as it does at `rest`, or as it does when it is chosen.
+
+| State | When | Materials |
+|---|---|---|
+| `inactive` | The window does not have the keyboard. The page has the mark `data-inactive`. | `raised`, `flat`, `choice`, `check`, `meter`, `note` |
+| `hover` | The pointer is on it | `plate`, `check` |
+| `focus` | It shows the focus mark. A `well` and a `handle` also take the focus of a field inside them. | `raised`, `flat`, `well`, `choice`, `note`, `check`, `handle` |
+| `open` | Its popup or its section is open | `raised`, `flat`, `well` |
+| `pressed` | A person holds it down | `plate`, `flat`, `choice`, `note`, `check` |
+| `busy` | It works, such as the send button of a Composer | `raised` |
+| `dragged` | A person drags it | `plate`, `choice` when it is chosen, `handle` |
+| `disabled` | It is off | `raised`, `flat`, `well`, `track`, `choice`, `thumb`, `meter`, `note`, `check`, `knob`, `handle` |
+
+- When two states are true, the later one in this table wins.
+
+- A chosen thing does not take these looks. It has looks of its own, with the names `chosen.hover`, `chosen.disabled`, and so on. Thus a skin that gives a grey `disabled` look does not hide that a Checkbox is on.
+
+- A plate shows `hover` and `pressed` only when a person can press it, such as a Card that is a button.
+
+- The body of a `choice` changes only when it is chosen, and then only for `chosen.inactive`, `chosen.dragged`, and `chosen.disabled`. In each other state only the ink changes, because the label of a SegmentedControl is apart from its body.
+
+- `corner` is the corner in points while a control is under the pointer, pressed, chosen, or dragged. It works on `raised`, `choice`, `check`, and `note`. The corner at rest stays in `shape`. A corner is not enough to tell a state, because another skin can give the shape.
+
+- `surface.fade` is the strength of a thing that is off, in percent, also of its label. The default is 45. With more than 70, each control needs a `disabled` look that a person can tell from the look at rest.
+
+- The focus mark always shows. A skin sets its colour with `focus`, and its width and its distance in `materials.sizes`. A `focus` look comes on top of the mark and never takes its place.
+
+- The page of a widget sets `data-inactive` when its window loses the keyboard. A widget window rarely has the keyboard, so a person sees this look most of the time. The header of the window is a view of its own. A click on it also takes the keyboard from the page.
+
 ## Tones `materials.tones`
 
 The tones are `neutral`, `quiet`, `accent`, `danger`, `error`, `success`, `warning`, `info`, and `clear`. A tone gives nine colours to the recipe: `fill`, `hover`, `pressed`, `ink`, `muted`, `line`, `shine`, `shade`, and `mark`. The colour `muted` is the grey text on the tone. On a strong fill it is the same as `ink`. The colour `mark` is the tone as text or as a line on a Card. Each one points at a colour role. The `neutral` tone has the fill `control`. A skin that leaves `control` out gets the fill of a Card there. berberine owns the tones. The contract also refuses a skin that hides the tone of a control or of a message at rest, under the pointer, or during a press. Thus a skin cannot make a danger Button look safe.
@@ -130,7 +161,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - A person can mix layers: the colours of one skin with the surface of another.
 
-- A recipe has these properties and no other: `fill`, `sheen`, `ink`, `line`, `lineWidth`, `lineStyle`, `lineSides`, `shadow`, `blur`, and `shift`.
+- A recipe has these properties and no other: `fill`, `sheen`, `ink`, `line`, `lineWidth`, `lineStyle`, `lineSides`, `shadow`, `blur`, `shift`, and `corner`.
 
 - A recipe names colours only by role or by tone, such as `tone.fill` or `shade/40`. It holds no colour value. Thus each surface works with each palette.
 
@@ -178,6 +209,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | `dialog` | `width`, `side`, `gap` | Dialog |
 | `tip` | `width` | Tooltip |
 | `group` | `gap` | Toolbar, ChipGroup, and other groups of controls |
+| `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
 | `bar` | `side`, `ends` | The top and the bottom of a Page, and a bar with a body |
 | `page` | `side`, and `width` when the skin limits it | The middle of a Page |
 
@@ -308,6 +340,9 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | In the dark mode, a popup that is darker than the page and the Card below it | Not darker |
 | A text style whose lines lie over each other, or a body or a caption with lines that are too near | A line of 1 time the size, and 1.2 for `body` and `caption` |
 | A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
+| A look for a state that is the same as the look that it changes, and a chosen look for a state that is the same as the look of that state when it is not chosen | A distance of 0.03 |
+| A control that is off and looks as if it is on. This counts only when `surface.fade` is more than 70. | A distance of 0.07 |
+| The text of a control that is off, when nobody can find it. The strength of `surface.fade` counts. | 1.5 |
 | A thing that moves at one speed: a control, or a popup that slides or grows | The curve bends by 0.05 or more. With the time 0, or for a popup that only fades, each curve is right. |
 | A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
@@ -339,7 +374,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | Later need | Where it goes |
 |---|---|
 | Arrangement | A layer of its own, `arrangement`, with forms that berberine writes and a skin picks by name |
-| More states | One entry in the list of states, as `scrolled` |
+| More states | One entry in the list of states, as `open` |
 | More text styles | One entry in the list of styles, with its default |
 | Motion of one part | A finer entry in `motion`, as with the materials |
 | More colour roles | One entry in the list of roles, with `falls`. The next ones are the text on a full success fill, and the fifth series of a chart. Today `success` is the text of a success message, so its fill must stay pale. The fifth series and the text of an axis share `muted`. |
