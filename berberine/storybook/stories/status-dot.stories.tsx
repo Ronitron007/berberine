@@ -28,9 +28,10 @@ export const Tones: Story = { render: () => (
   await expect(new Set(looks).size).toBe(5)
 } }
 export const Pulse: Story = { args: { pulse: true, showLabel: true }, play: async ({ canvas }) => {
-  const pulse = getComputedStyle(document.querySelector('[data-brne=status-dot-pulse]')!)
+  const ring = document.querySelector<HTMLElement>('[data-brne=status-dot-pulse]')!
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  await expect([pulse.display === 'none', pulse.animationName]).toEqual(still ? [true, 'ping'] : [false, 'ping'])
+  await expect(getComputedStyle(ring).animationName).toBe(still ? 'none' : 'ping')
+  if (still) await expect(ring.offsetWidth).toBe(mark().offsetWidth + 6)
   await expect(mark()).toBeVisible()
   await expect(canvas.getByText('Running')).toBeVisible()
 } }

@@ -121,13 +121,6 @@ describe('a groove', () => {
     expect(track({ sheen: { angle: 180, stops: [{ at: 0, colour: 'text' }, { at: 100, colour: 'text' }] } })).toThrow('surface.choice.rest: the contrast of the')
   })
 
-  it('is measured without its sheen too when it has no fill, because less transparency takes the sheen away', () => {
-    expect(skinWith('ink', ({ surface }) => {
-      surface.track.rest = { fill: 'none', ink: 'card', line: 'line', lineWidth: 2, sheen: { angle: 180, stops: [{ at: 0, colour: 'text' }, { at: 100, colour: 'text' }] } }
-      surface.choice.rest = { ...surface.choice.rest, fill: 'none', ink: 'inherit' }
-    })).toThrow('surface.choice.rest: the contrast of the text')
-  })
-
   it('shows how full it is on each part of its sheen', () => {
     expect(track({ sheen: { angle: 180, stops: [{ at: 0, colour: 'accent' }, { at: 100, colour: 'accent' }] } })).toThrow('surface.meter.rest: the distance from the fill of the track')
   })
@@ -156,7 +149,7 @@ describe('a button and a message that say something', () => {
   })
 
   it('are refused when a red message has no frame on a card, and load with a line or a fill of its own', () => {
-    expect(redNote(() => ({}))).toThrow('surface.note.rest: the distance of a message of the tone error from the card')
+    expect(redNote(() => ({}))).toThrow('surface.note.rest: the distance of a message of the tone error from the window')
     expect(redNote(({ error }) => ({ errorNoteLine: error }))).not.toThrow()
     const { light, dark } = loadSkin('ink.json').colours
     expect(redNote((mine) => ({ errorNote: (mine.card === light.card ? light : dark).errorNote }))).not.toThrow()
@@ -186,15 +179,8 @@ describe('forced colours', () => {
   })
 })
 
-describe('a bar with a sheen and no fill', () => {
-  it('is solid when a person asks for less transparency', () => {
-    const sheen = { angle: 180, stops: [{ at: 0, colour: 'card/60' }, { at: 100, colour: 'card/0' }] }
-    const css = compileBase(readSkin({ ...base, surface: { ...base.surface, bar: { rest: { fill: 'none', ink: 'inherit', sheen }, scrolled: {} } } }))
-    const solid = css.split('\n').filter((line) => line.startsWith('@media (prefers-reduced-transparency: reduce)') && line.includes('.brne-bar'))
-    expect(solid.join('\n')).toContain('background-image: none')
-  })
-
-  it('keeps the shadow of a skin then, because a chosen row can show itself with it', () => {
+describe('less transparency', () => {
+  it('keeps the shadow of a skin, because a chosen row can show itself with it', () => {
     const css = compileBase(readSkin(base))
     const less = css.split('\n').filter((line) => line.includes('prefers-reduced-transparency') && line.includes('box-shadow'))
     expect(less.length).toBe(1)

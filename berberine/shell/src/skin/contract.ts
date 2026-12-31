@@ -116,7 +116,9 @@ const REF = new RegExp(`^(?:none|inherit|(?:${ROLE_NAMES.join('|')}|tone\\.(?:${
 const ref = z.custom<Ref>((value) => typeof value === 'string' && REF.test(value), 'name a colour role or a tone, such as card, shade/40, or tone.fill')
 const shadow = z.strictObject({ x: size(-8, 8), y: size(-8, 16), blur: size(0, 40).default(0), spread: size(-8, 4).default(0), colour: ref, inset: z.boolean().default(false) })
 const FARTHEST = 4
-const sheen = z.strictObject({ angle: size(0, 360), every: size(2, 40).optional(), stops: z.array(z.strictObject({ at: size(0, 100), colour: ref })).min(2).max(6) })
+const FINEST = 2
+const sheen = z.strictObject({ angle: size(0, 360), every: size(FINEST, 40).optional(), stops: z.array(z.strictObject({ at: size(0, 100), colour: ref })).min(2).max(6) })
+  .refine(({ every, stops }) => every === undefined || every * (Math.max(...stops.map(({ at }) => at)) - (stops[0]?.at ?? 0)) / 100 >= FINEST, `a pattern repeats from its first stop to its last one. Put them ${String(FINEST)} points or more apart`)
 const step = size(-FARTHEST, FARTHEST).refine(Number.isInteger, 'write a whole number, so that no edge is between two pixels')
 const change = z.strictObject({
   fill: ref,
@@ -140,7 +142,7 @@ const NO_INK = /\/|^tone\.(?!(?:ink|muted|mark)$)/
 export const POPUPS = ['overlay', 'dialog', 'tip'] as const satisfies Material[]
 const BOXES: readonly Material[] = ['plate', ...POPUPS]
 const SOFT = 8
-const HALF = 50
+export const HALF = 50
 
 export const looks = z.strictObject({ rest, hover: change.optional(), pressed: change.optional(), chosen: change.optional(), scrolled: change.optional() })
 export type Looks = z.output<typeof looks>
@@ -157,13 +159,14 @@ export function recipesOf(name: Material, looks: Looks): [State, Change][] {
   return STATES.filter((state) => recipes[state] !== undefined).map((state) => [state, Object.assign({}, ...BUILDS_ON[state].map((step) => recipes[step]))])
 }
 
-const TONE_SHOWS = /^tone\.(?:fill|hover|pressed|mark)(?:\/(?:[5-9]\d|100))?$/
+const TONE_BODY = /^tone\.(?:fill|hover|pressed|mark)(?:\/|$)/
+export const toneShareOf = (ref: Ref) => TONE_BODY.test(ref) ? strengthOf(ref) / 100 : 0
 const THIN = /\/[1-4]?\d$/
-const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (TONE_SHOWS.test(fill) || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || TONE_SHOWS.test(colour) || THIN.test(colour))
+const showsTone = ({ fill = 'none', ink, sheen: over }: Change) => (toneShareOf(fill) >= HALF / 100 || ink === 'tone.mark') && (over?.stops ?? []).every(({ colour }) => colour === 'none' || toneShareOf(colour) >= HALF / 100 || THIN.test(colour))
 
 const MAY_STAY: readonly State[] = ['scrolled']
 export const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']
-const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
+export const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
 

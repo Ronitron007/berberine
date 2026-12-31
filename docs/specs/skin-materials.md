@@ -191,6 +191,10 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - A class that an agent puts on a part wins over a size of the skin.
 
+- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. Most parts have a least size of 24 points. Only a low density meets it. A bar of tabs is 30 points high or more. The width of a Button and of a tab comes from their text, so one with a single narrow letter can be about 20 points wide. These least sizes are in the default of the part, so a size of the skin stays exact and a class of an agent wins. The Checkbox, the Switch, the close mark of a tab, and the button of a ClampedText are smaller on purpose. The class `brne-reach` gives them an empty box of 24 points around their middle.
+
+- The box of `brne-reach` is in the normal flow and makes no layer. Thus a header with no `z-index` covers a control that scrolls under it, as before. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls can add up to 4 points to the length of that box.
+
 - `sizes.ts` holds the bounds. Three relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 
 ## Text styles `materials.text_styles`
@@ -260,6 +264,8 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - This is a fixed look (`materials.fixed`). No skin and no class of a page can bring the movement back on a material.
 
+- The pulse of a StatusDot becomes a still ring, so a person still sees that the thing runs.
+
 - Loops, such as the wheel of a Button that waits, belong to berberine. A skin cannot change them.
 
 ## What a skin cannot change `materials.fixed`
@@ -280,15 +286,21 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 | It refuses | Limit |
 |---|---|
-| Text or grey text with too little contrast on a surface, in each state, tone, and mode, also at each stop of a sheen. A control is measured on the page, on a Card, on each popup, and on a bar, with the sheen of that box. | 4.5 |
+| Text or grey text with too little contrast on a surface, in each state, tone, and mode, also at each stop of a sheen and at seven points between two stops. A control is measured on the page, on a Card, on each popup, and on a bar, with the sheen of that box. | 4.5 |
 | A focus mark, a field, a Checkbox, its tick, or a thumb that a person cannot find, on a Card or on a popup | 3 |
-| An empty track that has the look of the Card or the popup below it | A distance of 0.03, or another depth |
+| An empty track that has the look of the Card or the popup below it | A distance of 0.03 |
 | A line that is thinner than 1 point. A `double` line counts as `solid` below 3 points. | 0, or 1 to 3 points |
-| A hover or a chosen look that is the same as the look at rest, or a press that is the same as the hover. A blur, a shadow, a sheen, or a line that nobody can see does not count. A Button is measured in each of its tones. | A distance of 0.03, or another depth |
+| A hover or a chosen look that is the same as the look at rest, or a press that is the same as the hover. A blur, a shadow, a sheen, or a line that nobody can see does not count. A sheen that turns by one degree does not count, because the loader compares what a person sees and not the data. A Button is measured in each of its tones. | A distance of 0.03, or another place |
 | A control that moves between two pixels, or that moves away from the pointer | Whole points, and at most 4 points between two looks |
 | A main Button or a danger Button that looks like a plain one | A distance of 0.07 for the fill, the line, and the text together |
-| A message with the tone `error`, `success`, or `warning` that shows no frame on a Card or on a popup | A distance of 0.07 for the fill, the line, and the shadow together |
-| A plain control or a message that is the same as the Card or the popup below it | The same change |
+| A plain Button or a quiet Button with a full fill in the colour of the main Button, also when its line is different. The check runs when the tone gives half of the fill or more, with the sheen counted. A skin whose Buttons all have the fill of the Card, and whose line and text tell the tone, is right. | A distance of 0.1 between the fills |
+| A pattern (`sheen.every`) whose first and last stops are almost at one place, because a browser paints one flat colour for it | 2 points from the first stop to the last one |
+| A message with the tone `error`, `success`, or `warning` that a person cannot find on the window, on a Card, or on a popup | A distance of 0.028 for the fill, the line, or the shadow. The loader adds the light that a screen reflects, because two dark colours look more alike on a real screen. |
+| A plain control or a message that is the same as the Card or the popup below it | A distance of 0.03 |
+| Grey text that is as strong as the main text | The contrast of the text is 1.2 times the contrast of the grey text |
+| A divider that is stronger than the text | Not stronger |
+| A veil that leaves the page behind a Dialog as clear as before | It takes 20% of the distance between the text and the page |
+| A danger colour, a danger Button, or an error message that is not red | A red strength of 0.07 in OKLab, between pink and orange red. A fill with no colour is right when its text is red. |
 | Two state dots, or two series of a chart, with almost the same colour | A distance of 0.07 in OKLab |
 | A warning with the colour of the accent | The same distance |
 | A chosen item with the fill of a warning | A distance of 0.03 |
@@ -296,10 +308,13 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | In the dark mode, a popup that is darker than the page and the Card below it | Not darker |
 | A text style whose lines lie over each other, or a body or a caption with lines that are too near | A line of 1 time the size, and 1.2 for `body` and `caption` |
 | A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
+| A thing that moves at one speed: a control, or a popup that slides or grows | The curve bends by 0.05 or more. With the time 0, or for a popup that only fades, each curve is right. |
 | A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
-- The loader does not find each fault. A sheen with all its stops at one point draws nothing, and it counts as a change today. A full sheen in the colour of the Card can hide an empty track.
+- The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. On a much bigger box, a pattern with small steps can look different. It refuses a hover that only turns a pattern with steps of 8 points or less, because it compares the mean colour of such a pattern.
+
+- The loader does not refuse a small click box. Each part takes a click on 24 by 24 points or more, also when the skin draws it smaller (`materials.sizes`).
 
 - A skin with no colours is measured with the colours of the base look. A skin with no surface is measured with the surface of the base look.
 
@@ -341,7 +356,7 @@ flowchart LR
   F[parts: material, tone, state] --> E
 ```
 
-- `contract.ts` holds the materials, the states, the tones, the colour roles, and the schema. `sizes.ts` holds the sizes, `text.ts` the text styles, and `motion.ts` the motion. The types come from them. `load.ts` and `measure.ts` hold the refusals.
+- `contract.ts` holds the materials, the states, the tones, the colour roles, and the schema. `sizes.ts` holds the sizes, `text.ts` the text styles, `motion.ts` the motion, and `fonts.ts` the fonts that the app brings. `sheen.ts` draws a sheen for the loader. The types come from them. `load.ts` and `measure.ts` hold the refusals.
 
 - `compile.ts` turns a skin into CSS. It is a pure function. The build, a test, Storybook, and later the app call the same function.
 
@@ -395,19 +410,34 @@ The second improvement round changes the default look only in these cases.
 | A chosen row in the high contrast mode of Windows | Nothing showed that it was chosen | It has a frame |
 | A Badge that is a link, with Reduce Motion | Each of its properties could move | Only its colours change slowly |
 
+The third improvement round changes a look only in these cases.
+
+| Part | Before | Now |
+|---|---|---|
+| StatusDot with `pulse`, with Reduce Motion | It looked like a dot with no pulse | A still ring lies around the dot |
+| A success message in the dark mode of Plain | Its fill was almost the colour of the window | Its fill is a clear dark green, `#2A3512` |
+| A popup in Terminal | It came in at one speed | It starts fast and comes to rest slowly, in the same 90 ms |
+| A title in Plain, on a page that an agent built | It had the font of the computer | It has Bricolage Grotesque, from the files of the app |
+| A sheen between two colours | The browser mixed the colours in a way that the loader did not measure | The browser mixes them in sRGB, as the loader does |
+| A bar with a sheen and no fill, with Reduce Transparency | It lost its sheen and was clear | It keeps its sheen. No content lies under it then. |
+| Checkbox, Switch, the close mark of a tab, and "Show more" | They took a click only on their own box, such as 16 by 16 points | They take a click on 24 by 24 points or more. They look the same. |
+| A small Button, a chip, and a bar of tabs at a low density | At the density 0.875 they were 21 and 28 points high | They are 24 and 30 points high or more. At the default density they look the same. |
+| A SegmentedControl with one-letter options in a box that fits them | Each segment was about 15 points wide | Each segment is 24 points wide or more |
+
 ## Checks `materials.checks`
 
 | Check | It fails when |
 |---|---|
 | The loader spec of the shell, `tests/skin-loader-holes.spec.mjs` | A role reads a property that a material changes, or a fault that a person sees loads. The faults are a grey popup with a control that nobody can read, a control that leaves the pointer, a state that does not show, a main Button that looks plain, and a message with no frame. |
+| The bad looks spec of the shell, `tests/skin-bad-looks.spec.mjs` | A skin loads with one of these faults: a text that is gone in the middle of a sheen, a state that only its data tells, a colour that does the wrong job, or a thing that moves at one speed |
 | The contract spec of the shell | A skin file breaks the schema, a skin of an earlier round does not load, a refusal does not fire, a size loses against the wrong class, or a generated file in git is old |
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
 | The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, or a material can still move with Reduce Motion |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
-| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one |
+| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. |
 | The stories `Text Styles` and `Motion` | A popup does not have the time of the skin, or does not come to rest at its place |
 | The stories of Page | Content does not go behind a glass bar, the focus stays behind a bar, or a child that fills the middle does not fit |
-| `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, or loses its focus mark in that skin. In the dark run, which has Reduce Motion, it also fails when any part has a transition that moves it |
+| `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, loses its focus mark, or has a control with a click box under 24 points at the smallest density. In the dark run, which has Reduce Motion, it also fails when any part has a transition that moves it |
 
 ## What this level cannot do `materials.limits`
 
@@ -418,8 +448,6 @@ The second improvement round changes the default look only in these cases.
 - A `well` has no look for the pointer or for a dragged file. An ImageUpload draws these looks by itself.
 
 - A skin cannot change a structure.
-
-- The press area of a Checkbox and of a Switch is as big as its box. A skin can make the box 24 points, but the default is smaller.
 
 - A skin cannot pick a font for one text style. The titles and the numbers have the title font, and all other text has the text font.
 

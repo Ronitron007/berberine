@@ -17,14 +17,14 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={clsx(
-        "peer brne-track brne-check size-(--brne-checkbox-size,--spacing(4)) shrink-0 rounded-xs transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
+        "peer brne-reach brne-track brne-check size-(--brne-checkbox-size,--spacing(4)) shrink-0 rounded-xs transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none"
+        className="grid h-0 place-content-center text-current transition-none"
       >
         <CheckIcon className="size-[calc(var(--brne-checkbox-size,--spacing(4))-var(--brne-line,1px)*2)]" />
       </CheckboxPrimitive.Indicator>

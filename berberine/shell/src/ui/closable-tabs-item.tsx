@@ -91,10 +91,10 @@ function Close({ disabled, onClose }: Pick<ItemProps, "disabled" | "onClose">) {
       disabled={disabled}
       onMouseDown={(event) => { event.preventDefault(); }}
       onClick={onClose}
-      className="absolute inset-y-0 end-1 my-auto flex size-4.5 items-center justify-center rounded-xs brne-flat transition-colors disabled:pointer-events-none disabled:opacity-45"
+      className="absolute inset-y-0 end-1 my-auto flex size-4.5 brne-reach items-center rounded-xs brne-flat transition-colors disabled:pointer-events-none disabled:opacity-45"
       data-brne="closable-tab-close"
     >
-      <XIcon className="size-3" />
+      <XIcon className="mx-auto size-3" />
     </button>
   );
 }

@@ -52,7 +52,7 @@ function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Sh
         <button
           type="button"
           onClick={() => { setOpen(!open); }}
-          className="rounded-xs brne-text-control-small underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
+          className="flex brne-reach items-center rounded-xs brne-text-control-small underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
         >
           {open ? lessLabel : moreLabel}
         </button>

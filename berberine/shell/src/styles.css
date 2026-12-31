@@ -12,7 +12,7 @@
 
 @font-face {
   font-family: 'Bricolage Grotesque';
-  src: url('./fonts/BricolageGrotesque[opsz,wdth,wght].ttf') format('truetype');
+  src: url('./fonts/BricolageGrotesque.ttf') format('truetype');
   font-weight: 400 800;
   font-display: swap;
 }

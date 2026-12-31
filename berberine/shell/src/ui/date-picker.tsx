@@ -65,7 +65,7 @@ const INPUT = clsx(
   "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
   "disabled:cursor-not-allowed disabled:opacity-45",
 );
-const DAY = "h-6 w-7.5 cursor-default p-0 align-middle data-today:font-bold data-today:underline data-today:underline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-45 focus-visible:outline-2";
+const DAY = "h-[max(--spacing(6),24px)] w-7.5 cursor-default p-0 align-middle data-today:font-bold data-today:underline data-today:underline-offset-2 data-disabled:pointer-events-none data-disabled:opacity-45 focus-visible:outline-2";
 const DAY_LOOK = {
   open: "rounded-sm border border-transparent brne-flat data-preview:bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",
   between: "border border-transparent bg-primary/25 data-outside:text-muted-foreground focus-visible:-outline-offset-2 focus-visible:outline-focus",

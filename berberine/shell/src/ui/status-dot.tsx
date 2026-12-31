@@ -10,7 +10,7 @@ export interface StatusDotProps {
   showLabel?: boolean;
   /** The colour. `default` is an empty ring, for a thing that is off or waits. */
   tone?: "default" | "info" | "success" | "warning" | "destructive";
-  /** The thing runs now. The pulse stops with the setting "Reduce motion", so the word must tell it too. */
+  /** The thing runs now. With the setting "Reduce motion", a still ring around the dot takes the place of the pulse. */
   pulse?: boolean;
   /** Layout classes, such as a margin. */
   className?: string;
@@ -35,7 +35,7 @@ function StatusDot({ label, showLabel = false, tone = "default", pulse = false, 
     <span className={clsx("relative inline-flex min-w-0 max-w-full gap-1.5 align-middle brne-text-caption", className)} data-brne="status-dot">
       <span aria-hidden="true" title={showLabel ? undefined : label} className="flex h-4 shrink-0 items-center">
         <span className="relative flex size-2">
-          {pulse ? <span className={clsx("absolute inset-0 animate-ping rounded-full border motion-reduce:hidden", TONES[tone])} data-brne="status-dot-pulse" /> : null}
+          {pulse ? <span className={clsx("absolute inset-0 animate-ping rounded-full border motion-reduce:-inset-[3px] motion-reduce:animate-none motion-reduce:bg-transparent", TONES[tone])} data-brne="status-dot-pulse" /> : null}
           <span className={clsx("relative size-full rounded-full border", TONES[tone])} data-brne="status-dot-mark" />
         </span>
       </span>
