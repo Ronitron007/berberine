@@ -197,7 +197,7 @@ describe('the click box of a control', () => {
 describe('a control stays apart from the things around it', () => {
   it.each([
     ['a shift in the look at rest, which moves a focus mark into a clipped edge', (skin) => { skin.surface.raised.rest.shift = [0, 3] }, 'surface.raised.rest.shift: a control at rest stays in its place'],
-    ['two Buttons that a finger can not tell apart', (skin) => { skin.shape.sizes = { group: { gap: 4 } } }, 'shape.sizes.group.gap: write a number from 6 to 16'],
+    ['two groups that are as far apart as two cards', (skin) => { skin.shape.sizes = { group: { gap: 40 } } }, 'shape.sizes.group.gap: write a number from 0 to 32'],
   ])('so %s is refused', (_, edit, fault) => {
     expect(refusals('ink', edit)).toEqual([expect.stringContaining(fault)])
   })

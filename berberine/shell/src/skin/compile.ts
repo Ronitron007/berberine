@@ -178,6 +178,8 @@ const busyMark = [
   '@media (prefers-reduced-motion: no-preference) { .brne-busy::before { animation: brne-turn 1s linear infinite } }',
 ].join('\n')
 
+const NEAR = '.brne-group { isolation: isolate } .brne-group > :where(:focus-visible, :has(:focus-visible)) { z-index: 1 }'
+
 function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
   const popup = `${scope} .brne-overlay.brne-enter`
   if (entry.kind === 'fade') return []
@@ -290,7 +292,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), busyMark, ownForms()].join('\n')),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), busyMark, NEAR, ownForms()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

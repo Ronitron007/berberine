@@ -6,14 +6,14 @@ export const MODES = ['light', 'dark'] as const
 export type Mode = (typeof MODES)[number]
 export interface Measure { path: string[], what: string, score: number, least: number }
 export type WholeSurface = Surface & Record<{ [Name in Material]: (typeof MATERIALS)[Name]['of'] extends undefined ? Name : never }[Material], Looks>
-interface Ground { colour: Colour, ink: Ref }
+export interface Ground { colour: Colour, ink: Ref }
 
 const TEXT = 4.5
 const MARK = 3
 const ROW = 1.09
 const ROW_ON_A_SHEEN = 1.05
 const APART = 0.07
-const CHANGE = 0.03
+export const CHANGE = 0.03
 const HELPS_TO_READ = 0.012
 const MESSAGE = 0.028
 const BOX_SHOWS = 0.02
@@ -81,7 +81,7 @@ const covered = (gap: number, blur: number) => blur === 0 ? Number(gap < 0) : 1 
 const farthest = (from: readonly Colour[], to: readonly Colour[], glare = 0) => Math.max(...to.map((one, at) => apart(one, from[at] ?? one, glare)))
 const rootMean = (of: readonly number[]) => Math.sqrt(of.reduce((sum, one) => sum + one * one, 0) / Math.max(of.length, 1))
 
-function painter(palette: Palette, tone: Tone = 'neutral') {
+export function painter(palette: Palette, tone: Tone = 'neutral') {
   const sheens = new Map<Change['sheen'], DrawnSheen>()
   const colour = (ref: Ref): Colour => {
     if (ref === 'none') return readColour('transparent')
@@ -141,6 +141,11 @@ function painter(palette: Palette, tone: Tone = 'neutral') {
       shades(from, to, ground.colour),
       apart(over(colour(inkOn(from, ground)), ground.colour), over(colour(inkOn(to, ground)), ground.colour)),
     ),
+    rim: (recipe: Change, under: Colour) => {
+      const body = fill(recipe, under)
+      const inside = (shadow: Change['shadow']) => shadesAt(shadow, recipe, under).slice(0, EDGES.length)
+      return Math.max(apart(edge(recipe, under), body), farthest(inside([]), inside(recipe.shadow)))
+    },
     reach: ({ shadow }: Change, under: Colour) => Math.max(0, ...SIDES.flatMap(([x, y]) => AWAY.filter((away) => apart(shadeAt(shadow, false, [x, y, away], under), under) >= FAINT_SHADE))),
     parts: (recipe: Change, { colour: under, ink }: Ground) => [fill(recipe, under), line(recipe, under), over(colour(inkOn(recipe, { colour: under, ink })), under)],
     sees: (recipe: Change, under: Colour) => Math.max(ratio(fill(recipe, under), under), ratio(line(recipe, under), under)),
@@ -162,7 +167,7 @@ function toneShare({ fill = 'none', sheen = null }: Change): number {
 }
 
 type Worn = Partial<Record<State, Change>> & { rest: Change }
-const wear = (name: Material, looks: Looks) => Object.fromEntries(recipesOf(name, looks)) as Worn
+export const wear = (name: Material, looks: Looks) => Object.fromEntries(recipesOf(name, looks)) as Worn
 
 export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: Mode): Generator<Measure> {
   const { fill, seen, change, sees, shows, faintest, inkOn, reach } = painter(palette)

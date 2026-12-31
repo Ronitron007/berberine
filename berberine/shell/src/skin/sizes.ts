@@ -19,15 +19,15 @@ export const sizes = z.strictObject({
   button: z.strictObject({ xs: button([24, 40], [6, 20]), sm: button([24, 44], [6, 24]), md: button([28, 56], [8, 32]), lg: button([32, 64], [8, 40]) }),
   field: box([28, 56], [6, 24]).extend({ most: widest, gap: inner }),
   chip: box([24, 36], [6, 20]).extend({ gap: inner }),
-  badge: box([18, 32], [4, 16]).extend({ gap: inner }),
-  tabs: box([32, 48], [6, 24]).extend({ gap: size(0, 12).optional(), most: widest, segment: size(2, 24).optional() }),
+  badge: box([16, 32], [4, 16]).extend({ gap: inner }),
+  tabs: box([32, 64], [6, 24]).extend({ gap: size(0, 12).optional(), most: widest, segment: size(2, 24).optional() }),
   checkbox: z.strictObject({ size: size(16, 28) }),
   switch: z.strictObject({ width: size(28, 64), height: size(16, 32), gap: size(0, 6), knob: z.strictObject({ off: size(SWITCH_MARK, 32), on: size(SWITCH_MARK, 32), pressed: size(SWITCH_MARK, 32) }).optional() }),
-  slider: z.strictObject({ track: size(4, 16), thumb: z.strictObject({ width: size(4, 24), height: size(12, 24) }) }),
+  slider: z.strictObject({ track: size(4, 16), thumb: z.strictObject({ width: size(4, 24), height: size(12, 44) }) }),
   progress: z.strictObject({ height: size(4, 16) }),
   row: box([28, 64], [6, 24]).extend({ start: size(0, 32).optional(), end: size(0, 32).optional(), corner: size(0, 28).optional(), outer: size(0, 28).optional(), gap: size(4, 24).optional(), trail: size(4, 24).optional(), lines: size(0, 8).optional() }),
   divider: z.strictObject({ thick: size(0, 4), inset: size(0, 64) }),
-  option: box([24, 44], [6, 24]),
+  option: box([24, 48], [6, 24]),
   card: z.strictObject({ side: size(8, 32), ends: size(8, 32), gap: size(4, 32) }),
   notice: z.strictObject({ side: size(8, 24), ends: size(4, 24), gap: size(4, 16) }),
   popup: z.strictObject({ width: size(200, 480), side: size(4, 32), ends: size(4, 32), bottom: size(4, 32).optional(), gap: size(0, 16) }),
@@ -40,7 +40,7 @@ export const sizes = z.strictObject({
   stat: z.strictObject({ lines: size(0, 12), unit: size(2, 12) }),
   cell: z.strictObject({ size: size(12, 28), gap: size(0, 6) }),
   chart: z.strictObject({ corner: size(0, 12), mark: size(0, 5).optional() }),
-  group: z.strictObject({ gap: size(6, 16) }),
+  group: z.strictObject({ gap: size(0, 32) }),
   focus: z.strictObject({ width: size(2, 4), gap: size(1, 6) }),
   bar: z.strictObject({ side: size(5, 24), ends: size(5, 16) }),
   page: z.strictObject({ side: size(6, 32), width: size(480, 1600).optional(), gap: size(4, 32).optional() }),
@@ -74,3 +74,5 @@ export function lengths(of: object, path: string): [name: string, value: string]
     return typeof value === 'object' && value !== null ? lengths(value, place) : value === undefined ? [] : [[place, `${String(value)}px`]]
   })
 }
+
+export type Sizes = z.output<typeof sizes>

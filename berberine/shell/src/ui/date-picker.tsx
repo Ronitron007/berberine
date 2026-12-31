@@ -166,7 +166,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
           const problem = state.invalid ? rule(locale, range, min, max) : invalid ? error : undefined;
           return (
             <>
-              <div className="flex min-w-0 items-center gap-(--brne-group-gap,--spacing(1.5))">
+              <div className="flex min-w-0 items-center brne-group gap-(--brne-group-gap,--spacing(1.5))">
                 {range ? <span id={firstId} hidden>first day</span> : null}
                 <DatePickerInput {...(range ? { "aria-labelledby": `${labelId} ${firstId}` } : {})} placeholder={datePattern(locale).placeholder} className={INPUT} data-brne="date-picker-input" />
                 {range ? (

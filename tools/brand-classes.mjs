@@ -43,6 +43,7 @@ const CORE_END = '/* brne-core:end */'
 const MARKERS = new Map([
   ...Object.entries(MATERIALS).filter(([, { of }]) => of !== undefined).map(([name, { of }]) => [`brne-${name}`, `a look that a skin can give apart from ${of}`]),
   ...ARRANGED.map((name) => [`brne-${name}`, 'a place whose form a skin picks']),
+  ['brne-group', 'a row of controls. The focus mark of one lies over the next one.'],
   ['brne-over', 'a box over other text. A see-through skin gives it a full fill.'],
   ['peer', 'Tailwind marker for `peer-*` variants; it has no rule of its own.'],
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],

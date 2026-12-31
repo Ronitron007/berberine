@@ -96,6 +96,7 @@
 .brne-busy::before { content: ""; position: absolute; inset: 0; margin: auto; height: min(var(--brne-icon-normal, calc(var(--spacing) * 4)), 100% - 4px); aspect-ratio: 1; border: 2px solid; border-top-color: transparent; border-radius: 50% }
 @keyframes brne-turn { to { rotate: 1turn } }
 @media (prefers-reduced-motion: no-preference) { .brne-busy::before { animation: brne-turn 1s linear infinite } }
+.brne-group { isolation: isolate } .brne-group > :where(:focus-visible, :has(:focus-visible)) { z-index: 1 }
 .brne-actions { justify-content: flex-start }
 .brne-labels { display: flex; flex-direction: column }
 .brne-tabs { width: fit-content }
