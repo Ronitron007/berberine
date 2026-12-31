@@ -20,7 +20,7 @@ export function More() {
   return (
     <div id="more" className="flex flex-col gap-4 pb-80" data-presses={JSON.stringify(presses)}>
       <Table><TableBody><TableRow id="table-row"><TableCell>Bread</TableCell></TableRow><TableRow id="table-chosen" data-state="selected"><TableCell>Milk</TableCell></TableRow></TableBody></Table>
-      <Card id="card" className="overflow-hidden" onPress={press('card')} label="Open the plan"><CardContent><Button id="inner" onClick={press('inner')}>Add</Button> <Button id="off" disabled>Later</Button> <span id="words">A plan for the week</span><Slider label="Size" min={0} max={9} value={3} onValueCommit={() => undefined} /></CardContent></Card>
+      <Card id="card" className="overflow-hidden" onPress={press('card')} label="Open the plan"><CardContent><Button id="inner" onClick={press('inner')}>Add</Button> <Button id="off" disabled>Later</Button> <p id="words">A plan for the week</p><Slider label="Size" min={0} max={9} value={3} onValueCommit={() => undefined} /></CardContent></Card>
       <Button id="busy" busy onClick={press('busy')}>Send</Button>
       <Button id="ghost" variant="ghost">Skip</Button>
       <Toolbar label="Tools"><Button id="first" size="sm" variant="outline">One</Button><Button id="second" size="sm" variant="outline">Two</Button></Toolbar>
