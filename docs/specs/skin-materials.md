@@ -340,9 +340,17 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - `arrive.entry` says how a new row comes in. `{ "kind": "fade" }` and `{ "kind": "slide", "by": 8 }` are the two ways. A slide comes from above, and it fades too.
 
-- A row that opens together with its List does not move. The List becomes ready 600 ms after it shows. Only a row that comes later moves in. The same goes for a List in a tab that opens again. For an Alert, the page is the thing that becomes ready.
+- A row that opens together with its List or its Table does not move. This is also true for a row that comes in the first 600 ms, because the first data often comes a moment later. Only a row that comes after that moves in.
 
-- A row that changes its place comes in at its new place, because the browser takes it out and puts it in again.
+- An Alert follows the thing that it stands in: the page, a tab, a Popover, or a Dialog. It moves in only when it comes later than that thing.
+
+- A row or an Alert moves in one time. It stays still when its List hides and shows again, or when the row changes its place.
+
+- No row and no Alert moves in while nobody sees the window. Thus a picture of a minimised window shows them whole.
+
+- A List and a Table of a program find each row again by its words. First they compare all the words, then the title or the first cell, and then the words without their numbers. Thus a new row at the top is the row that moves, also while each value changes.
+
+- An agent that writes its own page gives each row a key that belongs to its content. With the place of the row as its key, the wrong row moves in.
 
 - A row or an Alert that goes away is gone at once. The page takes it out, so no sheet can move it.
 
@@ -358,7 +366,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - With Reduce Motion of macOS, nothing moves over the screen. The knob of a Switch, the handle of a Slider, the bar of a Progress, and a pressed Button jump to their place. Before this version, they moved.
 
-- A popup, a panel, a new row, a new Alert, and a chart show at once.
+- A popup, a panel, a new row, a new Alert, and a chart show at once. The small box of a chart jumps to the pointer.
 
 - A colour can still change slowly, because that is no movement.
 
@@ -454,7 +462,7 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | A popup that comes from far away, because it then lies over its own control for a moment | 12 points |
 | A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` and `arrive`, 800 ms for `chart` |
 | A chart whose bars run past their value | A curve between 0 and 1 |
-| Initials that do not fit in the smallest Avatar of the skin | 1.7 times the size of the letters |
+| Initials that do not fit in the smallest Avatar of the skin | 1.7 times the size of the letters. With no `sizes.avatar.sm`, the smallest Avatar is 24 times the density. |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
 - The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. On a much bigger box, a pattern with small steps can look different. It refuses a hover that only turns a pattern with steps of 8 points or less, because it compares the mean colour of such a pattern.
@@ -587,7 +595,7 @@ The third improvement round changes a look only in these cases.
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
 | The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, a row that opens with its List moves, or a material can still move with Reduce Motion |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
-| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. |
+| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. It fails too when a row that opens with its List moves, when a new row does not move, or when a row moves with Reduce Motion. |
 | The stories `Text Styles` and `Motion` | A popup does not have the time of the skin, or does not come to rest at its place |
 | The stories of Page | Content does not go behind a glass bar, the focus stays behind a bar, or a child that fills the middle does not fit |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, loses its focus mark, or has a control with a click box under 24 points at the smallest density. In the dark run, which has Reduce Motion, it also fails when any part has a transition that moves it |
