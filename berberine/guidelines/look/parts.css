@@ -3,10 +3,12 @@
 
   .brne-tone-accent { border-color: transparent; }
 
-  .text-\[10px\] { font-size: 11px; line-height: 14px; }
+  :is(.text-\[10px\], .brne-own-heat, .brne-own-key) { font-size: 11px; line-height: 14px; }
+  [data-brne='avatar'][class*='5em/6'] > * { font-size: 1em; }
+  [data-brne='avatar'][class*='4em/3'] { font-size: 11.25px; }
   @layer brne-skin.look {
     :is(.brne-text-title, .brne-text-body, .brne-text-field, .brne-text-control):not(.brne-own-option) { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
-    :is(.brne-text-heading, .brne-text-caption, .brne-text-control-small, .brne-own-option):not(.brne-own-tip, .brne-own-chip) { font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
+    :is(.brne-text-heading, .brne-text-caption, .brne-text-control-small, .brne-text-axis, .brne-text-initials, .brne-own-option):not(.brne-own-tip, .brne-own-chip) { font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
   }
 
   :is([data-slot='button'], [data-brne='popover-trigger'], [data-brne='dialog-trigger'], [data-brne='toggle'], [data-brne='number-input'] button, [data-brne='date-picker-trigger']) {

@@ -63,7 +63,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={clsx(
-          "flex aspect-video justify-center text-xs [&_.recharts-text:is([fill='#666'],[fill='#808080'],[fill='#ccc'])]:fill-muted-foreground [&_line:is([stroke='#666'],[stroke='#ccc'])]:stroke-border [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface:focus-visible]:outline-2 [&_.recharts-surface:focus-visible]:-outline-offset-2 [&_.recharts-surface:focus-visible]:outline-focus",
+          "flex aspect-video justify-center brne-text-axis [&_.recharts-text:is([fill='#666'],[fill='#808080'],[fill='#ccc'])]:fill-muted-foreground [&_line:is([stroke='#666'],[stroke='#ccc'])]:stroke-border [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface:focus-visible]:outline-2 [&_.recharts-surface:focus-visible]:-outline-offset-2 [&_.recharts-surface:focus-visible]:outline-focus",
           className,
         )}
         {...props}
@@ -175,7 +175,7 @@ function ChartTooltipContent({
   return (
     <div
       className={clsx(
-        "grid min-w-[8rem] items-start gap-1.5 rounded-md px-2.5 py-1.5 text-xs brne-overlay",
+        "grid min-w-[8rem] items-start gap-1.5 rounded-md px-2.5 py-1.5 brne-text-axis brne-overlay",
         className,
       )}
     >

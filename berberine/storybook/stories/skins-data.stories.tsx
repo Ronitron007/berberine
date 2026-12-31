@@ -3,7 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor } from 'storybook/test'
 import { BarChartImpl, LineChartImpl } from '../../shell/src/charts-impl.tsx'
 import { Alert, AlertDescription, AlertTitle } from '@berberine/shell/ui/alert.tsx'
+import { Avatar } from '@berberine/shell/ui/avatar.tsx'
 import { Button } from '@berberine/shell/ui/button.tsx'
+import { Heatmap } from '@berberine/shell/ui/heatmap.tsx'
 import { List, ListRow } from '@berberine/shell/ui/list.tsx'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu']
@@ -73,5 +75,32 @@ export const Values: Story = {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) await expect(between).toEqual([])
     else await expect(between.length).toBeGreaterThan(5)
     await expect(Math.max(...path)).toBeLessThanOrEqual(to + 0.5)
+  },
+}
+
+const PEOPLE = ['Wanda Moss', 'Asha Iyer'] as const
+const sizeOf = (element: Element | null | undefined) => Number.parseFloat(getComputedStyle(element ?? document.body).fontSize)
+
+export const Words: Story = {
+  render: () => (
+    <div className="flex flex-col gap-3">
+      <span className="brne-text-axis">Words of a chart</span>
+      <span className="brne-text-initials">WM</span>
+      <div className="flex items-center gap-2">{(['sm', 'md', 'lg'] as const).flatMap((size) => PEOPLE.map((name) => <Avatar key={`${size} ${name}`} name={name} size={size} />))}</div>
+      <Heatmap label="Calls by day and hour" rows={DAYS} columns={['9', '12', '15', '18']} values={DAYS.map((_day, row) => WEEKS.flat().slice(row, row + 4))} unit="calls" />
+      <BarChartImpl props={{ labels: DAYS, series: [{ category: 'Steps', values: [1200, 5400, 3300, 9800] }] }} />
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelectorAll('.recharts-text').length).toBeGreaterThan(4), { timeout: 5_000 })
+    const [axis, initials] = [sizeOf(canvas.getByText('Words of a chart')), sizeOf(canvasElement.querySelector('.brne-text-initials'))]
+    const texts = [...canvasElement.querySelectorAll('.recharts-text')]
+    await expect([...new Set(texts.map(sizeOf))]).toEqual([axis])
+    const chart = canvasElement.querySelector('.recharts-surface')?.getBoundingClientRect()
+    await expect(texts.filter((text) => text.getBoundingClientRect().left < (chart?.left ?? 0))).toEqual([])
+    const avatars = [...canvasElement.querySelectorAll('[data-brne=avatar]')]
+    const letters = avatars.map((avatar) => avatar.firstElementChild)
+    await expect(letters.map((one) => sizeOf(one) / initials).map((share) => share.toFixed(2))).toEqual(['0.83', '0.83', '1.00', '1.00', '1.33', '1.33'])
+    await expect(avatars.filter((avatar, at) => (letters[at]?.getBoundingClientRect().width ?? 0) > avatar.clientWidth)).toEqual([])
   },
 }

@@ -3,7 +3,7 @@ import { arrangement } from './arrange.ts'
 import { besideText, icons } from './icons.ts'
 import { motion } from './motion.ts'
 import { size, sizes } from './sizes.ts'
-import { crowdedBy, styles, TEXTS } from './text.ts'
+import { crowdedBy, initialsIn, styles, TEXTS } from './text.ts'
 
 export const LAYERS = ['colours', 'surface', 'shape', 'type', 'motion', 'arrangement'] as const
 export type Layer = (typeof LAYERS)[number]
@@ -329,6 +329,8 @@ export const skinSchema = z.strictObject({
   if (type === undefined) return
   const crowded = crowdedBy(type.strong, type.styles)
   if (crowded !== undefined) context.addIssue({ code: 'custom', path: ['type', 'strong'], message: crowded })
+  const wide = type.styles?.initials && initialsIn(type.styles.initials.size, shape?.sizes?.avatar?.sm)
+  if (wide !== undefined) context.addIssue({ code: 'custom', path: ['type', 'styles', 'initials', 'size'], message: wide })
   if (shape?.icons === undefined) return
   const { size: letters, weight = type.strong } = { ...TEXTS.control.own, ...type.styles?.control }
   const message = besideText(shape.icons, { size: letters, weight })

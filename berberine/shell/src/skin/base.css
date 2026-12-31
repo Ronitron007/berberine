@@ -61,6 +61,8 @@
 .brne-text-number { font-size: 1.5rem; line-height: 1.3334; font-weight: var(--font-weight-semibold, 600) }
 .brne-text-number-large { font-size: 2.25rem; line-height: 1.1112; font-weight: var(--font-weight-semibold, 600) }
 .brne-text-number-hero { font-size: 3.75rem; line-height: 1.25; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-axis { font-size: 0.75rem; line-height: 1.3334 }
+.brne-text-initials { font-size: 0.75rem; font-weight: var(--font-weight-semibold, 600) }
 .brne-own-card { font-size: inherit; line-height: 1 }
 .brne-own-status { line-height: 1.375 }
 .brne-own-dialog { font-family: var(--bb-font-brand) }
@@ -70,6 +72,8 @@
 .brne-own-hint { line-height: 1.4546 }
 .brne-own-option { font-size: 0.75rem; line-height: 1.3334 }
 .brne-own-chip { font-size: 0.6875rem; line-height: inherit }
+.brne-own-heat { font-size: 0.625rem; line-height: 1.2 }
+.brne-own-key { font-size: 0.625rem; line-height: inherit }
 .brne-enter { transition-property: opacity, transform; transition-duration: var(--brne-panel-time, 100ms); transition-timing-function: var(--brne-panel-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-ending-style]) { transition-duration: var(--brne-leave-time, 100ms); transition-timing-function: var(--brne-leave-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-starting-style], [data-ending-style]) { opacity: 0 }

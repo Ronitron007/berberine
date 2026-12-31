@@ -127,7 +127,9 @@
       "tag": { "size": 11, "line": 16, "weight": 600 },
       "number": { "size": 32, "line": 36, "weight": 700, "spacing": -0.02 },
       "numberLarge": { "size": 44, "line": 46, "weight": 700, "spacing": -0.02 },
-      "numberHero": { "size": 72, "line": 72, "weight": 700, "spacing": -0.015 }
+      "numberHero": { "size": 72, "line": 72, "weight": 700, "spacing": -0.015 },
+      "axis": { "size": 11, "line": 14 },
+      "initials": { "size": 13, "weight": 600 }
     }
   },
   "motion": {

@@ -138,7 +138,7 @@ const TITLE_FONT = 'font-family: var(--bb-font-brand)'
 const lines = (of: [property: string, value: string | undefined][]) => of.flatMap(([property, value]) => value === undefined ? [] : [`${property}: ${value}`]).join('; ')
 const em = (value: number | undefined) => value === undefined ? undefined : `${String(value)}em`
 const rem = (size: number) => `${String(size / 16)}rem`
-const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', rem(size)], ['line-height', ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
+const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', rem(size)], ['line-height', line === undefined ? undefined : ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
 
 function ownText(): string {
   return [

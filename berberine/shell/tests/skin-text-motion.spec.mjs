@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin } from '../src/skin/compile.ts'
 import { MATERIAL_NAMES } from '../src/skin/contract.ts'
 import { readSkin } from '../src/skin/load.ts'
-import { EXCEPTIONS, ratioOf, TEXT_NAMES, TEXTS, textClass } from '../src/skin/text.ts'
-import { base, NAMED_PARTS, only, PARTS, PARTS_AND_SCRIPTS } from './skin-files.mjs'
+import { EXCEPTIONS, ratioOf, SMALL_INITIALS, TEXT_NAMES, TEXTS, textClass } from '../src/skin/text.ts'
+import { base, loadSkin, NAMED_PARTS, only, PARTS, PARTS_AND_SCRIPTS } from './skin-files.mjs'
 
 const type = { text: ['Menlo'], code: ['Courier New'], strong: 600, controlCase: 'none', controlSpacing: 0 }
 const calm = { time: 120, curve: [0.2, 0, 0, 1] }
@@ -31,7 +31,7 @@ describe('the text styles', () => {
 
   it('are in place of each fixed size, except where the room for the text is fixed', () => {
     const fixed = NAMED_PARTS.flatMap(([part, source]) => [...source.matchAll(/(?<=[\s"'`])text-(?:\[\d+px\]|xs|sm|base|lg|\d?xl)(?=[\s"'`])/g)].map(([size]) => `${part} ${size}`))
-    expect([...new Set(fixed)].sort()).toEqual(['avatar text-[10px]', 'avatar text-base', 'avatar text-xs', 'chart text-xs', 'composer text-[10px]', 'date-picker text-[10px]', 'date-picker text-xs', 'heatmap text-[10px]', 'stat text-lg', 'text text-2xl', 'text text-base', 'text text-lg'])
+    expect([...new Set(fixed)].sort()).toEqual(['composer text-[10px]', 'date-picker text-[10px]', 'date-picker text-xs', 'stat text-lg', 'text text-2xl', 'text text-base', 'text text-lg'])
   })
 
   it('have a rule of the app for each style, below each skin', () => {
@@ -41,7 +41,7 @@ describe('the text styles', () => {
   })
 
   it('give each line the whole height that it names, in the steps of 1/64 px that a browser counts in', () => {
-    for (const { bounds } of Object.values(TEXTS)) for (let size = bounds.size[0]; size <= bounds.size[1]; size += 1) for (let line = size; line <= bounds.line[1]; line += 1) {
+    for (const { bounds } of Object.values(TEXTS)) for (let size = bounds.size[0]; size <= bounds.size[1]; size += 1) for (let line = size; line <= (bounds.line?.[1] ?? 0); line += 1) {
       const ratio = ratioOf(line, size)
       expect(ratio, `${line} on ${size}`).toMatch(/^\d(?:\.\d{1,4})?$/)
       expect(Math.floor(Number((Number(ratio) * size * 64).toFixed(6))) / 64, `${line} on ${size}`).toBe(line)
@@ -50,6 +50,20 @@ describe('the text styles', () => {
 
   it('take a size, a line, a weight, and a spacing from a skin', () => {
     expect(styled({ numberLarge: { size: 44, line: 48, weight: 300, spacing: -0.02 } })).toContain('.brne-text-number-large { font-size: 2.75rem; line-height: 1.091; font-weight: 300; letter-spacing: -0.02em }')
+  })
+
+  it('give the letters of an Avatar one size, and the small and the large Avatar a share of it', () => {
+    expect(styled({ initials: { size: 13, weight: 500 } })).toContain('.brne-text-initials { font-size: 0.8125rem; font-weight: 500 }')
+    const [, source] = NAMED_PARTS.find(([part]) => part === 'avatar')
+    expect([...source.matchAll(/calc\((\d)em\/(\d)\)/g)].map(([, up, down]) => up / down)).toEqual([SMALL_INITIALS, 4 / 3])
+  })
+
+  it('refuse letters that do not fit in the smallest Avatar of the skin', () => {
+    const { shape } = loadSkin('bevel.json')
+    const withAvatar = (sm, size) => () => compileSkin(only({ type: { ...type, styles: { initials: { size } } }, shape: { corners: shape.corners, density: 1, sizes: { avatar: { corner: 4, sm } } } }))
+    expect(withAvatar(24, 15)).not.toThrow()
+    expect(withAvatar(20, 12)).not.toThrow()
+    expect(withAvatar(20, 14)).toThrow('type.styles.initials.size: two wide letters do not fit in a small Avatar of 20. Write 12 or less')
   })
 
   it('give the text of the page itself the size of the body', () => {
@@ -63,7 +77,7 @@ describe('the text styles', () => {
 
   it('can each be at each end of its range', () => {
     for (const end of [0, 1]) {
-      const styles = Object.fromEntries(TEXT_NAMES.map((name) => [name, { size: TEXTS[name].bounds.size[end], line: TEXTS[name].bounds.line[1] }]))
+      const styles = Object.fromEntries(TEXT_NAMES.map((name) => [name, { size: TEXTS[name].bounds.size[end], ...(TEXTS[name].bounds.line && { line: TEXTS[name].bounds.line[1] }) }]))
       expect(() => styled(styles), String(end)).not.toThrow()
     }
   })
@@ -78,6 +92,9 @@ describe('the text styles', () => {
     ['a weight that is too thin for small text', { caption: { size: 12, line: 16, weight: 200 } }, 'type.styles.caption.weight: write a number from 400 to 800'],
     ['letters that overlap', { title: { size: 16, line: 20, spacing: -0.4 } }, 'type.styles.title.spacing: write a number from -0.05 to 0.12'],
     ['a style that does not exist', { banner: { size: 16, line: 20 } }, 'type.styles.banner: this app does not know this field'],
+    ['the words of a chart that are bigger than the text', { body: { size: 12, line: 18 }, axis: { size: 13, line: 16 } }, 'type.styles.body.size: body (12) can not be smaller than axis (13)'],
+    ['a line for letters that stand alone', { initials: { size: 13, line: 16 } }, 'type.styles.initials.line: these letters stand alone, so they have no line'],
+    ['letters that fill up in a small Avatar', { initials: { size: 13, weight: 800 } }, 'type.styles.initials.weight: the holes of small letters fill up'],
     ['a font for one style', { title: { size: 16, line: 20, font: 'Didot' } }, 'type.styles.title.font: this app does not know this field'],
     ['a size with a unit', { title: { size: '1rem', line: 20 } }, 'type.styles.title.size: write a number from 12 to 24'],
   ])('are refused with %s', (_name, styles, message) => {

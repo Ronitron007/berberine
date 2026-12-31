@@ -128,7 +128,9 @@
       "caption": { "size": 12, "line": 18 },
       "number": { "size": 30, "line": 36, "weight": 400, "spacing": -0.02 },
       "numberLarge": { "size": 44, "line": 50, "weight": 300, "spacing": -0.03 },
-      "numberHero": { "size": 68, "line": 76, "weight": 200, "spacing": -0.04 }
+      "numberHero": { "size": 68, "line": 76, "weight": 200, "spacing": -0.04 },
+      "axis": { "size": 12, "line": 16, "weight": 500 },
+      "initials": { "size": 13, "weight": 500 }
     }
   },
   "motion": {
