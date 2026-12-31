@@ -117,12 +117,14 @@ const WHEN: Record<Moment, readonly string[]> = {
   dragged: [':where([data-dragging], [data-dragging] > [role=tab])'],
   disabled: [':where(:disabled, [aria-disabled=true]:not([data-busy]), [data-disabled])'],
 }
+const IN_A_PRESSED_SWITCH = `:where(${PRESSABLE}:where(:active) > *)`
 const COVERED = '[data-covers=card]'
 const onTheCard = (doing: string) => `:where(:has(> ${COVERED})${doing}:not(:has(:is(${CONTROL}):not(${COVERED})${doing})))`
 const ON_A_CARD: Partial<Record<Moment, string>> = { hover: onTheCard(':hover'), focus: `:where(:has(> ${COVERED}:focus-visible))`, pressed: onTheCard(':active') }
 export function selectorsOf(name: Material, state: State): readonly string[] {
   const moment = momentOf(state)
   if (moment === undefined) return [state === 'rest' ? '' : state === 'chosen' ? CHOSEN : ':where([data-scrolled])']
+  if (name === 'knob' && moment === 'pressed') return [`${isChosen(state) ? CHOSEN : ''}${IN_A_PRESSED_SWITCH}`]
   const more = name === 'plate' ? ON_A_CARD[moment] : moment === 'hover' && ROWS.includes(name) ? IN_A_TABLE : undefined
   const whens = moment === 'focus' && MATERIALS[name].holds ? [FOCUS_INSIDE] : more === undefined ? WHEN[moment] : [...WHEN[moment], more]
   if (isChosen(state)) return whens.map((when) => `${name === 'flat' && moment !== 'inactive' ? CHOSEN_OR_IN_IT : CHOSEN}${when}`)
@@ -138,7 +140,7 @@ export const MATERIALS = {
   plate: material('a box that groups things, such as a Card', { gives: ['rest'], may: ['hover', 'focus', 'pressed', 'dragged'] }),
   overlay: material('a box that floats over the page: Popover, the list of a Select, and a Dialog or a Tooltip with no look of its own', { gives: ['rest'] }),
   raised: material('a control that a person presses, such as a Button or a Toggle', { gives: ['rest', 'hover', 'pressed', 'chosen'], may: ['inactive', 'focus', 'open', 'busy', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'open', 'pressed', 'busy', 'disabled'] }, { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true, corner: true }),
-  flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { line: false }),
+  flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { line: false, corner: true }),
   row: finer('flat', 'a row of a Table', { gives: ['rest', 'hover', 'chosen'], may: ['inactive'], chosenMay: ['inactive', 'hover'] }, { line: false }),
   link: material('words that a person presses, such as the link variant of a Button', { gives: ['rest', 'hover'], may: ['inactive', 'focus', 'open', 'pressed', 'busy', 'disabled'] }, { line: false, words: true }),
   well: material('a place that takes a value: Input, Textarea, Select', { gives: ['rest'], may: ['focus', 'open', 'disabled'] }, { holds: true }),
@@ -147,11 +149,11 @@ export const MATERIALS = {
   thumb: material('a thing that slides in a track: the knob of a Switch and the handle of a Slider with no look of their own', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }, { holds: true }),
   meter: material('the filled part of a track', { gives: ['rest'], may: ['inactive', 'disabled'] }, { line: false }),
   note: material('a label or a message with a tone: Badge, Alert, a chip', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { tones: Object.keys(TONES) as Tone[], corner: true }),
-  bar: material('a strip of controls that stays while content scrolls: the top and the bottom of a Page, a Toolbar, a PlayerBar', { gives: ['rest', 'scrolled'] }, { outermost: true }),
+  bar: material('a strip of controls that stays while content scrolls: the top and the bottom of a Page, a Toolbar, a PlayerBar', { gives: ['rest', 'scrolled'], may: ['inactive'] }, { outermost: true }),
   check: finer('track', 'a mark that is on or off: Checkbox, Switch', { gives: ['rest', 'chosen'], may: ['inactive', 'hover', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { corner: true }),
   tip: finer('overlay', 'the small box of a Tooltip', { gives: ['rest'] }),
   dialog: finer('overlay', 'the box of a Dialog', { gives: ['rest'] }),
-  knob: finer('thumb', 'the knob of a Switch', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }),
+  knob: finer('thumb', 'the knob of a Switch', { gives: ['rest', 'chosen'], may: ['pressed', 'disabled'], chosenMay: ['pressed', 'disabled'] }),
   handle: finer('thumb', 'the handle of a Slider', { gives: ['rest'], may: ['focus', 'dragged', 'disabled'] }, { holds: true }),
 }
 export type Material = keyof typeof MATERIALS
@@ -267,7 +269,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: b
     if (![...states, ...may].includes(state)) yield { path: [state], message: `${name} has no state ${state}` }
     for (const [key, value] of Object.entries(recipe)) {
       if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
-      if (key === 'lineSides' && state === 'scrolled') yield { path: [state, key], message: 'only the look at rest sets the sides of the line, so that the bar keeps its height' }
+      if (key === 'lineSides' && state !== 'rest' && outermost) yield { path: [state, key], message: 'only the look at rest sets the sides of the line, so that the bar keeps its height' }
       if (key === 'lineSides' && value === 'facing' && !outermost) yield { path: [state, key], message: 'only a bar has a side that faces the content' }
       if (key === 'fill' && outermost && typeof value === 'string' && value !== 'none' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a full colour, with a strength when content must show through, such as card/72` }
       if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }

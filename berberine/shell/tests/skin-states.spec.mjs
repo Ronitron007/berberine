@@ -19,7 +19,7 @@ describe('a look for a state', () => {
     const { of, states } = MATERIALS[name]
     const look = { rest: { fill: 'card', ink: 'text' }, ...(states.includes('chosen') ? { chosen: { fill: 'accent', ink: 'onAccent' } } : {}), [state]: { ink: 'muted' } }
     const css = compileSurface({ [name]: look })
-    const [selector] = selectorsOf(name, state)
+    const [selector] = selectorsOf(name, state).map((when) => `${MATERIALS[name].outermost ? `:where(:not(.brne-${name} *))` : ''}${when}`)
     expect(css).toContain(`.brne-${name}${selector} { `)
     if (states.includes('chosen')) expect(css.indexOf(`.brne-${name}${selector} {`) > css.indexOf(`.brne-${name}${selectorsOf(name, 'chosen')[0]} {`)).toBe(STATES.indexOf(state) > STATES.indexOf('chosen'))
     expect(of === undefined || css.includes(`.brne-${of} `)).toBe(of === undefined)
@@ -92,6 +92,7 @@ describe('a corner of a state', () => {
   it('is refused at rest, on a material with no corner of its own, and as the only sign of a state', () => {
     expect(places(refusals('ink', (surface) => { surface.raised.rest.corner = 4 }))).toEqual(['surface.raised.rest.corner'])
     expect(places(refusals('ink', (surface) => { surface.plate.hover = { ...LIT, corner: 4 } }))).toEqual(['surface.plate.hover.corner'])
+    expect(places(refusals('ink', (surface) => { surface.row = { ...surface.flat, chosen: { ...surface.flat.chosen, corner: 4 } } }))).toContain('surface.row.chosen.corner')
     expect(places(refusals('ink', (surface) => { surface.raised['chosen.hover'] = { corner: 4 } }))).toContain('surface.raised.chosen.hover')
   })
 

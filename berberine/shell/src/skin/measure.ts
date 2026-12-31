@@ -181,8 +181,9 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const track = wear('track', surface.track)
   const mark = own('check') ?? track
   const markName = surface.check === undefined ? 'track' : 'check'
-  const around = [{ colour: page, ink: 'text' as const }, card, ...groundsIn(plate), ...boxes, ...groundsIn(bar.rest), ...groundsIn(bar.scrolled ?? bar.rest)]
-  const grounds: Partial<Record<Material, Ground[]>> = { overlay: [card], dialog: [card], tip: [card], bar: [card], plate: [card, ...boxes], choice: around.flatMap((below) => groundsIn(track.rest, below)) }
+  const strips = STATES.flatMap((state) => bar[state] === undefined ? [] : [bar[state]])
+  const around = [{ colour: page, ink: 'text' as const }, card, ...groundsIn(plate), ...boxes, ...strips.flatMap((recipe) => groundsIn(recipe))]
+  const grounds: Partial<Record<Material, Ground[]>> = { overlay: [card], dialog: [card], tip: [card], bar: [card], plate: [card, ...boxes], choice: around.flatMap((below) => groundsIn(track.rest, below)), knob: [mark.rest, mark.chosen ?? mark.rest].flatMap((groove) => groundsIn(groove)) }
   const groundsOf = (material: Material) => grounds[material] ?? around
 
   for (const { material, looks } of given) {
@@ -206,7 +207,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     }
     const underThePointer = material === 'row' ? HELPS_TO_READ : CHANGE
     const told = (from: Change, to: Change) => Math.min(...groundsOf(material).map((ground) => change(from, to, ground)))
-    for (const [state, recipe] of BY_ITS_TRACK.includes(material) ? [] : recipes) {
+    for (const [state, recipe] of BY_ITS_TRACK.includes(material) ? recipes.filter(([state]) => momentOf(state) === 'pressed') : recipes) {
       if (state === 'rest' || state === 'scrolled') continue
       const before = buildsOn(state).slice(0, -1).findLast((step) => looks[step] !== undefined) ?? 'rest'
       if (state === 'chosen' && looks.hover !== undefined) yield { path: at(material, state), what: `the change from the look at hover in the ${mode} mode`, score: told(looks.hover, recipe), least: underThePointer }
@@ -214,7 +215,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
       const start = isChosen(state) ? 'chosen' : 'rest'
       if (momentOf(state) === 'pressed' && before !== start) yield { path: at(material, state), what: `the change from the look at ${start} in the ${mode} mode`, score: between(state, looks[start] ?? looks.rest, recipe), least: CHANGE }
       const moment = momentOf(state)
-      if (isChosen(state) && moment !== undefined) yield { path: at(material, state), what: `the change from the look for ${moment} of one that is not chosen in the ${mode} mode`, score: told(looks[moment] ?? looks.rest, recipe), least: CHANGE }
+      if (isChosen(state) && moment !== undefined && !BY_ITS_TRACK.includes(material)) yield { path: at(material, state), what: `the change from the look for ${moment} of one that is not chosen in the ${mode} mode`, score: told(looks[moment] ?? looks.rest, recipe), least: CHANGE }
       if (!isChosen(state) && moment !== undefined && LASTS.includes(moment) && looks.chosen !== undefined && looks[`chosen.${moment}`] === undefined) yield { path: at(material, state), what: `the change from the look at chosen in the ${mode} mode`, score: told(looks.chosen, recipe), least: CHANGE }
     }
     if (faded * 100 > FADES_ENOUGH && [...TURNS_OFF, 'check'].includes(material)) for (const [on, off] of [['rest', 'disabled'], ['chosen', 'chosen.disabled']] as const) {
@@ -251,13 +252,13 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     if (on !== undefined) yield { path: at(markName, state), what: `the contrast of the tick of a Checkbox in the ${mode} mode`, score: faintest(inkOn(on, card), on, card.colour, off ? faded : 1), least: off ? FAINT_TEXT : MARK }
   }
   const thumbOf = (finer: 'knob' | 'handle') => ({ material: surface[finer] === undefined ? 'thumb' as const : finer, thumb: own(finer) ?? wear('thumb', surface.thumb) })
-  for (const [name, finer, groove, states] of [['a Slider', 'handle', track, ['rest', 'focus', 'dragged']], ['a Switch', 'knob', mark, STATES.filter((state) => mark[state] !== undefined && momentOf(state) !== 'disabled')]] as const) {
+  for (const [name, finer, groove, states] of [['a Slider', 'handle', track, ['rest', 'focus', 'dragged']], ['a Switch', 'knob', mark, STATES.filter((state) => (mark[state] ?? surface.knob?.[state]) !== undefined && momentOf(state) !== 'disabled')]] as const) {
     const { material, thumb } = thumbOf(finer)
     for (const state of states) {
       const shown = thumb[state] ?? (isChosen(state) ? thumb.chosen : undefined) ?? thumb.rest
       const from = thumb[state] === undefined && momentOf(state) !== undefined ? markName : material
       if (name === 'a Slider' && thumb[state] === undefined) continue
-      yield { path: at(from, state), what: `the contrast of its line or fill on the track of ${name} in the ${mode} mode`, score: Math.min(...seen(groove[state] ?? groove.rest, card.colour).map((under) => sees(shown, under))), least: MARK }
+      yield { path: at(from, state), what: `the contrast of its line or fill on the track of ${name} in the ${mode} mode`, score: Math.min(...seen(groove[state] ?? (isChosen(state) ? groove.chosen : undefined) ?? groove.rest, card.colour).map((under) => sees(shown, under))), least: MARK }
     }
   }
   const grooves = seen(track.rest, card.colour)
@@ -286,7 +287,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
     const worn = STATES.flatMap((state) => { const look = looks[state]; return look === undefined || !isChosen(state) || momentOf(state) === 'disabled' || marksInItsInk(name, state, look) ? [] : [look] })
     return worn.flatMap((look) => groundsOf(name).flatMap(({ colour }) => seen(look, colour)))
   })
-  const bars = [bar.rest, bar.scrolled ?? bar.rest].flatMap((recipe) => groundsIn(recipe).map(({ colour }) => colour))
+  const bars = strips.flatMap((recipe) => groundsIn(recipe).map(({ colour }) => colour))
   yield { path: ['colours', mode, 'focus'], what: 'the contrast on a box, a bar, a chosen tab, or a chosen row', score: ownColour('focus', [...lying, ...bars, ...chosenBodies]), least: MARK }
   yield { path: ['colours', mode, 'veil'], what: 'the light of the page against the light of the page below the veil', score: (luminance(page) + 0.05) / (luminance(over(readColour(palette.veil), page)) + 0.05), least: 1 }
   yield { path: at('well', 'rest'), what: `the strength of its line or fill compared with a divider in the ${mode} mode`, score: sees(wear('well', surface.well).rest, card.colour) / ratio(over(readColour(palette.divider), card.colour), card.colour), least: 1 }

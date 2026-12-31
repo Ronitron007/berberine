@@ -128,7 +128,7 @@ const fonts = (list: string[], last: string) => [...list.map((name) => `"${name}
 function barLayers(bar: Looks | undefined, body: string): string[] {
   if (bar === undefined) return []
   const under = seesThrough(lastOf(bar))
-  const over = under || [bar.rest, lastOf(bar)].some(({ shadow = [] }) => shadow.some(({ inset }) => !inset))
+  const over = under || [bar.rest, bar.inactive ?? {}, lastOf(bar)].some(({ shadow = [] }) => shadow.some(({ inset }) => !inset))
   const given = [...(over ? ['--brne-bar-over'] : []), ...(under ? ['--brne-bar-under'] : [])]
   const all = (value: string) => `${body} { ${given.map((name) => `${name}: ${value}`).join('; ')} }`
   return given.length === 0 ? [] : [all('1'), `@media (prefers-reduced-transparency: reduce), (forced-colors: active), print { ${all('initial')} }`]
