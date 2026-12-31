@@ -126,6 +126,7 @@ describe('the key of a row', () => {
     ['a new row while each value changes', [['API 12', 'DB 5'], ['Cache 2', 'API 13', 'DB 6']], [2, 0, 1]],
     ['a new row while each word behind the first one changes', [['API up', 'DB up'], ['Cache new', 'API down', 'DB down']], [2, 0, 1]],
     ['a value that changes behind a word that repeats', [['OK API 12', 'OK DB 5'], ['OK Cache 2', 'OK API 13', 'OK DB 6']], [2, 0, 1]],
+    ['a feed of numbered rows that keeps two', [['Build 42', 'Build 41'], ['Build 43', 'Build 42']], [2, 0]],
     ['a key that is not used again', [['a', 'b'], ['a'], ['a', 'c']], [0, 2]],
   ])('stays with its content: %s', (_name, lists, keys) => {
     expect(through(...lists)).toEqual(keys)

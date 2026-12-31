@@ -16,11 +16,12 @@ export function follow(old: Rows, rows: readonly RowNames[]): Rows {
     keys[at] = key
   }
   for (const by of [0, 1, 2]) {
+    const alone = [old.rows, rows].map((list) => Map.groupBy(list, (names) => names[by]))
     const before = Map.groupBy(old.keys.filter((key) => free.has(key)), (key) => were.get(key)?.[by])
     const now = Map.groupBy(rows.flatMap((_row, at) => keys[at] === undefined ? [at] : []), (at) => rows[at]?.[by])
     for (const [name, places] of now) {
       const waiting = before.get(name) ?? []
-      if (by === 0 || (places.length === 1 && waiting.length === 1)) places.forEach((at, nth) => { take(at, waiting[nth]) })
+      if (by === 0 || alone.every((all) => all.get(name)?.length === 1)) places.forEach((at, nth) => { take(at, waiting[nth]) })
     }
   }
   keys.forEach((key, at) => { if (key === undefined) take(at, old.keys[at]) })

@@ -44,10 +44,18 @@ async function pathOf(read: () => number, act: () => Promise<void>): Promise<num
   return path
 }
 
+function arrivesHere(): boolean {
+  const probe = document.body.appendChild(document.createElement('i'))
+  probe.className = 'brne-arrive'
+  const { animationName } = getComputedStyle(probe)
+  probe.remove()
+  return animationName === 'brne-arrive'
+}
+
 export const Arrivals: Story = { play: async ({ canvas }) => {
   const [first] = await canvas.findAllByRole('listitem')
   if (first === undefined) throw new Error('no row')
-  const moves = getComputedStyle(first).animationName === 'brne-arrive'
+  const moves = arrivesHere()
   await expect(getComputedStyle(first).opacity).toBe('1')
   await wait(700)
   for (const [button, find] of [['Add a row', () => canvas.queryByText('Call 3')?.closest('li')], ['Warn me', () => canvas.queryByRole('alert')]] as const) {
