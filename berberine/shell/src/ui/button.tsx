@@ -30,11 +30,11 @@ const buttonVariants = cva(
       },
       size: {
         default: "brne-text-control h-(--brne-button-md-height,--spacing(8)) px-(--brne-button-md-side,--spacing(3)) py-0 has-[>svg]:px-[calc(var(--brne-button-md-side,--spacing(3))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-(--brne-button-md-icon,--spacing(4))",
-        xs: "brne-text-control-small h-(--brne-button-xs-height,max(24px,--spacing(6))) gap-1 px-(--brne-button-xs-side,--spacing(2)) has-[>svg]:px-[calc(var(--brne-button-xs-side,--spacing(2))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-(--brne-button-xs-icon,--spacing(3))",
+        xs: "brne-text-control-small h-(--brne-button-xs-height,max(24px,--spacing(6))) gap-1 px-(--brne-button-xs-side,--spacing(2)) has-[>svg]:px-[calc(var(--brne-button-xs-side,--spacing(2))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-(--brne-button-xs-icon,--spacing(4))",
         sm: "brne-text-control-small h-(--brne-button-sm-height,max(24px,--spacing(7))) gap-1 px-(--brne-button-sm-side,--spacing(2.5)) has-[>svg]:px-[calc(var(--brne-button-sm-side,--spacing(2.5))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-(--brne-button-sm-icon,--spacing(4))",
         lg: "brne-text-control h-(--brne-button-lg-height,--spacing(9)) px-(--brne-button-lg-side,--spacing(4)) has-[>svg]:px-[calc(var(--brne-button-lg-side,--spacing(4))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-(--brne-button-lg-icon,--spacing(4))",
         icon: "brne-text-control size-(--brne-button-md-height,--spacing(8)) [&_svg:not([class*='size-'])]:size-(--brne-button-md-icon,--spacing(4))",
-        "icon-xs": "brne-text-control size-(--brne-button-xs-height,max(24px,--spacing(6))) [&_svg:not([class*='size-'])]:size-(--brne-button-xs-icon,--spacing(3))",
+        "icon-xs": "brne-text-control size-(--brne-button-xs-height,max(24px,--spacing(6))) [&_svg:not([class*='size-'])]:size-(--brne-button-xs-icon,--spacing(4))",
         "icon-sm": "brne-text-control size-(--brne-button-sm-height,max(24px,--spacing(7))) [&_svg:not([class*='size-'])]:size-(--brne-button-sm-icon,--spacing(4))",
         "icon-lg": "brne-text-control size-(--brne-button-lg-height,--spacing(9)) [&_svg:not([class*='size-'])]:size-(--brne-button-lg-icon,--spacing(4))",
       },

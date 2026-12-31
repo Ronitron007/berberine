@@ -58,6 +58,7 @@ export function Parts() {
       <div id="own" className="brne-plate p-2">A box of the author</div>
       <Avatar name="Ada Lovelace" />
       <Button id="iconed" variant="outline"><svg id="icon" viewBox="0 0 16 16" /></Button>
+      <Button size="icon-xs" aria-label="Close it"><svg id="small-icon" viewBox="0 0 16 16" /></Button>
       <Switch id="lit" aria-label="Fan" defaultChecked />
       <List label="Days">
         <ListRow title="Monday" onPress={() => undefined} />
@@ -105,7 +106,7 @@ stately.surface.raised.pressed.corner = 2
 stately.surface.fade = 60
 Object.assign(stately.shape.sizes, {
   focus: { width: 4, gap: 5 }, avatar: { corner: 16 }, badge: { height: 26, side: 13 }, divider: { thick: 2, inset: 30 },
-  button: { xs: { height: 24, side: 8 }, sm: { height: 28, side: 10 }, md: { height: 36, side: 12, icon: 22 }, lg: { height: 40, side: 16 } },
+  button: { xs: { height: 24, side: 8, icon: 14 }, sm: { height: 28, side: 10 }, md: { height: 36, side: 12, icon: 22 }, lg: { height: 40, side: 16 } },
   switch: { width: 52, height: 32, gap: 2, knob: { off: 12, on: 20, pressed: 26 } },
   row: { height: 44, side: 10, start: 18, end: 6, corner: 3, outer: 15 }, tabs: { height: 36, side: 8, gap: 7, most: 200, segment: 9 },
   popup: { width: 222, side: 21, ends: 17, gap: 13 }, menu: { least: 190, most: 300, side: 6 },
@@ -277,7 +278,7 @@ try {
     }
     const row = '[aria-label=Days] > li'
     const read = {
-      avatar: await style('[data-brne=avatar]', 'border-top-left-radius'), badge: [await style('#label', 'height'), await style('#label', 'padding-left')], icon: await style('#icon', 'width'),
+      avatar: await style('[data-brne=avatar]', 'border-top-left-radius'), badge: [await style('#label', 'height'), await style('#label', 'padding-left')], icon: [await style('#icon', 'width'), await style('#small-icon', 'width')],
       off: await knob('#switch'), on: await knob('#lit'), pressed: await knob('#switch', () => page.mouse.down()),
       rows: await Promise.all([`${row}:nth-child(1)`, `${row}:nth-child(1) button`, `${row}:nth-child(2)`, `${row}:nth-child(3)`, '[aria-label=Own] > li'].map((selector) => style(selector, 'border-radius'))),
       line: [await style(row, 'border-bottom-width'), (await style(row, 'border-image-source')).includes('30px'), await style(`${row}:nth-child(3)`, 'border-image-source')],
@@ -357,7 +358,7 @@ try {
   check('a skin sets how strong a control that is off shows, and the size of the focus mark', seen['busy+disabled'].opacity === '0.6' && seen[''].opacity === '1' && seen['hover+focus'].outlineWidth === '4px' && seen['hover+focus'].outlineOffset === '5px', JSON.stringify(seen))
   const [usual, sized] = [await measured(), await measured([`shape:${states.name}`])]
   const same = (name, today, given) => { check(name, JSON.stringify(today(usual)) === JSON.stringify(given[0]) && JSON.stringify(today(sized)) === JSON.stringify(given[1]), JSON.stringify([today(usual), today(sized)])) }
-  same('a skin sets the corner of an Avatar, the size of a Badge, and the icon of a Button', ({ avatar, badge, icon }) => [avatar, ...badge, icon], [['4px', '20px', '8px', '16px'], ['16px', '26px', '13px', '22px']])
+  same('a skin sets the corner of an Avatar, the size of a Badge, and the icon of a Button', ({ avatar, badge, icon }) => [avatar, ...badge, ...icon], [['4px', '20px', '8px', '16px', '16px'], ['16px', '26px', '13px', '22px', '14px']])
   same('the knob of a Switch has a size when it is off, on, and pressed, and stays in the middle of its end', ({ off, on, pressed }) => [off, on, pressed].map(({ width, high, middle, across }) => [width, high, middle, across]), [[[14, 14, 9, 9], [14, 14, 23, 9], [14, 14, 9, 9]], [[12, 12, 16, 16], [20, 20, 36, 16], [26, 26, 16, 16]]])
   same('a skin sets the corners of the rows and of the ends of a List, and a corner class of the author wins', ({ rows }) => rows, [['0px', '4px', '0px', '0px', '8px'], ['15px 15px 3px 3px', '15px 15px 3px 3px', '3px', '3px 3px 15px 15px', '9px']])
   same('a skin sets the line between two rows and the space at the start and the end of a row', ({ line, start }) => [...line, ...start], [['1px', false, 'none', '10px', '10px'], ['2px', true, 'none', '18px', '6px']])
