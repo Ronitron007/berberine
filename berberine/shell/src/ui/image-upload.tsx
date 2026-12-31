@@ -68,7 +68,7 @@ function Tile({ image, name, picture, onOpen, onRemove }: TileProps) {
           type="button"
           aria-label={`Remove ${name}`}
           onClick={onRemove}
-          className={clsx("absolute end-0 top-0 flex size-6 items-center justify-center rounded-sm rounded-se-md transition-colors brne-raised", FOCUS, "focus-visible:z-1")}
+          className={clsx("absolute end-0 top-0 flex size-[max(24px,--spacing(6))] items-center justify-center rounded-sm rounded-se-md transition-colors brne-raised", FOCUS, "focus-visible:z-1")}
           data-brne="image-upload-remove"
         >
           <XIcon aria-hidden="true" className="size-3" />

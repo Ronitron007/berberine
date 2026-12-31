@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
   stories: ['../stories/**/*.stories.tsx'],
+  staticDirs: [{ from: '../../shell/src/fonts', to: '/widget/assets' }],
   addons: ['@storybook/addon-docs'],
   storySorts: [{ order: ['Skins', 'Press', 'Type', 'Choose', 'Move', 'Layout', 'Popups', 'State', 'Facts', 'Records', 'Charts', 'Content', 'Programs'] }],
   features: { sidebarOnboardingChecklist: false },

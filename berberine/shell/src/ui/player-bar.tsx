@@ -104,7 +104,7 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
         className="min-w-0 flex-1"
         data-brne="player-bar-slider"
       >
-        <SliderControl className="flex h-[max(--spacing(6),var(--brne-slider-thumb-height,0px))] w-full cursor-pointer items-center data-disabled:cursor-default">
+        <SliderControl className="flex h-[max(--spacing(6),24px,var(--brne-slider-thumb-height,0px))] w-full cursor-pointer items-center data-disabled:cursor-default">
           <SliderTrack className="h-(--brne-slider-track,--spacing(2)) min-h-[calc(var(--brne-line,0px)*2+2px)] w-full rounded-sm brne-track">
             <SliderIndicator className="rounded-xs brne-meter" />
             {fixed ? null : (

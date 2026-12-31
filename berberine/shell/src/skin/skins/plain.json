@@ -20,7 +20,7 @@
       "muted": "#CDC9BE", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#C99A0E",
       "accentPressed": "#C99A0E", "line": "#7E7E85", "divider": "#3F3F44", "hairline": "#3E3E43", "thumbLine": "#0A0A0B",
       "focus": "#FFC41F", "error": "#FF9A90", "errorFill": "#3A2323", "onError": "#FF9A90",
-      "success": "#B2C45E", "successFill": "#1C200F", "successLine": "#3D4620", "warning": "#FFA257",
+      "success": "#B2C45E", "successFill": "#2A3512", "successLine": "#3D4620", "warning": "#FFA257",
       "warningFill": "#45290F", "warningLine": "#7A4517", "shade": "#000000", "shine": "#FFFFFF0D",
       "accentShade": "#000000", "accentShine": "#FFFFFF59", "glow": "#FFC41F24", "errorGlow": "#FF9A9024", "errorNote": "#3A2323"
     }
