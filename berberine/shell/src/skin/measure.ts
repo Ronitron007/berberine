@@ -42,10 +42,12 @@ const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
   { least: MARK, front: ['focus'], back: ['page', 'card', 'popover', 'well'] },
 ]
 
+const SERIES = ['series1', 'series2', 'series3', 'series4', 'series5'] as const satisfies Role[]
 const DIFFERENT: { roles: Role[], where: string, least?: number }[] = [
-  { roles: ['series1', 'series2', 'series3', 'series4', 'series5'], where: 'the series of a chart' },
+  { roles: [...SERIES], where: 'the series of a chart' },
   { roles: ['info', 'success', 'warning', 'error'], where: 'the dots of a state' },
   { roles: ['accent', 'warning'], where: 'a warning beside the main Button' },
+  { roles: ['accent', 'success'], where: 'a success beside the main Button' },
   { roles: ['warningFill', 'chosen'], where: 'a warning beside a chosen item', least: CHANGE },
 ]
 
@@ -344,6 +346,8 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const lying = [...groundsIn(plate), ...boxes].map(({ colour }) => colour)
   const ownColour = (role: Role, grounds: readonly Colour[]) => Math.min(...grounds.map((ground) => ratio(readColour(palette[role]), ground)))
   for (const role of ['text', 'muted', 'success', 'warning', 'error', 'info', 'link'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
+  for (const role of SERIES) yield { path: ['colours', mode, role], what: 'the distance from a Card, on which a Chart lies,', score: Math.min(...[card, ...groundsIn(plate)].map((ground) => apart(readColour(palette[role]), ground.colour))), least: CHANGE }
+  yield { path: at('bar', surface.bar.scrolled === undefined ? 'rest' : 'scrolled'), what: `the distance of a bar from the content that scrolls below it in the ${mode} mode`, score: shows(bar.scrolled ?? bar.rest, card.colour), least: CHANGE }
   const chosenBodies = (['choice', 'flat', 'row'] as const).flatMap((name) => {
     const looks = own(name)
     if (looks?.chosen === undefined || marksInItsInk(name, 'chosen', looks.chosen)) return []

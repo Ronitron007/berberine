@@ -17,7 +17,7 @@ describe('a bar in a window without the keyboard', () => {
   })
 
   it('lies over the content when only this look has a shadow', () => {
-    const [flat, deep] = [[], DEEP].map((shadow) => made(({ surface }) => { surface.bar = { rest: { fill: 'card', ink: 'text' }, inactive: { fill: 'fill', shadow }, scrolled: {} } }))
+    const [flat, deep] = [[], DEEP].map((shadow) => made(({ surface }) => { surface.bar = { rest: { fill: 'fill', ink: 'text' }, inactive: { fill: 'card', shadow }, scrolled: {} } }))
     expect(flat).not.toContain('--brne-bar-over')
     expect(deep).toContain('--brne-bar-over: 1')
   })

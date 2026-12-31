@@ -1,5 +1,6 @@
 import { ARRANGED, formRules, ownForms } from './arrange.ts'
 import { type Change, fallOf, laidOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, type ReadSkin, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { apart, readColour } from './colour.ts'
 import { iconRule } from './icons.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
@@ -68,9 +69,11 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
-function solidOf(fill: Ref): Ref {
+function onTheCard(fill: Ref): Ref {
   const laid = laidOf(fill)
-  return laid === undefined ? fill.split('/')[0] as Ref : [solidOf(laid.below), `${laid.top}/${String(laid.share)}`].join('+') as Ref
+  if (laid !== undefined) return [onTheCard(laid.below), `${laid.top}/${String(laid.share)}`].join('+') as Ref
+  if (fill === 'none') return 'card'
+  return seesThrough({ fill }) ? `card+${fill}` as Ref : fill
 }
 const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 'check', 'tip', 'dialog']
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
@@ -110,8 +113,8 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
     })
     const mark = markColour(name, state, recipe, chosen)
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', [DRAW.ink(recipe.ink, recipe), mark].filter((line) => line !== '').join('; ')) : []
-    const full = SOLID.includes(name) && recipe.fill !== undefined && solidOf(recipe.fill) !== recipe.fill ? DRAW.fill(solidOf(recipe.fill), recipe) : ''
-    const overText = name === 'plate' ? rules(name, full, '.brne-over') : []
+    const full = SOLID.includes(name) && seesThrough(recipe) ? DRAW.fill(onTheCard(recipe.fill ?? 'none'), recipe) : ''
+    const overText = name === 'plate' && state === 'rest' ? rules(name, full, '.brne-over') : []
     const covers = name === 'flat' && state === 'chosen' && mark !== '' ? rules(name, AS_ITS_WORDS, ' > [data-covers]') : []
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
@@ -202,10 +205,16 @@ const chartRules = ({ time, curve }: NonNullable<Motion['chart']>, scope: string
   `@media (prefers-reduced-motion: no-preference) { ${scope} .recharts-tooltip-wrapper[style*=transition] { transition-duration: ${ms(time)} !important; transition-timing-function: ${bezier(curve)} !important } }`,
 ]
 
+const PALEST_CELL = { share: 12, stands: 0.04, most: 60 }
+function palestCell({ series1, card }: Palette): [string, string] {
+  const needed = Math.ceil(100 * PALEST_CELL.stands / apart(readColour(series1), readColour(card)))
+  return ['brne-heat-least', `${String(Math.min(PALEST_CELL.most, Math.max(PALEST_CELL.share, needed)))}%`]
+}
+
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
   colours: ({ light, dark }, scope) => [
-    block(`${scope} body`, skinTokens(light)),
-    `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
+    block(`${scope} body`, [...skinTokens(light), palestCell(light)]),
+    `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, [...skinTokens(dark), palestCell(dark)])} }`,
   ].join('\n'),
   surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`), ...(value.fade === undefined ? [] : [block(`${scope} body`, [['brne-fade', `${String(value.fade)}%`]])])].join('\n'),
   shape: ({ corners, density, sizes = {}, icons }, scope) => [block(`${scope} body`, [

@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { compileSkin } from '../src/skin/compile.ts'
+import { compileBase, compileSkin } from '../src/skin/compile.ts'
 import { readSkin } from '../src/skin/load.ts'
-import { loadSkin, refusals } from './skin-files.mjs'
+import { base, loadSkin, refusals } from './skin-files.mjs'
 
 const both = (skin, edit) => { edit(skin.colours.light, 'light'); edit(skin.colours.dark, 'dark') }
 const bare = (fill) => ({ rest: { fill, ink: 'text' } })
@@ -32,6 +32,20 @@ describe('a layer lies above or below another one', () => {
     expect(over('card/80', 20)).toBe(true)
     expect(over('card', 0)).toBe(false)
   })
+
+  it.each([
+    ['text/0', 'color-mix(in srgb, var(--foreground) 0%, var(--card))'],
+    ['card/20', 'color-mix(in srgb, var(--card) 20%, var(--card))'],
+  ])('and a panel with the fill %s has the colour there that its words are measured on', (fill, colour) => {
+    const skin = loadSkin('ink.json')
+    Object.assign(skin.surface.plate.rest, { fill, ink: 'text' })
+    expect(compileSkin(readSkin(skin)).split('\n').filter((line) => line.includes('.brne-over ')).map((line) => line.trim())).toEqual([`:root[data-skin-surface="ink"] .brne-plate.brne-over { background-color: ${colour} }`])
+  })
+
+  it('and a groove keeps its shade for a person who asks for less transparency', () => {
+    const less = compileSkin(readSkin(loadSkin('plain.json'))).split('\n').filter((line) => line.includes('prefers-reduced-transparency') && line.includes('.brne-track'))
+    expect(less).toEqual([expect.stringContaining('{ background-color: color-mix(in srgb, var(--foreground) 9%, var(--card)) }')])
+  })
 })
 
 describe('text and marks are measured where they lie', () => {
@@ -41,6 +55,9 @@ describe('text and marks are measured where they lie', () => {
     ['a chosen row that looks like a row under the pointer', ({ surface }) => { surface.flat.hover = ACCENT; surface.flat.chosen = ACCENT }, 'surface.flat.chosen: the change from the look at hover in the light mode'],
     ['a track with a hard edge across it, which looks like a chosen segment', ({ surface }) => { surface.track.rest.sheen = { angle: 90, stops: HARD_EDGE } }, 'surface.track.rest.sheen: a hard edge across a track'],
     ['a green text that a coloured Card hides', ({ colours, surface }) => { surface.plate.rest.sheen = { angle: 180, stops: [{ at: 0, colour: 'success/40' }, { at: 100, colour: 'success/40' }] }; colours.light.divider = '#777777' }, 'colours.light.success: the contrast on a Card or a popup, with its sheen'],
+    ['a small Button whose thick line and inner shadows cover its label', ({ surface, shape }) => { Object.assign(surface.raised.rest, { lineWidth: 3, shadow: [4, -4].map((y) => ({ x: 0, y, spread: 4, colour: 'tone.ink', inset: true })) }); for (const size of ['xs', 'sm']) shape.sizes.button[size].height = 24 }, 'surface.raised.rest: the contrast of the text of the tone neutral in the light mode'],
+    ['a bar with no edge, so that the content below it stops at nothing', ({ surface }) => { surface.bar = { rest: { fill: 'none', ink: 'inherit' }, scrolled: {} } }, 'surface.bar.scrolled: the distance of a bar from the content that scrolls below it in the light mode'],
+    ['a series of a Chart that has the colour of the Card', ({ colours }) => { colours.light.series4 = colours.light.card }, 'colours.light.series4: the distance from a Card, on which a Chart lies,'],
     ['an inner shadow in the colour of the label that reaches the label', ({ surface }) => { surface.raised.rest.shadow = [{ x: 0, y: 12, colour: 'tone.ink', inset: true }] }, 'surface.raised.rest: the contrast of the text of the tone neutral in the light mode'],
   ])('so %s is refused', (_, edit, fault) => {
     expect(refusals('ink', edit).join('\n')).toContain(fault)
@@ -51,6 +68,10 @@ describe('text and marks are measured where they lie', () => {
     ['a warning that is violet', (skin) => both(skin, (palette, mode) => { palette.warning = mode === 'light' ? '#6D28D9' : '#D8B4FE' }), 'colours.light.warning: the strength of the orange'],
   ])('and %s is refused, because it says another thing', (_, edit, fault) => {
     expect(refusals('ink', edit).join('\n')).toContain(fault)
+  })
+
+  it('and a success in the colour of the main Button is refused', () => {
+    expect(refusals('ink', (skin) => both(skin, (palette) => { palette.accent = palette.success })).join('\n')).toContain('colours.light.success: the distance from accent, which shows in a success beside the main Button')
   })
 
   it('but a success in teal is green enough', () => {
@@ -111,5 +132,20 @@ describe('small text', () => {
 
   it('grows with the text size of the browser, as the text of the default look does', () => {
     expect(compileSkin(readSkin(loadSkin('plain.json')))).toContain('font-size: 0.9375rem')
+  })
+})
+
+describe('the palest cell of a Heatmap', () => {
+  const least = (name) => [...compileSkin(readSkin(loadSkin(name))).matchAll(/--brne-heat-least: (\d+)%/g)].map(([, share]) => Number(share))
+
+  it('has more of a pale colour, so that a person sees it on a Card', () => {
+    const [light, dark] = least('ink.json')
+    expect(light).toBeGreaterThan(12)
+    expect(dark).toBe(12)
+    expect(least('terminal.json')).toEqual([12, 12])
+  })
+
+  it('stays as it is in the default look', () => {
+    expect(compileBase(readSkin(base))).not.toContain('--brne-heat-least')
   })
 })

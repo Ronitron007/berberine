@@ -64,7 +64,7 @@ describe('an empty track', () => {
 describe('a bar with a sheen and no fill', () => {
   it('keeps its sheen when a person asks for less transparency, because no content lies under it then', () => {
     const sheen = { angle: 180, stops: [{ at: 0, colour: 'card' }, { at: 100, colour: 'card' }] }
-    const css = compileBase(readSkin({ ...base, surface: { ...base.surface, bar: { rest: { fill: 'none', ink: 'inherit', sheen, blur: 20 }, scrolled: {} } } }))
+    const css = compileBase(readSkin({ ...base, surface: { ...base.surface, bar: { rest: { fill: 'none', ink: 'inherit', sheen, blur: 20, line: 'divider', lineWidth: 1, lineSides: 'facing' }, scrolled: {} } } }))
     const less = css.split('\n').filter((line) => line.startsWith('@media (prefers-reduced-transparency: reduce)') && line.includes('.brne-bar')).join('\n')
     expect(less).toContain('backdrop-filter: none')
     expect(less).not.toContain('background-image')
