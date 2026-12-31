@@ -29,7 +29,8 @@ const FADES_ENOUGH = 70
 const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
   { least: TEXT, front: ['text', 'muted'], back: ['page', 'card', 'control', 'popover', 'well', 'fill', 'chosen'] },
   { least: TEXT, front: ['text'], back: ['hover'] },
-  { least: TEXT, front: ['error', 'success', 'warning'], back: ['page', 'card', 'popover'] },
+  { least: TEXT, front: ['error', 'success', 'warning', 'info', 'link'], back: ['page', 'card', 'popover'] },
+  { least: TEXT, front: ['info', 'muted'], back: ['infoFill'] },
   { least: TEXT, front: ['error', 'muted'], back: ['errorNote'] },
   { least: TEXT, front: ['success', 'muted'], back: ['successFill'] },
   { least: TEXT, front: ['warning', 'muted'], back: ['warningFill'] },
@@ -39,8 +40,8 @@ const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
 ]
 
 const DIFFERENT: { roles: Role[], where: string, least?: number }[] = [
-  { roles: ['accent', 'success', 'errorFill', 'muted'], where: 'the series of a chart' },
-  { roles: ['text', 'success', 'warning', 'error'], where: 'the dots of a state' },
+  { roles: ['series1', 'series2', 'series4', 'series5'], where: 'the series of a chart' },
+  { roles: ['info', 'success', 'warning', 'error'], where: 'the dots of a state' },
   { roles: ['accent', 'warning'], where: 'a warning beside the main Button' },
   { roles: ['warningFill', 'chosen'], where: 'a warning beside a chosen item', least: CHANGE },
 ]
@@ -275,7 +276,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   }
   const lying = [...groundsIn(plate), ...boxes].map(({ colour }) => colour)
   const ownColour = (role: Role, grounds: readonly Colour[]) => Math.min(...grounds.map((ground) => ratio(readColour(palette[role]), ground)))
-  for (const role of ['text', 'muted', 'success', 'warning', 'error'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
+  for (const role of ['text', 'muted', 'success', 'warning', 'error', 'info', 'link'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
   const inside = [...lying, ...[bar.rest, bar.scrolled ?? bar.rest].flatMap((recipe) => groundsIn(recipe).map(({ colour }) => colour)), ...(['choice', 'flat'] as const).flatMap((name) => { const { chosen } = wear(name, surface[name]); return chosen === undefined || marksInItsInk(name, 'chosen', chosen) ? [] : below.map((colour) => fill(chosen, colour)) })]
   yield { path: ['colours', mode, 'focus'], what: 'the contrast on a box, a bar, a chosen tab, or a chosen row', score: ownColour('focus', inside), least: MARK }
   yield { path: ['colours', mode, 'veil'], what: 'the light of the page against the light of the page below the veil', score: (luminance(page) + 0.05) / (luminance(over(readColour(palette.veil), page)) + 0.05), least: 1 }

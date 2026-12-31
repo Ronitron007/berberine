@@ -41,6 +41,7 @@
   --color-primary-border: var(--primary-border);
   --color-thumb-border: var(--thumb-border);
   --color-backdrop: var(--backdrop);
+  --color-link: var(--link);
   --color-info: var(--info);
   --color-info-fill: var(--info-fill);
   --color-info-border: var(--info-border);
@@ -93,6 +94,7 @@ body {
   --error-note: var(--bb-error-note);
   --error-note-line: var(--bb-error-note-line);
   --clear-fill: var(--bb-clear-fill);
+  --link: var(--dsw-alias-link);
   --info: var(--bb-info-text);
   --info-fill: var(--bb-info-fill);
   --info-border: var(--bb-info-border);

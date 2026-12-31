@@ -272,6 +272,18 @@ describe('a skin file that a person shares', () => {
     expect(paint('clearFill', '#111111')).toThrow('surface.note.rest: the contrast of the text of the tone clear')
   })
 
+  it('can give a link, a message that informs, and each series of a Chart a colour of their own', () => {
+    const { light } = readSkin(mvp).colours
+    const { text, fill, hairline, accent, success, accentPressed, errorFill, muted } = mvp.colours.light
+    expect(['link', 'info', 'infoFill', 'infoLine', 'series1', 'series2', 'series3', 'series4', 'series5'].map((role) => light[role])).toEqual([text, text, fill, hairline, accent, success, accentPressed, errorFill, muted])
+    const paint = (role, colour) => change((skin) => { skin.colours.light[role] = colour }, ink)
+    expect(compileSkin(paint('link', '#0A3CE0')())).toContain('--dsw-alias-link: #0A3CE0')
+    expect(paint('link', '#8FB0FF')).toThrow('colours.light.link: the contrast on page')
+    expect(paint('infoFill', '#1237B8')).toThrow('colours.light.info: the contrast on infoFill')
+    expect(paint('series2', '#FFD035')).toThrow('colours.light.series2: the distance from series1, which shows in the series of a chart')
+    expect(paint('info', '#1E6B2E')).toThrow('the distance from info, which shows in the dots of a state')
+  })
+
   it('can leave out each layer', () => {
     const empty = readSkin({ version: 1, name: 'empty', title: 'Empty' })
     for (const layer of LAYERS) expect(empty[layer]).toBeUndefined()

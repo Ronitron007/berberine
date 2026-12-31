@@ -26,7 +26,7 @@ const buttonVariants = cva(
         outline: "brne-raised",
         secondary: "brne-raised brne-tone-quiet",
         ghost: "border border-transparent brne-flat",
-        link: "text-foreground underline-offset-4 hover:underline motion-reduce:transition-colors",
+        link: "text-link underline-offset-4 hover:underline motion-reduce:transition-colors",
       },
       size: {
         default: "brne-text-control h-(--brne-button-md-height,--spacing(8)) px-(--brne-button-md-side,--spacing(3)) gap-(--brne-button-md-gap,--spacing(1.5)) py-0 has-[>svg]:px-[calc(var(--brne-button-md-side,--spacing(3))-var(--spacing)*0.5)] [&_svg:not([class*='size-'])]:size-(--brne-button-md-icon,--spacing(4))",
