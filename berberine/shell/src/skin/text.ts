@@ -42,7 +42,7 @@ export const EXCEPTIONS = {
   hint: { line: ratioOf(16, 11) },
   option: { size: 12, line: ratioOf(16, 12) },
   chip: { size: 11, line: 'inherit' },
-  heat: { size: 10, line: ratioOf(12, 10) },
+  heat: { size: 10, line: '0.75rem' },
   key: { size: 10, line: 'inherit' },
 } satisfies Record<string, Exception>
 
@@ -96,7 +96,9 @@ export function crowdedBy(strong: number, given: z.output<typeof styles> = {}): 
 
 const TWO_WIDE_LETTERS = 1.7
 const SMALL_AVATAR = { size: 24, line: 1 }
-export function initialsIn(letters: number, avatar = SMALL_AVATAR.size): string | undefined {
+interface Avatars { density: number, sizes?: { avatar?: { sm?: number | undefined } | undefined } | undefined }
+export function initialsIn(letters: number, { density, sizes }: Avatars = { density: 1 }): string | undefined {
+  const avatar = sizes?.avatar?.sm ?? SMALL_AVATAR.size * density
   const most = (avatar - 2 * SMALL_AVATAR.line) / TWO_WIDE_LETTERS / SMALL_INITIALS
   return letters <= most ? undefined : `two wide letters do not fit in a small Avatar of ${String(avatar)}. Write ${String(Math.floor(most))} or less, or a bigger shape.sizes.avatar.sm`
 }

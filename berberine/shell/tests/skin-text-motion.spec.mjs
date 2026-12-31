@@ -60,9 +60,11 @@ describe('the text styles', () => {
 
   it('refuse letters that do not fit in the smallest Avatar of the skin', () => {
     const { shape } = loadSkin('bevel.json')
-    const withAvatar = (sm, size) => () => compileSkin(only({ type: { ...type, styles: { initials: { size } } }, shape: { corners: shape.corners, density: 1, sizes: { avatar: { corner: 4, sm } } } }))
+    const withAvatar = (sm, size, density = 1) => () => compileSkin(only({ type: { ...type, styles: { initials: { size } } }, shape: { corners: shape.corners, density, sizes: { avatar: { corner: 4, sm } } } }))
     expect(withAvatar(24, 15)).not.toThrow()
     expect(withAvatar(20, 12)).not.toThrow()
+    expect(withAvatar(undefined, 15)).not.toThrow()
+    expect(withAvatar(undefined, 15, 0.875)).toThrow('two wide letters do not fit in a small Avatar of 21. Write 13 or less')
     expect(withAvatar(20, 14)).toThrow('type.styles.initials.size: two wide letters do not fit in a small Avatar of 20. Write 12 or less')
   })
 
