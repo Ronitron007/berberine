@@ -2,7 +2,7 @@ import { useInsertionEffect } from 'react'
 import type { Preview } from '@storybook/react-vite'
 import { LAYERS } from '../../shell/src/skin/contract.ts'
 import { applyMode, type Mode, MODES } from './mode.ts'
-import { applySkin, atOnce, BASE, type Choice, LAYER_TITLES, SAME, SKINS } from './skins.ts'
+import { applySkin, atOnce, BASE, choiceOf, LAYER_TITLES, SAME, SKINS } from './skins.ts'
 import './preview.css'
 
 const mixers = Object.fromEntries(LAYERS.map((layer) => [layer, {
@@ -37,13 +37,13 @@ const preview: Preview = {
   initialGlobals: { skin: BASE, mode: 'system', kit: 'today', ...Object.fromEntries(LAYERS.map((layer) => [layer, SAME])) },
   decorators: [function WidgetWindow(Story, { globals, parameters, viewMode }) {
     const mode = globals['mode'] as Mode
-    const { skin, colours, surface, shape, type, motion } = globals as Choice
+    const choice = choiceOf(globals)
     useInsertionEffect(() => {
       atOnce(() => {
-        applySkin({ skin, colours, surface, shape, type, motion })
+        applySkin(choice)
         applyMode(mode)
       })
-    }, [skin, colours, surface, shape, type, motion, mode])
+    }, [...Object.values(choice), mode])
     useInsertionEffect(() => { document.body.dataset['kit'] = String(globals['kit']) }, [globals])
     if (parameters['bare'] === true) return <Story />
     return (
