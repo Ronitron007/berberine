@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { MAIN_FILES, mainFindings } from './brand-classes-main.mjs'
+import { ARRANGED } from '../berberine/shell/src/skin/arrange.ts'
 import { MATERIALS } from '../berberine/shell/src/skin/contract.ts'
 import { surfaceFindings } from './brand-classes-surface.mjs'
 import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
@@ -41,6 +42,8 @@ const CORE_END = '/* brne-core:end */'
 
 const MARKERS = new Map([
   ...Object.entries(MATERIALS).filter(([, { of }]) => of !== undefined).map(([name, { of }]) => [`brne-${name}`, `a look that a skin can give apart from ${of}`]),
+  ...ARRANGED.map((name) => [`brne-${name}`, 'a place whose form a skin picks']),
+  ['brne-over', 'a box over other text. A see-through skin gives it a full fill.'],
   ['peer', 'Tailwind marker for `peer-*` variants; it has no rule of its own.'],
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],
 ])
