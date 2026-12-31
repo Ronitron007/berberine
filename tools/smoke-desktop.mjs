@@ -24,6 +24,7 @@ import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
 import { checkPanelScroll } from './smoke-panel-scroll.mjs'
 import { checkFirstRun } from './smoke-first-run.mjs'
+import { checkSkinDoor } from './smoke-skin-door.mjs'
 import { checkAgentFixes } from './smoke-agent-fixes.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
@@ -2855,6 +2856,8 @@ async function checkCreate(deadline) {
   let failed = await waitPages(url, 1, soon(), 'after widget_install')
   if (failed !== undefined) return `create: ${failed}`
   if (hasPage) {
+    failed = await checkSkinDoor({ slug, page: installed.body.page, socket: async () => (await findWidgetPage(slug, soon(), 'page'))?.webSocketDebuggerUrl, evaluate, soon, note })
+    if (failed !== undefined) return `create: ${failed}`
     failed = await checkServing(slug, dir, tool, deadline)
     if (failed !== undefined) return `create: serving: ${failed}`
   }
