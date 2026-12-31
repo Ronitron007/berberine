@@ -349,7 +349,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   for (const role of ['text', 'muted', 'success', 'warning', 'error', 'info', 'link'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
   for (const role of SERIES) yield { path: ['colours', mode, role], what: 'the distance from a Card, on which a Chart lies,', score: Math.min(...[card, ...groundsIn(plate)].map((ground) => apart(readColour(palette[role]), ground.colour))), least: CHANGE }
   const moving = bar.scrolled ?? bar.rest
-  const shinesThrough = (moving.blur ?? 0) > 0 ? apart(fill(moving, readColour(palette.text)), fill(moving, card.colour)) : 0
+  const shinesThrough = seesThrough(moving) && (moving.blur ?? 0) > 0 ? apart(fill(moving, readColour(palette.text)), fill(moving, card.colour)) : 0
   yield { path: at('bar', surface.bar.scrolled === undefined ? 'rest' : 'scrolled'), what: `the distance of a bar from the page and the Cards that scroll below it in the ${mode} mode`, score: Math.max(shinesThrough, Math.min(...[page, card.colour].map((colour) => shows(moving, colour)))), least: CHANGE }
   const chosenBodies = (['choice', 'flat', 'row'] as const).flatMap((name) => {
     const looks = own(name)
