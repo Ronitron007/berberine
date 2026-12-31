@@ -196,16 +196,16 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 | Kind | Fields | Parts |
 |---|---|---|
-| `button` | `height`, `side`, and `icon`* for `xs`, `sm`, `md`, and `lg` | Button, Toggle |
-| `field` | `height`, `side`, `most`* | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible |
-| `chip` | `height`, `side` | ChipGroup |
-| `badge` | `height`, `side` | Badge |
+| `button` | `height`, `side`, `icon`*, and `gap`* for `xs`, `sm`, `md`, and `lg` | Button, Toggle. `gap` is the space between an icon and the text. |
+| `field` | `height`, `side`, `most`*, `gap`* | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible. `gap` is the space between the label, the control, and the help, also for the label of a Slider, a ChipGroup, and a SegmentedControl. |
+| `chip` | `height`, `side`, `gap`* | ChipGroup. `gap` is the space between the colour, the text, and the number of a chip. |
+| `badge` | `height`, `side`, `gap`* | Badge. `gap` is the space between an icon and the text. |
 | `tabs` | `height`, `side`, `gap`*, `most`*, `segment`* | Tabs, SegmentedControl, ClosableTabs. `segment` is the side of a segment of a SegmentedControl. |
 | `checkbox` | `size` | Checkbox |
 | `switch` | `width`, `height`, `gap`, and `knob`* with `off`, `on`, and `pressed` | Switch. `knob` is the width of the knob in each state. It never covers the `gap` or the line of the Switch, so a surface with a thick line makes a wide knob smaller. |
 | `slider` | `track`, and `width` and `height` of the `thumb` | Slider, PlayerBar |
 | `progress` | `height` | Progress |
-| `row` | `height`, `side`, `start`*, `end`*, `corner`*, `outer`* | List, Table. Only a List has the last four. `corner` is the corner of each row. `outer` is the corner at the two ends of a List. |
+| `row` | `height`, `side`, `start`*, `end`*, `corner`*, `outer`*, `gap`*, `lines`* | List, Table. Only a List has the last six. `gap` is the space between the mark, the text, and the end of a row. `lines` is the space between the title and the note. `corner` is the corner of each row. `outer` is the corner at the two ends of a List. |
 | `divider` | `thick`, `inset` | The lines of a List, a Table, a Separator, and a Toolbar. Only a List has the `inset`, which is the space at the left of the line. |
 | `option` | `height`, `side` | The lists of a Select and a Combobox |
 | `card` | `side`, `ends`, `gap` | Card |
@@ -214,7 +214,10 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | `menu` | `least`, `most`, `side` | The lists of a Select and a Combobox. `least` and `most` are widths. `side` is the space around the options. |
 | `dialog` | `width`, `side`, `gap`, `corner`* | Dialog |
 | `tip` | `width`, `side`*, `ends`*, `gap`* | Tooltip. `gap` is the distance from the control. |
-| `avatar` | `corner` | Avatar |
+| `avatar` | `corner`, and `sm`*, `md`*, and `lg`* | Avatar. The last three are the size of the box. |
+| `dot` | `size`, `gap` | StatusDot. `gap` is the space between the dot and its label. |
+| `facts` | `across`, `down` | KeyValue, Stat. `across` is the space between a label and its value in a KeyValue. `down` is the space between two rows. |
+| `cell` | `size`, `gap` | Heatmap |
 | `chart` | `corner` | The bars of a BarChart |
 | `group` | `gap` | Toolbar, ChipGroup, and other groups of controls |
 | `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
