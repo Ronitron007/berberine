@@ -115,7 +115,8 @@ function partRules(surface: Surface, scope: string, part: OldPart): { below: str
 function wordRules({ styles = {} }: NonNullable<Skin['type']>, scope: string): string[] {
   const size = (name: 'sm' | 'xs', text: TextName | undefined): [string, string][] => {
     const style = text === undefined ? undefined : styles[text]
-    return style === undefined ? [] : [[`text-${name}`, `${String(style.size)}px`], [`text-${name}--line-height`, ratioOf(style.line, style.size)]]
+    if (style?.line === undefined) return []
+    return [[`text-${name}`, `${String(style.size)}px`], [`text-${name}--line-height`, ratioOf(style.line, style.size)]]
   }
   return [
     ...WORDS.map(({ at, sm, xs }) => block(`${scope} ${at}`, [...size('sm', sm), ...size('xs', xs)])),

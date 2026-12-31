@@ -239,7 +239,7 @@ On 2026-12-31 the operator decided that Plain is the look of berberine. It is al
 
 | Place | How it gets Plain |
 |---|---|
-| A widget built after the skins | Electron main adds five marks to `<html>` and one sheet to the start of `<head>` when it serves the page. |
+| A widget built after the skins | Electron main adds the marks of the skin to `<html>` and one sheet to the start of `<head>` when it serves the page. |
 | A widget built before the skins | It gets the same, and a second sheet that maps the old names of the parts to Plain. |
 | The panel, the setup window, the dock, and the switcher | The same marks and the same sheet |
 | The message window | The same marks and the same sheet, on `dsh-app://shell/` |
