@@ -123,17 +123,17 @@ A state is an attribute that the part has already. A skin gives a look for a sta
 | `focus` | It shows the focus mark. A `well`, a `choice`, and a `handle` also take the focus of a field inside them. | `plate`, `raised`, `flat`, `link`, `well`, `choice`, `note`, `check`, `handle` |
 | `open` | Its popup or its section is open | `raised`, `flat`, `link`, `well` |
 | `pressed` | A person holds it down | `plate`, `flat`, `link`, `choice`, `note`, `check`, `knob` |
-| `busy` | It works, such as the send button of a Composer, or a Button or a Toggle with `busy` | `raised`, `link` |
 | `dragged` | A person drags it | `plate`, `choice` when it is chosen, `handle` |
 | `disabled` | It is off | `raised`, `flat`, `link`, `well`, `track`, `choice`, `thumb`, `meter`, `note`, `check`, `knob`, `handle` |
+| `busy` | It works, such as the send button of a Composer, or a Button or a Toggle with `busy` | `raised`, `link` |
 
-- When two states are true, the later one in this table wins.
+- When two states are true, the later one in this table wins. Thus the send button of a Composer looks busy while it sends, although it is also off.
 
 - A chosen thing does not take these looks. It has looks of its own, with the names `chosen.hover`, `chosen.disabled`, and so on. Thus a skin that gives a grey `disabled` look does not hide that a Checkbox is on.
 
 - A chosen row of a List that a person can press has two layers. The row has the chosen look, and its button lies over it. The button takes each `chosen` look, also one that berberine makes (`materials.left_out`). It takes no look of a row that is not chosen. In the default look it takes the plain `hover`, as before.
 
-- A plate shows `hover`, `focus`, and `pressed` only when a person can press it, such as a Card with `onPress`. Below its content, such a Card has one real button that covers it. A Button in the Card keeps its own press, and the Card then shows no look for the pointer.
+- A plate shows `hover`, `focus`, and `pressed` only when a person can press it, such as a Card with `onPress`. Below its content, such a Card has one real button that covers it. A control in the Card keeps its own press, also a Slider and a control that is off, and the Card then shows no look for the pointer. A person can select the text of the Card, and the end of that selection is no press. The focus mark lies outside the Card, also when the Card cuts its content.
 
 - A busy Button keeps its width, its name, and the focus. A turning mark shows in place of its text, and a press does nothing. With Reduce Motion, the mark stands still.
 
@@ -165,6 +165,8 @@ A person must see that a control is open, that it takes a press, and that the po
 - `open` is the look at `hover` and the look at `pressed` together, with no change of the corner.
 
 - Each other one starts from the look before it. For `pressed` that is `hover`, and for `chosen.hover` that is `chosen`. berberine lays 7% of the text colour over that fill.
+
+- When a made look is too near to a look that the skin gives, the loader changes the made one.
 
 - When the text loses too much contrast on the tint, berberine draws a line of 1 point inside the edge in its place. The line has half of the strength of the text, and then its full strength.
 
@@ -209,7 +211,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - Only the look at `rest` sets the width of the line. Thus a control keeps its size in each state.
 
-- Text is never see-through. The fill of a `plate` or of an `overlay` can be glass, such as `popover/60`, but it names a full colour. With less transparency, the box, the `well`, and the `track` take that full colour.
+- Text is never see-through. The fill of a `plate` or of an `overlay` can be glass, such as `popover/60`. With less transparency, each see-through fill of a box, a bar, a `well`, a `track`, and a `check` takes the colour that it has on a Card. The loader measures that colour. Thus a groove of `text/9` keeps its pale shade.
 
 - The pointer changes only the ink of a `choice`, because its label can be apart from its body.
 
@@ -257,7 +259,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | `dot` | `size`, `gap` | StatusDot. `gap` is the space between the dot and its label. |
 | `facts` | `across`, `down` | KeyValue. `across` is the space between a label and its value. `down` is the space between two rows. |
 | `stat` | `lines`, `unit` | Stat. `lines` is the space between the label, the number, and the note. `unit` is the space between the number and its unit. |
-| `cell` | `size`, `gap` | Heatmap. `gap` is the space between two cells. |
+| `cell` | `size`, `gap` | Heatmap. `gap` is the space between two cells. The palest cell has 12% of `series1`. When that colour is pale, berberine gives the cell more, so that a person sees it on a Card. |
 | `chart` | `corner`, `mark`* | The bars of a BarChart. `mark` is the corner of the small colour marks in the legend and in the Tooltip of each chart. |
 | `group` | `gap` | Toolbar, ChipGroup, and other groups of controls. The gap can be 0. Two Buttons then touch, so each Button and each chip needs an edge that a person sees (`materials.refuses`). |
 | `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
@@ -470,7 +472,9 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | A veil that leaves the page behind a Dialog as clear as before | It takes 20% of the distance between the text and the page |
 | A danger colour, a danger Button, or an error message that is not red | A red strength of 0.07 in OKLab, between pink and orange red. A fill with no colour is right when its text is red. |
 | Two state dots, or two series of a chart, with almost the same colour. A `series3` that a skin leaves out is free, because it is near to `accent`. | A distance of 0.07 in OKLab |
-| A warning with the colour of the accent | The same distance |
+| A warning or a success with the colour of the accent | The same distance |
+| A series of a chart with the colour of the Card | A distance of 0.03 |
+| A bar with no fill, no line, and no shadow while content scrolls below it. A bar can be clear at rest. | A distance of 0.03 |
 | A chosen item with the fill of a warning | A distance of 0.03 |
 | A row of a Table whose hover nobody can follow. It only helps to read, so a faint one is right. | A distance of 0.012 |
 | A row whose hover does not show on a popup | A contrast of 1.09 on its fill, and 1.05 on each stop of its sheen |
@@ -480,13 +484,13 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | A veil that makes the page lighter | Not lighter |
 | Coloured text that a Card or a popup hides: the text of an error, a success, a warning, an information, or a link. The sheen of the box counts. | 4.5 |
 | A focus mark that a person cannot find on a Card, a popup, a bar, a chosen tab, or a chosen row | 3 |
-| Text over an inner shadow that reaches the text. The loader takes the distance between the text and the edge from the sizes of the skin, in the smallest control of that material. | The limits of that text |
+| Text over an inner shadow that reaches the text. The loader takes the distance between the text and the inner side of the line from the sizes of the skin, in the smallest control of that material. | The limits of that text |
 | An icon over an inner shadow that reaches the icon, with the distance from the same sizes | 3 |
-| A focus mark in the middle of a shadow of its own colour. The loader reads the shadow where the mark lies, outside a control and inside a tab or a row. | 3 on two of the four sides |
+| A focus mark in the middle of a shadow of its own colour. The loader reads the shadow where the mark lies, outside a control and inside a tab or a row. A shadow in the colour of a tone counts for each tone. | 3 on two of the four sides |
 | A focus mark that a popup, a bar, or a Page cuts, because these boxes scroll | The width and the gap of the mark fit in `side`, `ends`, and `bottom` of the box |
-| A control that is off and stands out more than the same control when it is on. The fill, the line, the shadow, and the text count, with the strength of `surface.fade`. | At most 0.03 more |
-| Two Buttons or two chips that touch, with no edge that a person sees between them. This counts only when `group.gap` is below 1. | A distance of 0.03 |
-| Letters that do not fit inside the line of a Badge | The height without the two lines is the size of `tag` or more |
+| A control that is off and stands out more than the same control when it is on. The fill, the line, and the shadow count against the colour below the control, and the text counts against its own fill, with the strength of `surface.fade`. The loader refuses it only when its strongest part and the sum of its parts are both more. | At most 0.03 more |
+| Two Buttons or two chips that touch, with no edge that a person sees between them. A line or an inner shadow at the top or at the bottom is no such edge. This counts only when `group.gap` is below 1. | A distance of 0.03 |
+| Letters that do not fit inside the line of a Badge | The height without its lines is the size of `tag` or more. This counts for the Badge of the base look too, at the density of the skin. |
 | An icon with an edge between two pixels | A whole number for each size of an icon |
 | A state that a skin leaves out, when berberine can not make a look that a person sees (`materials.left_out`) | The limits of that state |
 | A chosen look that is the same as the look at hover | A distance of 0.03 |
@@ -512,9 +516,9 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 
 - Three faults are not refused. berberine takes care of them instead.
 
-  - The focus mark lies inside a chosen tab and a chosen row. When such an item has a strong fill, the mark takes the colour of the text on that fill. The button of a chosen row does the same, also below the pointer.
+  - The focus mark lies inside a chosen tab and a chosen row. When such an item has a strong fill, the mark takes the colour of the text on that fill. The button of a chosen row does the same, also below the pointer. A control in a chosen row of a Table takes the mark that fits the fill of that row.
 
-  - A see-through Card is hard to read when it lies over text, as the side panel of a narrow SplitView does. Thus that panel always takes its full colour, also when the Card is frosted glass.
+  - A see-through Card is hard to read when it lies over text, as the side panel of a narrow SplitView does. Thus nothing shines through that panel, also when the Card is frosted glass. It has the colour that the Card has on the window.
 
   - A person who cannot tell red from green needs a word, not only a colour. Thus each part that shows a state has a label, and the loader does not compare the colours for this.
 
@@ -522,7 +526,7 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 
 - A skin with no colours is measured with the colours of the base look. A skin with no surface is measured with the surface of the base look.
 
-- The base look breaks a few of these limits today. A skin that keeps the colours of the base look can keep these scores, but it cannot go lower.
+- The base look breaks a few of these limits today. A skin that keeps the colours of the base look can keep these scores, but it cannot go lower. The base look is measured with its own sizes then, so a bad size of the skin has no excuse.
 
 - A person can mix the colours of one skin with the surface of another. The contrast spec of the shell measures each mix of the six looks. The surface of Plain draws no lines, so it goes only with colours that give a plain Button its own grey. The loader measures only one skin. Thus the picker must measure a mix before it offers it.
 
@@ -628,6 +632,12 @@ The third improvement round changes a look only in these cases.
 | A small Button, a chip, and a bar of tabs at a low density | At the density 0.875 they were 21 and 28 points high | They are 24 and 30 points high or more. At the default density they look the same. |
 | A SegmentedControl with one-letter options in a box that fits them | Each segment was about 15 points wide | Each segment is 24 points wide or more |
 
+The sixth improvement round changes the default look only in this case.
+
+| Part | Before | Now |
+|---|---|---|
+| Toolbar, ChipGroup, and other groups of controls | A Button beside the focused one could cover a part of its focus mark | The focused Button lies above the one beside it. The group makes a layer only while it has the focus. |
+
 ## Checks `materials.checks`
 
 | Check | It fails when |
@@ -658,6 +668,8 @@ The third improvement round changes a look only in these cases.
 - An icon can lie between two pixels at a density other than 1, when the skin does not give the sizes of the icons. Give `icons.sizes`, and `icon` in each size of `button`.
 
 - The focus mark of a row under the pointer has the colour `focus`, also on a strong fill of `hover`. Only on a chosen row does it take the colour of the text.
+
+- A Card with `onPress` and a row of a List are layers of their own. Thus a header that stays at the top needs a `z-index` to cover them. A control needs none.
 
 - A skin cannot change a structure.
 
