@@ -43,6 +43,7 @@ export const EXCEPTIONS = {
 const LONG: readonly TextName[] = ['body', 'caption', 'field']
 const SMALL = 11
 const HEAVY = 700
+const tooHeavy = (size: number, weight: number) => size <= SMALL && weight > HEAVY
 const THIN_FROM = 20
 const PLAIN_WEIGHT = 400
 const RISING: readonly (readonly [smaller: TextName, bigger: TextName])[] = [['body', 'title'], ['caption', 'body'], ['label', 'body'], ['controlSmall', 'control'], ['number', 'numberLarge'], ['numberLarge', 'numberHero']]
@@ -66,7 +67,7 @@ export const styles = z.strictObject(Object.fromEntries(TEXT_NAMES.map((name) =>
   for (const name of TEXT_NAMES) {
     const { size, weight } = given[name] ?? {}
     if (size === undefined || weight === undefined) continue
-    if (size <= SMALL && weight > HEAVY) context.addIssue({ code: 'custom', path: [name, 'weight'], message: `the holes of small letters fill up. Write ${String(HEAVY)} or less for a size of ${String(size)}` })
+    if (tooHeavy(size, weight)) context.addIssue({ code: 'custom', path: [name, 'weight'], message: `the holes of small letters fill up. Write ${String(HEAVY)} or less for a size of ${String(size)}` })
     if (size < THIN_FROM && weight < PLAIN_WEIGHT) context.addIssue({ code: 'custom', path: [name, 'weight'], message: `thin small letters fade away. Write ${String(PLAIN_WEIGHT)} or more for a size below ${String(THIN_FROM)}` })
   }
   for (const [smaller, bigger] of RISING) {
@@ -75,3 +76,11 @@ export const styles = z.strictObject(Object.fromEntries(TEXT_NAMES.map((name) =>
     if (low > high) context.addIssue({ code: 'custom', path: [given[bigger] === undefined ? smaller : bigger, 'size'], message: `${bigger} (${String(high)}) can not be smaller than ${smaller} (${String(low)}). Give both` })
   }
 })
+
+export function crowdedBy(strong: number, given: z.output<typeof styles> = {}): string | undefined {
+  const name = TEXT_NAMES.find((one) => {
+    const own: Own = TEXTS[one].own
+    return own.strong === true && given[one]?.weight === undefined && tooHeavy(given[one]?.size ?? own.size, strong)
+  })
+  return name && `the holes of small letters fill up in the text style ${name}, which takes this weight. Write ${String(HEAVY)} or less, or give that style a weight of its own`
+}

@@ -25,6 +25,10 @@ describe('the arrangement of a skin', () => {
     expect(css).not.toContain('brne-labels')
   })
 
+  it('keeps a space beside a label also when the space below a label is small', () => {
+    expect(compileSkin(skinOf({ labels: 'beside' }))).toMatch(/> :first-child \{ padding-inline-end: max\(0px, calc\(calc\(var\(--spacing\) \* 3\) - var\(--brne-field-gap,/)
+  })
+
   it.each([
     [{ actions: 'middle' }, 'arrangement.actions: write start, end, or fill'],
     [{ header: 'start' }, 'arrangement.header: this app does not know this field'],

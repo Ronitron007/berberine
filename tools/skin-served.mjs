@@ -262,7 +262,7 @@ try {
       const text = (element) => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect() }
       const [ours, hidden] = all('[data-brne=number-input]')
       const fieldOf = (part) => { const [label, control] = [part.firstElementChild, part.querySelector('input:not([type=hidden]), textarea, button')]; return [text(label), box(control)] }
-      const beside = (part) => { const [label, control] = fieldOf(part); return label.right <= control.left && label.top < control.bottom && label.bottom > control.top }
+      const beside = (part) => { const [label, control] = fieldOf(part); return Math.round(control.left - label.right) >= 12 && label.top < control.bottom && label.bottom > control.top }
       const footer = root.querySelector('[data-slot=card-footer]')
       const [cancel, store] = [...footer.children].map(box)
       const tabs = root.querySelector('[data-slot=tabs-list]')

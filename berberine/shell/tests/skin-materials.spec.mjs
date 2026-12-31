@@ -281,6 +281,7 @@ describe('a skin file that a person shares', () => {
     expect(paint('link', '#8FB0FF')).toThrow('colours.light.link: the contrast on page')
     expect(paint('infoFill', '#1237B8')).toThrow('colours.light.info: the contrast on infoFill')
     expect(paint('series2', '#FFD035')).toThrow('colours.light.series2: the distance from series1, which shows in the series of a chart')
+    expect(paint('series3', '#1B4DFF')).toThrow('colours.light.series3: the distance from series2, which shows in the series of a chart')
     expect(paint('info', '#1E6B2E')).toThrow('the distance from info, which shows in the dots of a state')
   })
 

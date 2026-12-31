@@ -1,5 +1,5 @@
 import { ARRANGED, formRules, ownForms } from './arrange.ts'
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, hidesText, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
 import { iconRule } from './icons.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
@@ -83,29 +83,33 @@ function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Ch
   return [...(shift.every((step) => step === 0) ? [['translate: 0 0', ''] as [string, string]] : []), [`content: ""; position: absolute; inset: ${inset}`, '::after']]
 }
 
-function markColour(name: Material, { chosen }: Looks, state: State, recipe: Change): string {
+const AS_ITS_WORDS = '--bb-focus: currentColor'
+function markColour(name: Material, state: State, recipe: Change, chosen: Change | undefined): string {
   if (recipe.ink !== undefined && marksInItsInk(name, state, recipe)) return `--bb-focus: ${colourOf(recipe.ink)}`
-  return chosen !== undefined && state !== 'chosen' && isChosen(state) && marksInItsInk(name, 'chosen', chosen) ? '--bb-focus: inherit' : ''
+  return chosen !== undefined && isChosen(state) && marksInItsInk(name, 'chosen', chosen) ? AS_ITS_WORDS : ''
 }
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
   if (moving.has('lineSides')) for (const key of ['line', 'lineWidth'] as const) moving.add(key)
-  return recipesOf(name, looks).map(([state, recipe]) => {
+  const recipes = recipesOf(name, looks)
+  const chosen = recipes.find(([state]) => state === 'chosen')?.[1]
+  return recipes.map(([state, recipe]) => {
     const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : recipe.ink === 'muted' && moving.has('fill') ? new Set([...moving, 'ink'] as const) : moving)
     const { outermost } = MATERIALS[name]
     const rules = (part: string, look: string, inside = '') => look === '' ? [] : selectorsOf(name, state).map((selector) => {
       const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector}${inside} { ${look} }`
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
-    const mark = markColour(name, looks, state, recipe)
+    const mark = markColour(name, state, recipe, chosen)
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', [DRAW.ink(recipe.ink, recipe), mark].filter((line) => line !== '').join('; ')) : []
     const full = SOLID.includes(name) && recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : ''
-    const overText = name === 'plate' && !hidesText(recipe) ? rules(name, full, '.brne-over') : []
+    const overText = name === 'plate' ? rules(name, full, '.brne-over') : []
+    const covers = name === 'flat' && state === 'chosen' && mark !== '' ? rules(name, AS_ITS_WORDS, ' > [data-covers]') : []
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
-    return [...rules(name, body), ...rules(name, mark), ...overText, ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
+    return [...rules(name, body), ...rules(name, mark), ...covers, ...overText, ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
   }).filter((rule) => rule !== '')
 }
 

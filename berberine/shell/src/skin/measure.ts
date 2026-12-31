@@ -40,7 +40,7 @@ const PAIRS: { least: number, front: Role[], back: Role[] }[] = [
 ]
 
 const DIFFERENT: { roles: Role[], where: string, least?: number }[] = [
-  { roles: ['series1', 'series2', 'series4', 'series5'], where: 'the series of a chart' },
+  { roles: ['series1', 'series2', 'series3', 'series4', 'series5'], where: 'the series of a chart' },
   { roles: ['info', 'success', 'warning', 'error'], where: 'the dots of a state' },
   { roles: ['accent', 'warning'], where: 'a warning beside the main Button' },
   { roles: ['warningFill', 'chosen'], where: 'a warning beside a chosen item', least: CHANGE },
@@ -51,7 +51,8 @@ export function* colourMeasures(palette: Palette, mode: Mode): Generator<Measure
   for (const { least, front, back } of PAIRS) {
     for (const role of front) for (const ground of back) yield { path: ['colours', mode, role], what: `the contrast on ${ground}`, score: ratio(colour(role), colour(ground)), least }
   }
-  for (const { roles, where, least = APART } of DIFFERENT) {
+  for (const { roles: all, where, least = APART } of DIFFERENT) {
+    const roles = all.filter((role) => role !== 'series3' || palette.series3 !== palette.accentPressed)
     for (const [at, role] of roles.entries()) for (const other of roles.slice(at + 1)) yield { path: ['colours', mode, other], what: `the distance from ${role}, which shows in ${where},`, score: apart(colour(role), colour(other)), least }
   }
   const against = (role: Role, ground: Colour) => ratio(over(colour(role), ground), ground)
@@ -268,7 +269,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   for (const [where, grounds, least] of [['a popup', lists.map(({ body }) => body), ROW], ['the sheen of a popup', boxes.map(({ colour }) => colour), ROW_ON_A_SHEEN]] as const) {
     if (row !== undefined) yield { path: at('flat', 'hover'), what: `the contrast of its fill on ${where} in the ${mode} mode`, score: Math.min(...grounds.map((ground) => ratio(fill(row, ground), ground))), least }
   }
-  yield { path: at('plate', 'rest'), what: `the distance of a Card from the window below it in the ${mode} mode`, score: Math.max(shows(plate, page), shows(plate, card.colour)), least: BOX_SHOWS }
+  yield { path: at('plate', 'rest'), what: `the distance of a Card from the window below it in the ${mode} mode`, score: shows(plate, card.colour), least: BOX_SHOWS }
   const windows = [page, ...[card, ...groundsIn(plate)].map(({ colour }) => colour)]
   for (const { material, rest } of popups) {
     yield { path: at(material, 'rest'), what: `the distance of a popup from the window or the Card below it in the ${mode} mode`, score: Math.min(...windows.map((colour) => shows(rest, colour))), least: BOX_SHOWS }
@@ -277,12 +278,12 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const lying = [...groundsIn(plate), ...boxes].map(({ colour }) => colour)
   const ownColour = (role: Role, grounds: readonly Colour[]) => Math.min(...grounds.map((ground) => ratio(readColour(palette[role]), ground)))
   for (const role of ['text', 'muted', 'success', 'warning', 'error', 'info', 'link'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
-  const inside = [...lying, ...[bar.rest, bar.scrolled ?? bar.rest].flatMap((recipe) => groundsIn(recipe).map(({ colour }) => colour)), ...(['choice', 'flat'] as const).flatMap((name) => { const { chosen } = wear(name, surface[name]); return chosen === undefined || marksInItsInk(name, 'chosen', chosen) ? [] : below.map((colour) => fill(chosen, colour)) })]
+  const inside = [...lying, ...[bar.rest, bar.scrolled ?? bar.rest].flatMap((recipe) => groundsIn(recipe).map(({ colour }) => colour)), ...(['choice', 'flat'] as const).flatMap((name) => { const looks = wear(name, surface[name]); return looks.chosen === undefined || marksInItsInk(name, 'chosen', looks.chosen) ? [] : [looks.chosen, looks['chosen.focus']].flatMap((look) => look === undefined || marksInItsInk(name, 'chosen.focus', look) ? [] : groundsOf(name).flatMap(({ colour }) => seen(look, colour))) })]
   yield { path: ['colours', mode, 'focus'], what: 'the contrast on a box, a bar, a chosen tab, or a chosen row', score: ownColour('focus', inside), least: MARK }
   yield { path: ['colours', mode, 'veil'], what: 'the light of the page against the light of the page below the veil', score: (luminance(page) + 0.05) / (luminance(over(readColour(palette.veil), page)) + 0.05), least: 1 }
   yield { path: at('well', 'rest'), what: `the strength of its line or fill compared with a divider in the ${mode} mode`, score: sees(wear('well', surface.well).rest, card.colour) / ratio(over(readColour(palette.divider), card.colour), card.colour), least: 1 }
   if (mode === 'dark') {
-    yield { path: at('plate', 'rest'), what: 'the light of a Card against the light of the page in the dark mode', score: (luminance(fill(plate, page)) + 0.05) / (luminance(page) + 0.05), least: 1 }
+    yield { path: at('plate', 'rest'), what: 'the light of a Card against the light of the page in the dark mode', score: (luminance(average(seen(plate, page))) + 0.05) / (luminance(page) + 0.05), least: 1 }
     const ground = Math.max(...[page, card.colour, fill(plate, page)].map(luminance))
     for (const { material, body, grounds: shaded } of popups) yield { path: at(material, 'rest'), what: 'the light of a popup against the light of the page and the card below it in the dark mode', score: (Math.min(...[body, ...shaded.map(({ colour }) => colour)].map(luminance)) + 0.05) / (ground + 0.05), least: 1 }
   }

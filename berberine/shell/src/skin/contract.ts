@@ -3,7 +3,7 @@ import { arrangement } from './arrange.ts'
 import { besideText, icons } from './icons.ts'
 import { motion } from './motion.ts'
 import { size, sizes } from './sizes.ts'
-import { styles, TEXTS } from './text.ts'
+import { crowdedBy, styles, TEXTS } from './text.ts'
 
 export const LAYERS = ['colours', 'surface', 'shape', 'type', 'motion', 'arrangement'] as const
 export type Layer = (typeof LAYERS)[number]
@@ -218,7 +218,7 @@ export const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
 
-export const hidesText = (recipe: Change) => !seesThrough(recipe) || ((recipe.blur ?? 0) >= SOFT && strengthOf(recipe.fill ?? 'none') >= HALF)
+const hidesText = (recipe: Change) => !seesThrough(recipe) || ((recipe.blur ?? 0) >= SOFT && strengthOf(recipe.fill ?? 'none') >= HALF)
 
 function* throughFaults(path: string[], recipe: Change): Generator<{ path: string[], message: string }> {
   if (!hidesText(recipe)) yield { path, message: `text over text can not be read. A box or a bar that content shows through needs a blur of ${String(SOFT)} or more and a strength of ${String(HALF)} or more` }
@@ -326,7 +326,10 @@ export const skinSchema = z.strictObject({
   motion: motion.optional(),
   arrangement: arrangement.optional(),
 }).superRefine(({ shape, type }, context) => {
-  if (shape?.icons === undefined || type === undefined) return
+  if (type === undefined) return
+  const crowded = crowdedBy(type.strong, type.styles)
+  if (crowded !== undefined) context.addIssue({ code: 'custom', path: ['type', 'strong'], message: crowded })
+  if (shape?.icons === undefined) return
   const { size: letters, weight = type.strong } = { ...TEXTS.control.own, ...type.styles?.control }
   const message = besideText(shape.icons, { size: letters, weight })
   if (message !== undefined) context.addIssue({ code: 'custom', path: ['shape', 'icons', 'line'], message })

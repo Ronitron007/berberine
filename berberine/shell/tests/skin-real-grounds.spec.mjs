@@ -11,20 +11,25 @@ const ACCENT = { fill: 'accent', ink: 'onAccent' }
 
 describe('a layer lies above or below another one', () => {
   it.each([
-    ['a Card with no line, no shadow, and the colour of the window', ({ surface }) => { surface.plate = bare('page') }, 'surface.plate.rest: the distance of a Card from the window below it in the light mode'],
+    ['a Card with no line, no shadow, and the colour of the window', ({ surface }) => { surface.plate = bare('card') }, 'surface.plate.rest: the distance of a Card from the window below it in the light mode'],
     ['a popup with no line, no shadow, and the colour of the Card', ({ surface }) => { surface.overlay = bare('card') }, 'surface.overlay.rest: the distance of a popup from the window or the Card below it in the light mode'],
     ['a popup whose shadow is smaller than the shadow of a Card', ({ surface }) => { surface.plate.rest.shadow = [{ x: 0, y: 12, blur: 30, colour: 'shade' }]; surface.overlay.rest.shadow = [{ x: 0, y: 1, colour: 'shade' }] }, 'surface.overlay.rest: the reach of its shadow past the reach of the shadow of a Card in the light mode'],
     ['a dark Card that is darker than the window', ({ colours }) => { colours.dark.page = '#202020'; colours.dark.card = '#0C0C0C' }, 'surface.plate.rest: the light of a Card against the light of the page in the dark mode'],
+    ['a dark Card that a sheen makes darker than the window', ({ colours, surface }) => { colours.dark.page = '#28282C'; Object.assign(surface.plate.rest, { fill: 'page', sheen: { angle: 180, stops: [{ at: 0, colour: 'shade/80' }, { at: 100, colour: 'shade/80' }] } }); colours.dark.shade = '#000000' }, 'surface.plate.rest: the light of a Card against the light of the page in the dark mode'],
     ['a veil that makes a dark window lighter', ({ colours }) => { colours.dark.veil = '#FFFFFF99' }, 'colours.dark.veil: the light of the page against the light of the page below the veil'],
     ['a divider that is stronger than the line of a field', (skin) => { both(skin, (palette) => { palette.divider = palette.text }); skin.surface.well.rest.line = 'muted' }, 'surface.well.rest: the strength of its line or fill compared with a divider in the light mode'],
   ])('so %s is refused', (_, edit, fault) => {
     expect(refusals('ink', edit).join('\n')).toContain(fault)
   })
 
-  it('and a panel that lies over text has its full colour there, when it lets the text through', () => {
+  it('and the window of a Card has the colour of a Card, also when the page has another colour', () => {
+    expect(refusals('plain', ({ surface }) => { surface.plate = bare('card') })).toEqual(expect.arrayContaining([expect.stringContaining('surface.plate.rest: the distance of a Card from the window below it in the light mode')]))
+  })
+
+  it('and a panel that lies over text has its full colour there, also when it is frosted glass', () => {
     const over = (fill, blur) => { const skin = loadSkin('ink.json'); Object.assign(skin.surface.plate.rest, { fill, blur }); return /\.brne-plate[^{]*\.brne-over \{ background-color/.test(compileSkin(readSkin(skin))) }
     expect(over('card/20', 0)).toBe(true)
-    expect(over('card/80', 20)).toBe(false)
+    expect(over('card/80', 20)).toBe(true)
     expect(over('card', 0)).toBe(false)
   })
 })
@@ -47,6 +52,10 @@ describe('text and marks are measured where they lie', () => {
   ])('and %s is refused, because it says another thing', (_, edit, fault) => {
     expect(refusals('ink', edit).join('\n')).toContain(fault)
   })
+
+  it('but a success in teal is green enough', () => {
+    expect(refusals('ink', (skin) => { both(skin, (palette, mode) => { palette.success = mode === 'light' ? '#0D6962' : '#2DD4BF' }) })).toEqual([])
+  })
 })
 
 describe('the focus mark on a chosen tab', () => {
@@ -55,19 +64,28 @@ describe('the focus mark on a chosen tab', () => {
   it('has the colour of the label when the tab has a strong fill, on the tab and on the label', () => {
     const found = marks('ink')
     for (const place of ['.brne-choice', '.brne-choice-label', '.brne-flat']) expect(found.some((line) => line.includes(`${place}:`) || line.includes(`${place}[`))).toBe(true)
-    expect(found.every((line) => line.includes('--bb-focus: var(--'))).toBe(true)
+    expect(found.every((line) => line.includes('--bb-focus: var(--') || line.includes('> [data-covers]'))).toBe(true)
   })
 
   it('keeps its own colour when the label has the colour of the text', () => {
     expect(marks('plain')).toEqual([])
   })
 
-  it('gets its own colour back in a state of the chosen tab that has no strong fill', () => {
-    expect(marks('ink', ({ surface }) => { surface.choice['chosen.disabled'] = { fill: 'card', ink: 'text' } }).some((line) => line.includes('--bb-focus: inherit'))).toBe(true)
+  it('follows the words in a state of the chosen tab that has no strong fill, and on the button of a chosen row', () => {
+    const found = marks('ink', ({ surface }) => { surface.choice['chosen.disabled'] = { fill: 'card', ink: 'text' } }).filter((line) => line.includes('--bb-focus: currentColor'))
+    expect(found.some((line) => line.includes('.brne-choice:'))).toBe(true)
+    expect(found.some((line) => line.includes('.brne-flat') && line.includes('> [data-covers]'))).toBe(true)
   })
 
   it('is measured on a chosen row whose label has the colour of the text', () => {
     expect(refusals('plain', ({ colours }) => { colours.light.focus = '#8C8C8C' })).toEqual([expect.stringContaining('colours.light.focus: the contrast on a box, a bar, a chosen tab, or a chosen row')])
+  })
+
+  it.each([
+    ['the sheen of a chosen tab', ({ surface }) => { surface.choice.chosen.sheen = { angle: 180, stops: [{ at: 0, colour: 'focus/70' }, { at: 100, colour: 'focus/70' }] } }],
+    ['the look of the row while it has the focus', ({ surface }) => { surface.flat['chosen.focus'] = { fill: 'focus/70', ink: 'text' } }],
+  ])('is measured with %s', (_, edit) => {
+    expect(refusals('plain', edit).join('\n')).toContain('colours.light.focus: the contrast on a box, a bar, a chosen tab, or a chosen row')
   })
 })
 
@@ -78,6 +96,13 @@ describe('small text', () => {
     ['lines of a Textarea that touch', { field: { size: 16, line: 17 } }, 'type.styles.field.line: the lines are too near to each other. Write 20 or more'],
   ])('is refused with %s', (_, styles, fault) => {
     expect(refusals('ink', ({ type }) => { Object.assign(type.styles, styles) })).toEqual([expect.stringContaining(fault)])
+  })
+
+  it('is refused with a heavy weight for all strong text that a Badge takes too', () => {
+    const heavy = (tag) => refusals('ink', ({ type }) => { type.strong = 800; type.styles.tag = tag })
+    expect(heavy({ size: 11, line: 14 })).toEqual([expect.stringContaining('type.strong: the holes of small letters fill up in the text style tag')])
+    expect(heavy(undefined)).toEqual([expect.stringContaining('type.strong: the holes of small letters fill up in the text style tag')])
+    expect(heavy({ size: 11, line: 14, weight: 700 })).toEqual([])
   })
 
   it('but a thin number is fine when it is big', () => {

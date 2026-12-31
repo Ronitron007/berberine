@@ -25,7 +25,8 @@ export const ARRANGEMENTS = {
     forms: {
       above: [['', 'display: flex; flex-direction: column']],
       beside: [
-        [LABEL_SHOWS, `display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); column-gap: ${space(3)}; align-items: baseline`],
+        [LABEL_SHOWS, `display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); align-items: baseline`],
+        [`${LABEL_SHOWS} > :first-child`, `padding-inline-end: max(0px, calc(${space(3)} - var(--brne-field-gap, ${space(1)})))`],
         [`${LABEL_SHOWS} > :not(:first-child)`, 'grid-column: 2'],
       ],
     },

@@ -60,8 +60,8 @@ const HUES = { red: [-25, 50], orange: [35, 112], green: [95, 190] } as const
 export function strengthOfHue(colour: Colour, name: keyof typeof HUES): number {
   const [from, to] = HUES[name]
   const [, green, yellow] = oklab(colour)
-  const hue = Math.atan2(yellow, green) * 180 / Math.PI
-  return Math.hypot(green, yellow) * (hue >= from && hue <= to ? 1 : -1)
+  const past = (Math.atan2(yellow, green) * 180 / Math.PI - from + 360) % 360
+  return Math.hypot(green, yellow) * (past <= to - from ? 1 : -1)
 }
 
 export const luminance = ([red, green, blue]: Colour): number => 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
