@@ -98,7 +98,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
           {text}
         </button>
       )}
-      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 ps-(--brne-row-gap,var(--brne-row-side,--spacing(2.5))) pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5))) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
+      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 ps-(--brne-row-trail,var(--brne-row-gap,var(--brne-row-side,--spacing(2.5)))) pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5))) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
     </li>
   );
 }

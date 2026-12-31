@@ -23,10 +23,10 @@ describe('a bar in a window without the keyboard', () => {
   })
 
   it.each([
-    ['nobody can tell from the look at rest', {}, 'surface.bar.inactive: the change from the look at rest'],
-    ['takes the text away', { fill: 'text' }, 'surface.bar.inactive: the contrast of the text'],
-    ['changes the height of the bar', { lineSides: 'all' }, 'surface.bar.inactive.lineSides: only the look at rest'],
-  ])('is refused when it %s', (_, look, fault) => {
+    ['nobody can tell it from the look at rest', {}, 'surface.bar.inactive: the change from the look at rest'],
+    ['it takes the text away', { fill: 'text' }, 'surface.bar.inactive: the contrast of the text'],
+    ['it changes the height of the bar', { lineSides: 'all' }, 'surface.bar.inactive.lineSides: only the look at rest'],
+  ])('is refused: %s', (_, look, fault) => {
     expect(refusals('ink', ({ surface }) => { surface.bar.inactive = look }).join('\n')).toContain(fault)
   })
 })
@@ -42,9 +42,9 @@ describe('the knob of a Switch that a person presses', () => {
   })
 
   it.each([
-    ['looks as it does at rest', {}, 'surface.knob.pressed: the change from the look at rest'],
-    ['nobody can find on its track', { fill: 'well', line: 'well', shadow: DEEP }, 'surface.knob.pressed: the contrast of its line or fill on the track of a Switch'],
-  ])('is refused when it %s', (_, look, fault) => {
+    ['it looks as it does at rest', {}, 'surface.knob.pressed: the change from the look at rest'],
+    ['nobody can find it on its track', { fill: 'well', line: 'well', shadow: DEEP }, 'surface.knob.pressed: the contrast of its line or fill on the track of a Switch'],
+  ])('is refused: %s', (_, look, fault) => {
     expect(refusals('ink', ({ surface }) => { surface.knob = { ...surface.thumb, pressed: look } }).join('\n')).toContain(fault)
   })
 })

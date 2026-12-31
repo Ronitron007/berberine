@@ -10,7 +10,7 @@ import {
 } from "@ui-sdk/react/select";
 
 import { clsx } from "clsx";
-import { useSkinSize } from "./skin-size.ts";
+import { usePopupPlace } from "./skin-size.ts";
 
 /** One option of a Select. */
 export interface SelectOption {
@@ -40,7 +40,7 @@ export interface SelectProps {
  * @program Select
  */
 function Select({ label, options, value, onValueChange, placeholder = "Select", disabled = false, className }: SelectProps) {
-  const gap = useSkinSize("--brne-popup-gap", 4);
+  const place = usePopupPlace();
   return (
     <SelectRoot
       items={options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled === true }))}
@@ -66,8 +66,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         </SelectTrigger>
       </div>
       <SelectContent
-        sideOffset={gap}
-        collisionPadding={8}
+        {...place}
         className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),min(var(--brne-menu-least,0px),100vw-1rem))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
         data-brne="select-content"
       >

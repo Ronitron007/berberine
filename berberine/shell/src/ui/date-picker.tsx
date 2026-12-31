@@ -23,7 +23,7 @@ import { useEffect, useId, useState } from "react";
 import { clsx } from "clsx";
 
 import { buttonVariants } from "./button.tsx";
-import { useSkinSize } from "./skin-size.ts";
+import { usePopupPlace } from "./skin-size.ts";
 
 export type DatePickerProps = {
   /** The label. It is also the accessible name. */
@@ -93,13 +93,12 @@ function rule(locale: string | undefined, range: boolean, min: string | undefine
 
 /** The popup with one month. Its rows are low, so six weeks fit in a window of 300 points. */
 function Month({ label }: { label: string }) {
-  const gap = useSkinSize("--brne-popup-gap", 4);
+  const place = usePopupPlace();
   return (
     <DatePickerContent
       aria-label={label}
-      sideOffset={gap}
-      collisionPadding={8}
-      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay brne-enter [--brne-pad:var(--brne-popup-ends,--spacing(2))_var(--brne-popup-side,--spacing(2))] p-(--brne-pad)"
+      {...place}
+      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay brne-enter [--brne-pad:var(--brne-popup-ends,--spacing(2))_var(--brne-popup-side,--spacing(2))_var(--brne-popup-bottom,var(--brne-popup-ends,--spacing(2)))] p-(--brne-pad)"
       data-brne="date-picker-content"
     >
       <div className="flex items-center justify-between gap-2">
