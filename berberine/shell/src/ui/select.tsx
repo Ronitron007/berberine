@@ -10,6 +10,7 @@ import {
 } from "@ui-sdk/react/select";
 
 import { clsx } from "clsx";
+import { useSkinSize } from "./skin-size.ts";
 
 /** One option of a Select. */
 export interface SelectOption {
@@ -39,6 +40,7 @@ export interface SelectProps {
  * @program Select
  */
 function Select({ label, options, value, onValueChange, placeholder = "Select", disabled = false, className }: SelectProps) {
+  const gap = useSkinSize("--brne-popup-gap", 4);
   return (
     <SelectRoot
       items={options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled === true }))}
@@ -53,7 +55,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         <SelectLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(
-            "flex h-(--brne-field-height,--spacing(8)) w-full min-w-0 items-center justify-between gap-2 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) brne-text-field whitespace-nowrap transition-all",
+            "flex h-(--brne-field-height,--spacing(8)) w-full max-w-(--brne-field-most,none) min-w-0 items-center justify-between gap-2 rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) brne-text-field whitespace-nowrap transition-all",
             "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
             "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-(--brne-fade,45%)",
           )}
@@ -64,9 +66,9 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         </SelectTrigger>
       </div>
       <SelectContent
-        sideOffset={4}
+        sideOffset={gap}
         collisionPadding={8}
-        className="m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-1"
+        className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),var(--brne-menu-least,0px))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
         data-brne="select-content"
       >
         {options.map((option) => (

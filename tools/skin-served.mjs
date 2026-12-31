@@ -24,11 +24,16 @@ function check(name, ok, detail = '') {
 }
 
 const PARTS = `import { Alert, AlertTitle } from '@berberine/shell/ui/alert.tsx'
+import { Avatar } from '@berberine/shell/ui/avatar.tsx'
 import { Badge } from '@berberine/shell/ui/badge.tsx'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { CardTitle } from '@berberine/shell/ui/card.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
 import { Input } from '@berberine/shell/ui/input.tsx'
+import { List, ListRow } from '@berberine/shell/ui/list.tsx'
+import { Popover } from '@berberine/shell/ui/popover.tsx'
+import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
+import { Select } from '@berberine/shell/ui/select.tsx'
 import { Switch } from '@berberine/shell/ui/switch.tsx'
 
 export function Parts() {
@@ -51,6 +56,18 @@ export function Parts() {
       <Input id="wrong" aria-label="Wrong" aria-invalid="true" className="border-border shadow-sm" />
       <div className="relative h-10"><Button id="placed" size="icon-xs" aria-label="Close" className="absolute top-1 right-2"><span id="inside">x</span></Button></div>
       <div id="own" className="brne-plate p-2">A box of the author</div>
+      <Avatar name="Ada Lovelace" />
+      <Button id="iconed" variant="outline"><svg id="icon" viewBox="0 0 16 16" /></Button>
+      <Switch id="lit" aria-label="Fan" defaultChecked />
+      <List label="Days">
+        <ListRow title="Monday" onPress={() => undefined} />
+        <ListRow title="Tuesday" />
+        <ListRow title="Wednesday" />
+      </List>
+      <List label="Own"><ListRow title="One" className="rounded-lg" /></List>
+      <SegmentedControl label="Range" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} value="a" onValueChange={() => undefined} />
+      <Popover label="More">A box</Popover>
+      <Select label="Size" options={[{ value: 's', label: 'Small' }]} value="s" onValueChange={() => undefined} className="w-24" />
     </div>
   )
 }
@@ -86,7 +103,13 @@ for (const [state, x] of Object.entries(SIGNS)) stately.surface.raised[state] = 
 stately.surface.raised.rest.shadow = []
 stately.surface.raised.pressed.corner = 2
 stately.surface.fade = 60
-stately.shape.sizes.focus = { width: 4, gap: 5 }
+Object.assign(stately.shape.sizes, {
+  focus: { width: 4, gap: 5 }, avatar: { corner: 16 }, badge: { height: 26, side: 13 }, divider: { thick: 2, inset: 30 },
+  button: { xs: { height: 24, side: 8 }, sm: { height: 28, side: 10 }, md: { height: 36, side: 12, icon: 22 }, lg: { height: 40, side: 16 } },
+  switch: { width: 52, height: 32, gap: 2, knob: { off: 12, on: 20, pressed: 26 } },
+  row: { height: 44, side: 10, start: 18, end: 6, corner: 3, outer: 15 }, tabs: { height: 36, side: 8, gap: 7, most: 200, segment: 9 },
+  popup: { width: 222, side: 21, ends: 17, gap: 13 }, menu: { least: 190, most: 300, side: 6 },
+})
 const states = readSkin(stately)
 const COMBINED = [
   [[], undefined], [['inactive'], 'inactive'], [['inactive', 'hover'], 'hover'], [['hover', 'focus'], 'focus'], [['focus', 'open'], 'open'], [['open', 'hover', 'pressed'], 'pressed'],
@@ -230,6 +253,42 @@ try {
     await page.close()
     return read
   }
+  const measured = async (layers) => {
+    const page = await open(layers)
+    const at = (selector) => page.locator(selector).first()
+    const box = (selector) => at(selector).evaluate((element) => { const { left, top, width, height } = element.getBoundingClientRect(); return { left, top, width, height } })
+    const style = (selector, name) => at(selector).evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), name)
+    const below = async (control, popup) => {
+      await at(control).click()
+      await at(popup).waitFor()
+      await page.waitForTimeout(600)
+      const [from, to] = [await box(control), await box(popup)]
+      const read = { gap: Math.round(Math.max(to.top - from.top - from.height, from.top - to.top - to.height)), width: Math.round(to.width), padding: await style(popup, 'padding') }
+      await page.keyboard.press('Escape')
+      await at(popup).waitFor({ state: 'hidden' })
+      return read
+    }
+    const knob = async (id, during = () => undefined) => {
+      await at(id).hover()
+      await during()
+      await page.waitForTimeout(400)
+      const [track, mark] = [await box(id), await box(`${id} [data-slot=switch-thumb]`)]
+      return { width: Math.round(mark.width), high: Math.round(mark.height), middle: Math.round(mark.left + mark.width / 2 - track.left), across: Math.round(mark.top + mark.height / 2 - track.top) }
+    }
+    const row = '[aria-label=Days] > li'
+    const read = {
+      avatar: await style('[data-brne=avatar]', 'border-top-left-radius'), badge: [await style('#label', 'height'), await style('#label', 'padding-left')], icon: await style('#icon', 'width'),
+      off: await knob('#switch'), on: await knob('#lit'), pressed: await knob('#switch', () => page.mouse.down()),
+      rows: await Promise.all([`${row}:nth-child(1)`, `${row}:nth-child(1) button`, `${row}:nth-child(2)`, `${row}:nth-child(3)`, '[aria-label=Own] > li'].map((selector) => style(selector, 'border-radius'))),
+      line: [await style(row, 'border-bottom-width'), (await style(row, 'border-image-source')).includes('30px'), await style(`${row}:nth-child(3)`, 'border-image-source')],
+      start: [await style(`${row}:nth-child(2) > div > span`, 'padding-left'), await style(`${row}:nth-child(2) > div > span`, 'padding-right')],
+      segments: [await style('[data-brne=segmented-control] [role]', 'column-gap'), await style('[data-brne=segmented-control-item]', 'padding-left'), Math.round((await box('[data-brne=segmented-control] .brne-track')).width)],
+    }
+    await page.mouse.up()
+    Object.assign(read, { popup: await below('[data-brne=popover-trigger]', '[data-brne=popover-content]'), menu: await below('[data-brne=select-trigger]', '[data-brne=select-content]') })
+    await page.close()
+    return read
+  }
   const countClicks = (page) => page.evaluate(() => { document.getElementById('press').addEventListener('click', ({ currentTarget }) => { currentTarget.dataset.clicks = String(Number(currentTarget.dataset.clicks ?? 0) + 1) }) })
   const clicksOutside = async (layers) => {
     const page = await open(layers)
@@ -296,6 +355,14 @@ try {
   check('of two states that are true, the later one of the spec shows, and a chosen Button has looks of its own', wrongStates.length === 0, JSON.stringify(wrongStates))
   check('the corner of a press ends with the press', seen['open+hover+pressed'].corner === '2px' && seen[''].corner !== '2px' && seen.chosen.corner === seen[''].corner, JSON.stringify(seen))
   check('a skin sets how strong a control that is off shows, and the size of the focus mark', seen['busy+disabled'].opacity === '0.6' && seen[''].opacity === '1' && seen['hover+focus'].outlineWidth === '4px' && seen['hover+focus'].outlineOffset === '5px', JSON.stringify(seen))
+  const [usual, sized] = [await measured(), await measured([`shape:${states.name}`])]
+  const same = (name, today, given) => { check(name, JSON.stringify(today(usual)) === JSON.stringify(given[0]) && JSON.stringify(today(sized)) === JSON.stringify(given[1]), JSON.stringify([today(usual), today(sized)])) }
+  same('a skin sets the corner of an Avatar, the size of a Badge, and the icon of a Button', ({ avatar, badge, icon }) => [avatar, ...badge, icon], [['4px', '20px', '8px', '16px'], ['16px', '26px', '13px', '22px']])
+  same('the knob of a Switch has a size when it is off, on, and pressed, and stays in the middle of its end', ({ off, on, pressed }) => [off, on, pressed].map(({ width, high, middle, across }) => [width, high, middle, across]), [[[14, 14, 9, 9], [14, 14, 23, 9], [14, 14, 9, 9]], [[12, 12, 16, 16], [20, 20, 36, 16], [26, 26, 16, 16]]])
+  same('a skin sets the corners of the rows and of the ends of a List, and a corner class of the author wins', ({ rows }) => rows, [['0px', '4px', '0px', '0px', '8px'], ['15px 15px 3px 3px', '15px 15px 3px 3px', '3px', '3px 3px 15px 15px', '9px']])
+  same('a skin sets the line between two rows and the space at the start and the end of a row', ({ line, start }) => [...line, ...start], [['1px', false, 'none', '10px', '10px'], ['2px', true, 'none', '18px', '6px']])
+  same('a skin sets the gap and the side of a segment, and how wide the control becomes', ({ segments }) => segments, [['0px', '4px', 344], ['7px', '9px', 200]])
+  same('a skin sets the distance, the width, and the inner space of a Popover and of a menu', ({ popup, menu }) => [popup, menu], [[{ gap: 4, width: 256, padding: '12px' }, { gap: 4, width: 96, padding: '4px' }], [{ gap: 13, width: 222, padding: '17px 21px' }, { gap: 13, width: 190, padding: '6px' }]])
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]

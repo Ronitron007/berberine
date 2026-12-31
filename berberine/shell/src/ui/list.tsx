@@ -46,17 +46,19 @@ export interface ListRowProps {
  * @program List, ListRow
  */
 function List({ label, children, className }: ListProps) {
-  return <ul aria-label={label} className={clsx("flex min-w-0 flex-col divide-y divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
+  return <ul aria-label={label} className={clsx("flex min-w-0 flex-col divide-y-(length:--brne-divider-thick,1px) divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
 }
 
 const CONTROL = "a[href], button, input, select, textarea, [tabindex], [contenteditable]";
+
+const ROUND = "[--brne-round:var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))] rounded-(--brne-round)";
 
 /** One item of a List. */
 function ListRow({ title, note, leading, trailing, onPress, selected = false, wrap = false, className }: ListRowProps) {
   const line = wrap ? "block wrap-anywhere" : "block truncate";
   const current = selected ? "true" : undefined;
   const text = (
-    <span className={clsx("col-start-2 min-w-0 py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))]", nothing(leading) && "ps-(--brne-row-side,--spacing(2.5))", nothing(trailing) && "pe-(--brne-row-side,--spacing(2.5))")}>
+    <span className={clsx("col-start-2 min-w-0 py-[min(--spacing(2),calc((var(--brne-row-height,--spacing(10))-1.25rem)/2))]", nothing(leading) && "ps-(--brne-row-start,var(--brne-row-side,--spacing(2.5)))", nothing(trailing) && "pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5)))")}>
       <span className={clsx(line, "brne-text-body")} title={wrap ? undefined : title}>{title}</span>
       {nothing(note) ? null : <span className={clsx(line, "brne-text-caption text-muted-foreground")}>{note}</span>}
     </span>
@@ -73,27 +75,28 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
     <li
       aria-current={onPress === undefined ? current : undefined}
       className={clsx(
-        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center has-focus-visible:z-1 brne-flat",
+        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center [--brne-base-corner:0px] [--brne-top:initial] [--brne-bottom:initial] first:[--brne-top:var(--brne-row-outer)] last:[--brne-bottom:var(--brne-row-outer)] not-last:[border-image:linear-gradient(to_right,transparent_var(--brne-divider-inset),var(--border)_0)_1] has-focus-visible:z-1 brne-flat",
+        ROUND,
         selected && "after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
         className,
       )}
       data-chosen={selected ? "" : undefined}
       data-brne="list-row"
     >
-      {slot(leading, "list-row-leading", "col-start-1 px-(--brne-row-side,--spacing(2.5))")}
+      {slot(leading, "list-row-leading", "col-start-1 ps-(--brne-row-start,var(--brne-row-side,--spacing(2.5))) pe-(--brne-row-side,--spacing(2.5))")}
       {onPress === undefined ? <div className={box}>{text}</div> : (
         <button
           type="button"
           aria-current={current}
           data-covers=""
           onClick={onPress}
-          className={clsx(box, "rounded-sm text-start transition-colors brne-flat focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus")}
+          className={clsx(box, ROUND, "[--brne-base-corner:var(--dsw-radius-sm)] text-start transition-colors brne-flat focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus")}
           data-brne="list-row-button"
         >
           {text}
         </button>
       )}
-      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 px-(--brne-row-side,--spacing(2.5)) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
+      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 ps-(--brne-row-side,--spacing(2.5)) pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5))) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
     </li>
   );
 }

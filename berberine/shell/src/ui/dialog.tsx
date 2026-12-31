@@ -36,7 +36,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
       </div>
       <DialogBackdrop className="fixed inset-0 bg-backdrop brne-enter" />
       <DialogContent
-        className="fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-(--brne-dialog-width,var(--container-sm)) -translate-x-1/2 -translate-y-1/2 flex-col gap-(--brne-dialog-gap,--spacing(3)) overflow-y-auto rounded-lg p-(--brne-dialog-side,--spacing(4)) brne-overlay brne-dialog brne-enter outline-none"
+        className="fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-(--brne-dialog-width,var(--container-sm)) -translate-x-1/2 -translate-y-1/2 flex-col gap-(--brne-dialog-gap,--spacing(3)) overflow-y-auto rounded-(--brne-dialog-corner,var(--dsw-radius-lg)) p-(--brne-dialog-side,--spacing(4)) brne-overlay brne-dialog brne-enter outline-none"
         data-brne="dialog-content"
       >
         <div className="flex items-start justify-between gap-2">

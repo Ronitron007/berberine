@@ -41,7 +41,7 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
         value={value}
         onValueChange={(next) => { if (next !== null) onValueChange(next); }}
         disabled={disabled}
-        className="relative flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-full min-w-0 items-stretch rounded-md brne-track p-[2px]"
+        className="relative flex h-(--brne-tabs-height,max(30px,--spacing(8))) w-full max-w-(--brne-tabs-most,none) min-w-0 items-stretch gap-(--brne-tabs-gap,0px) rounded-md brne-track p-[2px]"
       >
         <SegmentedControlIndicator
           data-chosen=""
@@ -57,7 +57,7 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
             value={option.value}
             disabled={option.disabled === true}
             className={clsx(
-              "relative inline-flex min-w-[24px] flex-auto items-center justify-center gap-1 rounded-sm px-1 brne-text-control-small brne-choice-label transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
+              "relative inline-flex min-w-[24px] flex-auto items-center justify-center gap-1 rounded-sm px-(--brne-tabs-segment,--spacing(1)) brne-text-control-small brne-choice-label transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
               "data-disabled:cursor-not-allowed data-disabled:opacity-(--brne-fade,45%)",
               "has-focus-visible:outline-(length:--brne-focus-width,2px) has-focus-visible:-outline-offset-(--brne-focus-width,2px) has-focus-visible:outline-focus focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:-outline-offset-(--brne-focus-width,2px) focus-visible:outline-focus",
             )}

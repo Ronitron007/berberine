@@ -12,6 +12,7 @@ import {
 } from "@ui-sdk/react/combobox";
 
 import { clsx } from "clsx";
+import { useSkinSize } from "./skin-size.ts";
 
 /** One option of a Combobox. */
 export interface ComboboxOption {
@@ -41,6 +42,7 @@ export interface ComboboxProps {
  * @program Combobox
  */
 function Combobox({ label, options, value, onValueChange, placeholder = "Search", disabled = false, className }: ComboboxProps) {
+  const gap = useSkinSize("--brne-popup-gap", 4);
   const items = options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled === true }));
   return (
     <ComboboxRoot
@@ -54,7 +56,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
     >
       <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="combobox">
         <ComboboxLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</ComboboxLabel>
-        <div className="relative flex min-w-0 items-center text-muted-foreground">
+        <div className="relative flex max-w-(--brne-field-most,none) min-w-0 items-center text-muted-foreground">
           <ComboboxInput
             placeholder={placeholder}
             className={clsx(
@@ -74,9 +76,9 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
         </div>
       </div>
       <ComboboxContent
-        sideOffset={4}
+        sideOffset={gap}
         collisionPadding={8}
-        className="m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-1"
+        className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),var(--brne-menu-least,0px))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
         data-brne="combobox-content"
       >
         <ComboboxList>

@@ -1,6 +1,7 @@
 import { Bar, CartesianGrid, Line, BarChart as RechartsBarChart, LineChart as RechartsLineChart, XAxis, YAxis } from 'recharts'
 import { buildChartData } from './components/helpers.ts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from './ui/chart.tsx'
+import { useSkinSize } from './ui/skin-size.ts'
 
 export interface ChartProps {
   labels: string[]
@@ -25,6 +26,7 @@ function seriesKeys(data: Record<string, string | number>[]): string[] {
 }
 
 export function BarChartImpl({ props }: { props: ChartProps }) {
+  const corner = useSkinSize('--brne-chart-corner', 4)
   const data = chartData(props)
   if (data.length === 0) return null
   const keys = seriesKeys(data)
@@ -35,7 +37,7 @@ export function BarChartImpl({ props }: { props: ChartProps }) {
         <XAxis dataKey="category" tickLine={false} axisLine={false} />
         <YAxis tickLine={false} axisLine={false} />
         <ChartTooltip content={<ChartTooltipContent />} />
-        {keys.map((key, index) => <Bar key={key} dataKey={key} fill={color(index)} radius={4} isAnimationActive={false} />)}
+        {keys.map((key, index) => <Bar key={key} dataKey={key} fill={color(index)} radius={corner} isAnimationActive={false} />)}
       </RechartsBarChart>
     </ChartContainer>
   )

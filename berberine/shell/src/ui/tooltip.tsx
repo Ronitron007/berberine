@@ -1,5 +1,6 @@
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { type ReactElement, useEffect, useRef, useState } from "react";
+import { useSkinSize } from "./skin-size.ts";
 
 export interface TooltipProps {
   /** A few plain words. The text names a control with only an icon, and describes any other control. */
@@ -25,6 +26,7 @@ const TRIGGER = "button:not([role]), [role=button], [role=tab], a[href]";
  * @program none: It holds one button. `iconOnly` of a button entry shows the label as a tooltip.
  */
 function Tooltip({ text, shortcut, children, disabled = false }: TooltipProps) {
+  const gap = useSkinSize("--brne-tip-gap", 6);
   const trigger = useRef<HTMLButtonElement>(null);
   const [refused, setRefused] = useState(false);
   useEffect(() => {
@@ -37,9 +39,9 @@ function Tooltip({ text, shortcut, children, disabled = false }: TooltipProps) {
     <TooltipRoot disabled={disabled} {...(shortcut === undefined ? {} : { shortcut })}>
       <TooltipTrigger ref={trigger} render={children} />
       <TooltipContent
-        sideOffset={6}
+        sideOffset={gap}
         collisionPadding={8}
-        className="m-0 max-w-(--brne-tip-width,--spacing(56)) wrap-anywhere rounded-sm px-2 py-1 brne-text-caption brne-own-tip brne-overlay brne-tip brne-enter"
+        className="m-0 max-w-(--brne-tip-width,--spacing(56)) wrap-anywhere rounded-sm px-(--brne-tip-side,--spacing(2)) py-(--brne-tip-ends,--spacing(1)) brne-text-caption brne-own-tip brne-overlay brne-tip brne-enter"
         data-brne="tooltip"
       >
         {text}

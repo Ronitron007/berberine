@@ -38,12 +38,15 @@
       "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 1, "shadow": [{ "x": 1, "y": 1, "colour": "tone.shine", "inset": true }, { "x": -1, "y": -1, "colour": "tone.shade/45", "inset": true }] },
       "hover": { "fill": "tone.hover" },
       "pressed": { "fill": "tone.pressed", "shadow": [{ "x": 1, "y": 1, "colour": "shade/70", "inset": true }], "shift": [1, 1] },
-      "chosen": { "fill": "well", "ink": "text", "sheen": { "angle": 45, "every": 3, "stops": [{ "at": 0, "colour": "none" }, { "at": 50, "colour": "none" }, { "at": 50, "colour": "shade/12" }, { "at": 100, "colour": "shade/12" }] }, "shadow": [{ "x": 1, "y": 1, "colour": "shade/70", "inset": true }, { "x": -1, "y": -1, "colour": "shine", "inset": true }] }
+      "chosen": { "fill": "well", "ink": "text", "sheen": { "angle": 45, "every": 3, "stops": [{ "at": 0, "colour": "none" }, { "at": 50, "colour": "none" }, { "at": 50, "colour": "shade/12" }, { "at": 100, "colour": "shade/12" }] }, "shadow": [{ "x": 1, "y": 1, "colour": "shade/70", "inset": true }, { "x": -1, "y": -1, "colour": "shine", "inset": true }] },
+      "open": { "fill": "tone.pressed", "shadow": [{ "x": 1, "y": 1, "colour": "shade/70", "inset": true }] },
+      "inactive": { "shadow": [] }
     },
     "flat": {
       "rest": { "fill": "none", "ink": "inherit" },
       "hover": { "fill": "accent", "ink": "onAccent" },
-      "chosen": { "fill": "well", "ink": "text", "shadow": [{ "x": 1, "y": 1, "colour": "shade/70", "inset": true }, { "x": -1, "y": -1, "colour": "shine", "inset": true }] }
+      "chosen": { "fill": "well", "ink": "text", "shadow": [{ "x": 1, "y": 1, "colour": "shade/70", "inset": true }, { "x": -1, "y": -1, "colour": "shine", "inset": true }] },
+      "pressed": { "fill": "accentPressed", "ink": "onAccent" }
     },
     "well": {
       "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 1, "y": 1, "colour": "shade/45", "inset": true }, { "x": 1, "y": 1, "colour": "shine" }] }
@@ -96,7 +99,13 @@
         "side": 6,
         "ends": 5
       },
-      "page": { "side": 8 }
+      "page": { "side": 8 },
+      "avatar": { "corner": 0 },
+      "chart": { "corner": 0 },
+      "badge": { "height": 18, "side": 6 },
+      "popup": { "width": 240, "side": 8, "ends": 8, "gap": 0 },
+      "menu": { "least": 0, "most": 320, "side": 0 },
+      "focus": { "width": 2, "gap": 1 }
     }
   },
   "type": {

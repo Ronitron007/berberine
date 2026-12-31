@@ -1,7 +1,7 @@
 import { type SyntheticEvent, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor } from 'storybook/test'
-import { MATERIALS, type Material, MATERIAL_NAMES, type Tone } from '../../shell/src/skin/contract.ts'
+import { isChosen, MATERIALS, type Material, MATERIAL_NAMES, type Moment, momentOf, type State, type Tone } from '../../shell/src/skin/contract.ts'
 import { TEXT_NAMES, TEXTS, textClass } from '../../shell/src/skin/text.ts'
 import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
 import { Dialog } from '@berberine/shell/ui/dialog.tsx'
@@ -56,6 +56,10 @@ const box = 'flex min-h-12 min-w-24 items-center justify-center rounded-lg px-3 
 const classOf = (material: Material) => [MATERIALS[material].of, material].flatMap((name) => name === undefined ? [] : [`brne-${name}`]).join(' ')
 const tonesOf = (material: Material): readonly (Tone | undefined)[] => MATERIALS[material].tones.length > 1 ? MATERIALS[material].tones : [undefined]
 
+const MARKS: Partial<Record<Moment, object>> = { open: { 'aria-expanded': true }, busy: { 'aria-busy': true }, dragged: { 'data-dragging': '' }, disabled: { 'data-disabled': '' } }
+const markOf = (state: State) => { const moment = momentOf(state); return moment === undefined ? undefined : MARKS[moment] }
+const marksOf = (state: State) => ({ ...(isChosen(state) ? { 'data-chosen': '' } : {}), ...markOf(state) })
+
 export const Materials: Story = { parameters: { wide: true }, render: () => (
   <div className="flex flex-col gap-5">
     {MATERIAL_NAMES.map((material) => (
@@ -65,6 +69,7 @@ export const Materials: Story = { parameters: { wide: true }, render: () => (
         <div className="flex flex-wrap gap-3">
           {tonesOf(material).map((tone) => <button key={tone ?? material} type="button" className={`${box} ${classOf(material)} ${tone === undefined ? '' : `brne-tone-${tone}`}`}>{tone ?? 'rest'}</button>)}
           {MATERIALS[material].states.some((state) => state === 'chosen') ? <button type="button" aria-pressed className={`${box} ${classOf(material)}`}>chosen</button> : null}
+          {MATERIALS[material].may.filter((state) => markOf(state) !== undefined).map((state) => <button key={state} type="button" {...marksOf(state)} className={`${box} ${classOf(material)}`}>{state}</button>)}
           {MATERIALS[material].states.some((state) => state === 'scrolled') ? <div data-scrolled="" className={`${box} ${classOf(material)}`}>scrolled</div> : null}
         </div>
       </section>

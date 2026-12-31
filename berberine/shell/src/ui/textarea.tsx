@@ -47,7 +47,7 @@ function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, pl
         autoResize
         style={{ minHeight: `calc(${String(rows)}lh + 0.875rem)` }}
         className={clsx(
-          "max-h-[calc(12lh+0.875rem)] w-full min-w-0 resize-none rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) py-1.5 brne-text-field transition-[border-color,opacity] placeholder:text-muted-foreground",
+          "max-h-[calc(12lh+0.875rem)] w-full max-w-(--brne-field-most,none) min-w-0 resize-none rounded-md brne-well px-(--brne-field-side,--spacing(2.5)) py-1.5 brne-text-field transition-[border-color,opacity] placeholder:text-muted-foreground",
           "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
           "disabled:cursor-not-allowed disabled:opacity-(--brne-fade,45%)",
         )}

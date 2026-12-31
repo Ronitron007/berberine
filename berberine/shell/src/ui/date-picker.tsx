@@ -23,6 +23,7 @@ import { useEffect, useId, useState } from "react";
 import { clsx } from "clsx";
 
 import { buttonVariants } from "./button.tsx";
+import { useSkinSize } from "./skin-size.ts";
 
 export type DatePickerProps = {
   /** The label. It is also the accessible name. */
@@ -92,12 +93,13 @@ function rule(locale: string | undefined, range: boolean, min: string | undefine
 
 /** The popup with one month. Its rows are low, so six weeks fit in a window of 300 points. */
 function Month({ label }: { label: string }) {
+  const gap = useSkinSize("--brne-popup-gap", 4);
   return (
     <DatePickerContent
       aria-label={label}
-      sideOffset={4}
+      sideOffset={gap}
       collisionPadding={8}
-      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay brne-enter p-2"
+      className="m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md brne-overlay brne-enter [--brne-pad:var(--brne-popup-ends,--spacing(2))_var(--brne-popup-side,--spacing(2))] p-(--brne-pad)"
       data-brne="date-picker-content"
     >
       <div className="flex items-center justify-between gap-2">
@@ -165,7 +167,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
           const problem = state.invalid ? rule(locale, range, min, max) : invalid ? error : undefined;
           return (
             <>
-              <div className="flex min-w-0 items-center gap-(--brne-group-gap,--spacing(1.5))">
+              <div className="flex max-w-(--brne-field-most,none) min-w-0 items-center gap-(--brne-group-gap,--spacing(1.5))">
                 {range ? <span id={firstId} hidden>first day</span> : null}
                 <DatePickerInput {...(range ? { "aria-labelledby": `${labelId} ${firstId}` } : {})} placeholder={datePattern(locale).placeholder} className={INPUT} data-brne="date-picker-input" />
                 {range ? (

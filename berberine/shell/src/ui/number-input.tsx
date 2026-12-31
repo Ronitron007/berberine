@@ -60,7 +60,7 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
         step={step}
         disabled={disabled}
       >
-        <NumberInputGroup className="flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))">
+        <NumberInputGroup className="flex max-w-(--brne-field-most,none) min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))">
           <NumberInputControl
             {...(placeholder === undefined ? {} : { placeholder })}
             className={clsx(
