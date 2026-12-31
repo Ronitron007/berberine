@@ -191,7 +191,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - A class that an agent puts on a part wins over a size of the skin.
 
-- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. Most parts have a least size of 24 points. At the default density it changes only the width of a very narrow Button, tab, or chip, such as one with the letter `I`. A bar of tabs is 30 points high or more. These least sizes are in the default of the part, so a size of the skin stays exact and a class of an agent wins. The Checkbox, the Switch, the close mark of a tab, and the button of a ClampedText are smaller on purpose. The class `brne-reach` gives them an empty box of 24 points around their middle.
+- Each control takes a click on 24 by 24 points or more, whatever its size on the screen. Most parts have a least size of 24 points. Only a low density meets it. A bar of tabs is 30 points high or more. The width of a Button and of a tab comes from their text, so one with a single narrow letter can be about 20 points wide. These least sizes are in the default of the part, so a size of the skin stays exact and a class of an agent wins. The Checkbox, the Switch, the close mark of a tab, and the button of a ClampedText are smaller on purpose. The class `brne-reach` gives them an empty box of 24 points around their middle.
 
 - The box of `brne-reach` is in the normal flow and makes no layer. Thus a header with no `z-index` covers a control that scrolls under it, as before. When two controls stand closer than 24 points, the later one takes the click in the strip that both boxes cover. A small control at the very end of a box that scrolls can add up to 4 points to the length of that box.
 
