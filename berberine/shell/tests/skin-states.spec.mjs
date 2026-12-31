@@ -52,6 +52,12 @@ describe('a look for a state', () => {
     expect(refusals('ink', (surface) => { surface.flat.pressed = chosen })).toEqual([])
   })
 
+  it('is compared on the track when the thing lies in a track', () => {
+    const lit = (fill) => (surface) => { surface.track.rest.fill = 'fill'; surface.choice.chosen = { fill, ink: 'error', line: 'none' }; surface.choice.focus = { ink: 'error' } }
+    expect(refusals('ink', lit('card'))).toEqual([])
+    expect(places(refusals('ink', lit('none')))).toEqual(['surface.choice.focus'])
+  })
+
   it('of a press shows on a screen with no hover', () => {
     const { fill, shadow } = loadSkin('ink.json').surface.raised.rest
     expect(places(refusals('ink', (surface) => { surface.raised.pressed = { fill, shadow, shift: [0, 0] } }))).toEqual(['surface.raised.pressed'])
@@ -118,6 +124,13 @@ describe('the fade of a control that is off', () => {
 
   it('reaches each part of the page', () => {
     expect(compileSkin(readSkin(edited('ink', each)))).toContain('body { --brne-fade: 100% }')
+  })
+
+  it('leaves the tick of a Checkbox to be found, also with no look of its own', () => {
+    const dark = { fill: 'text', ink: 'card', shadow: [] }
+    const pale = (fade) => (surface) => { surface.fade = fade; surface.thumb.chosen = { fill: 'card', line: 'card' }; surface.check.chosen = { fill: 'muted/70', ink: 'card' }; surface.note.disabled = dark; surface.raised.disabled = dark }
+    expect(places(refusals('ink', pale(30)))).toEqual(['surface.check.chosen.disabled'])
+    expect(refusals('ink', pale(45))).toEqual([])
   })
 
   it('leaves the text to be found, also with no look of its own', () => {

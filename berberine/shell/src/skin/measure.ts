@@ -190,6 +190,7 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
       const looksOf = material === 'raised' && !isChosen(state) ? tones.map((tone) => painter(palette, tone).change) : [change]
       return Math.min(...groundsOf(material).flatMap((ground) => looksOf.map((differs) => differs(from, to, ground))))
     }
+    const told = (from: Change, to: Change) => Math.min(...groundsOf(material).map((ground) => change(from, to, ground)))
     for (const [state, recipe] of BY_ITS_TRACK.includes(material) ? [] : recipes) {
       if (state === 'rest' || state === 'scrolled') continue
       const before = buildsOn(state).slice(0, -1).findLast((step) => looks[step] !== undefined) ?? 'rest'
@@ -197,8 +198,8 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
       const start = isChosen(state) ? 'chosen' : 'rest'
       if (momentOf(state) === 'pressed' && before !== start) yield { path: at(material, state), what: `the change from the look at ${start} in the ${mode} mode`, score: between(state, looks[start] ?? looks.rest, recipe), least: CHANGE }
       const moment = momentOf(state)
-      if (isChosen(state) && moment !== undefined) yield { path: at(material, state), what: `the change from the look for ${moment} of one that is not chosen in the ${mode} mode`, score: change(looks[moment] ?? looks.rest, recipe, card), least: CHANGE }
-      if (!isChosen(state) && moment !== undefined && LASTS.includes(moment) && looks.chosen !== undefined && looks[`chosen.${moment}`] === undefined) yield { path: at(material, state), what: `the change from the look at chosen in the ${mode} mode`, score: change(looks.chosen, recipe, card), least: CHANGE }
+      if (isChosen(state) && moment !== undefined) yield { path: at(material, state), what: `the change from the look for ${moment} of one that is not chosen in the ${mode} mode`, score: told(looks[moment] ?? looks.rest, recipe), least: CHANGE }
+      if (!isChosen(state) && moment !== undefined && LASTS.includes(moment) && looks.chosen !== undefined && looks[`chosen.${moment}`] === undefined) yield { path: at(material, state), what: `the change from the look at chosen in the ${mode} mode`, score: told(looks.chosen, recipe), least: CHANGE }
     }
     if (faded * 100 > FADES_ENOUGH && [...TURNS_OFF, 'check'].includes(material)) for (const [on, off] of [['rest', 'disabled'], ['chosen', 'chosen.disabled']] as const) {
       const shown = material === 'track' && on === 'chosen' && markName === 'check' ? undefined : looks[on]
@@ -229,8 +230,8 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   }
   yield { path: at('track', 'rest'), what: `the distance of an empty one from the card or the popup below it in the ${mode} mode`, score: Math.min(...below.map((colour) => shows(track.rest, colour))), least: CHANGE }
   for (const state of STATES.filter(isChosen)) {
-    const on = mark[state]
     const off = momentOf(state) === 'disabled'
+    const on = mark[state] ?? (off ? mark.chosen : undefined)
     if (on !== undefined) yield { path: at(markName, state), what: `the contrast of the tick of a Checkbox in the ${mode} mode`, score: faintest(inkOn(on, card), on, card.colour, off ? faded : 1), least: off ? FAINT_TEXT : MARK }
   }
   const thumbOf = (finer: 'knob' | 'handle') => ({ material: surface[finer] === undefined ? 'thumb' as const : finer, thumb: own(finer) ?? wear('thumb', surface.thumb) })
