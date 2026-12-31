@@ -59,7 +59,7 @@ A score of the framework on `main` gave two lists. The first list names what a s
 | `materials.inner_sizes` | The spaces and the sizes inside a part: the gap between an icon and its text, the label of a field, the gaps of a row, an Avatar, a StatusDot, a KeyValue, a Stat, and a Heatmap | Buttons in a group stand 6 points apart or more. A look at rest does not move its control. | A part gets its fixed gap back |
 | `materials.arrangement` | A layer of its own. berberine writes the forms, and a skin picks one by its name. | Each form keeps the reading order and the keyboard order | A form changes the order of the page |
 | `materials.layer_order` | No new field | A popup stands out from its ground. A dark popup or Card is not darker than the page. A veil makes the page darker. The shadow of a Card is not wider than the shadow of a Dialog. | Each check goes away one time |
-| `materials.true_grounds` | Roles for the text on a success fill and for a link | The text, the focus mark, and the edge of a control are measured on each ground where they lie | A ground leaves the list |
+| `materials.true_grounds` | Roles for a link, for a message that informs, and for each series of a Chart | The text, the focus mark, and the edge of a control are measured on each ground where they lie | A ground leaves the list |
 | `materials.small_text` | Weights and lines for each size of text | A small text is not too heavy or too light. The lines of a Textarea do not touch. | A bound goes away |
 | `materials.icon_set` | The size of an icon in each part, and the weight of its line | An icon is as strong as the text beside it | An icon takes a fixed size back |
 
