@@ -83,7 +83,7 @@ describe('the focus mark on a chosen tab', () => {
 
   it.each([
     ['the sheen of a chosen tab', ({ surface }) => { surface.choice.chosen.sheen = { angle: 180, stops: [{ at: 0, colour: 'focus/70' }, { at: 100, colour: 'focus/70' }] } }],
-    ['the look of the row while it has the focus', ({ surface }) => { surface.flat['chosen.focus'] = { fill: 'focus/70', ink: 'text' } }],
+    ...['chosen.focus', 'chosen.hover'].map((state) => [`the look of the row in the state ${state}`, ({ surface }) => { surface.flat[state] = { fill: 'focus/45', ink: 'text' } }]),
   ])('is measured with %s', (_, edit) => {
     expect(refusals('plain', edit).join('\n')).toContain('colours.light.focus: the contrast on a box, a bar, a chosen tab, or a chosen row')
   })

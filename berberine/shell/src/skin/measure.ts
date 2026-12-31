@@ -278,8 +278,14 @@ export function* surfaceMeasures(surface: WholeSurface, palette: Palette, mode: 
   const lying = [...groundsIn(plate), ...boxes].map(({ colour }) => colour)
   const ownColour = (role: Role, grounds: readonly Colour[]) => Math.min(...grounds.map((ground) => ratio(readColour(palette[role]), ground)))
   for (const role of ['text', 'muted', 'success', 'warning', 'error', 'info', 'link'] as const) yield { path: ['colours', mode, role], what: 'the contrast on a Card or a popup, with its sheen', score: ownColour(role, lying), least: TEXT }
-  const inside = [...lying, ...[bar.rest, bar.scrolled ?? bar.rest].flatMap((recipe) => groundsIn(recipe).map(({ colour }) => colour)), ...(['choice', 'flat'] as const).flatMap((name) => { const looks = wear(name, surface[name]); return looks.chosen === undefined || marksInItsInk(name, 'chosen', looks.chosen) ? [] : [looks.chosen, looks['chosen.focus']].flatMap((look) => look === undefined || marksInItsInk(name, 'chosen.focus', look) ? [] : groundsOf(name).flatMap(({ colour }) => seen(look, colour))) })]
-  yield { path: ['colours', mode, 'focus'], what: 'the contrast on a box, a bar, a chosen tab, or a chosen row', score: ownColour('focus', inside), least: MARK }
+  const chosenBodies = (['choice', 'flat'] as const).flatMap((name) => {
+    const looks = wear(name, surface[name])
+    if (looks.chosen === undefined || marksInItsInk(name, 'chosen', looks.chosen)) return []
+    const worn = STATES.flatMap((state) => { const look = looks[state]; return look === undefined || !isChosen(state) || momentOf(state) === 'disabled' || marksInItsInk(name, state, look) ? [] : [look] })
+    return worn.flatMap((look) => groundsOf(name).flatMap(({ colour }) => seen(look, colour)))
+  })
+  const bars = [bar.rest, bar.scrolled ?? bar.rest].flatMap((recipe) => groundsIn(recipe).map(({ colour }) => colour))
+  yield { path: ['colours', mode, 'focus'], what: 'the contrast on a box, a bar, a chosen tab, or a chosen row', score: ownColour('focus', [...lying, ...bars, ...chosenBodies]), least: MARK }
   yield { path: ['colours', mode, 'veil'], what: 'the light of the page against the light of the page below the veil', score: (luminance(page) + 0.05) / (luminance(over(readColour(palette.veil), page)) + 0.05), least: 1 }
   yield { path: at('well', 'rest'), what: `the strength of its line or fill compared with a divider in the ${mode} mode`, score: sees(wear('well', surface.well).rest, card.colour) / ratio(over(readColour(palette.divider), card.colour), card.colour), least: 1 }
   if (mode === 'dark') {
