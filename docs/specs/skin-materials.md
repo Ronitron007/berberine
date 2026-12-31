@@ -359,6 +359,8 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 
 - A form changes only where a piece stands. It never changes the order in which a screen reader reads, or in which the Tab key moves. The pieces show in that same order, from the top and from the left.
 
+- In the form `beside`, 12 points or more lie between a label and its control.
+
 - A label that the author hides takes no place in the form `beside`. That part looks as it does with `above`.
 
 - Each name can stay out. The part then has its default form.
@@ -401,12 +403,12 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | A divider that is stronger than the text, or than the line and the fill of a field | Not stronger |
 | A veil that leaves the page behind a Dialog as clear as before | It takes 20% of the distance between the text and the page |
 | A danger colour, a danger Button, or an error message that is not red | A red strength of 0.07 in OKLab, between pink and orange red. A fill with no colour is right when its text is red. |
-| Two state dots, or two series of a chart, with almost the same colour | A distance of 0.07 in OKLab |
+| Two state dots, or two series of a chart, with almost the same colour. A `series3` that a skin leaves out is free, because it is near to `accent`. | A distance of 0.07 in OKLab |
 | A warning with the colour of the accent | The same distance |
 | A chosen item with the fill of a warning | A distance of 0.03 |
 | A row whose hover does not show on a popup | A contrast of 1.09 on its fill, and 1.05 on each stop of its sheen |
 | In the dark mode, a popup that is darker than the page and the Card below it, or a Card that is darker than the page | Not darker |
-| A Card that a person cannot find on the window, or a popup that a person cannot find on the window or on a Card | A distance of 0.02 for the fill, the line, or the shadow |
+| A Card that a person cannot find on the window, which has the colour `card`, or a popup that a person cannot find on the window or on a Card | A distance of 0.02 for the fill, the line, or the shadow |
 | A popup whose shadow reaches less far than the shadow of a Card. A Tooltip is free. | Not less far |
 | A veil that makes the page lighter | Not lighter |
 | Coloured text that a Card or a popup hides: the text of an error, a success, a warning, an information, or a link. The sheen of the box counts. | 4.5 |
@@ -418,7 +420,7 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 | A hard edge across a track, because one of its segments then looks chosen | 20% between two colours, unless the sheen goes from top to bottom |
 | A success text that is not green, or a warning text that is not yellow, orange, or brown | A strength of 0.04 for that colour in OKLab |
 | A text style whose lines lie over each other, or a body, a caption, or a field with lines that are too near | A line of 1 time the size, and 1.2 for `body`, `caption`, and `field` |
-| Small text that is too heavy, or text that is too thin | The weight 700 for a size of 11 or less, and the weight 400 for a size below 20 |
+| Small text that is too heavy, or text that is too thin. A text style with no weight of its own can take the weight `strong`. | The weight 700 for a size of 11 or less, and the weight 400 for a size below 20 |
 | An icon with a line that fades away, or that does not fit the words beside it | `materials.icons` |
 | A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
 | A look for a state that is the same as the look that it changes, and a chosen look for a state that is the same as the look of that state when it is not chosen. Also a look for `inactive`, `focus`, or `disabled` that is the same as the chosen look, when the chosen one has no look for that state. | A distance of 0.03 |
@@ -433,9 +435,9 @@ The layer `arrangement` tells how the pieces of a part stand beside each other. 
 
 - Three faults are not refused. berberine takes care of them instead.
 
-  - The focus mark lies inside a chosen tab and a chosen row. When such an item has a strong fill, the mark takes the colour of the text on that fill.
+  - The focus mark lies inside a chosen tab and a chosen row. When such an item has a strong fill, the mark takes the colour of the text on that fill. The button of a chosen row does the same, also below the pointer.
 
-  - A see-through Card is hard to read when it lies over text, as the side panel of a narrow SplitView does. When its blur is below 8 points or its strength is below 50%, that panel takes its full colour.
+  - A see-through Card is hard to read when it lies over text, as the side panel of a narrow SplitView does. Thus that panel always takes its full colour, also when the Card is frosted glass.
 
   - A person who cannot tell red from green needs a word, not only a colour. Thus each part that shows a state has a label, and the loader does not compare the colours for this.
 
