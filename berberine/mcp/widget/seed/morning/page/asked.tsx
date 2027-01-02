@@ -18,7 +18,7 @@ export function Asked({ slot, name }: { slot: SlotData, name: string }) {
 
 export function LooseQuestion({ data, slot, opened }: { data: DayData, slot: SlotData, opened: string }) {
   const { drawings = [], open = '' } = slot.slots.main ?? {}
-  const loose = drawings.find((drawing) => data.inside[drawing.name] === undefined)?.name
+  const loose = drawings.findLast((drawing) => data.inside[drawing.name] === undefined)?.name
   const shown = [loose, ...questionsIn(data, data.order[0]?.id ?? ''), ...questionsIn(data, opened)]
   return (
     <>

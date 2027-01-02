@@ -27,6 +27,8 @@ export function note(core: Core, day: string, kind: LogKind, card: Idea, extra: 
 
 export const without = (core: Core, id: string): Core => ({ ...core, ideas: core.ideas.filter((idea) => idea.id !== id) })
 
+const unstarted = (core: Core, id: string): Core => (core.running?.id === id ? { ...core, running: null } : core)
+
 export function stopLapsed(core: Core, day: string): Core {
   const until = lapse(core)
   if (until === undefined || Date.now() < until) return core
@@ -51,11 +53,12 @@ export function withFirst({ core, day }: Now, card: string): string[] {
 
 export function finishOther(core: Core, day: string, card: string): Move {
   const did = find(core, card)
-  return { core: note(without(core, did.id), day, 'done', did, { planned: estimate(core, did), was: did }), said: 'Done.' }
+  return { core: note(without(unstarted(core, did.id), did.id), day, 'done', did, { planned: estimate(core, did), was: did }), said: 'Done.' }
 }
 
 export function pass({ core: start, day }: Now, card: string, why: 'later' | 'drop'): Move {
-  const core = start.guess?.id === card ? settleGuess(start, day, false, why === 'later' ? 'not right now' : 'dropped for good') : start
+  const idle = unstarted(start, card)
+  const core = idle.guess?.id === card ? settleGuess(idle, day, false, why === 'later' ? 'not right now' : 'dropped for good') : idle
   const was = find(core, card)
   if (why === 'drop') return { core: note(without(core, was.id), day, 'drop', was, { was }), said: 'Off your list for good.' }
   const hidden = { day, ids: [...(core.hidden.day === day ? core.hidden.ids : []), was.id] }

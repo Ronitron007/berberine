@@ -6,6 +6,7 @@ import { dayActions } from '../widget/seed/morning/src/day-actions.ts'
 import { readDay } from '../widget/seed/morning/src/day-view.ts'
 import { address } from '../widget/seed/morning/src/links.ts'
 import { order } from '../widget/seed/morning/src/order.ts'
+import { noteActions } from '../widget/seed/morning/src/note-actions.ts'
 import { planActions } from '../widget/seed/morning/src/plan-actions.ts'
 import { refuseDeadEnds } from '../widget/seed/morning/src/questions.ts'
 import { createDay, dateOf, today, type State } from '../widget/seed/morning/src/state.ts'
@@ -38,6 +39,7 @@ const idea = (id: string, more: object = {}) => ({ id, title: `Do ${id}`, step: 
 const plan = (on: string, more: object = {}) => ({ day: on, agenda: [{ time: '9:00', title: 'Call' }], ideas: [], kept: [], ...more })
 const publish = named(planActions(day), 'publish')
 const cards = cardActions(day)
+const notes = noteActions(day)
 const asks = askActions(day, draw)
 const undo = named(dayActions(day), 'undo')
 const drawn = (state: State) => state.slots.main?.drawings.map((one) => one.name)
@@ -205,6 +207,49 @@ describe('Morning: a new idea', () => {
     const screen = 'root = Card([b])\nyes = Mutation("comment", {text: "Yes"})\nb = Button("Yes", Action([@Run(yes)]))'
     expect(() => { refuseDeadEnds('Ask', screen) }).toThrow('would stay on the screen')
     expect(() => { refuseDeadEnds('Ask', screen.replace('@Run(yes)', '')) }).toThrow('Nothing runs yes')
+  })
+})
+
+describe('Morning: a running card, a full ruler and agent writes', () => {
+  it.each(['done', 'drop', 'tomorrow'] as const)('stops the running card when an answer says %s', async (act) => {
+    const w = await planned('letter', 'walk')
+    await named(cards, 'start').handler({ id: 'letter' }, w)
+    await named(asks, 'ask').handler(question({ ...yes, does: { do: act, id: 'letter' } }), w)
+    await named(asks, 'answer').handler({ name: 'Letter', pick: 0 }, w)
+    expect(w.state.core.running).toBeNull()
+    await named(cards, 'start').handler({ id: 'walk' }, w)
+    expect(w.state.core.running).toMatchObject({ id: 'walk' })
+  })
+
+  it('keeps every card when a note goes on a full ruler', async () => {
+    const ideas = Array.from({ length: 18 }, (_, index) => idea(`own-${String(index)}`))
+    const w = scopeOf(day.prepare({ ...day.initial, core: { ...day.initial.core, ideas }, talk: [{ at: 5, day: today(), by: 'user', text: 'Fix the tap' }] }, today()))
+    await named(notes, 'plant').handler({ at: 5 }, w)
+    expect(w.state.core.ideas).toHaveLength(19)
+    expect(named(cards, 'arrange').args.safeParse({ ids: w.state.core.ideas.map((one) => one.id) }).success).toBe(true)
+  })
+
+  it('does not let Undo take away what an agent wrote after the move', async () => {
+    const w = await planned('letter', 'walk')
+    await named(cards, 'arrange').handler({ ids: ['walk', 'letter'] }, w)
+    await named(planActions(day), 'learn').handler({ lessons: ['Short things first'] }, w)
+    await expect(undo.handler({}, w)).rejects.toThrow('Nothing to undo')
+    expect(w.state.core.lessons).toEqual(['Short things first'])
+  })
+
+  it('owes nothing for a note that the user let go', async () => {
+    const w = scopeOf(day.initial)
+    await named(notes, 'comment').handler({ text: 'Send it', owes: { line: 'It goes out', when: 'today' } }, w)
+    await named(notes, 'letgo').handler({ at: w.state.talk[0]?.at ?? 0 }, w)
+    expect(readDay(w.state, today()).owed).toEqual([])
+    await expect(publish.handler(plan(today()), w)).resolves.toEqual({ day: today() })
+  })
+
+  it('keeps a question that is asked before the old state is brought over', async () => {
+    const w = scopeOf({ ...day.initial, artDay: today() } as State)
+    const { about: _about, ...loose } = question({ label: 'Yes', then: 'It goes out', when: 'today' })
+    await named(asks, 'ask').handler(loose, w)
+    expect(drawn(w.state)).toEqual(['Letter'])
   })
 })
 

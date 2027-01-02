@@ -4,7 +4,7 @@ import { address } from './links'
 export const id = z.string().min(1).max(60)
 export const minutes = z.number().int().min(1).max(480)
 export const dayKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-export const ids = z.array(id).max(17)
+export const ids = z.array(id).max(200)
 
 const idea = z.object({
   id: id.describe('a finished or dropped id does not come back, so a thing that repeats needs a new id each day, such as walk-2026-05-04'),
@@ -32,7 +32,7 @@ export const plan = z.object({
   ideas: z.array(idea).max(12).default([]),
   guess: z.object({ id, because: z.string().trim().min(1).max(160) }).optional()
     .describe('your best guess at what the user would put first today, and why, in one line. The card shows it after the words "My guess, because"'),
-  kept: z.array(z.number()).max(20).default([]).describe('the at of each line in owed that this plan carries out'),
+  kept: z.array(z.number()).max(200).default([]).describe('the at of each line in owed that this plan carries out'),
 })
 export type Plan = z.infer<typeof plan>
 

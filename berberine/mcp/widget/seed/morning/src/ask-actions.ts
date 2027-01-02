@@ -65,8 +65,12 @@ function replied(now: Now, { name, text, asked, card }: { name: string, text: st
 
 export function askActions(day: Day, draw: Draw) {
   const read = (w: Scope) => day.prepare(w.state, today())
+  const show = async (w: Scope, name: string, screen: string) => {
+    await day.edit(w, (state) => state)
+    return draw(w, name, screen)
+  }
   const put = async (w: Scope, asked: Question) => {
-    const rev = await draw(w, asked.name, screenOf(asked))
+    const rev = await show(w, asked.name, screenOf(asked))
     await day.edit(w, (state) => ({ ...state, asks: { ...state.asks, [asked.name]: asked } }))
     return { rev }
   }
@@ -116,8 +120,8 @@ export function askActions(day: Day, draw: Draw) {
         const refused = moves.find((one) => one.kept === false && one.name.toLowerCase() === idea.name.toLowerCase())
         if (refused !== undefined) throw new Error(`The user pushed “${refused.name}” away. Try something that differs in kind.`)
         refuseDeadEnds(idea.name, screen)
-        const rev = await draw(w, idea.name, screen)
-        await day.edit(w, (state, now) => ({ ...state, painted: { ...idea, day: now } }))
+        const rev = await show(w, idea.name, screen)
+        await day.edit(w, (state, now) => ({ ...state, prev: null, painted: { ...idea, day: now } }))
         return { rev }
       },
     }),

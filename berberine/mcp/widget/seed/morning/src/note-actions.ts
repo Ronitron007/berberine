@@ -7,7 +7,6 @@ import { action, type Day, type Move, type Now } from './state'
 import { looseNote, speak } from './talk'
 
 const PAGE = 'Only for the user, from the page:'
-const MAX_IDEAS = 16
 const spoken = message.extend({ owes: promise.optional().describe('only from a button that an agent drew: what the user gets for pressing it, which a later plan has to carry out') })
 
 function plant({ core, talk, day }: Now, at: number): Move {
@@ -17,7 +16,7 @@ function plant({ core, talk, day }: Now, at: number): Move {
   const first = core.running === null ? 1 : 0
   const arranged = { day, ids: [...rest.slice(0, first), card.id, ...rest.slice(first)] }
   return {
-    core: note({ ...core, ideas: [card, ...core.ideas].slice(0, MAX_IDEAS), arranged }, day, 'own', card),
+    core: note({ ...core, ideas: [card, ...core.ideas], arranged }, day, 'own', card),
     said: 'On your ruler. Pull its lower edge to set how long.',
     talk: talk.filter((line) => line !== loose),
   }
@@ -45,7 +44,8 @@ export function noteActions(day: Day) {
       name: 'letgo', kind: 'mutation', args: z.object({ at: z.number() }), description: `${PAGE} remove a loose note. Agents use handled, which keeps the words.`,
       handler: ({ at }, w) => day.move(w, ({ talk }) => {
         const loose = looseNote(talk, at)
-        return { said: 'Let go.', talk: talk.map((line) => (line === loose ? { ...line, gone: true } : line)) }
+        const { owed: _forgiven, ...rest } = loose
+        return { said: 'Let go.', talk: talk.map((line) => (line === loose ? { ...rest, gone: true } : line)) }
       }),
     }),
   ] as const

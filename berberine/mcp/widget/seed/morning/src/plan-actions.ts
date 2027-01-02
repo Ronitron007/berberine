@@ -70,7 +70,7 @@ export function planActions(day: Day) {
         const loose = looseNote(state.talk, at)
         const place = about === undefined ? { about: `day:${loose.day}` } : { about, title: find(state.core, about).title }
         const filed = { ...loose, ...(until === undefined ? place : { until }) }
-        return { ...state, talk: state.talk.map((line) => (line === loose ? filed : line)) }
+        return { ...state, prev: null, talk: state.talk.map((line) => (line === loose ? filed : line)) }
       }),
     }),
     action({
@@ -99,7 +99,7 @@ export function planActions(day: Day) {
     action({
       name: 'learn', kind: 'mutation', description: 'Replace the list of lessons about how the user picks. The user can strike any of them out.',
       args: z.object({ lessons: z.array(z.string().trim().min(1).max(160)).max(8) }).describe('the whole list of what you have learned about how the user picks, in plain words that they can check. Replaces the old list'),
-      handler: ({ lessons }, w) => day.edit(w, (state) => ({ ...state, core: { ...state.core, lessons: lessons.filter((lesson) => !state.core.wrong.includes(lesson)) } })),
+      handler: ({ lessons }, w) => day.edit(w, (state) => ({ ...state, prev: null, core: { ...state.core, lessons: lessons.filter((lesson) => !state.core.wrong.includes(lesson)) } })),
     }),
   ] as const
 }
