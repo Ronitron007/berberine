@@ -134,11 +134,31 @@ For the time before the events, the report uses two sources. The first one is th
 
 - The script `tools/metrics/report.mjs` reads the events and the logs and prints the numbers. With `--json` it prints them as JSON.
 
-- The widget `numbers` shows the same result on the desktop, with one row for each number and its last 8 weeks. Its source is in `tools/metrics/widget/`. It runs the script and has no formula of its own.
+- The widget `numbers` shows the result on the desktop (`metrics.widget`).
 
-- The numbers are not in the panel. They judge the product, and a user of berberine does not need them. Without a server, the only numbers that the operator can see are those of this computer.
+- The numbers are not in the panel. They judge the product, and a user of berberine does not need them.
 
 - A second run of the script reads only the logs that changed.
+
+## The widget `metrics.widget`
+
+The widget `numbers` answers three questions. Who uses berberine, does it work, and is it fast, right, and kept. Its source is in `tools/metrics/widget/`. It runs the script and has no formula of its own. It is for the operator, and the app does not ship it.
+
+| Part | Content |
+|---|---|
+| People | The number of people, the people of today and of the last 7 days, how many came back, and a bar for each of the last 14 days. Then one row for each person. |
+| Working | The stops with no quit, the failures, the failed calls, the slow calls, and the start time |
+| Fast, right, sticks | One row for each number, with all people beside this computer |
+
+- One install counts as one person. The server cannot know more.
+
+- The widget has two sources: the server and this computer. Each source shows the time of its last success. The widget reads the server each 5 minutes and this computer each 15 minutes. The button Refresh reads both at once.
+
+- When a source fails, the widget keeps the old numbers and says above them that they stopped, since when, and why. It says the same when a source has no success for three periods. Old numbers never show with no notice.
+
+- With no key for the server, the widget shows the steps to make one in place of the numbers of other people.
+
+- A number with no data shows a dash, and never a zero.
 
 ## Before and after a feature `metrics.compare`
 
