@@ -3,16 +3,19 @@
  * `/mcp` POST, JSON and SSE answers, 202, the 401 replay, a drop after send, no port file, a held SSE answer, the
  * modern headers, cancellation, stdin end, and `--app`.
  */
+import { execFileSync, spawn } from 'node:child_process'
 import { createHmac } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PassThrough } from 'node:stream'
-import { afterEach, describe, expect, it } from 'vitest'
+import { PassThrough, type Readable, type Writable } from 'node:stream'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { adapterHome, parseApp, runAdapter } from '../../../berberine/mcp/src/adapter.ts'
 import { proofMatches } from '../../../berberine/mcp/src/adapter-host.ts'
+import { prepareMcpConnector } from '../scripts/prepare-mcp-connector.ts'
 
 type Handler = (req: IncomingMessage, body: string, res: ServerResponse) => void
 
@@ -70,21 +73,43 @@ async function home(port?: number, nonce = 'test-nonce'): Promise<string> {
   return dir
 }
 
-function start(dir: string, argv = ['--app', 'test-app'], budgetMs = 500) {
+interface Started { stdin: Writable; stdout: Readable; stderr: Readable; exit: Promise<number | null> }
+type Launch = (argv: string[], env: Record<string, string>, budgetMs: number) => Started
+
+const inNode: Launch = (argv, env, budgetMs) => {
   const stdin = new PassThrough()
   const stdout = new PassThrough()
   const stderr = new PassThrough()
-  const lines: unknown[] = []
-  let text = ''
-  stdout.on('data', (chunk: Buffer) => {
-    text += chunk.toString()
-    let i
-    while ((i = text.indexOf('\n')) !== -1) { lines.push(JSON.parse(text.slice(0, i))); text = text.slice(i + 1) }
-  })
-  let errText = ''
-  stderr.on('data', (chunk: Buffer) => { errText += chunk.toString() })
-  const exit = runAdapter({ argv, env: { DSH_HOME: dir }, stdin, stdout, stderr, budgetMs })
-  return { stdin, lines, exit, stderr: () => errText, send: (message: unknown) => { stdin.write(`${JSON.stringify(message)}\n`) } }
+  return { stdin, stdout, stderr, exit: runAdapter({ argv, env, stdin, stdout, stderr, budgetMs }) }
+}
+
+const nativeDir = process.platform === 'darwin' ? mkdtempSync(join(tmpdir(), 'mcp-connector-')) : undefined
+const native = nativeDir === undefined ? undefined : prepareMcpConnector(nativeDir, process.arch === 'arm64' ? 'arm64' : 'x64', '13.0')
+afterAll(() => { if (nativeDir !== undefined) rmSync(nativeDir, { recursive: true, force: true }) })
+
+const inSwift: Launch = (argv, env, budgetMs) => {
+  const child = spawn(native ?? '', argv, { env: { ...env, BERBERINE_ADAPTER_BUDGET_MS: String(budgetMs) }, stdio: 'pipe' })
+  cleanup.push(async () => { child.kill('SIGKILL') })
+  return { stdin: child.stdin, stdout: child.stdout, stderr: child.stderr, exit: new Promise((done) => { child.once('close', done) }) }
+}
+
+const launchers: [string, Launch][] = [['node', inNode], ...(native === undefined ? [] : [['swift', inSwift] as [string, Launch]])]
+
+function starter(launch: Launch) {
+  return (dir: string, argv = ['--app', 'test-app'], budgetMs = 500) => {
+    const run = launch(argv, { DSH_HOME: dir }, budgetMs)
+    const lines: unknown[] = []
+    let text = ''
+    run.stdout.setEncoding('utf8')
+    run.stdout.on('data', (chunk: string) => {
+      text += chunk
+      let i
+      while ((i = text.indexOf('\n')) !== -1) { lines.push(JSON.parse(text.slice(0, i))); text = text.slice(i + 1) }
+    })
+    let errText = ''
+    run.stderr.on('data', (chunk: Buffer) => { errText += chunk.toString() })
+    return { stdin: run.stdin, lines, exit: run.exit, stderr: () => errText, send: (message: unknown) => { run.stdin.write(`${JSON.stringify(message)}\n`) } }
+  }
 }
 
 /** Point the port file of `dir` at a host, as Electron main and a CLI host do at a start. */
@@ -128,11 +153,15 @@ describe('connect.adapter', () => {
     expect(adapterHome({ BERBERINE_HOME: ' ', DSH_HOME: '~/d' }, '/u')).toBe('/u/d')
     expect(adapterHome({}, '/u')).toBe('/u/.berberine')
   })
+})
+
+describe.each(launchers)('connect.adapter in %s', (_name, launch) => {
+  const start = starter(launch)
 
   it('exits 2 with usage and no I/O when --app is missing', async () => {
     const run = start(await home(), [])
     expect(await run.exit).toBe(2)
-    expect(run.stderr()).toContain('usage')
+    await until(() => run.stderr().includes('usage'))
     expect(run.lines).toEqual([])
   })
 
@@ -522,5 +551,119 @@ describe('connect.adapter', () => {
     expect(server.posts).toHaveLength(1)
     run.stdin.end()
     await run.exit
+  })
+
+  it('passes on text that is cut inside an emoji, big numbers, and a large answer as they came', async () => {
+    const big = 'x'.repeat(3_000_000)
+    const answer = `{"jsonrpc":"2.0","id":1,\n"result":{"cut":"\\ud83d","n":12345678901234567890,"big":"${big}"}}`
+    const server = await fake((_req, _body, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(answer) })
+    const run = start(await home(server.port), undefined, 5000)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping', params: { cut: '\ud83d' } })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toEqual(JSON.parse(answer))
+    expect(server.posts[0]?.body).toContain('\\ud83d')
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('answers 60 requests at the same time, each one with its own id', async () => {
+    const server = await fake((_req, body, res) => { setTimeout(() => { json(res, reply(body, JSON.parse(body))) }, 20) })
+    const run = start(await home(server.port), undefined, 5000)
+    for (let id = 0; id < 60; id += 1) run.send({ jsonrpc: '2.0', id, method: 'ping' })
+    await until(() => run.lines.length === 60)
+    for (const line of run.lines as { id: number; result: { id: number } }[]) expect(line.result.id).toBe(line.id)
+    expect(server.tokens).toBe(1)
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('drops a late answer for a cancelled id, also when the chat app uses that id again', async () => {
+    const held: ServerResponse[] = []
+    const server = await fake((_req, body, res) => {
+      if (body.startsWith('[')) { held.push(res); return }
+      const message = JSON.parse(body) as { id?: unknown }
+      if (message.id === undefined) { res.writeHead(202); res.end(); return }
+      setTimeout(() => { json(res, reply(body, 'new')) }, 200)
+    })
+    const run = start(await home(server.port), undefined, 5000)
+    run.send([{ jsonrpc: '2.0', id: 1, method: 'ping' }, { jsonrpc: '2.0', id: 2, method: 'ping' }])
+    await until(() => held.length === 1)
+    run.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } })
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => server.posts.length === 3)
+    if (launch === inSwift) {
+      json(held[0]!, [{ jsonrpc: '2.0', id: 1, result: 'late' }, { jsonrpc: '2.0', id: 2, result: 'two' }])
+      await until(() => run.lines.length === 2)
+      expect(run.lines).toEqual([{ jsonrpc: '2.0', id: 2, result: 'two' }, { jsonrpc: '2.0', id: 1, result: 'new' }])
+    }
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('gives a new message its own full budget when an older one started the handshake', async () => {
+    const dir = await home()
+    const run = start(dir, undefined, 1500)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await new Promise(done => setTimeout(done, 1000))
+    run.send({ jsonrpc: '2.0', id: 2, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, error: { data: { reason: 'not-running' } } })
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    await writePort(dir, server.port, server.nonce)
+    await until(() => run.lines.length === 2)
+    expect(run.lines[1]).toMatchObject({ id: 2, result: { ok: true } })
+  })
+
+  it('gives a good error when berberine refuses with a body that is not JSON-RPC', async () => {
+    const server = await fake((_req, _body, res) => { json(res, { jsonrpc: '2.0', id: null, error: 'bad' }, 400) })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.some(line => (line as { id: unknown }).id === 1))
+    expect(run.lines.at(-1)).toMatchObject({ id: 1, error: { code: -32003, data: { detail: 'berberine answered 400' } } })
+    run.stdin.end()
+    await run.exit
+  })
+
+  it('never puts a line break of a message into a header', async () => {
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    const run = start(await home(server.port))
+    const _meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' }
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping\r\nx-evil: 1', params: { _meta } })
+    run.send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'a\r\nx-evil: 1', _meta } })
+    run.send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'é "😀" \ud83d', _meta } })
+    await until(() => run.lines.length === 3)
+    const names = server.posts.map(post => String(post.headers['mcp-name']))
+    expect(names).toContain(`=?base64?${Buffer.from('é "😀" \ufffd').toString('base64')}?=`)
+    expect(run.lines.find(line => (line as { id: number }).id === 1)).toMatchObject({ error: { data: { reason: 'bad-answer' } } })
+    expect(run.lines.find(line => (line as { id: number }).id === 2)).toMatchObject({ result: { ok: true } })
+    expect(server.posts.every(post => post.headers['x-evil'] === undefined)).toBe(true)
+    run.stdin.end()
+    await run.exit
+  })
+})
+
+describe.skipIf(native === undefined)('the native connector', () => {
+  it('starts with --check, and uses only parts of macOS', () => {
+    expect(execFileSync(native ?? '', ['--check'], { encoding: 'utf8' })).toBe('')
+    const linked = execFileSync('otool', ['-L', native ?? ''], { encoding: 'utf8' }).trim().split('\n').slice(1)
+    expect(linked.every(line => /^\s+\/(usr\/lib|System\/Library)\//u.test(line))).toBe(true)
+  })
+
+  it('refuses a line over 16 MiB and goes on', async () => {
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    const run = starter(inSwift)(await home(server.port), undefined, 5000)
+    run.stdin.write(`"${'x'.repeat(16 * 1024 * 1024)}"\n`)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.length === 2)
+    expect(run.lines).toMatchObject([{ id: null, error: { code: -32700 } }, { id: 1, result: { ok: true } }])
+  })
+
+  it('uses BERBERINE_HOME before DSH_HOME', async () => {
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    const launch: Launch = (argv, env, budgetMs) => inSwift(argv, { BERBERINE_HOME: env.DSH_HOME ?? '', DSH_HOME: '/nowhere' }, budgetMs)
+    const run = starter(launch)(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, result: { ok: true } })
   })
 })

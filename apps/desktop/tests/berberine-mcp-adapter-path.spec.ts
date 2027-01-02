@@ -98,6 +98,25 @@ describe.skipIf(process.platform === 'win32')('connect.path', () => {
     expect(out).toBe(`${home}|1|/a b/'adapter'.js --app cursor\n`)
   })
 
+  it('starts the native connector, and the old one when the native one cannot start or BERBERINE_ADAPTER is node', async () => {
+    const home = await temp()
+    const bin = join(home, 'berberine')
+    await appThatSays(bin, 'old')
+    const native = join(home, "it's native")
+    await writeFile(native, '#!/bin/sh\n[ "$1" = --check ] && exit 0\nprintf \'native %s\' "$BERBERINE_HOME"\nprintf \' [%s]\' "$@"\ncat\n')
+    await chmod(native, 0o755)
+    const written = await writeMcpAdapterScript(home, bin, 'adapter.js', native)
+    if (!('path' in written)) throw written.error
+    const run = (env: Record<string, string> = {}) =>
+      execFileSync(written.path, ['--app', 'cursor'], { encoding: 'utf8', input: ' first line', env: { ...process.env, ...env } })
+    expect(run()).toBe(`native ${home} [--app] [cursor] first line`)
+    expect(run({ BERBERINE_ADAPTER: 'node' })).toBe('old [adapter.js] [--app] [cursor]')
+    await writeFile(native, '#!/bin/sh\nexit 1\n')
+    expect(run()).toBe('old [adapter.js] [--app] [cursor]')
+    await rm(native)
+    expect(run()).toBe('old [adapter.js] [--app] [cursor]')
+  })
+
   it('replaces an old script and leaves no temp file', async () => {
     const home = await temp()
     await mkdir(join(home, 'bin'))

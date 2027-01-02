@@ -16,9 +16,17 @@ export interface McpAdapterTarget {
   execPath: string
   execInode: string
   adapterPath: string
+  nativePath?: string | undefined
 }
 
-export function mcpAdapterScript({ home, execPath, execInode, adapterPath }: McpAdapterTarget): string {
+function nativeStart(path: string): string {
+  return `if [ "\${BERBERINE_ADAPTER:-}" != node ] && ${quote(path)} --check </dev/null >/dev/null 2>&1; then
+  exec ${quote(path)} "$@"
+fi
+`
+}
+
+export function mcpAdapterScript({ home, execPath, execInode, adapterPath, nativePath }: McpAdapterTarget): string {
   return `#!/bin/sh
 case "\${BERBERINE_ADAPTER_WAITED:-}" in
   [1-9]|[1-9][0-9]) waited=$BERBERINE_ADAPTER_WAITED ;;
@@ -36,12 +44,17 @@ case "$(/bin/ls -diL ${quote(execPath)} 2>/dev/null)" in
     ;;
 esac
 unset BERBERINE_ADAPTER_WAITED
-BERBERINE_HOME=${quote(home)} DSH_HOME=${quote(home)} ELECTRON_RUN_AS_NODE=1 exec ${quote(execPath)} ${quote(adapterPath)} "$@"
+export BERBERINE_HOME=${quote(home)} DSH_HOME=${quote(home)}
+${nativePath === undefined ? '' : nativeStart(nativePath)}ELECTRON_RUN_AS_NODE=1 exec ${quote(execPath)} ${quote(adapterPath)} "$@"
 `
 }
 
 function mcpAdapterScriptPath(home: string): string {
   return join(home, 'bin', MCP_ADAPTER_NAME)
+}
+
+export function mcpConnectorPath(resourcesPath: string): string {
+  return join(resourcesPath, 'runtime', 'mcp', MCP_ADAPTER_NAME)
 }
 
 export function mcpAdapterPath(dshDir: string): string {
@@ -56,6 +69,7 @@ export async function writeMcpAdapterScript(
   home: string,
   execPath: string,
   adapterPath: string,
+  nativePath?: string,
 ): Promise<{ path: string } | { error: Error }> {
   const target = mcpAdapterScriptPath(home)
   const dir = dirname(target)
@@ -67,7 +81,7 @@ export async function writeMcpAdapterScript(
     const file = await open(temp, 'wx', 0o755)
     created = true
     try {
-      await file.writeFile(mcpAdapterScript({ home, execPath, execInode: String(ino), adapterPath }))
+      await file.writeFile(mcpAdapterScript({ home, execPath, execInode: String(ino), adapterPath, nativePath }))
     } finally {
       await file.close()
     }

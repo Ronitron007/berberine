@@ -11,6 +11,7 @@ import extractZip from 'extract-zip'
 // import { readPrimaryRuntime } from '../../../packages/skill/tool-workspace-dependencies/src/index.ts'
 import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { packagingStep } from './packaging-step.mjs'
+import { prepareMcpConnector } from './prepare-mcp-connector.ts'
 import { preparePrimaryRuntime } from './prepare-primary-runtime.ts'
 // berberine-trim: packaged_app.unused.
 // import { prepareDesktopCli } from './prepare-cli.ts'
@@ -55,6 +56,15 @@ function prepareCli(): void {
   // cpSync(join(import.meta.dirname, 'command-path.ps1'), join(cli, 'command-path.ps1'))
 }
 
+// berberine-trim: connect.native; added function.
+function prepareConnector({ platform, arch }: DesktopTarget): void {
+  if (platform !== 'darwin') return
+  const minimumVersion = execFileSync('/usr/libexec/PlistBuddy', [
+    '-c', 'Print LSMinimumSystemVersion', join(BUILD_PATHS.electron, 'Electron.app', 'Contents', 'Info.plist'),
+  ], { encoding: 'utf8' }).trim()
+  prepareMcpConnector(join(RUNTIME_ROOT, 'mcp'), arch, minimumVersion)
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { 'defer-primary-runtime-smoke': { type: 'boolean', default: false } } })
   // berberine-trim: linux-x64 development target; old line:
@@ -82,7 +92,7 @@ async function main(): Promise<void> {
   const manifest = JSON.parse(readFileSync(join(RUNTIME_ROOT, 'primary-runtime', 'dependencies', 'pnpm', 'package.json'), 'utf8')) as { version?: unknown }
   const pnpm = manifest.version
   if (typeof pnpm !== 'string' || !/^\d+\.\d+\.\d+/u.test(pnpm)) throw new Error('desktop runtime: the prepared pnpm package has no valid version')
-  await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:cli', async () => { prepareCli() })
+  await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:cli', async () => { prepareCli(); prepareConnector(target) })
   writeFileSync(join(RUNTIME_ROOT, 'versions.json'), `${JSON.stringify({
     schemaVersion: 1,
     node: nodeVersion,

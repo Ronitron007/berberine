@@ -104,7 +104,7 @@ import { captureWidget } from './berberine-screenshot.ts'
 // berberine-trim: added import; main_widget.widgets.list.
 import { frontWindow, windowOfPage } from './berberine-window-front.ts'
 // berberine-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/berberine-mcp at each start.
-import { mcpAdapterPath, writeMcpAdapterScript } from './berberine-mcp-adapter-path.ts'
+import { mcpAdapterPath, mcpConnectorPath, writeMcpAdapterScript } from './berberine-mcp-adapter-path.ts'
 // berberine-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 // berberine-trim: rename.migration. Added import.
@@ -537,7 +537,8 @@ async function main(): Promise<void> {
   if (process.platform !== 'win32') {
     void (async () => {
       try {
-        const written = await writeMcpAdapterScript(resolveDshHome(undefined, process.env), process.execPath, mcpAdapterPath(resources.dsh))
+        const written = await writeMcpAdapterScript(resolveDshHome(undefined, process.env), process.execPath, mcpAdapterPath(resources.dsh),
+          app.isPackaged && process.platform === 'darwin' ? mcpConnectorPath(process.resourcesPath) : undefined)
         if ('error' in written) console.warn(`berberine: the MCP adapter path was not written: ${written.error.message}`)
       } catch (error) {
         console.warn(`berberine: the MCP adapter path was not written: ${error instanceof Error ? error.message : String(error)}`)

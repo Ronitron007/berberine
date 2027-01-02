@@ -12,6 +12,7 @@ import { pinnedExpression } from './in-host.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const ADAPTER = join(ROOT, 'berberine/mcp/lib/adapter.js')
+const NATIVE = process.env.CONNECT_ADAPTER_NATIVE
 const { SEND_BUDGET_MS } = await import(pathToFileURL(ADAPTER).href)
 const work = await mkdtemp(join(process.env.CONNECT_ADAPTER_TMP ?? tmpdir(), 'connect-adapter-'))
 const home = join(work, 'home')
@@ -128,7 +129,7 @@ async function startHost(port, inspectPort) {
 const portFile = () => { try { return JSON.parse(readFileSync(join(home, 'berberine', 'mcp.json'), 'utf8')) } catch { return undefined } }
 
 function adapter(env, args = ['--app', 'test-app']) {
-  const child = spawn(process.execPath, [ADAPTER, ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
+  const child = spawn(NATIVE ?? process.execPath, [...(NATIVE === undefined ? [ADAPTER] : []), ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
   children.push(child)
   const lines = []
   let raw = ''
