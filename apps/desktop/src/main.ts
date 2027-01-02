@@ -1597,6 +1597,8 @@ async function main(): Promise<void> {
   // its standard menus and application hide commands declared explicitly.
   // Keep app.name stable: Electron derives its default userData directory from it.
   const darwin = process.platform === 'darwin'
+  // berberine-trim: memory_use.dsh_window; added line. The checks read the DSH page, so they ask for its window.
+  const keepsDshWindow = !darwin || process.env.BERBERINE_DSH_WINDOW === '1'
   // A copy of Electron 44's macOS Edit menu that binds Paste and Match Style to Shift+Command+V
   // (#7782) and keeps Electron's Option+Shift+Command+V as a hidden alias.
   const macEditMenu = (messages: DesktopMessages): MenuItemConstructorOptions => ({ role: 'editMenu', submenu: [
@@ -1844,6 +1846,13 @@ async function main(): Promise<void> {
   }
   const enterWorkspace = async ({ activate = true }: { activate?: boolean } = {}): Promise<void> => {
     if (quitting) return
+    // berberine-trim: memory_use.dsh_window; added block. macOS has no DSH window, so the workspace has no page to load.
+    if (!keepsDshWindow) {
+      enteredWorkspace = true
+      raiseAfterUpdate = false
+      refreshApplicationMenu()
+      return
+    }
     const window = mainWindow ?? createMainWindow()
     await navigateMain(applicationUrl)
     if (isQuitting() || recovery.active || window.isDestroyed()) return
@@ -1964,6 +1973,8 @@ async function main(): Promise<void> {
     // if (menuBar !== undefined) { menuBar.open(); return }
     if (menuBar !== undefined) { menuBar.open({ firstTab: true }); return }
     const window = welcomeWindow ?? mainWindow
+    // berberine-trim: memory_use.dsh_window; added line. Before the menu bar starts, there is no window to focus.
+    if (window === undefined && !keepsDshWindow) return
     if (window === undefined || window.isDestroyed()) {
       try { createMainWindow() } catch (error) { reportFatal(error, 'main'); return }
       void (backend.state.phase === 'ready' ? openInitialWindow() : navigateMain(applicationUrl)).catch((error: unknown) => { reportFatal(error, 'main') })
@@ -2078,7 +2089,9 @@ async function main(): Promise<void> {
     }).catch((error: unknown) => { console.error(error); if (!quitting && !shellInstallerOwnsQuit) finishQuit() })
   })
 
-  mainWindow = createMainWindow()
+  // berberine-trim: memory_use.dsh_window. macOS never shows the DSH window, so only a check makes it.
+  // mainWindow = createMainWindow()
+  if (keepsDshWindow) mainWindow = createMainWindow()
   if (typeof manifest !== 'object' || manifest === null) throw new Error('desktop policy: invalid application manifest')
   const developmentPolicy = app.isPackaged ? undefined : process.env.DSH_DESKTOP_MANDATORY_UPDATE_CONFIG
   const policyInput: unknown = app.isPackaged

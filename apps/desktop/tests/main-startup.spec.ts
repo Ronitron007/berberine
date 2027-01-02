@@ -587,6 +587,7 @@ beforeEach(() => {
   vi.stubEnv('DSH_DESKTOP_MANDATORY_UPDATE_CONFIG', undefined)
   vi.stubEnv('DSH_DESKTOP_UPDATE_JOURNAL_DIR', undefined)
   vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')
+  vi.stubEnv('BERBERINE_DSH_WINDOW', '1')
   // berberine supervisor: it reads `$DSH_HOME/berberine/crash.json` and `provisional.json`. A real record would change its decisions.
   vi.stubEnv('DSH_HOME', join(userData, 'dsh-home'))
   // startup_telemetry.log_file: BERBERINE_HOME wins over DSH_HOME, so a test never writes a log file in a real home.
@@ -2142,6 +2143,21 @@ describe('desktop main startup', () => {
       expect(menuBars[0]!.open).toHaveBeenCalledTimes(2)
       expect(harness.windows).toHaveLength(1)
       expect(harness.windows[0]!.show).not.toHaveBeenCalled()
+    })
+
+    it('memory_use.dsh_window: makes no DSH window, and a second launch opens the panel', async () => {
+      vi.stubEnv('BERBERINE_DSH_WINDOW', undefined)
+      await import('../src/main.ts')
+      await harness.preparing.promise
+      harness.prepared.resolve()
+      await harness.hostStarted.promise
+      harness.hosts[0]!.ready.resolve()
+      await vi.waitFor(() => { expect(menuBars).toHaveLength(1) })
+      harness.app.emit('second-instance')
+      harness.app.emit('activate', {}, false)
+      expect(menuBars[0]!.open).toHaveBeenCalledTimes(2)
+      expect(harness.windows).toHaveLength(0)
+      expect(harness.dialog.showMessageBox).not.toHaveBeenCalled()
     })
 
     // packaged_app.release_build: only a build with an update source (app-update.yml) shows Check for Updates.
