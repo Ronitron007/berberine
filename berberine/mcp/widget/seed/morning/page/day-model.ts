@@ -5,6 +5,7 @@ const GAP = 10 * MINUTE
 const STEP = 5 * MINUTE
 const MORNING_HOURS = 8
 const LATEST_RISE_HOURS = 16
+const RECAP_BEFORE = HOUR
 
 export interface Row { start: number, when: string, title: string, idea: Idea | null }
 
@@ -20,8 +21,10 @@ function layRows(ideas: Idea[], from: number, sunset: number, booked: Booked[]):
   const sorted = [...booked].sort((a, b) => (a.from ?? 0) - (b.from ?? 0))
   const rows = booked.map((one): Row => ({ start: one.from ?? 0, when: one.time, title: one.title, idea: null }))
   let at = from
-  for (const idea of ideas) {
-    const start = firstFree(at, idea.minutes, sorted)
+  for (const [index, idea] of ideas.entries()) {
+    const { after = 0 } = idea
+    const waits = ideas.slice(index + 1).every((next) => (next.after ?? 0) >= after)
+    const start = firstFree(waits ? Math.max(at, after - GAP) : at, idea.minutes, sorted)
     at = start + idea.minutes * MINUTE
     rows.push({ start, when: start >= sunset ? 'Tomorrow' : clock(start), title: idea.title, idea })
   }
@@ -50,6 +53,8 @@ export function modelOf(data: DayData, now: number, pulled: Pulled | null) {
     rise,
     set,
     rows: layRows(rest, ends, set, booked),
+    isEvening: now >= set - RECAP_BEFORE,
+    isOld: data.planDay !== data.today && ideas.length > 0,
     free: (running === null ? ideas : rest).map((idea) => idea.id),
     isNew: ideas.length + data.agenda.length + data.done.length + data.days.length === 0,
   }

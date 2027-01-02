@@ -7,7 +7,7 @@ import { dayData, type DayData } from './data.ts'
 import { modelOf, type Pulled } from './day-model.ts'
 import { Ruler } from './ruler.tsx'
 import { Sky } from './sky.tsx'
-import { useMoves, useNow } from './use-day.ts'
+import { useMoves, useNow, useOpenedCard } from './use-day.ts'
 import { skyPlaces, useRuler } from './use-ruler.ts'
 
 function Day({ data, slot }: { data: DayData, slot: SlotData }) {
@@ -18,6 +18,7 @@ function Day({ data, slot }: { data: DayData, slot: SlotData }) {
   const model = modelOf(data, now, pulled)
   const hands = useRuler(data, model, run)
   const { held, over, point } = hands
+  const card = useOpenedCard()
   const places = held === null ? [] : skyPlaces(held, model.running?.id)
   return (
     <PortsContext.Provider value={ports}>
@@ -30,8 +31,8 @@ function Day({ data, slot }: { data: DayData, slot: SlotData }) {
           )}
         </Sky>
         <div className="board">
-          <Ruler data={data} model={model} now={now} hands={hands} run={run} onStretch={setPulled} />
-          <Beside data={data} slot={slot} model={model} now={now} hands={hands} run={run} status={{ error, said }} />
+          <Ruler data={data} slot={slot} card={card} model={model} now={now} hands={hands} run={run} onStretch={setPulled} />
+          <Beside data={data} slot={slot} opened={card.opened} model={model} now={now} hands={hands} run={run} status={{ error, said }} />
         </div>
       </main>
       {held !== null && <div className="ghost" style={{ left: point.x, top: point.y }} aria-hidden="true">{held.label}</div>}

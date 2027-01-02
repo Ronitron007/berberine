@@ -1,28 +1,18 @@
 import { z } from 'zod'
-import { find, known, note, restore, without } from './cards'
+import { find, finishOther, known, note, pass, putBack, restore, withFirst, without } from './cards'
 import { estimate, keepPace, lean, order, settleGuess, type Core } from './order'
 import { id, ids, minutes } from './schemas'
 import { action, type Day, type Move, type Now } from './state'
 
 const PAGE = 'Only for the user, from the page:'
 
-function withFirst({ core, day, energy }: Now, card: string): string[] {
-  const rest = order(core, day, energy).map((idea) => idea.id).filter((one) => one !== card && one !== core.running?.id)
-  return [card, ...rest]
-}
-
-function arrange({ core, day, energy }: Now, wanted: string[]): Move {
-  const [top] = order(core, day, energy)
+function arrange({ core, day }: Now, wanted: string[]): Move {
+  const [top] = order(core, day)
   const first = find(core, wanted[0])
   const sorted = { ...core, arranged: { day, ids: wanted } }
   if (core.running !== null || top === undefined || top.id === first.id) return { core: sorted, said: 'Moved.' }
   const leaned = lean(settleGuess(sorted, day, false, first.title), first.area, top.area)
   return { core: note(leaned.core, day, 'first', first, { over: top.title }), said: `Moved to the top.${leaned.said}` }
-}
-
-function finishOther(core: Core, day: string, card: string): Move {
-  const did = find(core, card)
-  return { core: note(without(core, did.id), day, 'done', did, { planned: estimate(core, did), was: did }), said: 'Done.' }
 }
 
 function finishRunning(core: Core, day: string, done: boolean): Move {
@@ -33,14 +23,6 @@ function finishRunning(core: Core, day: string, done: boolean): Move {
   const stopped = { ...core, running: null }
   if (!done) return { core: note(stopped, day, 'stop', was, { minutes: took, planned }), said: 'Paused. It stays on your ruler.' }
   return { core: note(without(keepPace(stopped, was, took), was.id), day, 'done', was, { minutes: took, planned, was }), said: `Done in ${String(took)} min.` }
-}
-
-function pass({ core: start, day }: Now, card: string, why: 'later' | 'drop'): Move {
-  const core = start.guess?.id === card ? settleGuess(start, day, false, why === 'later' ? 'not right now' : 'dropped for good') : start
-  const was = find(core, card)
-  if (why === 'drop') return { core: note(without(core, was.id), day, 'drop', was, { was }), said: 'Off your list for good.' }
-  const hidden = { day, ids: [...(core.hidden.day === day ? core.hidden.ids : []), was.id] }
-  return { core: note({ ...core, hidden }, day, 'later', was), said: 'Moved to tomorrow.' }
 }
 
 export function cardActions(day: Day) {
@@ -79,7 +61,7 @@ export function cardActions(day: Day) {
     action({
       name: 'pull', kind: 'mutation', description: `${PAGE} put a card that was pushed away back on the ruler.`,
       args: z.object({ id, ids: ids.optional() }),
-      handler: (args, w) => day.move(w, (now) => ({ core: restore(now.core, now.day, known(now.core, args.id), args.ids ?? withFirst(now, args.id)), said: 'Back on your ruler.' })),
+      handler: (args, w) => day.move(w, (now) => putBack(now, args.id, args.ids)),
     }),
     action({
       name: 'leave', kind: 'mutation', description: `${PAGE} the user read your reply on a card that was pushed away, and the card stays away.`,

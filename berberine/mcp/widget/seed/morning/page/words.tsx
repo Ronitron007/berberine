@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { hasLink, Linked } from './linked.tsx'
 import { useLatest } from './use-latest.ts'
 
 const SAVE_AFTER_MS = 900
 
 function caretAt(event: MouseEvent, text: string): number {
+  if (hasLink(text)) return text.length
   const range = document.caretRangeFromPoint(event.clientX, event.clientY)
   const isText = range !== null && event.currentTarget.contains(range.startContainer) && range.startContainer.nodeType === Node.TEXT_NODE
   return isText ? Math.min(range.startOffset, text.length) : text.length
@@ -73,7 +75,7 @@ export function Words(props: WordsProps) {
         setCaret(text.length)
       }}
     >
-      {text}
+      <Linked text={text} />
     </div>
   )
 }
