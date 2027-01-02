@@ -25,10 +25,10 @@ describe('the window size', () => {
 describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
     const commands = [
-      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click', 'unlock',
+      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'header-double-click', 'unlock',
     ]
     expect(commands.map(parseBarCommand)).toEqual(commands)
-    const unknown = [undefined, 'hide', 'close', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
+    const unknown = [undefined, 'hide', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
     expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
     const message = { layer: 'normal', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: true, menu: true, hover: true, focused: false }
     expect(parseBarMessage(message)).toEqual(message)

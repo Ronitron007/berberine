@@ -95,6 +95,7 @@ if (isSwitcherPage(location.href)) exposeSwitcher()
 window.addEventListener('DOMContentLoaded', () => {
   const header = control('header')
   if (header !== null) wireHeader(header)
+  control('close')?.addEventListener('click', () => { send('close') })
   control('window-button')?.addEventListener('click', () => { send('minimise') })
   wireLockMark()
   control('layer-mark')?.addEventListener('click', () => { send('layer') })

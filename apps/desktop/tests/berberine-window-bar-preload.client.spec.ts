@@ -85,6 +85,12 @@ describe('the header preload', () => {
     expect(commands()).toEqual(['minimise'])
   })
 
+  it('closes at a click of the close button, and its double click does not reach the drag area', () => {
+    mouse(at('close'), 'click')
+    mouse(at('close'), 'dblclick')
+    expect(commands()).toEqual(['close'])
+  })
+
   const shapes = (): string[] => [...at('layer-mark').querySelectorAll('svg')]
     .filter(shape => getComputedStyle(shape).display !== 'none').map(shape => shape.innerHTML)
   const pin = (): Record<string, unknown> => ({
