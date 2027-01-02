@@ -407,13 +407,14 @@ vi.mock('../src/berberine-menu-bar.ts', () => ({ PANEL_URL: 'dsh-app://w-main.wi
 // berberine windows: the real windows read `/api/widgets/events` with global `fetch`, so they would take the
 // `fetch` stubs of these tests.
 const dockHides = vi.hoisted(() => vi.fn())
+const dockNative = vi.hoisted(() => vi.fn<(items: readonly import('../src/berberine-dock.ts').DockNativeItem[]) => void>())
 vi.mock('../src/berberine-windows.ts', () => ({ DesktopWidgetWindows: class {
   setPages() {}
   handle() { return Promise.resolve(new Response(null, { status: 404 })) }
   hostReady() {}
   hostGone() {}
   setDockSettings() {}
-  readonly dock = { setHides: dockHides }
+  readonly dock = { setHides: dockHides, setNative: dockNative, beside: () => undefined }
   // switcher.keys: main wires the keys of the widget switcher to it.
   readonly switcher = { setKeyHold() {}, prepare() {}, press() {} }
   stop() {}
@@ -2174,73 +2175,78 @@ describe('desktop main startup', () => {
         await readyWorkspace()
         harness.windows[0]!.visible = false
       }
-      /** Click the menu item and give the options of each dialog in its own window, in order. */
-      async function checkForUpdates(state: DesktopUpdateState, respond: (message: string) => number = () => 0) {
+      const item = () => dockNative.mock.lastCall?.[0][0]
+      const card = () => harness.shellDialog.own.mock.lastCall?.[0]
+      let answers: ((button: number) => void)[] = []
+      async function checkForUpdates(state: DesktopUpdateState) {
         await readyMenuBarApp()
         harness.dialog.showMessageBox.mockClear()
-        harness.shellDialog.own.mockReset().mockImplementation((options) => {
-          // The check stays open until its answer takes its place.
-          if (options.message === en.updateChecking) {
-            return new Promise((resolve) => { options.signal!.addEventListener('abort', () => { resolve({ response: 0 }) }, { once: true }) })
-          }
-          return Promise.resolve({ response: respond(options.message) })
-        })
+        answers = []
+        harness.shellDialog.own.mockReset().mockImplementation(() => new Promise((resolve) => { answers.push((response) => { resolve({ response }) }) }))
         harness.updateCheck.mockImplementation(async () => { harness.updateState = state; return state })
         menuBars[0]!.options.checkForUpdates!()
         await vi.advanceTimersByTimeAsync(0)
-        return harness.shellDialog.own.mock.calls.map(([options]) => options)
       }
+      const downloads = () => {
+        harness.updateDownload.mockImplementation(async () => { harness.updateState = { phase: 'ready', version: '1.0.3' }; return harness.updateState })
+      }
+      const press = async (button: number) => { answers.at(-1)!(button); await vi.advanceTimersByTimeAsync(0) }
       afterEach(() => { expect(harness.dialog.showMessageBox).not.toHaveBeenCalled() })
 
-      it('shows the check at the click, then up to date', async () => {
-        const shown = await checkForUpdates({ phase: 'idle' })
-        expect(shown.map(options => options.message)).toEqual([en.updateChecking, en.updateCurrent])
-        expect(shown[1]!.detail).toBe('Current version: 1.0.0')
+      it('says up to date', async () => {
+        await checkForUpdates({ phase: 'idle' })
+        expect(card()).toMatchObject({ message: en.updateCurrent, detail: 'Current version: 1.0.0', quiet: true })
       })
 
-      it('offers Download for an available update, and the install after the download', async () => {
-        harness.updateDownload.mockImplementation(async () => { harness.updateState = { phase: 'ready', version: '1.0.3' }; return harness.updateState })
-        harness.updateInstall.mockImplementation(async () => { await harness.prepareUpdate(); return harness.updateState })
-        const shown = await checkForUpdates({ phase: 'available', version: '1.0.3' }, message => message.includes('available') ? 0 : 1)
-        expect(shown.map(options => options.message)).toEqual([en.updateChecking, 'New version available: 1.0.3', 'Version 1.0.3 is ready to install'])
-        expect(shown[1]!.buttons).toEqual([en.updateDownload])
-        expect(shown[2]!.buttons).toEqual([en.installAndRestart])
+      it('downloads a new version with no question, and asks in the dock for the restart', async () => {
+        downloads()
+        await checkForUpdates({ phase: 'available', version: '1.0.3' })
         expect(harness.updateDownload).toHaveBeenCalledOnce()
+        expect(harness.updateInstall).not.toHaveBeenCalled()
+        expect(harness.shellDialog.own).not.toHaveBeenCalled()
+        expect(item()).toMatchObject({ value: '1.0.3', attentionAt: expect.any(Number) as number })
+      })
+
+      it('installs after one click when no task runs', async () => {
+        downloads()
+        harness.updateInstall.mockImplementation(async (version) => { await harness.prepareUpdate(); return { phase: 'installing', version } })
+        await checkForUpdates({ phase: 'available', version: '1.0.3' })
+        item()!.open()
+        expect(card()!.buttons).toEqual([en.updateRestart, en.later])
+        await press(0)
+        await harness.hosts[0]!.stopping.promise
+        expect(harness.shellDialog.own.mock.calls.map(([options]) => options.message)).toEqual(['Version 1.0.3 is ready to install', en.updateInstalling])
+        harness.hosts[0]!.exited.resolve()
+      })
+
+      it('asks again when a task runs, and a no keeps the host and the item', async () => {
+        downloads()
+        await checkForUpdates({ phase: 'available', version: '1.0.3' })
+        harness.hosts[0]!.updateTasks.mockResolvedValue(true)
+        harness.updateInstall.mockImplementation(async () => { await harness.prepareUpdate(); return harness.updateState })
+        item()!.open()
+        await press(0)
+        expect(card()!.message).toBe(en.updateActiveTasks)
+        await press(1)
         expect(harness.hosts[0]!.stop).not.toHaveBeenCalled()
+        expect(item()).toMatchObject({ value: '1.0.3' })
       })
 
-      it('downloads nothing when the operator closes the offer', async () => {
-        await checkForUpdates({ phase: 'available', version: '1.0.3' }, () => 1)
-        expect(harness.updateDownload).not.toHaveBeenCalled()
+      it('keeps a failed check in the dock with its technical details', async () => {
+        await checkForUpdates({ phase: 'error', failedOperation: 'check', message: 'Feed unavailable' })
+        expect(harness.shellDialog.own).not.toHaveBeenCalled()
+        item()!.open()
+        expect(card()).toMatchObject({ message: en.updateCheckFailed, technicalDetails: 'Feed unavailable' })
       })
 
-      it('shows a failed check with its technical details', async () => {
-        const shown = await checkForUpdates({ phase: 'error', failedOperation: 'check', message: 'Feed unavailable' })
-        expect(shown.at(-1)).toMatchObject({ message: en.updateCheckFailed, technicalDetails: 'Feed unavailable' })
-      })
-
-      it('shows a download that runs', async () => {
-        await readyMenuBarApp()
-        harness.updateState = { phase: 'downloading', version: '1.0.3' }
-        harness.shellDialog.own.mockReset().mockResolvedValue({ response: 0 })
-        menuBars[0]!.options.checkForUpdates!()
-        await vi.advanceTimersByTimeAsync(0)
-        expect(harness.shellDialog.own).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: en.updateDownloadInProgress }))
-      })
-
-      it('brings the open answer to the front at a second click, with no second check', async () => {
-        await readyMenuBarApp()
-        harness.updateCheck.mockClear()
-        harness.shellDialog.focus.mockClear()
-        harness.shellDialog.own.mockReset().mockImplementation(() => { harness.shellDialog.isOpen = true; return new Promise(() => {}) })
-        menuBars[0]!.options.checkForUpdates!()
-        await vi.advanceTimersByTimeAsync(0)
-        const opened = harness.shellDialog.own.mock.calls.length
-        menuBars[0]!.options.checkForUpdates!()
-        await vi.advanceTimersByTimeAsync(0)
-        expect(harness.shellDialog.focus).toHaveBeenCalledOnce()
-        expect(harness.shellDialog.own).toHaveBeenCalledTimes(opened)
-        expect(harness.updateCheck).toHaveBeenCalledOnce()
+      it('shows a failed download only in the dock item', async () => {
+        harness.updateDownload.mockImplementation(async () => {
+          harness.publishUpdate({ phase: 'error', failedOperation: 'download', version: '1.0.3', message: 'broken' })
+          return { phase: 'error', failedOperation: 'download', version: '1.0.3', message: 'broken' }
+        })
+        await checkForUpdates({ phase: 'available', version: '1.0.3' })
+        expect(harness.shellDialog.own).not.toHaveBeenCalled()
+        expect(item()).toMatchObject({ value: '!' })
       })
     })
 

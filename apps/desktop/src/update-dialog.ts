@@ -3,7 +3,7 @@ import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOp
 import type { DesktopLocale } from './locale.ts'
 import type { DesktopUpdateOverlays, DesktopUpdateOverlay } from './update-overlay.ts'
 // berberine-trim: packaged_app.release_build; added import. The window of a dialog with no visible parent.
-import { MESSAGE_PAGE, openMessageWindow, type DesktopMessageWindow } from './berberine-message-window.ts'
+import { MESSAGE_PAGE, openMessageWindow, type DesktopMessageWindow, type MessagePlace } from './berberine-message-window.ts'
 
 /** Channels available only to the isolated update-dialog document. */
 export const UPDATE_DIALOG_IPC = { status: 'dsh-update-dialog:status', changed: 'dsh-update-dialog:changed', respond: 'dsh-update-dialog:respond',
@@ -25,11 +25,15 @@ export interface UpdateDialogView {
   readonly closeLabel: string
   readonly technicalDetails: string
   readonly technicalDetailsLabel: string
+  readonly progress?: number
 }
 
 /** Electron message options with separately expandable, main-owned diagnostics. */
 export interface UpdateDialogOptions extends MessageBoxOptions {
   readonly technicalDetails?: string
+  readonly progress?: number
+  readonly beside?: string
+  readonly quiet?: boolean
   /** Synchronous auxiliary action that leaves the current prompt and choices open. */
   readonly keepOpenAction?: { index: number; run: () => void }
   /** Main-owned action kept in this dialog; false keeps the prompt open for correction. */
@@ -82,7 +86,7 @@ export class DesktopUpdateDialog {
    * @param overlays - Application-owned view creation and input tracking.
    */
   constructor(private readonly preload: string, private readonly locale: DesktopLocale | (() => DesktopLocale),
-    private readonly overlays: Pick<DesktopUpdateOverlays, 'create'>) {
+    private readonly overlays: Pick<DesktopUpdateOverlays, 'create'>, private readonly place?: MessagePlace) {
     ipcMain.handle(UPDATE_DIALOG_IPC.status, (event) => { this.owned(event); return this.active?.view ?? null })
     ipcMain.handle(UPDATE_DIALOG_IPC.respond, (event, revision: unknown, index: unknown) => {
       this.owned(event)
@@ -122,13 +126,14 @@ export class DesktopUpdateDialog {
     clearTimeout(this.closing)
     this.closing = undefined
     const existing = this.view
-    const surface = existing ?? (parent === undefined ? openMessageWindow(this.preload) : this.overlays.create(parent, this.preload))
+    const surface = existing ?? (parent === undefined ? openMessageWindow(this.preload, { beside: options.beside, quiet: options.quiet, place: this.place }) : this.overlays.create(parent, this.preload))
     const url = parent === undefined ? MESSAGE_PAGE : page
     this.view = surface
     this.parent = parent
     let view: UpdateDialogView = { revision: ++this.revision, locale: locale.id, title: options.title ?? '', message: options.message,
       detail: options.detail ?? '', buttons, cancelId, closeLabel: locale.messages.updateClose,
-      technicalDetails: options.technicalDetails ?? '', technicalDetailsLabel: locale.messages.updateTechnicalDetails }
+      technicalDetails: options.technicalDetails ?? '', technicalDetailsLabel: locale.messages.updateTechnicalDetails,
+      ...(options.progress === undefined ? {} : { progress: options.progress }) }
     return new Promise((resolve) => {
       const abort = (): void => { finish(cancelId) }
       const finish = (response: number, retain = false): void => {

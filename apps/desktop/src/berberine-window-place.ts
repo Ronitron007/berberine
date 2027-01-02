@@ -6,6 +6,11 @@ export interface ScreenPoint {
   readonly y: number
 }
 
+export interface ScreenSize {
+  readonly width: number
+  readonly height: number
+}
+
 export interface ScreenRect extends ScreenPoint {
   readonly width: number
   readonly height: number

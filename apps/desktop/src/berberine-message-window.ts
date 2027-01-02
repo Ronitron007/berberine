@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron'
 import { windowFill } from './berberine-skin.ts'
+import type { ScreenPoint, ScreenSize } from './berberine-window-place.ts'
 import type { DesktopUpdateOverlay } from './update-overlay.ts'
 
 export const MESSAGE_PAGE = 'dsh-app://shell/berberine-message.html'
@@ -9,7 +10,15 @@ export interface DesktopMessageWindow extends DesktopUpdateOverlay {
   fit(height: number): void
 }
 
-export function openMessageWindow(preload: string): DesktopMessageWindow {
+export type MessagePlace = (item: string, size: ScreenSize) => ScreenPoint | undefined
+
+export interface MessageWindowOptions {
+  readonly beside?: string | undefined
+  readonly quiet?: boolean | undefined
+  readonly place?: MessagePlace | undefined
+}
+
+export function openMessageWindow(preload: string, { beside, quiet, place: placeBeside }: MessageWindowOptions = {}): DesktopMessageWindow {
   const window = new BrowserWindow({
     width: MESSAGE_WIDTH,
     height: 160,
@@ -32,6 +41,11 @@ export function openMessageWindow(preload: string): DesktopMessageWindow {
   let placed = false
   const mouseDisplay = () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const place = (height: number): void => {
+    const item = beside === undefined ? undefined : placeBeside?.(beside, { width: MESSAGE_WIDTH, height })
+    if (item !== undefined) {
+      window.setBounds({ ...item, width: MESSAGE_WIDTH, height })
+      return
+    }
     const area = mouseDisplay().workArea
     const tall = Math.min(height, area.height)
     window.setBounds({
@@ -51,7 +65,8 @@ export function openMessageWindow(preload: string): DesktopMessageWindow {
       if (!placed) {
         placed = true
         place(tall)
-        focus()
+        if (quiet === true) window.showInactive()
+        else focus()
         return
       }
       const bounds = window.getBounds()
@@ -62,7 +77,7 @@ export function openMessageWindow(preload: string): DesktopMessageWindow {
     focus() {
       if (window.isDestroyed() || !placed) return
       const bounds = window.getBounds()
-      if (screen.getDisplayMatching(bounds).id !== mouseDisplay().id) place(bounds.height)
+      if (beside === undefined && screen.getDisplayMatching(bounds).id !== mouseDisplay().id) place(bounds.height)
       focus()
     },
     destroy() { if (!window.isDestroyed()) window.destroy() },
