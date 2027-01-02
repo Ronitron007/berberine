@@ -106,6 +106,10 @@ test('the build takes the lock and names its owner, and only the cleanup tool re
   assert.doesNotMatch(workflowText, /rmdir|LOCK_TAKEN/)
 })
 
+test('the build keeps its downloads outside the work folder that the checkout empties', () => {
+  assert.equal(stepNamed('Build the disk image').env?.DSH_DESKTOP_PACKAGE_CACHE_DIR, '${{ runner.tool_cache }}/berberine-package-cache')
+})
+
 test('the cleanup tool repairs before the tag checks and cleans up always', () => {
   const index = name => steps.indexOf(stepNamed(name))
   assert.match(stepNamed('Repair what an earlier run left').run, /^node tools\/release-run-cleanup\.mjs --preflight --work-folder "\$GITHUB_WORKSPACE" --temp-folder "\$RUNNER_TEMP"$/m)
