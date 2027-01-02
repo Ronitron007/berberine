@@ -17,7 +17,7 @@ The app was 0.3.19, build 22, after 2 hours and 40 minutes. The numbers are the 
 | The esbuild service | 39 MB |
 | The network process and one small page process | 27 MB |
 
-An empty Electron app of the same version used 86 MB. Each open AI chat also runs one MCP adapter of about 29 MB. That is not part of this spec.
+An empty Electron app of the same version used 86 MB. Each open AI chat also runs one MCP adapter of about 29 MB. The part `connect.native` of `docs/specs/connect.md` makes it smaller.
 
 ## The host gives memory back early `memory_use.host_heap`
 
