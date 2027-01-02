@@ -59,6 +59,7 @@ The work has three stages, in this order:
 | `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
 | An agent can show a hidden widget window. On 2026-12-17, `minimised` replaced `shown` for this. On 2026-12-23, the operator let an agent turn on a widget too (`widget_reach.turn_on`). | The operator, 2026-12-16 (`window_manager.one_state`) |
 | A window off the screen has one state, Minimised. Close, Hide, and Hidden go. Turn off stays, because it stops the widget. | The operator, 2026-12-17 (`window_manager.one_state`) |
+| The header has a Close button again. It turns the widget off and keeps its data. | The operator, 2027-01-02: "add a close button on header that closes the widget for good" (`window_manager.header.close`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
 ## One state off the screen `window_manager.one_state`
@@ -73,7 +74,9 @@ On 2026-12-17 the operator pressed Close on a widget window, and the panel showe
 
 - The action is Minimise, the state is Minimised, and the way back is Open. The header, the panel, the dock, the shortcuts, the agent tools, and the guide use these words.
 
-- The header has no Close, and the panel has no Hide and no Show. Two controls with one result would be one control too many.
+- The panel has no Hide and no Show. Two controls with one result would be one control too many.
+
+- Close is no state. Since 2027-01-02, Close in the header turns the widget off (`window_manager.header.close`). It does not hide a window of a widget that runs.
 
 - Turn off stays a different thing. It stops the widget, and the panel puts the widget in the group Off.
 
@@ -93,7 +96,7 @@ On 2026-12-17 the operator pressed Close on a widget window, and the panel showe
 
 | Word | What it did before the unit `wm.one_state` | What it is now |
 |---|---|---|
-| Close, in the header menu and as a double click on the window button | `shown` false: `window.hide()`, and no item in the dock | Gone. Use Minimise. |
+| Close, in the header menu and as a double click on the window button | `shown` false: `window.hide()`, and no item in the dock | Gone on 2026-12-17. The Close of 2027-01-02 turns the widget off (`window_manager.header.close`). |
 | Hide and Show, in the panel | The same write of `shown` | Minimise and Open |
 | `shown` of `window_set` | The same write of `shown`, by an agent | `minimised` |
 | Minimise, in the header, in the shortcut, and in `window_set` | `minimised` true: `window.hide()`, and an item in the dock | The one state off the screen |
@@ -255,7 +258,9 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **At rest:** the header shows the title of the widget in the secondary text colour. It shows no control.
 
-- **On hover:** while the mouse is over the window, the header also shows the window button at the left and the more button at the right.
+- **On hover:** while the mouse is over the window, the header also shows the Close button and the window button at the left, and the more button at the right.
+
+- **Close button:** a plain X mark at the left of the window button. A click turns the widget off (`window_manager.header.close`).
 
 - **Window button:** a plain minus mark, not a coloured circle. A click minimises the window at once. The unit `wm.one_state` removes the double click that closed the window, and the wait of 300 ms for it.
 
@@ -273,7 +278,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Lock:** the header has no control that locks a window. The operator sets the lock in the panel (`window_manager.panel`). An agent sets it with `window_set`. A drag on the header of a locked window does not move the window.
 
-- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise." The tooltip of the lock mark says "Position locked. Click to unlock."
+- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the Close button says "Click to close. Turn it on again in the panel." The tooltip of the window button says "Click to minimise." The tooltip of the lock mark says "Position locked. Click to unlock."
 
 - **Tooltip view:** the header draws each tooltip itself, as a small label below the control, 500 ms after the pointer stops on it. It does not use the HTML `title` attribute. On 2026-12-13 the operator saw the all-desktops mark with no tooltip: "no one can tell what it is about". The header code had a `title`, but the native tooltip did not show (inferred: a widget window is often not the key window of the active app). The label shows also when the window has no focus. Each mark and button keeps its `aria-label`.
 
@@ -285,11 +290,35 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Size:** the size in the window data is the size of the page. The window is 28 points higher than the page.
 
+- **Narrow window:** below 130 points of width, each control of the header is 13 points wide. Thus all controls fit at 80 points.
+
 - **Small window:** when the menu does not fit in the window, the more button and the right click open a native menu, as for the pill.
 
 - **Operator choices:** each control of the header is an operator choice, as each control of the pill was.
 
 - **Not in the header:** red and yellow circles. Apple says that an app must not copy the look of the system controls.
+
+### Close in the header `window_manager.header.close`
+
+The operator asked for this on 2027-01-02. [Ronitron007/berberine#678](https://github.com/Ronitron007/berberine/pull/678) builds it.
+
+![The Close button in light and dark](../assets/close-button/light-and-dark.png)
+
+- A click on Close turns the widget off. It calls the action `turnOff` of `main`, as Close in the menu of a dock item does (`docs/specs/dock.md`).
+
+- The widget stops, and its window and its page go. It does not go to the dock. It stays off after a restart.
+
+- Close removes no widget and no data. The panel shows the widget in the group Off, and Turn on brings it back. Remove in the panel deletes a widget.
+
+- Close shows no confirmation dialog, because Turn on undoes it.
+
+- The window hides at the click, before the Host answers. When the call fails, the window shows again, and Electron main writes one warning to the log.
+
+- While the Host has not answered, Minimise all and the switcher leave the window out.
+
+- The more menu has no Close.
+
+- Electron main draws the header, so a widget that was built before this change has the button too.
 
 ## Move and resize `window_manager.move`
 
@@ -630,7 +659,7 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
-| The header | 28 points high. The marks are the Lucide shapes `minus`, `ellipsis`, `pin`, and `lock`. |
+| The header | 28 points high. The marks are the Lucide shapes `x`, `minus`, `ellipsis`, `pin`, and `lock`. |
 | The lock mark | A click on it unlocks the window. The operator asked only for a mark. The header menu has no lock item. Thus the click is the direct way to unlock from the header. |
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
