@@ -14,6 +14,11 @@ on:
         type: boolean
         required: false
         default: false
+      candidate:
+        description: 'Publish the files of this candidate run (run number.attempt, such as 32.1) and build nothing. The tag must be on the commit of that run.'
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -49,6 +54,12 @@ jobs:
       - name: Repair what an earlier run left
         run: node tools/release-run-cleanup.mjs --preflight --work-folder "$GITHUB_WORKSPACE" --temp-folder "$RUNNER_TEMP"
 
+      - name: Refuse a candidate without a tag
+        if: inputs.candidate != '' && github.ref_type != 'tag'
+        run: |
+          echo "::error::The input candidate publishes a tested build, so it needs a run on a tag."
+          exit 1
+
       - name: Check the tag against the release file
         if: github.ref_type == 'tag'
         run: |
@@ -82,7 +93,7 @@ jobs:
           pnpm install --frozen-lockfile
 
       - name: Write the signing configuration
-        if: env.HAS_SIGNING == 'true'
+        if: env.HAS_SIGNING == 'true' && inputs.candidate == ''
         env:
           CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
           CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -99,6 +110,7 @@ jobs:
 
       # The package scripts start a host for their runtime checks, so the build takes the machine lock of CLAUDE.md.
       - name: Build the disk image
+        if: inputs.candidate == ''
         id: build
         run: |
           set -o pipefail
@@ -124,6 +136,17 @@ jobs:
             echo "BLOCKMAP=$blockmap" >> "$GITHUB_ENV"
           fi
 
+      # The files go to the temp folder, because the check below needs a clean checkout.
+      - name: Fetch the candidate files
+        if: inputs.candidate != ''
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: node tools/fetch-candidate-r2.mjs --candidate "$CANDIDATE" --out "$RUNNER_TEMP/candidate" >> "$GITHUB_ENV"
+
       - name: Check the disk image against its commit
         id: check
         run: |
@@ -132,6 +155,8 @@ jobs:
           if [ -n "${ZIP:-}" ]; then args+=(--zip "$ZIP"); fi
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then args+=(--release); fi
           node tools/check-desktop-release.mjs "${args[@]}" | tee "$RUNNER_TEMP/receipt.json"
+          # The receipt holds the commit and the hashes of both files, so equal receipts mean the same build.
+          if [ -n "${CANDIDATE_RECEIPT:-}" ]; then cmp "$RUNNER_TEMP/receipt.json" "$CANDIDATE_RECEIPT"; fi
           {
             echo '```json'
             cat "$RUNNER_TEMP/receipt.json"
