@@ -233,11 +233,42 @@ flowchart LR
 | The welcome window and the trace window | This spec does not change them. |
 | The board of the canvas | The paper and the shapes keep their colours (`skins.later`). The parts around the board get the skin. |
 
+## The default skin `skins.default`
+
+On 2026-12-31 the operator decided that Plain is the look of berberine. It is always on, for each person. No skin picker comes with it: the operator holds that back until the look is stable. The setting `skins.switch` stays, because light and dark are the two modes of Plain.
+
+| Place | How it gets Plain |
+|---|---|
+| A widget built after the skins | Electron main adds the marks of the skin to `<html>` and one sheet to the start of `<head>` when it serves the page. |
+| A widget built before the skins | It gets the same, and a second sheet that maps the old names of the parts to Plain. |
+| The panel, the setup window, the dock, and the switcher | The same marks and the same sheet |
+| The message window | The same marks and the same sheet, on `dsh-app://shell/` |
+| The header, its menu, its tips, and each window fill | Electron main reads the colours of Plain from `default.json`. |
+| Storybook | It starts with Plain. |
+
+- `berberine/shell/src/skin/default.ts` names the default skin. That line is the one place to change it.
+
+- `corepack pnpm --filter @berberine/shell run skins` writes `src/skin/default.json`. It holds the marks, the paths of the two sheets, and the colours for light and dark. Electron main reads only this file.
+
+- The build of the shell writes the sheets `skin.css` and `skin-old-page.css` into `dist/widget/`.
+
+- `apps/desktop/src/berberine-skin-door.ts` is the one place that dresses a page. No file of a widget changes on the disk, and no widget builds again.
+
+- A page is an old page when no style sheet of its build has the word `brne-skin`.
+
+- The map for old pages is `berberine/shell/src/skin/old-page.ts`. It finds an old part by the marks that the part has in the page, such as `data-slot="button"`. It takes the values from the skin, so a change of Plain reaches old pages too.
+
+- What an agent drew itself stays as it is, in an old page and in a new one. The colours follow Plain where the agent used the token names.
+
+- A person can turn on Reduce Transparency in macOS. Then glass has no blur. The see-through fill of a popup and of a groove gets the full colour that it has on a Card. Thus the groove of tabs keeps its shade, and its labels stay easy to read. On an old page, a popup gets the same colour. A groove there stays see-through, and it looks the same.
+
+- `tools/skin-default.mjs` builds one page on the parts of release 0.3.18 and one on the parts of today. It serves both through the code of Electron main. Each part must have the same colours and shadows on both pages, in light and dark. With Reduce Transparency, each groove must keep its colour, and a label that is not chosen must have a contrast of 4.5.
+
 ## Pages built before `skins.old_pages`
 
-- The CSS of an agent page comes from its build. Thus a page built before this spec keeps the cream in each skin.
+A stale page is about the build. The look of a page does not wait for a new build (`skins.default`).
 
-- In the dark skin, the header and the window fill of that page are dark. Thus the page shows a cream card in a dark frame (inferred).
+- The CSS of an agent page comes from its build. Without `skins.default`, a page built before this spec kept the cream in each skin, also in a dark frame. Now it gets the colours of Plain.
 
 - The page gates write the shell hash of each build in a record in the folder of the slug, outside the served build (`skins.foresight`). Today the gates keep only the name of the build, which mixes the page files in (`skins.today`).
 

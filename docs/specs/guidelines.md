@@ -1,6 +1,6 @@
 # Design guidelines and the new look `guidelines`
 
-**Status: merged on 2026-12-30 with [Ronitron007/berberine#649](https://github.com/Ronitron007/berberine/pull/649). The part of the new look that a skin can say is the skin Plain. No skin picker exists in the app, and the look of today stays the default. The operator decides if Plain becomes the default.**
+**Status: merged on 2026-12-30 with [Ronitron007/berberine#649](https://github.com/Ronitron007/berberine/pull/649). The part of the new look that a skin can say is the skin Plain. On 2026-12-31 the operator decided that Plain is the default look of the app, also for widgets built before it (`skins.default`). No skin picker exists in the app.**
 
 The operator said on 2026-12-29 that the apps look tasteless and dated. He asked for the design guidelines of Material 3 and of the Apple Human Interface Guidelines, sorted and ranked. He also asked for a search with the pictures of the guides, and for a new version of the parts that he can compare.
 
@@ -71,7 +71,7 @@ One idea holds the look together. Space separates, a fill groups, yellow means "
 
 Where the two guides contradict, the value for a pointer on a Mac wins. 18 guidelines contradict. The field `pick` of each one gives our choice, and `pick_why` gives its reason.
 
-The new look has no soft depth. Thus it goes against the decision of 2026-12-02 in [`design.decisions`](design.md). The parts that ship keep that decision until the operator changes it.
+The new look has no soft depth. Thus it goes against the decision of 2026-12-02 in [`design.decisions`](design.md). On 2026-12-31 the operator changed that decision (`skins.default`).
 
 ## What the checker found `guidelines.counts`
 
@@ -95,12 +95,12 @@ The checker is not a gate. [`docs/explore/guidelines/enforcement.md`](../explore
 
 The score tells how much of the guidelines the skin framework can say. It covers the 452 guidelines that a person can test on one part. A guideline counts in full, in half, or not at all. `berberine/guidelines/SKIN-SHEET.md` gives the rules of the score, and the rules stay the same between rounds.
 
-| Part of the guidelines | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
-|---|---|---|---|---|---|
-| All | 12.7% | 20.4% | 23.2% | 23.1% | 27.0% |
-| In both guides | 8.6% | 15.8% | 19.2% | 18.8% | 19.9% |
-| Level `first` | 20.8% | 33.1% | 43.1% | 42.3% | 43.1% |
-| About the look | 15.4% | 24.8% | 28.3% | 28.2% | 33.0% |
+| Part of the guidelines | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |
+|---|---|---|---|---|---|---|
+| All | 12.7% | 20.4% | 23.2% | 23.1% | 27.0% | 29.5% |
+| In both guides | 8.6% | 15.8% | 19.2% | 18.8% | 19.9% | 20.3% |
+| Level `first` | 20.8% | 33.1% | 43.1% | 42.3% | 43.1% | 46.9% |
+| About the look | 15.4% | 24.8% | 28.3% | 28.2% | 33.0% | 36.1% |
 
 - Round 2 gained most from the sizes and the bars that a skin can set.
 
@@ -111,6 +111,8 @@ The score tells how much of the guidelines the skin framework can say. It covers
 - The small drop in round 4 comes from one guideline. The click area of a small control is now always at least 24 points. A part holds this limit, and not the skin framework, so the rules of the score give no points for it.
 
 - Round 5 gained most from new sizes and spaces, and from looks for more states. 20 guidelines got more points, and none lost points.
+
+- Round 6 gained most from the motion of rows, Alerts, and charts, and from the icons. 14 guidelines got more points, and none lost points. Icons count as a covered part since this round, because a skin can now set them.
 
 The largest groups of missing points are pieces that the parts do not have, behaviour of the parts, and values that a part holds by itself. After them come sizes and spaces, the arrangement of the parts, and checks of a skin file.
 
@@ -130,8 +132,8 @@ The largest groups of missing points are pieces that the parts do not have, beha
 
 - On 2026-12-30 the operator chose orange for warnings, with a warning icon. Yellow keeps one meaning, which is "press this". Plain has the orange. The icon shows in each skin.
 
-## Open points `guidelines.open`
+- On 2026-12-31 the operator said yes to Plain as the default for everyone, with no switcher for now. It replaces the look before it, and with it the soft depth of `design.decisions`. Widgets built before it get it too (`skins.default`).
 
-- Does Plain replace the look of today, and with it the soft depth of `design.decisions`?
+## Open points `guidelines.open`
 
 - Can the install answer of an agent page have hints from the checker? `design.agents` says that no gate warns about design.

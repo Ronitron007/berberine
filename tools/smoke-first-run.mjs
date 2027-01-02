@@ -81,8 +81,12 @@ const click = (h, page, selector) => named(`click ${selector}`, () => h.evaluate
 const ENDING_ANIMATIONS = "document.getAnimations().filter((item) => item.playState === 'running' && item.effect?.getComputedTiming().endTime !== Infinity).length"
 
 async function shoot(h, page, name) {
+  const seen = await h.evaluate(page.webSocketDebuggerUrl, 'document.visibilityState', soon(h, 5000))
+  h.note(`first-run before the screenshot ${name}: the page is ${String(seen)}`)
+  const raised = await withSetup(h, 'function () { if (!this.current.isVisible()) return false; this.options.app.focus({ steal: true }); this.current.moveTop(); return true }')
+  if (raised !== true) throw new Error(`first-run: the setup window does not show before the screenshot ${name}`)
   await poll(() => h.evaluate(page.webSocketDebuggerUrl, ENDING_ANIMATIONS, soon(h, 5000)), (count) => count === 0, soon(h, 5000), 100)
-  await named(`the paint before the screenshot ${name}`, () => h.evaluate(page.webSocketDebuggerUrl, 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })', soon(h, 5000), true))
+  await named(`the paint before the screenshot ${name}, on a page that was ${String(seen)}`, () => h.evaluate(page.webSocketDebuggerUrl, 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })', soon(h, 5000), true))
   const data = await named(`the capture of ${name}`, () => withSetup(h, `async function () {
     ${capturePageRetry.toString()}
     const image = await capturePageRetry(this.current.webContents)

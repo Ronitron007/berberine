@@ -14,18 +14,18 @@ const within = (part: 'tone' | 'base' | 'look' | 'fixed', css: string) => `@laye
 export const attribute = (layer: Layer) => `data-skin-${layer}`
 const chosen = (skin: Skin, layer: Layer) => `:root[${attribute(layer)}="${skin.name}"]`
 
-function roleValue(role: Role): string {
+export function roleValue(role: Role): string {
   const falls = fallOf(role)
   return falls === undefined ? `var(${ROLES[role].reads})` : `var(${ROLES[role].reads}, ${falls === 'none' ? 'transparent' : roleValue(falls)})`
 }
 
-export function colourOf(ref: Ref): string {
+export function colourOf(ref: Ref, valueOf: (role: Role) => string = roleValue): string {
   if (ref === 'none') return 'transparent'
   if (ref === 'inherit') return 'inherit'
   const laid = laidOf(ref)
-  if (laid !== undefined) return `color-mix(in srgb, ${colourOf(laid.top)} ${String(laid.share)}%, ${colourOf(laid.below)})`
+  if (laid !== undefined) return `color-mix(in srgb, ${colourOf(laid.top, valueOf)} ${String(laid.share)}%, ${colourOf(laid.below, valueOf)})`
   const [name = '', strength] = ref.split('/')
-  const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : roleValue(name as Role)
+  const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : valueOf(name as Role)
   return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
 }
 
@@ -34,17 +34,20 @@ const MUTED_AROUND = 'var(--muted-foreground)'
 const facing = (width: string) => `calc(var(--brne-faces-start, 0) * ${width}) 0 calc(var(--brne-faces-end, 0) * ${width})`
 const px = (value: number) => value === 0 ? '0' : `${String(value)}px`
 
-function sheen(value: Recipe['sheen']): string {
+export function sheenOf(value: Recipe['sheen'], paint: (ref: Ref) => string): string {
   if (value === null) return 'none'
   const { angle, every, stops } = value
   const unit = every === undefined ? '%' : 'px'
   const place = (at: number) => `${String(every === undefined ? at : at * every / 100)}${unit}`
-  return `${every === undefined ? '' : 'repeating-'}linear-gradient(${String(angle)}deg in srgb, ${stops.map((stop) => `${colourOf(stop.colour)} ${place(stop.at)}`).join(', ')})`
+  return `${every === undefined ? '' : 'repeating-'}linear-gradient(${String(angle)}deg in srgb, ${stops.map((stop) => `${paint(stop.colour)} ${place(stop.at)}`).join(', ')})`
 }
+
+export const shadowOf = (value: Recipe['shadow'], paint: (ref: Ref) => string) => value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${paint(one.colour)}`).join(', ')
+export const blurOf = (value: number) => value === 0 ? 'none' : `blur(${px(value)})`
 
 const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => string } = {
   fill: (value) => `background-color: ${colourOf(value)}`,
-  sheen: (value) => `background-image: ${sheen(value)}`,
+  sheen: (value) => `background-image: ${sheenOf(value, (ref) => colourOf(ref))}`,
   ink: (value, { fill = 'none' }) => value === 'inherit' || (value === 'muted' && fill === 'none')
     ? `color: ${value === 'muted' ? MUTED_AROUND : 'inherit'}; --muted-foreground: inherit`
     : `color: ${colourOf(value)}; --muted-foreground: ${colourOf(mutedOf(value))}`,
@@ -52,8 +55,8 @@ const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => stri
   lineWidth: (value, { lineSides }) => `border-width: ${lineSides === 'facing' ? facing(`${String(value)}px`) : px(value)}; --brne-line: ${String(value)}px`,
   lineStyle: (value) => `border-style: ${value}`,
   lineSides: () => '',
-  shadow: (value) => `box-shadow: ${value.length === 0 ? 'none' : value.map((one) => `${one.inset ? 'inset ' : ''}${[one.x, one.y, one.blur, one.spread].map(px).join(' ')} ${colourOf(one.colour)}`).join(', ')}`,
-  blur: (value) => `backdrop-filter: ${value === 0 ? 'none' : `blur(${px(value)})`}`,
+  shadow: (value) => `box-shadow: ${shadowOf(value, (ref) => colourOf(ref))}`,
+  blur: (value) => `backdrop-filter: ${blurOf(value)}`,
   corner: (value) => `--brne-corner: ${px(value)}`,
   underline: (value) => `text-decoration-line: ${value ? 'underline' : 'none'}`,
   shift: ([x, y]) => `translate: ${x === 0 && y === 0 ? 'none' : `${px(x)} ${px(y)}`}`,
@@ -69,7 +72,7 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
-function onTheCard(fill: Ref): Ref {
+export function onTheCard(fill: Ref): Ref {
   const laid = laidOf(fill)
   if (laid !== undefined) return [onTheCard(laid.below), `${laid.top}/${String(laid.share)}`].join('+') as Ref
   if (fill === 'none') return 'card'
@@ -130,7 +133,7 @@ export function skinTokens(palette: Palette): [string, string][] {
   return (Object.keys(ROLES) as Role[]).flatMap((role) => ROLES[role].sets.map((token): [string, string] => [token, palette[role]]))
 }
 
-const block = (selector: string, pairs: [string, string][]) => `${selector} { ${pairs.map(([name, value]) => `--${name}: ${value}`).join('; ')} }`
+export const block = (selector: string, pairs: [string, string][]) => `${selector} { ${pairs.map(([name, value]) => `--${name}: ${value}`).join('; ')} }`
 const fonts = (list: string[], last: string) => [...list.map((name) => `"${name}"`), last].join(', ')
 
 function barLayers(bar: Looks | undefined, body: string): string[] {
@@ -143,7 +146,7 @@ function barLayers(bar: Looks | undefined, body: string): string[] {
 }
 
 const LEADING = TEXT_NAMES.filter((name) => TEXTS[name].font === 'title')
-const TITLE_FONT = 'font-family: var(--bb-font-brand)'
+export const TITLE_FONT = 'font-family: var(--bb-font-brand)'
 const lines = (of: [property: string, value: string | undefined][]) => of.flatMap(([property, value]) => value === undefined ? [] : [`${property}: ${value}`]).join('; ')
 const em = (value: number | undefined) => value === undefined ? undefined : `${String(value)}em`
 const rem = (size: number) => `${String(size / 16)}rem`

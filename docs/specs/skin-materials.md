@@ -14,7 +14,7 @@ This spec makes a skin more than a set of colours. A skin can change the surface
 | recipe | The values that a skin gives to one material in one state |
 | layer | One of the four pieces of a skin that a person can mix: `colours`, `surface`, `shape`, and `type` |
 | skin | One data file with a name, a title, and one or more layers |
-| base look | The look of berberine today. A layer that a skin leaves out keeps the base look. |
+| base look | The look of berberine before Plain. A layer that a skin leaves out keeps the base look. The app wears Plain (`skins.default`). |
 
 ## What the operator asked `materials.asked`
 
@@ -574,7 +574,7 @@ flowchart LR
 
 - A built page has the layer and the base look too. Thus the app can serve the sheet of a later skin, and the page changes with no new build. The sheet goes to the start of `<head>`, before the sheet of the page, so that it sets the order of the layers.
 
-- A page from before this version has no base look, and only four of the class names. The app must serve it the base look and a map of these four names, before the skin. The proof with the page of Feature requests did this in its test server. No code in the repository does it yet.
+- A page from before this version has no base look, and only four of the class names. The app serves it the skin and a second sheet that maps the old names to the materials (`skins.default`).
 
 ## The base look stays `materials.base`
 
@@ -689,11 +689,9 @@ A new material, or a form that a skin picks by name, is the way out of each limi
 
 - Marks, such as brackets around the word of a Button. `skins.levels.next` tells why they are the next step.
 
-- The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app must serve the sheet to each widget page, and the header and the dock must read the same values.
+- The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app already serves one sheet to each page, and the header and the dock read the same skin (`skins.default`). On 2026-12-31 the operator held the switch back.
 
 - A skin from another person: the import, the message for each refused value, and the preview. The loader refuses a skin that a person cannot read (`materials.refuses`). It still takes many inner shadows that lie over each other.
-
-- The base look and the four old names for a page from before this version.
 
 - A line in the guide for agents that names the materials.
 

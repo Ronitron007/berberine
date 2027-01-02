@@ -1,4 +1,4 @@
-@import "../berberine-tokens.css";
+@import "../berberine-tokens.css" layer(theme);
 body { --brnd-pad: 6px; --brnd-radius: 16px; --brnd-icon-radius: calc(var(--brnd-radius) - var(--brnd-pad)); --brnd-slide: 200ms; --brnd-surface: var(--dsw-alias-bg-layer-1); --brnd-fg: var(--dsw-alias-label-primary); --brnd-muted: var(--dsw-alias-label-secondary); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--brnd-fg); font: 12px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 #root { height: 100%; overflow: clip; }

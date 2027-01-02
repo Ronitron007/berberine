@@ -1,5 +1,6 @@
 import { readFile, realpath } from 'node:fs/promises'
 import { basename, dirname, extname, relative, resolve, sep } from 'node:path'
+import { dressed } from './berberine-skin-door.ts'
 
 const BUILD_TMP = /^page-[0-9a-f]{16}\.tmp$/u
 
@@ -38,7 +39,7 @@ export async function servePageFile(request: Request, pageDir: string, path: str
   if ('status' in found) return new Response(null, { status: found.status })
   let body: Buffer
   try { body = await readFile(found.file) } catch { return new Response(null, { status: 404 }) }
-  return new Response(request.method === 'HEAD' ? null : new Uint8Array(body), {
+  return dressed(new Response(request.method === 'HEAD' ? null : new Uint8Array(body), {
     headers: { 'content-type': MIME[extname(found.file)] ?? 'application/octet-stream', 'cache-control': 'no-store' },
-  })
+  }), pageDir)
 }
