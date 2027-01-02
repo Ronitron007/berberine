@@ -3,13 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { servePageFile } from '../src/berberine-page-path.ts'
-import { isSkinFile, PAGE_SKIN as skin, serveDressed } from '../src/berberine-skin-door.ts'
+import { isSharedFile, PAGE_SKIN as skin, SCROLL_THUMB, serveDressed } from '../src/berberine-skin-door.ts'
 
 const base = mkdtempSync(join(tmpdir(), 'brne-skin-door-'))
 afterAll(() => { rmSync(base, { recursive: true, force: true }) })
 
 const PAGE = '<!doctype html><html lang="en"><head><link rel="stylesheet" href="assets/index.css"></head><body><header>Hi</header></body></html>'
 const link = (sheet: string) => `<link rel="stylesheet" href="${sheet}">`
+const scroll = `<script type="module" src="${SCROLL_THUMB.script}"></script>`
 
 function page(slug: string, sheet: string, html = PAGE): string {
   const folder = join(base, slug, 'page-0123456789abcdef')
@@ -27,7 +28,7 @@ describe('skins.default: each page wears the default skin', () => {
   it('marks a page and puts the sheet of the skin before each sheet of the page', async () => {
     const html = await (await get(NOW, 'index.html')).text()
     for (const mark of skin.marks) expect(html).toContain(` ${mark}="${skin.name}"`)
-    expect(html).toContain(`<html${skin.marks.map((mark) => ` ${mark}="${skin.name}"`).join('')} lang="en"><head>${link(skin.sheet)}<link rel="stylesheet" href="assets/index.css">`)
+    expect(html).toContain(`<html${skin.marks.map((mark) => ` ${mark}="${skin.name}"`).join('')} lang="en"><head>${link(SCROLL_THUMB.sheet)}${link(skin.sheet)}${scroll}<link rel="stylesheet" href="assets/index.css">`)
     expect(html).toContain('<header>Hi</header>')
     expect(html).not.toContain(skin.oldPage.mark)
   })
@@ -35,7 +36,7 @@ describe('skins.default: each page wears the default skin', () => {
   it('gives a page from before the skins its own sheet too', async () => {
     const html = await (await get(BEFORE, 'index.html')).text()
     expect(html).toContain(` ${skin.oldPage.mark}="${skin.name}"`)
-    expect(html).toContain(`<head>${link(skin.sheet)}${link(skin.oldPage.sheet)}`)
+    expect(html).toContain(`<head>${link(SCROLL_THUMB.sheet)}${link(skin.sheet)}${link(skin.oldPage.sheet)}${scroll}`)
   })
 
   it('leaves the files of the page on the disk, its other files, and an answer with no body', async () => {
@@ -53,15 +54,15 @@ describe('skins.default: each page wears the default skin', () => {
     expect(await (await get(folder, 'index.html')).text()).toContain(skin.oldPage.mark)
   })
 
-  it('opens only the sheets and the assets of the shell to the check window and the message window', () => {
-    for (const path of [skin.sheet, skin.oldPage.sheet, '/widget/assets/BricolageGrotesque.ttf']) expect(isSkinFile(path)).toBe(true)
-    for (const path of ['/widget/', '/widget/index.html', '/widget/main.html', '/widget/skin.css/', '/widget/assets/..%2fmain.html', '/widget/assets/%2e%2e%2fmain.html', '/api/widgets/main/call']) expect(isSkinFile(path)).toBe(false)
+  it('opens only the shared files and the assets of the shell to the check window and the message window', () => {
+    for (const path of [skin.sheet, skin.oldPage.sheet, SCROLL_THUMB.sheet, SCROLL_THUMB.script, '/widget/assets/BricolageGrotesque.ttf']) expect(isSharedFile(path)).toBe(true)
+    for (const path of ['/widget/', '/widget/index.html', '/widget/main.html', '/widget/skin.css/', '/widget/assets/..%2fmain.html', '/widget/assets/%2e%2e%2fmain.html', '/api/widgets/main/call']) expect(isSharedFile(path)).toBe(false)
   })
 
   it('dresses a page whose tags have capitals or no attribute', async () => {
     const html = await (await get(page('capitals', 'brne-skin', '<HTML><HEAD></HEAD></HTML>'), 'index.html')).text()
     expect(html.startsWith('<HTML data-skin-')).toBe(true)
-    expect(html).toContain(`<HEAD>${link(skin.sheet)}</HEAD>`)
+    expect(html).toContain(`<HEAD>${link(SCROLL_THUMB.sheet)}${link(skin.sheet)}${scroll}</HEAD>`)
   })
 
   it('dresses the shared shell and the message window, and serves a sheet as it is', async () => {

@@ -4,10 +4,14 @@ function indicator(axis: 'x' | 'y') {
   const thumb = document.createElement('div')
   thumb.className = 'brne-scroll-thumb'
   thumb.setAttribute('aria-hidden', 'true')
+  thumb.popover = 'manual'
   let idle: number | undefined
+  let scrolled: Element | undefined
   function hide() {
     window.clearTimeout(idle)
+    scrolled = undefined
     thumb.classList.remove('brne-scroll-thumb-visible')
+    if (thumb.isConnected) thumb.hidePopover()
   }
   function show(node: Element, bounds: DOMRect) {
     const vertical = axis === 'y'
@@ -24,7 +28,13 @@ function indicator(axis: 'x' | 'y') {
     thumb.style.width = vertical ? '3px' : `${size}px`
     thumb.style.height = vertical ? `${size}px` : '3px'
     if (!thumb.isConnected) document.body.append(thumb)
-    thumb.classList.add('brne-scroll-thumb-visible')
+    if (scrolled !== node) {
+      scrolled = node
+      thumb.style.color = getComputedStyle(node === document.scrollingElement ? document.body : node).color
+      thumb.hidePopover()
+      thumb.showPopover()
+      thumb.classList.add('brne-scroll-thumb-visible')
+    }
     window.clearTimeout(idle)
     idle = window.setTimeout(hide, 600)
   }
