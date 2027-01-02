@@ -149,6 +149,18 @@ test('only tag release runs promote updates/ pointers and create a lightweight G
   assert.doesNotMatch(ghRelease.run, /\$DMG|\$ZIP|\.dmg|\.zip/)
 })
 
+test('a candidate input publishes the files of that run and builds nothing', () => {
+  assert.equal(workflow.on.workflow_dispatch.inputs.candidate.default, '')
+  assert.equal(stepNamed('Refuse a candidate without a tag').if, "inputs.candidate != '' && github.ref_type != 'tag'")
+  assert.equal(stepNamed('Build the disk image').if, "inputs.candidate == ''")
+  const fetch = stepNamed('Fetch the candidate files')
+  assert.equal(fetch.if, "inputs.candidate != ''")
+  assert.doesNotMatch(fetch.run, /\$\{\{/, 'the input must reach the shell only as a variable')
+  assert.ok(steps.indexOf(fetch) < steps.indexOf(stepNamed('Check the disk image against its commit')))
+  assert.match(stepNamed('Check the disk image against its commit').run, /--blockmap "\$BLOCKMAP"/)
+  assert.match(stepNamed('Check the disk image against its commit').run, /cmp "\$RUNNER_TEMP\/receipt\.json" "\$CANDIDATE_RECEIPT"/)
+})
+
 test('no artifact upload holds the disk image or zip', () => {
   for (const step of steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'))) {
     assert.doesNotMatch(String(step.with?.path), /DMG|ZIP|\.dmg|\.zip/)
