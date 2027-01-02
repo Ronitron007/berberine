@@ -1,5 +1,6 @@
 import { ARRANGED, formRules, ownForms } from './arrange.ts'
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { type Change, fallOf, laidOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, type ReadSkin, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { apart, readColour } from './colour.ts'
 import { iconRule } from './icons.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
@@ -21,9 +22,9 @@ export function roleValue(role: Role): string {
 export function colourOf(ref: Ref, valueOf: (role: Role) => string = roleValue): string {
   if (ref === 'none') return 'transparent'
   if (ref === 'inherit') return 'inherit'
+  const laid = laidOf(ref)
+  if (laid !== undefined) return `color-mix(in srgb, ${colourOf(laid.top, valueOf)} ${String(laid.share)}%, ${colourOf(laid.below, valueOf)})`
   const [name = '', strength] = ref.split('/')
-  const [below, top] = name.split('+') as Role[]
-  if (below !== undefined && top !== undefined) return `color-mix(in srgb, ${valueOf(top)} ${String(strength)}%, ${valueOf(below)})`
   const value = name.startsWith('tone.') ? `var(--brne-${name.replace('.', '-')})` : valueOf(name as Role)
   return strength === undefined || strength === '100' ? value : `color-mix(in srgb, ${value} ${strength}%, transparent)`
 }
@@ -57,6 +58,7 @@ const DRAW: { [Key in keyof Recipe]-?: (value: Recipe[Key], all: Change) => stri
   shadow: (value) => `box-shadow: ${shadowOf(value, (ref) => colourOf(ref))}`,
   blur: (value) => `backdrop-filter: ${blurOf(value)}`,
   corner: (value) => `--brne-corner: ${px(value)}`,
+  underline: (value) => `text-decoration-line: ${value ? 'underline' : 'none'}`,
   shift: ([x, y]) => `translate: ${x === 0 && y === 0 ? 'none' : `${px(x)} ${px(y)}`}`,
 }
 
@@ -70,9 +72,11 @@ function declarations(recipe: Change, keys: Set<keyof Recipe>): string {
   }).filter((line) => line !== '').join('; ')
 }
 
-export function onTheCard(fill: Ref, valueOf: (role: Role) => string = roleValue): string {
-  const [name, strength] = fill.split('/')
-  return strength === undefined ? colourOf(fill, valueOf) : `color-mix(in srgb, ${colourOf(name as Ref, valueOf)} ${strength}%, ${colourOf('card', valueOf)})`
+export function onTheCard(fill: Ref): Ref {
+  const laid = laidOf(fill)
+  if (laid !== undefined) return [onTheCard(laid.below), `${laid.top}/${String(laid.share)}`].join('+') as Ref
+  if (fill === 'none') return 'card'
+  return seesThrough({ fill }) ? `card+${fill}` as Ref : fill
 }
 const SOLID: readonly Material[] = ['plate', 'overlay', 'well', 'track', 'bar', 'check', 'tip', 'dialog']
 const hasBody = ({ fill = 'none', sheen: over = null, shadow = [], lineWidth = 0, lineSides }: Change) => fill !== 'none' || over !== null || shadow.length > 0 || (lineWidth > 0 && lineSides !== 'facing')
@@ -93,7 +97,8 @@ function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Ch
 const AS_ITS_WORDS = '--bb-focus: currentColor'
 function markColour(name: Material, state: State, recipe: Change, chosen: Change | undefined): string {
   if (recipe.ink !== undefined && marksInItsInk(name, state, recipe)) return `--bb-focus: ${colourOf(recipe.ink)}`
-  return chosen !== undefined && isChosen(state) && marksInItsInk(name, 'chosen', chosen) ? AS_ITS_WORDS : ''
+  if (chosen !== undefined && isChosen(state) && marksInItsInk(name, 'chosen', chosen)) return AS_ITS_WORDS
+  return name === 'row' && state === 'chosen' ? `--bb-focus: ${colourOf('focus')}` : ''
 }
 
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
@@ -111,8 +116,8 @@ function materialRules(name: Material, looks: Looks, scope: string): string[] {
     })
     const mark = markColour(name, state, recipe, chosen)
     const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', [DRAW.ink(recipe.ink, recipe), mark].filter((line) => line !== '').join('; ')) : []
-    const full = SOLID.includes(name) && recipe.fill?.includes('/') ? `background-color: ${onTheCard(recipe.fill)}` : ''
-    const overText = name === 'plate' ? rules(name, full, '.brne-over') : []
+    const full = SOLID.includes(name) && seesThrough(recipe) ? DRAW.fill(onTheCard(recipe.fill ?? 'none'), recipe) : ''
+    const overText = name === 'plate' && state === 'rest' ? rules(name, full, '.brne-over') : []
     const covers = name === 'flat' && state === 'chosen' && mark !== '' ? rules(name, AS_ITS_WORDS, ' > [data-covers]') : []
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
@@ -134,7 +139,7 @@ const fonts = (list: string[], last: string) => [...list.map((name) => `"${name}
 function barLayers(bar: Looks | undefined, body: string): string[] {
   if (bar === undefined) return []
   const under = seesThrough(lastOf(bar))
-  const over = under || [bar.rest, lastOf(bar)].some(({ shadow = [] }) => shadow.some(({ inset }) => !inset))
+  const over = under || [bar.rest, bar.inactive ?? {}, lastOf(bar)].some(({ shadow = [] }) => shadow.some(({ inset }) => !inset))
   const given = [...(over ? ['--brne-bar-over'] : []), ...(under ? ['--brne-bar-under'] : [])]
   const all = (value: string) => `${body} { ${given.map((name) => `${name}: ${value}`).join('; ')} }`
   return given.length === 0 ? [] : [all('1'), `@media (prefers-reduced-transparency: reduce), (forced-colors: active), print { ${all('initial')} }`]
@@ -175,6 +180,17 @@ function ownMotion(): string {
   ].join('\n')
 }
 
+const BUSY_MARK = 'min(var(--brne-icon-normal, calc(var(--spacing) * 4)), 100% - 4px)'
+const busyMark = [
+  '.brne-busy { position: relative; -webkit-text-fill-color: transparent; text-decoration-color: transparent }',
+  '.brne-busy > * { opacity: 0 }',
+  `.brne-busy::before { content: ""; position: absolute; inset: 0; margin: auto; height: ${BUSY_MARK}; aspect-ratio: 1; border: 2px solid; border-top-color: transparent; border-radius: 50% }`,
+  '@keyframes brne-turn { to { rotate: 1turn } }',
+  '@media (prefers-reduced-motion: no-preference) { .brne-busy::before { animation: brne-turn 1s linear infinite } }',
+].join('\n')
+
+const NEAR = '.brne-group:where(:focus-within) { isolation: isolate } .brne-group > :where(:focus-visible, :has(:focus-visible)) { z-index: 1 }'
+
 function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
   const popup = `${scope} .brne-overlay.brne-enter`
   if (entry.kind === 'fade') return []
@@ -192,10 +208,16 @@ const chartRules = ({ time, curve }: NonNullable<Motion['chart']>, scope: string
   `@media (prefers-reduced-motion: no-preference) { ${scope} .recharts-tooltip-wrapper[style*=transition] { transition-duration: ${ms(time)} !important; transition-timing-function: ${bezier(curve)} !important } }`,
 ]
 
+const PALEST_CELL = { share: 12, stands: 0.04, most: 60 }
+function palestCell({ series1, card }: Palette): [string, string] {
+  const needed = Math.ceil(100 * PALEST_CELL.stands / apart(readColour(series1), readColour(card)))
+  return ['brne-heat-least', `${String(Math.min(PALEST_CELL.most, Math.max(PALEST_CELL.share, needed)))}%`]
+}
+
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
   colours: ({ light, dark }, scope) => [
-    block(`${scope} body`, skinTokens(light)),
-    `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
+    block(`${scope} body`, [...skinTokens(light), palestCell(light)]),
+    `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, [...skinTokens(dark), palestCell(dark)])} }`,
   ].join('\n'),
   surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`), ...(value.fade === undefined ? [] : [block(`${scope} body`, [['brne-fade', `${String(value.fade)}%`]])])].join('\n'),
   shape: ({ corners, density, sizes = {}, icons }, scope) => [block(`${scope} body`, [
@@ -231,9 +253,10 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
 
 const OWN_CORNER = '@property --brne-corner { syntax: "*"; inherits: false }\n'
 
-export function compileSkin(skin: Skin): string {
+export function compileSkin({ made, ...skin }: ReadSkin): string {
+  const worn = made === undefined ? skin : { ...skin, surface: made }
   const rules = LAYERS.map((layer) => {
-    const value = skin[layer]
+    const value = worn[layer]
     return value === undefined ? '' : (COMPILE[layer] as (value: unknown, scope: string) => string)(value, chosen(skin, layer))
   })
   return `${LAYER_ORDER}\n${PART_ORDER}\n${OWN_CORNER}${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
@@ -262,7 +285,7 @@ const reach = `.brne-reach::before { content: ""; float: inline-start; flex: non
 const flatWithoutGlass = `@media (prefers-reduced-transparency: reduce) { ${all([...OUTSIDE, ...INSIDE])} { box-shadow: none } }`
 
 function fixedRules(): string {
-  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'choice', 'meter', 'note', 'bar'])
+  const depth = all([...OUTSIDE, ...INSIDE, 'flat', 'link', 'choice', 'meter', 'note', 'bar'])
   const edge = (colour: string) => `.brne-bar:where([data-brne=page-top], [data-brne=page-bottom]) { border-width: ${facing('max(var(--brne-line, 0px), 1px)')} !important; border-style: solid !important; border-color: ${colour} !important }`
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
@@ -282,7 +305,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), ownForms()].join('\n')),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), busyMark, NEAR, ownForms()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

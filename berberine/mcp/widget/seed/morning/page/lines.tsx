@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useCall } from '@berberine/widget-kit'
 import type { Line } from './data.ts'
+import { keepDraft, readDraft } from './drafts.ts'
+import { Linked } from './linked.tsx'
 import { clock } from './time.ts'
 
 export function When({ at }: { at: number }) {
@@ -9,28 +11,9 @@ export function When({ at }: { at: number }) {
   return <time className="stamp" dateTime={then.toISOString()}>{isToday ? clock(at) : `${then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${clock(at)}`}</time>
 }
 
-const draftKey = (about: string) => `morning:draft:${about}`
+interface LinesProps { about: string, label: string, lines: Line[], open?: boolean, focus?: boolean, asked?: string | undefined }
 
-function readDraft(about: string): string {
-  try {
-    return localStorage.getItem(draftKey(about)) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-function keepDraft(about: string, text: string): void {
-  try {
-    if (text === '') localStorage.removeItem(draftKey(about))
-    else localStorage.setItem(draftKey(about), text)
-  } catch (error) {
-    console.warn('morning: the draft is not stored, so it lives as long as the card', error)
-  }
-}
-
-interface LinesProps { about: string, label: string, lines: Line[], open?: boolean, focus?: boolean }
-
-function NewLine({ about, label, focus }: { about: string, label: string, focus: boolean }) {
+function NewLine({ about, label, focus, asked }: Pick<LinesProps, 'about' | 'label' | 'asked'> & { focus: boolean }) {
   const call = useCall()
   const [draft, setDraft] = useState(() => readDraft(about))
   const [error, setError] = useState('')
@@ -42,7 +25,7 @@ function NewLine({ about, label, focus }: { about: string, label: string, focus:
   const add = async () => {
     if (draft.trim() === '' || busy.current) return
     busy.current = true
-    const reply = await call('comment', { text: draft, about })
+    const reply = await (asked === undefined ? call('comment', { text: draft, about }) : call('reply', { name: asked, text: draft }))
     busy.current = false
     setError(reply.ok ? '' : reply.message)
     if (reply.ok) setDraft('')
@@ -57,7 +40,8 @@ function NewLine({ about, label, focus }: { about: string, label: string, focus:
   return (
     <>
       <textarea
-        ref={box} rows={1} className="words" aria-label={label} value={draft} placeholder="Add a comment"
+        ref={box} rows={1} className={asked === undefined ? 'words' : 'words own-answer'} aria-label={label} value={draft}
+        placeholder={asked === undefined ? 'Add a comment' : 'None of these? Write your own answer'}
         onClick={(event) => { event.stopPropagation() }}
         onChange={(event) => { setDraft(event.target.value); setError('') }}
         onKeyDown={onKeyDown}
@@ -68,17 +52,17 @@ function NewLine({ about, label, focus }: { about: string, label: string, focus:
   )
 }
 
-export function Lines({ about, label, lines, open = false, focus = false }: LinesProps) {
+export function Lines({ about, label, lines, open = false, focus = false, asked }: LinesProps) {
   if (!open && lines.length === 0) return null
   return (
     <div className="lines">
       {lines.map((line) => (
         <p key={line.at} className={line.by === 'user' ? '' : 'reply'}>
-          <span>{line.by === 'morning' && <b>Morning </b>}{line.text}</span>
+          <span>{line.by === 'morning' && <b>Morning </b>}<Linked text={line.text} /></span>
           <When at={line.at} />
         </p>
       ))}
-      {open && <NewLine about={about} label={label} focus={focus} />}
+      {open && <NewLine about={about} label={label} focus={focus} asked={asked} />}
     </div>
   )
 }

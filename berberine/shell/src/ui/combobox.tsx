@@ -12,7 +12,7 @@ import {
 } from "@ui-sdk/react/combobox";
 
 import { clsx } from "clsx";
-import { useSkinSize } from "./skin-size.ts";
+import { usePopupPlace } from "./skin-size.ts";
 
 /** One option of a Combobox. */
 export interface ComboboxOption {
@@ -42,7 +42,7 @@ export interface ComboboxProps {
  * @program Combobox
  */
 function Combobox({ label, options, value, onValueChange, placeholder = "Search", disabled = false, className }: ComboboxProps) {
-  const gap = useSkinSize("--brne-popup-gap", 4);
+  const place = usePopupPlace();
   const items = options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled === true }));
   return (
     <ComboboxRoot
@@ -76,8 +76,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
         </div>
       </div>
       <ComboboxContent
-        sideOffset={gap}
-        collisionPadding={8}
+        {...place}
         className="m-0 max-h-(--available-height) max-w-(--brne-menu-most,none) min-w-[max(var(--anchor-width),min(var(--brne-menu-least,0px),100vw-1rem))] overflow-x-hidden overflow-y-auto rounded-md brne-overlay brne-enter p-(--brne-menu-side,--spacing(1))"
         data-brne="combobox-content"
       >

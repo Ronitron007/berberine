@@ -17,14 +17,13 @@ export interface HeatmapProps {
   className?: string;
 }
 
-/** The share of the colour in the palest cell that has a value, in percent. The darkest cell has all of it. */
-const LIGHTEST = 12;
+/** The share of the colour in the palest cell that has a value. A skin with a pale colour gives it more. The darkest cell has all of it. */
+const PALEST = "var(--brne-heat-least, 12%)";
 
 /** The shade of a value between the smallest and the largest value of the grid. One hue, light to dark. */
 function shade(value: number, low: number, high: number): string {
   const share = high === low ? 1 : (value - low) / (high - low);
-  const percent = Math.round(LIGHTEST + share * (100 - LIGHTEST));
-  return `color-mix(in oklab, var(--chart-1) ${String(percent)}%, var(--card))`;
+  return `color-mix(in oklab, var(--chart-1) calc(${PALEST} + ${String(share)} * (100% - ${PALEST})), var(--card))`;
 }
 
 /** The words of a cell: its row, its column, and its value. */

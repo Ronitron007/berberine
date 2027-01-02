@@ -5,6 +5,7 @@ import { useLatest } from './use-latest.ts'
 
 const TICK_MS = 15_000
 const SAID_MS = 30_000
+const TRAVEL_PX = 20
 
 export function useNow() {
   const [now, setNow] = useState(Date.now)
@@ -24,7 +25,12 @@ function useArrival(isAway: boolean, onArrive: () => void): void {
       watch.abort()
       latest.current()
     }
-    window.addEventListener('pointermove', arrive, { signal: watch.signal })
+    let from: { x: number, y: number } | null = null
+    const moved = ({ screenX: x, screenY: y }: PointerEvent) => {
+      from ??= { x, y }
+      if (Math.hypot(x - from.x, y - from.y) > TRAVEL_PX) arrive()
+    }
+    window.addEventListener('pointermove', moved, { signal: watch.signal })
     window.addEventListener('keydown', arrive, { signal: watch.signal })
     return () => { watch.abort() }
   }, [isAway, latest])

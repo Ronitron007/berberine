@@ -135,7 +135,7 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
       {narrow ? null : (
         <ResizableHandle
           aria-label={`Resize ${label}`}
-          className="relative z-1 my-1.5 w-px bg-border transition-colors focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus data-dragging:bg-focus data-hovering:bg-focus"
+          className="relative z-1 my-1.5 w-(--brne-divider-thick,1px) min-w-px bg-border transition-colors focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus data-dragging:bg-focus data-hovering:bg-focus"
           data-brne="split-view-handle"
         />
       )}

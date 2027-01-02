@@ -1,9 +1,21 @@
 const LEAN = 0.25
 const MINUTE = 60_000
+const HOUR = 60 * MINUTE
 
-export interface Idea { id: string, area?: string, title: string, step: string, minutes: number, byHand?: boolean, words?: boolean }
+export interface Idea {
+  id: string
+  area?: string
+  title: string
+  step: string
+  minutes: number
+  after?: number
+  open?: { name: string, url: string } | null
+  from?: { name: string, url?: string }
+  byHand?: boolean
+  words?: boolean
+}
 export interface Area { id: string, label: string, score: number }
-export type LogKind = 'first' | 'later' | 'drop' | 'stop' | 'done' | 'own'
+export type LogKind = 'first' | 'later' | 'drop' | 'stop' | 'done' | 'own' | 'open'
 export interface LogEntry {
   at: number
   day: string
@@ -48,12 +60,7 @@ export const empty = (): Core => ({
 
 export const labelOf = (core: Core, area?: string) => core.areas.find((one) => one.id === area)?.label ?? ''
 
-function fit(idea: Idea, energy: number): number {
-  const minutes = Math.min(idea.minutes, 60)
-  return (energy < 3 ? (3 - energy) * (60 - minutes) : (energy - 3) * minutes) / 6
-}
-
-export function order(core: Core, day: string, energy = 3): Idea[] {
+export function order(core: Core, day: string): Idea[] {
   const hidden = new Set(core.hidden.day === day ? core.hidden.ids : [])
   const byHand = core.arranged.day === day ? core.arranged.ids : []
   const turns = new Map<string, number>()
@@ -64,10 +71,10 @@ export function order(core: Core, day: string, energy = 3): Idea[] {
     if (idea.id === core.running?.id) return 2000
     const place = byHand.indexOf(idea.id)
     if (place >= 0) return 1000 - place
-    const isGuess = core.guess?.day === day && core.guess.id === idea.id
-    if (isGuess && !(energy < 3 && idea.minutes > 30)) return 500
+    if (core.guess?.day === day && core.guess.id === idea.id) return 500
+    if (idea.after !== undefined && idea.after > Date.now()) return -1000 - idea.after / HOUR / 1000
     const score = core.areas.find((area) => area.id === idea.area)?.score ?? 0
-    return score - 6 * (turns.get(idea.area ?? '') ?? 0) + fit(idea, energy)
+    return score - 6 * (turns.get(idea.area ?? '') ?? 0)
   }
 
   let left = core.ideas.filter((idea) => !hidden.has(idea.id) || idea.id === core.running?.id)

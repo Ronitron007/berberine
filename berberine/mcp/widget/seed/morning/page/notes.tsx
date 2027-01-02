@@ -84,7 +84,7 @@ export function OwnWords({ data, now }: { data: DayData, now: number }) {
         <summary>Everything you wrote</summary>
         {mine.map((line) => <div key={line.at}><p>{line.text}</p><small>{placeOf(line, data.today)}</small><When at={line.at} /></div>)}
       </details>
-      {last.title !== undefined && now - last.at < SAVED_MS && (
+      {last.title !== undefined && last.answer !== true && now - last.at < SAVED_MS && (
         <p role="status" className="kept">Saved on “{last.title}”: {last.text}<small>Your agent reads it on its next run.</small></p>
       )}
     </>

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 function follow(changed: () => void): () => void {
   const skin = new MutationObserver(changed);
-  skin.observe(document.documentElement, { attributeFilter: ["data-skin-shape", "data-skin-motion"] });
+  skin.observe(document.documentElement, { attributeFilter: ["data-skin-shape", "data-skin-motion", "data-skin-arrangement"] });
   document.head.addEventListener("load", changed, true);
   return () => {
     skin.disconnect();
@@ -21,4 +21,14 @@ export function useSkinValue(name: Name): string {
 export function useSkinSize(name: Name, own: number): number {
   const size = Number.parseFloat(useSkinValue(name));
   return Number.isNaN(size) ? own : size;
+}
+
+const EDGES = ["start", "center", "end"] as const;
+
+/** Where a popup opens: how far from its button, and which edge lines up with it. Give it to the content part of UI SDK. */
+export function usePopupPlace() {
+  const sideOffset = useSkinSize("--brne-popup-gap", 4);
+  const given = useSkinValue("--brne-popups-edge");
+  const align = EDGES.find((edge) => edge === given);
+  return { sideOffset, collisionPadding: 8, ...(align === undefined ? {} : { align }) };
 }

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 type Rule = readonly [inside: string, look: string]
-interface Kind { about: string, own: string, forms: Record<string, readonly Rule[]> }
+interface Kind { about: string, on?: string, own: string, forms: Record<string, readonly Rule[]> }
 
 const space = (steps: number) => `calc(var(--spacing) * ${String(steps)})`
 const CLOSE = `max(24px, ${space(6)})`
@@ -11,7 +11,7 @@ const LABEL_SHOWS = ':where(:has(> :first-child:not(.sr-only)))'
 
 export const ARRANGEMENTS = {
   actions: {
-    about: 'the Buttons at the end of a Card and a StatusCard',
+    about: 'the Buttons at the end of a Card, a StatusCard, and a Dialog',
     own: 'start',
     forms: {
       start: [['', 'justify-content: flex-start']],
@@ -58,6 +58,17 @@ export const ARRANGEMENTS = {
       ],
     },
   },
+  popups: {
+    about: 'the edge of a popup that lines up with its button. With `mixed`, a list starts where its button starts, and a box stands in the middle',
+    on: 'body',
+    own: 'mixed',
+    forms: {
+      mixed: [],
+      start: [['', '--brne-popups-edge: start']],
+      center: [['', '--brne-popups-edge: center']],
+      end: [['', '--brne-popups-edge: end']],
+    },
+  },
   tick: {
     about: 'the mark of the picked option in a Select and a Combobox',
     own: 'end',
@@ -71,6 +82,7 @@ export const ARRANGEMENTS = {
 export type Arranged = keyof typeof ARRANGEMENTS
 export const ARRANGED = Object.keys(ARRANGEMENTS) as Arranged[]
 const formsOf = (name: Arranged): Kind['forms'] => ARRANGEMENTS[name].forms
+const placeOf = (name: Arranged) => { const { on }: Kind = ARRANGEMENTS[name]; return on ?? `.brne-${name}` }
 
 const either = new Intl.ListFormat('en', { type: 'disjunction' })
 const choice = (name: Arranged) => {
@@ -80,5 +92,5 @@ const choice = (name: Arranged) => {
 export const arrangement = z.strictObject(Object.fromEntries(ARRANGED.map((name) => [name, choice(name)])) as Record<Arranged, ReturnType<typeof choice>>)
 export type Arrangement = z.output<typeof arrangement>
 
-export const formRules = (name: Arranged, form: string, scope = '') => (formsOf(name)[form] ?? []).map(([inside, look]) => `${scope}.brne-${name}${inside} { ${look} }`)
+export const formRules = (name: Arranged, form: string, scope = '') => (formsOf(name)[form] ?? []).map(([inside, look]) => `${scope}${placeOf(name)}${inside} { ${look} }`)
 export const ownForms = () => ARRANGED.flatMap((name) => formRules(name, ARRANGEMENTS[name].own)).join('\n')

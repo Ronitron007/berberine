@@ -10,6 +10,8 @@ const sourcesOf = (ending) => readdirSync(`${SRC}ui`, { recursive: true }).filte
 export const NAMED_PARTS = sourcesOf(/\.tsx$/)
 export const PARTS = NAMED_PARTS.map(([, source]) => source)
 export const PARTS_AND_SCRIPTS = sourcesOf(/\.tsx?$/).map(([, source]) => source).join('\n')
+export const placesOf = (found) => [...new Set(found.map((line) => line.split(':')[0]))]
+export const about = (found, words) => found.filter((line) => line.includes(words))
 export const only = (layers) => readSkin({ version: 1, name: 'only', title: 'Only', ...layers })
 export const refusals = (name, edit) => {
   const skin = structuredClone(loadSkin(`${name}.json`))

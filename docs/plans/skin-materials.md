@@ -77,6 +77,23 @@ A trial in Chrome gave the way to do the first one. A new row must come in, but 
 | `materials.chart_motion` | `motion.chart`: the bars and the lines of a chart go to their new value, and its small box follows the pointer | A chart in a window that nobody sees shows its last value at once. A bar does not run past its value. | The hook does not look at the window |
 | `materials.data_text` | The text styles `axis` and `initials` | Two wide letters fit in the smallest Avatar. Small letters are not too heavy. | The share of the small Avatar goes away |
 
+## The sixth improvement round `materials.plan.sixth_round`
+
+The fifth score of the framework gave a list of needs. This round takes the needs that the rounds before it do not cover.
+
+Other libraries have the first two things of `materials.press_and_wait`. The advice for a Card that a person can press is the same in each source. It has one real button, no other control lies inside that button, and the whole box shows the pointer. Radix Themes and Primer give a busy Button a turning mark in place of its text. The Button keeps its size and the focus. berberine does the same.
+
+| Unit | Change | Checks that go with it | Mutant that must fail the check |
+|---|---|---|---|
+| `materials.unreached` | The materials `row` and `link`. The line of a SplitView reads `divider.thick`, and the colour marks of a Chart get a corner. | A person sees which row the pointer is on. A skin that gives `flat` and no `row` has one look for both. | The loader keeps the `row` of the base look for that skin |
+| `materials.press_and_wait` | `onPress` on a Card, with the looks `hover`, `focus`, and `pressed` of `plate`. `busy` on a Button and a Toggle. | A press on a control in the Card does not press the Card. A busy Button keeps its width, its name, and the focus, and a press does nothing. | The Card does not look at the control below the pointer |
+| `materials.more_states` | `inactive` for `bar`, `pressed` for `knob`, and a corner for a chosen row | A pressed knob does not look as it does at rest. A bar with content behind it keeps its `scrolled` look. | The knob reads its own press, which never comes |
+| `materials.two_values` | A second value where one value did two jobs: the gap of a Tooltip, the space below the text of a popup and of a Tooltip, the gap before the end of a row, and the gap between the Buttons of a Dialog. A skin also says how a popup lines up with its button. | Without the second value, the first one counts for both | A part does not fall back to the first value |
+| `materials.wider_ranges` | More room for `group.gap`, `option.height`, `tabs.height`, `badge.height`, and the thumb of a Slider | Two Buttons that touch still look like two Buttons | The check of the two Buttons goes away |
+| `materials.last_looks` | Checks for the looks that still load although nobody can tell or read them | A focus mark that a shadow hides or that a box cuts. A control that is off and looks stronger than one that is on. A look that a narrow control does not show. An inner shadow over the text of a small part. An icon between two pixels. A look that a skin leaves out. | Each check goes away one time |
+
+`materials.last_looks` is last, because it measures the fields of the other units too.
+
 ## Order `materials.plan.order`
 
 ```mermaid

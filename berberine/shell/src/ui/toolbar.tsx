@@ -32,7 +32,7 @@ function Toolbar({ label, children, disabled = false, className }: ToolbarProps)
     <ToolbarRoot
       aria-label={label}
       disabled={disabled}
-      className={clsx("flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5)) rounded-md brne-bar", className)}
+      className={clsx("flex min-w-0 flex-wrap items-center brne-group gap-(--brne-group-gap,--spacing(1.5)) rounded-md brne-bar", className)}
       data-brne="toolbar"
     >
       <ToolbarItemContext value={ToolbarButton}>{children}</ToolbarItemContext>

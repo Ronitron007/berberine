@@ -21,7 +21,7 @@ export function Past({ day, review, done, lines, carryDone }: PastDay & { lines:
   const count = done.length > 0 ? `${String(done.length)} done` : ''
   return (
     <details className="past">
-      <summary><strong>{dayName(day)}</strong><span>{review || count}</span></summary>
+      <summary><strong>{dayName(day)}</strong><span>{review === '' ? count : 'how it went'}</span></summary>
       <div className="row">
         <time />
         <div className="look">

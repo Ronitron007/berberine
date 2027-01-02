@@ -64,7 +64,7 @@ interface ProbeResult {
   readonly lost: readonly string[]
 }
 
-function probeScript(coreCss: string): string {
+export function probeScript(coreCss: string): string {
   const boxes = [
     { probe: 'brne-surface', props: ['background-color', 'border-top-left-radius', 'padding-top', 'padding-left', 'box-sizing'] },
     { probe: 'brne-state', props: ['display', 'flex-direction', 'row-gap', 'align-items', 'padding-top', 'color'] },

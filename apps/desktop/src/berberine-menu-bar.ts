@@ -80,7 +80,10 @@ export class DesktopMenuBar {
       const focused = BrowserWindow.getFocusedWindow() ?? undefined
       this.focusedBefore = focused === this.panel ? this.focusedBefore : focused
     })
-    this.menubar.on('after-show', () => { options.attention() })
+    this.menubar.on('after-show', () => {
+      this.raise()
+      options.attention()
+    })
     this.menubar.on('after-hide', () => {
       if (this.closingByClick) this.giveFocusBack(app)
       this.closingByClick = false
@@ -90,6 +93,8 @@ export class DesktopMenuBar {
       const panel = this.menubar.window
       if (panel === undefined) return
       followSkinFill(panel, panel)
+      panel.webContents.on('devtools-opened', () => { this.raise() })
+      panel.webContents.on('devtools-closed', () => { this.raise() })
       panel.webContents.setWindowOpenHandler((details) => {
         if (details.url === SETUP_URL) options.setupGuide()
         return { action: 'deny' }
@@ -112,6 +117,10 @@ export class DesktopMenuBar {
 
   get panel(): BrowserWindow | undefined {
     return this.menubar.window
+  }
+
+  private raise(): void {
+    this.panel?.setAlwaysOnTop(true, 'pop-up-menu')
   }
 
   setUpdateMenuLabel(label: string): void {

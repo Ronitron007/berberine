@@ -10,8 +10,9 @@ import { compileSkin, wear } from '../berberine/shell/src/skin/compile.ts'
 import { LAYERS } from '../berberine/shell/src/skin/contract.ts'
 import { gatePage } from './fixtures/page-gates.mjs'
 import { LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
-import { arrivals, LATER, moving, STILL } from './fixtures/skin-arrival.mjs'
+import { arrivals, knobPlaces, LATER, moving, STILL } from './fixtures/skin-arrival.mjs'
 import { COMBINED, IN_A_CHOSEN_ROW, laid, other, PARTS, SIGNS, skin, spread, states, still, titled } from './fixtures/skin-parts.mjs'
+import { MORE, reach, reached } from './fixtures/skin-reach.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const { chromium } = createRequire(join(ROOT, 'berberine/storybook/package.json'))('playwright-core')
@@ -47,7 +48,7 @@ function serve(folder) {
     const api = /^\/api\/widgets\/[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
     if (api === 'stream') { response.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: {"type":"hello","rev":1,"programRev":1}\n\n'); return }
     if (api !== undefined) { send('application/json', JSON.stringify(answers[api])); return }
-    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states, laid, spread, moving].map(compileSkin).join('\n')); return }
+    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states, laid, spread, moving, reach].map(compileSkin).join('\n')); return }
     const asset = /^\/widget\/assets\/([\w.-]+)$/.exec(url.pathname)?.[1]
     if (asset !== undefined && readdirSync(SHELL_ASSETS).includes(asset)) { send(TYPES[extname(asset)] ?? 'application/octet-stream', readFileSync(join(SHELL_ASSETS, asset))); return }
     const file = url.pathname.replace(`/widget/${SLUG}/`, '') || 'index.html'
@@ -87,7 +88,7 @@ const READ = () => {
   const newer = ['--control', '--error-note', '--clear-fill']
   for (const name of newer) document.body.style.setProperty(name, 'initial')
   document.body.getBoundingClientRect()
-  for (const change of document.getAnimations()) change.finish()
+  window.settle()
   const older = of('plain')
   const olderLabel = of('label')
   const olderAlert = of('alert')
@@ -101,7 +102,7 @@ check('the build has the base look of the source (run build:artifacts)', sheet('
 let browser
 let server
 try {
-  const outcome = await gatePage(work, SLUG, { 'page/parts.tsx': PARTS, 'page/later.tsx': LATER, 'page/library.tsx': `import { Parts } from './parts.tsx'\n${LIBRARY.replace(PLAIN, '<div data-brne="note">{props.text}<Parts /></div>')}` })
+  const outcome = await gatePage(work, SLUG, { 'page/parts.tsx': PARTS, 'page/later.tsx': LATER, 'page/more.tsx': MORE, 'page/library.tsx': `import { Parts } from './parts.tsx'\n${LIBRARY.replace(PLAIN, '<div data-brne="note">{props.text}<Parts /></div>')}` })
   check('the page passes the page gates', outcome.build !== undefined, JSON.stringify(outcome.gates.filter((gate) => !gate.ok)))
   const folder = join(work, 'profile', SLUG, outcome.build.name)
   const built = readdirSync(folder, { recursive: true }).map(String).filter((file) => /\.(?:css|js|html)$/.test(file)).map((file) => readFileSync(join(folder, file), 'utf8')).join('\n')
@@ -113,6 +114,7 @@ try {
   const errors = []
   const open = async (layers, media = {}) => {
     const page = await browser.newPage({ viewport: { width: 400, height: 500 }, colorScheme: 'light', ...media })
+    await page.addInitScript(() => { window.settle = () => { for (const change of document.getAnimations()) if (change.effect.getComputedTiming().endTime !== Infinity) change.finish() } })
     page.on('console', (message) => { if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text()) })
     page.on('pageerror', (error) => { errors.push(String(error)) })
     await page.goto(`http://127.0.0.1:${String(server.address().port)}/widget/${SLUG}/?slug=${SLUG}${layers === undefined ? '' : `&layers=${layers.join(',')}`}`)
@@ -125,18 +127,6 @@ try {
     await page.close()
     return read
   }
-  const knobPlaces = async (layers, media) => {
-    const page = await open(layers, media)
-    const places = await page.evaluate(async () => {
-      const control = document.getElementById('switch')
-      const seen = new Set([control.firstElementChild.getBoundingClientRect().left])
-      control.click()
-      for (const end = performance.now() + 500; performance.now() < end; await new Promise(requestAnimationFrame)) seen.add(control.firstElementChild.getBoundingClientRect().left)
-      return seen.size
-    })
-    await page.close()
-    return places
-  }
   const titleFaces = async (layers) => {
     const page = await open(layers)
     const faces = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(({ family }) => family.includes('Bricolage Grotesque')).map(({ status }) => status) })
@@ -144,7 +134,7 @@ try {
     return faces
   }
   const shadowOf = (locator) => locator.evaluate((element) => {
-    for (const change of document.getAnimations()) change.finish()
+    window.settle()
     const { boxShadow } = getComputedStyle(element)
     return boxShadow === 'none' ? undefined : Number.parseFloat(boxShadow.replace(/^rgba?\([^)]*\) /, ''))
   })
@@ -183,7 +173,7 @@ try {
     if (on.includes('hover') || on.includes('pressed')) await control.hover()
     if (on.includes('pressed')) await page.mouse.down()
     const read = await control.evaluate((element) => {
-      for (const change of document.getAnimations()) change.finish()
+      window.settle()
       const { boxShadow, borderTopLeftRadius, opacity, outlineWidth, outlineOffset } = getComputedStyle(element)
       return { x: boxShadow === 'none' ? undefined : Number.parseFloat(boxShadow.replace(/^rgba?\([^)]*\) /, '')), corner: borderTopLeftRadius, opacity, outlineWidth, outlineOffset }
     })
@@ -357,7 +347,7 @@ try {
   check('the corner of a press ends with the press', seen['open+hover+pressed'].corner === '2px' && seen[''].corner !== '2px' && seen.chosen.corner === seen[''].corner, JSON.stringify(seen))
   check('a skin sets how strong a control that is off shows, and the size of the focus mark', seen['busy+disabled'].opacity === '0.6' && seen[''].opacity === '1' && seen['hover+focus'].outlineWidth === '4px' && seen['hover+focus'].outlineOffset === '5px', JSON.stringify(seen))
   const rows = await chosenRow()
-  check('a chosen row keeps its look below the look of its button, which takes a hover and the looks of a chosen thing', JSON.stringify(rows) === JSON.stringify(IN_A_CHOSEN_ROW.map(([, looks]) => looks.map((state) => SIGNS[state]))), JSON.stringify(rows))
+  check('a chosen row keeps its look below the look of its button, which takes the looks of a chosen thing', JSON.stringify(rows) === JSON.stringify(IN_A_CHOSEN_ROW.map(([, looks]) => looks.map((state) => SIGNS[state]))), JSON.stringify(rows))
   const [usual, sized] = [await measured(), await measured([`shape:${states.name}`])]
   const same = (name, today, given) => { check(name, JSON.stringify(today(usual)) === JSON.stringify(given[0]) && JSON.stringify(today(sized)) === JSON.stringify(given[1]), JSON.stringify([today(usual), today(sized)])) }
   same('a skin sets the corner of an Avatar, the size of a Badge, and the icon of a Button', ({ avatar, badge, icon }) => [avatar, ...badge, ...icon], [['4px', '20px', '8px', '16px', '16px'], ['16px', '26px', '13px', '22px', '14px']])
@@ -381,11 +371,12 @@ try {
   check('a row that opens with its page or with its List, or whose List shows again, stays still', [arriving.first, arriving.opened, arriving.shown].every((seen) => JSON.stringify(seen) === JSON.stringify(STILL)), JSON.stringify(arriving))
   check('nothing arrives in the default look or with Reduce Motion', [silent, calm].every((seen) => Object.values(seen).every((one) => JSON.stringify(one) === JSON.stringify(STILL))), JSON.stringify([silent, calm]))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
-  const slides = [await knobPlaces(), await knobPlaces(LAYERS), await knobPlaces(undefined, { reducedMotion: 'reduce' })]
+  const slides = [await knobPlaces(open), await knobPlaces(open, LAYERS), await knobPlaces(open, undefined, { reducedMotion: 'reduce' })]
   check('the knob of a Switch slides, and it jumps only with Reduce Motion', slides[0] > 3 && slides[1] > 3 && slides[2] === 2, JSON.stringify(slides))
   check('a slow click on each edge of a Button that moves arrives', missed.length === 0, JSON.stringify(missed))
   const outside = [await clicksOutside(), await clicksOutside(LAYERS), await clicksOutside([`surface:${still.name}`])]
   check('a press that ends away from a Button does not count, also when the skin does not move it', outside.every((clicks) => clicks === null), JSON.stringify(outside))
+  await reached(open, check)
   check('the page shows no error, also none of the content security policy', errors.length === 0, JSON.stringify(errors))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))

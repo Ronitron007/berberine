@@ -21,6 +21,7 @@ export const HEADER_DRAG_SLOP = 3
 export const HOVER_POLL_MS = 100
 export const DRAG_POLL_MS = 16
 
+export const CLOSE_TOOLTIP = 'Click to close. Turn it on again in the panel.'
 export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise.'
 export const MORE_TOOLTIP = 'Click for the window menu.'
 
@@ -30,6 +31,7 @@ function lucide(body: string, size: number, className = ''): string {
   const name = className === '' ? '' : ` class="${className}"`
   return `<svg${name} viewBox="0 0 24 24" width="${String(size)}" height="${String(size)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
 }
+const CROSS = lucide('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 14)
 const MINUS = lucide('<path d="M5 12h14"/>', 14)
 const ELLIPSIS = lucide('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 14)
 const LOCK = lucide(LOCK_SHAPE, 12)
@@ -50,26 +52,26 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-bar=presence]::before{content:"";flex:none;width:6px;height:6px;background:var(--success);border-radius:50%}
 [data-bar=harness]{max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (width < 240px){[data-bar=harness]{display:none}}
-@media (width < 110px){
+@media (width < 130px){
   [data-bar=header]{padding:0 1px;column-gap:1px}
   [data-watching=true] [data-bar=presence]{padding-left:2px}
-  [data-watching=true] [data-bar=header] button{width:14px}
+  [data-bar=header] button[data-bar]{width:13px}
 }
 @media (prefers-reduced-motion:no-preference){
   [data-watching=true] [data-bar=presence]::before{animation:settle 600ms ease-out}
   @keyframes settle{from{transform:scale(1.45);opacity:.6}to{transform:scale(1);opacity:1}}
 }
 [data-bar=title]{min-width:0;height:${String(WIDGET_HEADER_HEIGHT)}px;line-height:${String(WIDGET_HEADER_HEIGHT)}px;text-align:center;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary);pointer-events:none}
-[data-bar=window-button],[data-bar=more],[data-bar=layer-mark],[data-bar=lock-mark]{all:unset;flex:none;box-sizing:border-box;height:${String(CONTROL_SIZE)}px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--secondary)}
-[data-bar=window-button]{width:${String(CONTROL_SIZE)}px;display:none}
-[data-hover=true] [data-bar=window-button]{display:flex}
+[data-bar=close],[data-bar=window-button],[data-bar=more],[data-bar=layer-mark],[data-bar=lock-mark]{all:unset;flex:none;box-sizing:border-box;height:${String(CONTROL_SIZE)}px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--secondary)}
+[data-bar=close],[data-bar=window-button]{width:${String(CONTROL_SIZE)}px;display:none}
+[data-hover=true] [data-bar=close],[data-hover=true] [data-bar=window-button]{display:flex}
 [data-bar=more]{width:${String(CONTROL_SIZE)}px;visibility:hidden}
 [data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}
 [data-bar=layer-mark],[data-bar=lock-mark]{width:${String(MARK_WIDTH)}px}
 [data-layer=normal] .pin,[data-layer=top] .pin-off,[data-bar=lock-mark]{display:none}
 [data-locked=true] [data-bar=lock-mark],[data-bar=lock-mark][data-ghost]{display:flex}
 [data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
-[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
+[data-bar=close]:hover,[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
 [data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}
 [data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;right:${String(WIDGET_MENU_INSET)}px;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);border-radius:8px}
 [data-menu=true] [data-bar=menu]{display:block}
@@ -81,7 +83,7 @@ hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEI
 ${TIP_SHEET}
 </style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false" hidden>
 <div data-bar="header">
-<span data-bar="start"><button type="button" data-bar="window-button" data-tip="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
+<span data-bar="start"><button type="button" data-bar="close" data-tip="${CLOSE_TOOLTIP}" aria-label="Close">${CROSS}</button><button type="button" data-bar="window-button" data-tip="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
 <span data-bar="caption"><span data-bar="title"></span><span data-bar="presence" role="status"><span data-bar="harness"></span></span></span>
 <span data-bar="end"><button type="button" data-bar="lock-mark" data-tip="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" data-tip="${LAYER_MARK.top.tip}" aria-label="${LAYER_MARK.top.label}" aria-description="${LAYER_MARK.top.tip}">${PINS}</button><button type="button" data-bar="more" data-tip="${MORE_TOOLTIP}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
 </div>
@@ -100,6 +102,7 @@ export interface WidgetBarOwner {
   unlock(slug: string): void
   reset(slug: string): void
   minimise(slug: string): void
+  close(slug: string): void
   movable(slug: string): boolean
   drag(slug: string, point: ScreenPoint, done: boolean, start: ScreenPoint): void
 }
@@ -296,6 +299,7 @@ export class WidgetWindowBars {
     else if (command === 'unlock') { this.owner.unlock(entry.slug); this.send(entry) }
     else if (command === 'reset') this.owner.reset(entry.slug)
     else if (command === 'minimise') this.owner.minimise(entry.slug)
+    else if (command === 'close') this.owner.close(entry.slug)
     else if (command === 'drag-start') this.startDrag(entry)
     else if (command === 'header-double-click' && (entry.movedPress === undefined || entry.movedPress < entry.presses - 1)) {
       this.owner.minimise(entry.slug)
