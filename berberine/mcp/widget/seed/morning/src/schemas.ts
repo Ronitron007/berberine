@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { address } from './links'
 
 export const id = z.string().min(1).max(60)
 export const minutes = z.number().int().min(1).max(480)
@@ -11,6 +12,10 @@ const idea = z.object({
   title: z.string().trim().min(1).max(120),
   step: z.string().max(240).describe('the first small thing to do, and why today when there is a date'),
   minutes: minutes.describe('an honest first guess. Morning corrects it from how long the user really takes'),
+  after: z.number().optional().describe('epoch ms. Only when it cannot be earlier, such as after dinner: the ruler puts it there, behind the rest'),
+  open: z.object({ name: z.string().trim().min(1).max(30).describe('the button says "Open" and this name, such as Calendar'), url: address }).nullable()
+    .describe('the place where the user does it: the page, or the chat. null only when there is nothing to open, such as a call or this window; then the step says who or what'),
+  from: z.object({ name: z.string().trim().min(1).max(60), url: address.optional() }).optional().describe('where the card came from, such as the name of a chat in Sync, with its link when you have one'),
 })
 
 const agenda = z.array(z.object({
@@ -27,6 +32,7 @@ export const plan = z.object({
   ideas: z.array(idea).max(12).default([]),
   guess: z.object({ id, because: z.string().trim().min(1).max(160) }).optional()
     .describe('your best guess at what the user would put first today, and why, in one line. The card shows it after the words "My guess, because"'),
+  kept: z.array(z.number()).max(20).default([]).describe('the at of each line in owed that this plan carries out'),
 })
 export type Plan = z.infer<typeof plan>
 

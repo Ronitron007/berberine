@@ -28,22 +28,19 @@ export function FirstTouches({ touches, today }: { touches: Touch[], today: stri
   const name = (touch: Touch, style: 'short' | 'long') => (touch.day === today ? 'Today' : weekday(touch.day, style))
   const lead = now === undefined ? 'First touch each day' : `First touch today${before === undefined ? '' : compare(now, before, today)}`
   return (
-    <div className="row touches">
-      <time>{now !== undefined && clock(now.at)}</time>
-      <div>
-        <p>{lead}</p>
-        {before !== undefined && (
-          <div className="mornings" style={{ height: `calc(2.7em + ${String(4 + Math.max(...recent.map(stem)))}px)` }} role="img" aria-label={recent.map((touch) => `${name(touch, 'long')} ${clock(touch.at)}`).join(', ')}>
-            {recent.toReversed().map((touch) => (
-              <div key={touch.day} className={touch === now ? 'on' : ''}>
-                <b>{clock(touch.at).replace(' AM', '')}</b>
-                <i style={{ height: stem(touch) }} />
-                <span>{name(touch, 'short')}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+    <div className="touches">
+      <h2>{lead}</h2>
+      {before !== undefined && (
+        <div className="mornings" style={{ height: `calc(2.7em + ${String(4 + Math.max(...recent.map(stem)))}px)` }} role="img" aria-label={recent.map((touch) => `${name(touch, 'long')} ${clock(touch.at)}`).join(', ')}>
+          {recent.toReversed().map((touch) => (
+            <div key={touch.day} className={touch === now ? 'on' : ''}>
+              <b>{clock(touch.at).replace(' AM', '')}</b>
+              <i style={{ height: stem(touch) }} />
+              <span>{name(touch, 'short')}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

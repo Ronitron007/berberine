@@ -1,13 +1,20 @@
 import { z } from 'zod'
 import { find } from './cards'
-import { action, type Day, type State } from './state'
+import { action, lastOf, settle, type Day, type State, type Talk } from './state'
 import type { Idea } from './order'
 import { areaList, dayKey, id, message, plan, type Plan } from './schemas'
 import { looseNote, speak } from './talk'
 
-function planned(state: State, { day, agenda, ideas: sent, guess }: Plan, now: string): State {
+function keepPromises(talk: Talk[], day: string, kept: number[]): Talk[] {
+  const due = talk.filter(({ at, day: on, owed }) => owed !== undefined && (owed.when === 'today' || on < day) && !kept.includes(at))
+  if (due.length === 0) return talk.map(({ owed, ...line }) => (owed === undefined || kept.includes(line.at) ? line : { ...line, owed }))
+  throw new Error(`The user was promised ${due.map(({ at, owed }) => `“${owed?.line ?? ''}” (at ${String(at)})`).join(' and ')}. Carry it out in this plan, and give its at in kept.`)
+}
+
+function planned(state: State, { day, agenda, ideas: sent, guess, kept: carried }: Plan, now: string): State {
   if (day !== now) throw new Error(`Nothing changed: this plan is for ${day}, but today is ${now}. A day runs from 4 AM to 4 AM. Publish the plan of today with day: "${now}".`)
   const { core } = state
+  const talk = keepPromises(state.talk, day, carried)
   const over = new Set(core.log.filter((entry) => (entry.kind === 'drop' || entry.kind === 'done') && entry.reopened !== true).map((entry) => entry.id))
   const mine = core.ideas.filter((idea) => idea.id.startsWith('own-') || idea.id === core.running?.id)
   const kept = (idea: Idea): Idea => {
@@ -20,13 +27,15 @@ function planned(state: State, { day, agenda, ideas: sent, guess }: Plan, now: s
   }
   const ideas = [...mine, ...sent.filter((idea) => !over.has(idea.id) && !mine.some((own) => own.id === idea.id)).map(kept)]
   const first = ideas.find((idea) => idea.id === guess?.id)
-  return {
+  const next = {
     ...state,
+    talk,
     agenda: { day, items: agenda },
     prev: null,
     said: '',
     core: { ...core, ideas, guess: guess === undefined || first === undefined ? null : { day, ...guess, title: first.title } },
   }
+  return settle(next, core).state
 }
 
 export function planActions(day: Day) {
@@ -66,8 +75,26 @@ export function planActions(day: Day) {
     }),
     action({
       name: 'review', kind: 'mutation', description: 'For the agent at the end of the day: write how that day went, for the user to read the next day.',
-      args: z.object({ day: dayKey, text: z.string().trim().min(1).max(700) }).describe('how a day went, said to the user: what worked, what did not, what you will change'),
-      handler: (args, w) => day.edit(w, (state) => ({ ...state, reviews: Object.fromEntries(Object.entries({ ...state.reviews, [args.day]: args.text }).sort().slice(-30)) })),
+      args: z.object({
+        day: dayKey,
+        text: z.string().trim().min(1).max(700),
+        top: z.object({ title: z.string().trim().min(1).max(120), done: z.boolean().describe('it got done that same day, by proof, ticked or not') }).describe('the card that was on top for most of that day'),
+      }).describe('how a day went, said to the user: what worked, what did not, what you will change'),
+      handler: (args, w) => day.edit(w, (state) => ({
+        ...state,
+        reviews: lastOf({ ...state.reviews, [args.day]: args.text }, 30),
+        tops: lastOf({ ...state.tops, [args.day]: args.top }, 30),
+      })),
+    }),
+    action({
+      name: 'recap', kind: 'mutation', description: 'For the agent, on its last visit before the sunset hour: what you think the user did today, each with its proof. The user strikes out what is wrong.',
+      args: z.object({
+        items: z.array(z.object({ text: z.string().trim().min(1).max(120), proof: z.string().trim().min(1).max(120).describe('how you know, such as: the mail left at 4:12 PM') })).max(10),
+      }),
+      handler: ({ items }, w) => day.edit(w, (state, now) => {
+        const wrong = state.recap?.day === now ? state.recap.items.filter((one) => one.wrong === true).map((one) => one.text) : []
+        return { ...state, recap: { day: now, items: items.map((one) => (wrong.includes(one.text) ? { ...one, wrong: true } : one)) } }
+      }),
     }),
     action({
       name: 'learn', kind: 'mutation', description: 'Replace the list of lessons about how the user picks. The user can strike any of them out.',

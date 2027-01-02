@@ -1,17 +1,31 @@
 import { useCall } from '@berberine/widget-kit'
+import type { SlotData } from '@berberine/shell/slot'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
+import { Asked, questionsIn } from './asked.tsx'
 import { Block, PX_PER_MINUTE } from './block.tsx'
 import type { DayData, Idea, Run } from './data.ts'
 import type { Model, Pulled, Row } from './day-model.ts'
-import { FirstTouches } from './first-touches.tsx'
 import { Lines } from './lines.tsx'
 import { Past } from './past.tsx'
-import { clock, length, MINUTE } from './time.ts'
-import { useOpenedCard } from './use-day.ts'
+import { Place } from './place.tsx'
+import { Recap } from './recap.tsx'
+import { clock, dayName, length, MINUTE } from './time.ts'
+import type { useOpenedCard } from './use-day.ts'
 import type { RulerHands } from './use-ruler.ts'
 import { Words } from './words.tsx'
 
-interface RulerProps { data: DayData, model: Model, now: number, hands: RulerHands, run: Run, onStretch: (pulled: Pulled | null) => void }
+interface RulerProps {
+  data: DayData
+  slot: SlotData
+  card: ReturnType<typeof useOpenedCard>
+  model: Model
+  now: number
+  hands: RulerHands
+  run: Run
+  onStretch: (pulled: Pulled | null) => void
+}
+
+const CARD_PX = 38
 
 function footOf({ top, running, started, spent, ends }: Model): string {
   const about = length(top?.minutes ?? 0)
@@ -43,7 +57,8 @@ function useBlock({ model, hands, run, onStretch }: RulerProps) {
 }
 
 function NowCard({ idea, ...props }: RulerProps & { idea: Idea }) {
-  const { data, model } = props
+  const { data, slot, model, run } = props
+  const asked = questionsIn(data, idea.id)
   const rewrite = useRewrite()
   const blockOf = useBlock(props)
   const { guess } = data.core
@@ -53,21 +68,30 @@ function NowCard({ idea, ...props }: RulerProps & { idea: Idea }) {
       <Words key={`title:${idea.id}`} text={idea.title} label="Title" className="title" single save={rewrite(idea.id, 'title')} />
       {idea.step !== '' && <Words key={`step:${idea.id}`} text={idea.step} label="First step" save={rewrite(idea.id, 'step')} />}
       {model.running === null && guess?.id === idea.id && guess.day === data.today && <p>My guess, because {guess.because.replace(/\.$/, '')}.</p>}
-      <Lines key={idea.id} about={idea.id} label={`Write on ${idea.title}`} lines={data.talk.filter((line) => line.about === idea.id)} open />
+      <Place idea={idea} run={run} />
+      {asked.map((name) => <Asked key={name} slot={slot} name={name} />)}
+      <Lines key={idea.id} about={idea.id} label={`Write on ${idea.title}`} lines={data.talk.filter((line) => line.about === idea.id)} open asked={asked[0]} />
       <p className="foot">{footOf(model)}</p>
     </Block>
   )
 }
 
-function LaterCard({ idea, isOpen, onOpen, ...props }: RulerProps & { idea: Idea, isOpen: boolean, onOpen: () => void }) {
+function LaterCard({ idea, ...props }: RulerProps & { idea: Idea }) {
   const rewrite = useRewrite()
   const blockOf = useBlock(props)
+  const { data, slot, card, run } = props
+  const isOpen = card.opened === idea.id
+  const asked = questionsIn(data, idea.id)
+  const lines = data.talk.filter((line) => line.about === idea.id && (isOpen || (line.day === data.today && line.answer !== true)))
   return (
-    <Block {...blockOf(idea, isOpen ? 'later opened' : 'later')} style={{ minHeight: Math.max(44, idea.minutes * PX_PER_MINUTE) }} onClick={onOpen}>
+    <Block {...blockOf(idea, isOpen ? 'later opened' : 'later')} style={{ minHeight: CARD_PX + idea.minutes * PX_PER_MINUTE }} onClick={() => { card.open(idea.id) }}>
       <small>{length(idea.minutes)}</small>
       {isOpen ? <Words text={idea.title} label="Title" single save={rewrite(idea.id, 'title')} /> : <span>{idea.title}</span>}
       {isOpen && idea.step !== '' && <Words text={idea.step} label="First step" save={rewrite(idea.id, 'step')} />}
-      <Lines about={idea.id} label={`Write on ${idea.title}`} lines={props.data.talk.filter((line) => line.about === idea.id)} open={isOpen} focus={isOpen} />
+      {isOpen && <Place idea={idea} run={run} />}
+      {isOpen && asked.map((name) => <Asked key={name} slot={slot} name={name} />)}
+      {!isOpen && asked.length > 0 && <em>A question inside</em>}
+      <Lines about={idea.id} label={`Write on ${idea.title}`} lines={lines} open={isOpen} focus={isOpen} asked={asked[0]} />
     </Block>
   )
 }
@@ -79,16 +103,16 @@ function Nothing({ isNew }: { isNew: boolean }) {
 }
 
 export function Ruler(props: RulerProps) {
-  const { data, model, now, hands } = props
-  const { opened, open } = useOpenedCard()
+  const { data, model, now, hands, run } = props
   const [yesterday] = data.days
   const review = data.reviews[data.today]
-  const linesOf = (day: string) => data.talk.filter((line) => line.about === `day:${day}`)
+  const linesOf = (day: string) => data.talk.filter((line) => line.about === `day:${day}` && line.answer !== true)
   const labelAt = (row: Row, index: number) => (model.rows[index - 1]?.when === row.when ? '' : row.when)
   return (
     <section className="ruler">
       {yesterday !== undefined && <Past {...yesterday} lines={linesOf(yesterday.day)} carryDone={hands.carryDone} />}
-      <FirstTouches touches={data.firstTouches} today={data.today} />
+      {model.isOld && <div className="row"><time /><p className="stale">Today’s plan isn’t here yet. These cards are from {dayName(data.planDay)}.</p></div>}
+      {model.isEvening && data.recap !== null && review === undefined && <Recap items={data.recap.items} today={data.today} lines={linesOf(data.today)} run={run} />}
       {data.done.map((done) => (
         <div className={hands.held?.id === String(done.at) ? 'row done held' : 'row done'} key={done.at}>
           <time>{clock(done.at - (done.minutes ?? 0) * MINUTE)}</time>
@@ -103,7 +127,7 @@ export function Ruler(props: RulerProps) {
           <time>{labelAt(row, index)}</time>
           {row.idea === null
             ? <div className="booked">{row.title}</div>
-            : <LaterCard {...props} idea={row.idea} isOpen={opened === row.idea.id} onOpen={() => { open(row.idea?.id ?? '') }} />}
+            : <LaterCard {...props} idea={row.idea} />}
         </div>
       ))}
       {review !== undefined && (
