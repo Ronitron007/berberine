@@ -89,8 +89,8 @@ Each open chat starts one adapter. The adapter on the app binary used 32 MB in t
 | Measurement with a stand-in server on 2027-01-02 | Native | On the app binary |
 |---|---|---|
 | Memory after the first answer | 2.4 MB | 32 MB |
-| Memory after 300 requests | 3.1 MB | 43 MB |
-| Memory after five answers of 2 MB each | 11 to 13 MB | 50 MB |
+| Memory after 300 requests | 3.0 MB | 43 MB |
+| Memory after five answers of 2 MB each | 11 to 17 MB | 50 to 75 MB |
 
 ## The entry `connect.entry`
 
