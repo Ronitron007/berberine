@@ -217,7 +217,7 @@ export class WidgetWindowBars {
         if (entry.side === side) return
         entry.side = side
         entry.header?.tip.hide()
-        entry.popup?.closePopup(window)
+        if (!window.isDestroyed()) entry.popup?.closePopup(window)
         this.endDrag(entry, true)
         this.setMenu(entry, false)
         this.send(entry)

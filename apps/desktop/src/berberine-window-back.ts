@@ -22,6 +22,7 @@ type Phase = 'loading' | 'preparing' | 'drawing' | 'turning' | 'settled'
 
 interface OpenBack {
   readonly view: WebContentsView
+  readonly contents: WebContents
   readonly id: number
   flip: FlipWindow | undefined
   side: WidgetSide
@@ -57,7 +58,7 @@ export class WidgetBack {
       preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, focusOnNavigation: false,
     } })
     const contents = view.webContents
-    const open: OpenBack = { view, id: contents.id, flip: undefined, side: 'front', phase: 'loading', timer: undefined }
+    const open: OpenBack = { view, contents, id: contents.id, flip: undefined, side: 'front', phase: 'loading', timer: undefined }
     this.current = open
     backs.add(this)
     window.contentView.addChildView(view, 0)
@@ -85,7 +86,7 @@ export class WidgetBack {
   }
 
   focus(): boolean {
-    const contents = this.current?.view.webContents
+    const contents = this.current?.contents
     if (contents === undefined || this.current?.side !== 'back') return false
     if (!contents.isFocused()) contents.focus()
     return true
@@ -104,8 +105,7 @@ export class WidgetBack {
       window.setOpacity(1)
     }
     open.flip?.end()
-    const contents = open.view.webContents
-    if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
+    if (!open.contents.isDestroyed()) open.contents.close({ waitForBeforeUnload: false })
   }
 
   private async turn(open: OpenBack, to: WidgetSide): Promise<void> {
@@ -133,7 +133,7 @@ export class WidgetBack {
       console.warn(`berberine-window-back: the page of the turn did not load for ${this.owner.slug}`, error)
       return false
     })
-    const [ready, front, back] = await Promise.all([loaded, picture(this.owner.page), picture(open.view.webContents)])
+    const [ready, front, back] = await Promise.all([loaded, picture(this.owner.page), picture(open.contents)])
     return ready && front !== undefined && back !== undefined ? { flip, front, back } : undefined
   }
 

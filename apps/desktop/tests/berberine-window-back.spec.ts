@@ -76,8 +76,12 @@ function make() {
       },
       removeChildView: (view: unknown) => { layers.splice(layers.indexOf(view), 1) },
     },
-    setOpacity(value: number) { this.opacity = value },
-    isDestroyed: () => false,
+    setOpacity(value: number) {
+      if (this.destroyed) throw new Error('Object has been destroyed')
+      this.opacity = value
+    },
+    destroyed: false,
+    isDestroyed() { return this.destroyed },
     isVisible: () => true,
     isFocused: () => true,
     getContentBounds() { return { x: 50, y: 60, ...this.size } },
@@ -213,6 +217,17 @@ describe('the back of a widget window (window_manager.back)', () => {
       await vi.advanceTimersByTimeAsync(BACK_DEADLINE_MS)
       expect(f.atFront()).toEqual(f.FRONT)
     }
+  })
+
+  it('ends with its window in the middle of a turn, and touches the ended window no more', async () => {
+    const f = make()
+    f.back.open()
+    await f.turn('ready')
+    f.window.destroyed = true
+    f.window.emit('closed')
+    await vi.advanceTimersByTimeAsync(BACK_DEADLINE_MS)
+    expect(f.flip().destroyed).toBe(true)
+    expect(f.view().webContents.close).toHaveBeenCalledTimes(1)
   })
 
   it('follows the size of the window', () => {
