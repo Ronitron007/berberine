@@ -594,6 +594,10 @@ try {
   const signed = signature.stderr.includes('Authority=Developer ID Application')
   check(`app-update.yml is ${signed ? 'in the signed' : 'not in the unsigned'} build`, existsSync(join(resources, 'app-update.yml')) === signed)
 
+  const connector = join(resources, 'runtime', 'mcp', 'berberine-mcp')
+  const connectorRes = await capture(connector, ['--check'])
+  check('the native connector ships and starts', connectorRes.status === 0, connectorRes.stderr)
+
   const unpackedModules = join(resources, 'app.asar.unpacked', 'dsh', 'node_modules')
   check('unpacked @berberine/mcp exists', existsSync(join(unpackedModules, '@berberine', 'mcp', 'package.json')))
   check('unpacked @berberine/widget-kit/src exists', existsSync(join(unpackedModules, '@berberine', 'widget-kit', 'src', 'index.tsx')))

@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   preparePrimary: vi.fn(),
   extractElectron: vi.fn(),
   commandLink: vi.fn(),
+  connector: vi.fn(),
 }))
 vi.mock('../scripts/desktop-build-paths.mjs', async importOriginal => ({
   ...await importOriginal<typeof import('../scripts/desktop-build-paths.mjs')>(),
@@ -28,6 +29,7 @@ vi.mock('node:child_process', async importOriginal => ({
   ...await importOriginal<typeof import('node:child_process')>(),
   execFileSync: (file: string) => file === '/usr/libexec/PlistBuddy' ? '12.0\n' : '24.18.1\n',
 }))
+vi.mock('../scripts/prepare-mcp-connector.ts', () => ({ prepareMcpConnector: state.connector }))
 vi.mock('../scripts/prepare-command-link.ts', () => ({ prepareCommandLink: state.commandLink }))
 // The compiled command manager is a build input; all source resource copies use real files.
 vi.mock('node:fs', async (importOriginal) => {
@@ -98,6 +100,8 @@ it.each(['mac-arm64', 'mac-x64', 'win-x64'] as const)('prepares %s with one pnpm
   // if (windows) expect(state.commandLink).not.toHaveBeenCalled()
   // else expect(state.commandLink).toHaveBeenCalledWith(join(runtime, 'cli'), target === 'mac-arm64' ? 'arm64' : 'x64', '12.0')
   expect(state.commandLink).not.toHaveBeenCalled()
+  if (windows) expect(state.connector).not.toHaveBeenCalled()
+  else expect(state.connector).toHaveBeenCalledWith(join(runtime, 'mcp'), target === 'mac-arm64' ? 'arm64' : 'x64', '12.0')
 })
 
 it.each([
