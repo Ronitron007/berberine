@@ -28,3 +28,11 @@ export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas
   await userEvent.click(canvas.getByRole('button', { name: 'Pin' }), { pointerEventsCheck: 0 })
   await expect(args.onPressedChange).not.toHaveBeenCalled()
 } }
+export const Busy: Story = { args: { busy: true }, play: async ({ canvas, args }) => {
+  const toggle = canvas.getByRole('button', { name: 'Pin' })
+  toggle.focus()
+  await userEvent.click(toggle)
+  await userEvent.keyboard(' ')
+  await expect(args.onPressedChange).not.toHaveBeenCalled()
+  await expect(toggle).toHaveFocus()
+} }

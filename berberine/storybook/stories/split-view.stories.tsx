@@ -102,7 +102,7 @@ export const Wide: Story = { parameters: { wide: true }, render: (args) => <Fram
   await expect(opener()).toBeNull()
   const line = canvas.getByRole('separator', { name: 'Resize History' })
   const before = side().getBoundingClientRect().width
-  await expect(Math.round(before)).toBe(224)
+  await expect(before).toBeCloseTo(0.35 * (640 - line.getBoundingClientRect().width), 0)
   line.focus()
   await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}')
   await waitFor(() => expect(side().getBoundingClientRect().width).toBeGreaterThan(before + 40))

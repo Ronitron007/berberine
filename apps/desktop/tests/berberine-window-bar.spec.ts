@@ -71,7 +71,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
 
 function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const owner = {
-    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), close: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(),
   }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
@@ -144,10 +144,12 @@ describe('the bar channel', () => {
     expect(f.owner.minimise).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(4)
     f.send('lock')
-    f.send('close')
+    f.send('hide')
     expect(warn).toHaveBeenCalledTimes(6)
     f.send('layer')
     f.send('minimise')
+    f.send('close')
+    expect(f.owner.close.mock.calls).toEqual([['sample']])
     expect(f.owner.toggleLayer.mock.calls).toEqual([['sample']])
     expect(f.owner.minimise.mock.calls).toEqual([['sample']])
     warn.mockRestore()

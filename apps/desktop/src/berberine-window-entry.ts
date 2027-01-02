@@ -23,6 +23,7 @@ export interface WidgetWindow {
   readonly bar: WidgetBar
   nativeMove: boolean
   nativeMoving: boolean
+  closing: boolean
   nativeMoveTimer?: ReturnType<typeof setTimeout>
   document?: LoadDocument | undefined
   settle?: (() => void) | undefined

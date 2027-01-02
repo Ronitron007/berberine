@@ -36,7 +36,7 @@ describe.each(FILES)('the skin %s', (file) => {
 
 describe('the base look', () => {
   it('has each material, so a skin can leave any of them out', () => {
-    expect(Object.keys(base.surface).sort()).toEqual(MATERIAL_NAMES.filter((name) => MATERIALS[name].of === undefined).sort())
+    expect(Object.keys(base.surface).sort()).toEqual(MATERIAL_NAMES.filter((name) => MATERIALS[name].of === undefined || name === 'row').sort())
     const short = structuredClone(base)
     delete short.surface.well
     expect(() => compileBase(readSkin(short))).toThrow('the base look has no well')
@@ -338,9 +338,9 @@ describe('a skin that a person made with an older app', () => {
   const NOW_REFUSED = {
     'round-one/frost.json': 'surface.flat.chosen: the change from the look at rest in the dark mode is 0.01',
     'round-one/terminal.json': 'surface.raised.rest: the distance of the tone accent from the tone neutral in the light mode is 0.04',
-    'round-two/terminal.json': 'shape.sizes.group.gap: write a number from 6 to 16',
+    'round-two/terminal.json': 'surface.raised.rest: the distance of the tone accent from the tone neutral in the light mode is 0.04',
+    'round-three/terminal.json': 'surface.raised.chosen: the change from the look at hover in the dark mode is 0.02',
     'round-three/ink.json': 'type.styles.tag.weight: the holes of small letters fill up',
-    'round-three/terminal.json': 'shape.sizes.group.gap: write a number from 6 to 16',
   }
   const files = readdirSync(OLD, { recursive: true }).filter((file) => file.endsWith('.json'))
   const read = (file) => () => readSkin(JSON.parse(readFileSync(`${OLD}${file}`, 'utf8')))
@@ -359,14 +359,14 @@ describe('the sizes of a skin', () => {
     button: { xs: { height: 24, side: 8, icon: 12, gap: 4 }, sm: { height: 28, side: 10, icon: 16, gap: 4 }, md: { height: 32, side: 12, icon: 16, gap: 8 }, lg: { height: 36, side: 16, icon: 16, gap: 8 } },
     field: { height: 32, side: 10, most: 320, gap: 6 }, chip: { height: 24, side: 10, gap: 6 }, badge: { height: 20, side: 8, gap: 4 }, tabs: { height: 32, side: 8, gap: 2, most: 320, segment: 4 },
     checkbox: { size: 16 }, switch: { width: 32, height: 18, gap: 1, knob: { off: 8, on: 12, pressed: 14 } },
-    slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10, start: 16, end: 12, corner: 4, outer: 12, gap: 12, lines: 2 }, divider: { thick: 1, inset: 16 }, option: { height: 28, side: 8 },
-    card: { side: 24, ends: 20, gap: 20 }, notice: { side: 12, ends: 8, gap: 10 }, dialog: { width: 384, side: 16, gap: 12, corner: 20 }, tip: { width: 224, side: 8, ends: 4, gap: 6 },
-    popup: { width: 256, side: 12, ends: 12, gap: 4 }, menu: { least: 120, most: 320, side: 4 }, avatar: { corner: 16, sm: 24, md: 36, lg: 56 }, dot: { size: 8, gap: 6 }, facts: { across: 16, down: 8 }, stat: { lines: 4, unit: 4 }, cell: { size: 20, gap: 3 }, chart: { corner: 4 },
+    slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10, start: 16, end: 12, corner: 4, outer: 12, gap: 12, trail: 20, lines: 2 }, divider: { thick: 1, inset: 16 }, option: { height: 28, side: 8 },
+    card: { side: 24, ends: 20, gap: 20 }, notice: { side: 12, ends: 8, gap: 10 }, dialog: { width: 384, side: 16, gap: 12, corner: 20, actions: 8 }, tip: { width: 224, side: 8, ends: 4, bottom: 6, gap: 6, bare: 10 },
+    popup: { width: 256, side: 12, ends: 12, bottom: 16, gap: 4 }, menu: { least: 120, most: 320, side: 4 }, avatar: { corner: 16, sm: 24, md: 36, lg: 56 }, dot: { size: 8, gap: 6 }, facts: { across: 16, down: 8 }, stat: { lines: 4, unit: 4 }, cell: { size: 20, gap: 3 }, chart: { corner: 4, mark: 4 },
     group: { gap: 6 }, focus: { width: 2, gap: 3 }, bar: { side: 12, ends: 8 }, page: { side: 12, width: 720, gap: 12 },
   }
   const written = compileSkin(readSkin({ version: 1, name: 'full', title: 'Full', shape: { corners: base.shape?.corners ?? load('bevel.json').shape.corners, density: 1, sizes: full } }))
   const names = new Set([...written.matchAll(/--(brne-[\w-]+): \d+px/g)].map((match) => match[1]))
-  const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx', 'skin/arrange.ts'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
+  const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx', 'skin/arrange.ts', 'ui/skin-size.ts'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
   const uses = readers.matchAll(/--(brne-(?:button|field|chip|badge|tabs|checkbox|switch|slider|progress|row|divider|option|card|notice|popup|menu|dialog|tip|avatar|dot|facts|stat|cell|chart|group|focus|bar|page)-[\w-]+)/g)
   const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over', 'brne-chart-time', 'brne-chart-curve'])
   const read = new Set([...uses].map((match) => match[1]).filter((name) => !own.has(name)))

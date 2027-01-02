@@ -1,10 +1,13 @@
-import type { SlotState, WidgetContext, WidgetScope } from 'berberine:widget'
+import type { SlotActions, SlotState, WidgetContext, WidgetScope } from 'berberine:widget'
 import { ABOUT } from './about'
+import { askActions, drawWith } from './ask-actions'
 import { cardActions } from './card-actions'
 import { dayActions, SYNC } from './day-actions'
 import { noteActions } from './note-actions'
 import { planActions } from './plan-actions'
 import { createDay, PORTS, SLUG, today, type State } from './state'
+import { refuseDeadEnds } from './questions'
+import { drawingsOf } from './tabs'
 
 const FIRST_CHECK_MS = 500
 const CHECK_MS = 30_000
@@ -12,26 +15,28 @@ const CHECK_MS = 30_000
 export const name = `widget-${SLUG}`
 export const inject = ['widgets', 'timer']
 
-function refuseIdleAnswers(screen: string): void {
-  const idle = [...screen.matchAll(/(\w+)\s*=\s*Mutation\(/g)].flatMap((match) => match[1] ?? []).filter((id) => !new RegExp(`@Run\\(\\s*${id}\\s*\\)`).test(screen))
-  const [first] = idle
-  if (first !== undefined) throw new Error(`Nothing runs ${idle.join(', ')}. Write Button("Yes", Action([@Run(${first})])).`)
-}
-
-function slotActions(ctx: WidgetContext) {
-  return ctx.slot.actions(PORTS, ABOUT).filter((one) => one.name !== 'get').map((one) => (one.name === 'draw'
-    ? {
+function slotActions(controls: SlotActions) {
+  return controls.filter((one) => one.name !== 'get').map((one) => {
+    if (one.name === 'draw') {
+      return {
         ...one,
         handler: (args: { name: string, screen: string }, w: WidgetScope<SlotState>) => {
-          refuseIdleAnswers(args.screen)
+          refuseDeadEnds(args.name, args.screen)
           return one.handler(args, w)
         },
       }
-    : one))
+    }
+    if (one.name !== 'drop') return one
+    return {
+      ...one,
+      handler: (args: { name: string }, w: WidgetScope<SlotState>) => (drawingsOf(w.state).some((drawing) => drawing.name === args.name) ? one.handler(args, w) : { rev: w.state.slots.main?.rev ?? 0 }),
+    }
+  })
 }
 
 export function apply(ctx: WidgetContext): void {
   const day = createDay(ctx)
+  const controls = ctx.slot.actions(PORTS, ABOUT)
   ctx.widgets.register({
     slug: SLUG,
     title: 'Morning',
@@ -41,7 +46,7 @@ export function apply(ctx: WidgetContext): void {
     window: { layer: 'normal', width: 420, height: 610, resizable: true, icon: { lucide: 'sunrise' }, color: '#E39149' },
     initialState: day.initial,
     subscriptions: [{ source: SYNC, query: 'brief', mutation: 'sync' }],
-    actions: [...dayActions(day), ...planActions(day), ...cardActions(day), ...noteActions(day), ...slotActions(ctx)],
+    actions: [...dayActions(day), ...planActions(day), ...cardActions(day), ...noteActions(day), ...askActions(day, drawWith(controls)), ...slotActions(controls)],
   })
 
   let checked = ''

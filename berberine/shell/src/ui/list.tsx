@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { clsx } from "clsx";
 
+import { CONTROL } from "../skin/controls.ts";
 import { Opening, useArrival } from "./arrival.ts";
 import { nothing } from "./slot.ts";
 
@@ -50,9 +51,7 @@ function List({ label, children, className }: ListProps) {
   return <ul aria-label={label} className={clsx("brne-rows flex min-w-0 flex-col divide-y-(length:--brne-between,var(--brne-divider-thick,1px)) divide-border [&>*]:min-w-0", className)} data-brne="list"><Opening>{children}</Opening></ul>;
 }
 
-const CONTROL = "a[href], button, input, select, textarea, [tabindex], [contenteditable]";
-
-const ROUND = "[--brne-round:var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))] rounded-(--brne-round)";
+const ROUND = "[--brne-round:var(--brne-corner,var(--brne-held-corner,var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-top,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))_var(--brne-bottom,var(--brne-row-corner,var(--brne-base-corner)))))] rounded-(--brne-round)";
 
 /** One item of a List. */
 function ListRow({ title, note, leading, trailing, onPress, selected = false, wrap = false, className }: ListRowProps) {
@@ -78,7 +77,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
       aria-current={onPress === undefined ? current : undefined}
       className={clsx(
         arrival,
-        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center [--brne-base-corner:0px] [--brne-top:initial] [--brne-bottom:initial] first:[--brne-top:var(--brne-row-outer)] last:[--brne-bottom:var(--brne-row-outer)] not-last:not-forced-colors:[border-image:linear-gradient(to_right,transparent_var(--brne-divider-inset),var(--border)_0)_0_0_1_0] has-focus-visible:z-1 brne-flat",
+        "relative isolate [--brne-held-corner:var(--brne-corner)] grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center [--brne-base-corner:0px] [--brne-top:initial] [--brne-bottom:initial] first:[--brne-top:var(--brne-row-outer)] last:[--brne-bottom:var(--brne-row-outer)] not-last:not-forced-colors:[border-image:linear-gradient(to_right,transparent_var(--brne-divider-inset),var(--border)_0)_0_0_1_0] has-focus-visible:z-1 brne-flat",
         ROUND,
         selected && "after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
         className,
@@ -99,7 +98,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
           {text}
         </button>
       )}
-      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 ps-(--brne-row-gap,var(--brne-row-side,--spacing(2.5))) pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5))) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
+      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 ps-(--brne-row-trail,var(--brne-row-gap,var(--brne-row-side,--spacing(2.5)))) pe-(--brne-row-end,var(--brne-row-side,--spacing(2.5))) brne-text-caption wrap-anywhere [&>*]:max-w-full")}
     </li>
   );
 }
