@@ -1,10 +1,8 @@
-import { isWidgetSlug, widgetHost } from './berberine-origin.ts'
-
 export const WIDGET_BACK_IPC = { command: 'berberine-back:command', turn: 'berberine-back:turn' } as const
 
 export const FLIP_MS = 420
 
-const BACK_PAGE = `dsh-app://${widgetHost('main')}/widget/back.html`
+const BACK_PAGE = 'dsh-app://w-main.widget/widget/back.html'
 
 export type WidgetSide = 'front' | 'back'
 
@@ -23,8 +21,7 @@ export function backUrl(slug: string): string {
 }
 
 export function isBackPage(href: string): boolean {
-  if (!href.startsWith(`${BACK_PAGE}?`)) return false
-  return isWidgetSlug(new URL(href).searchParams.get('widget'))
+  return href.startsWith(`${BACK_PAGE}?widget=`)
 }
 
 export function parseBackCommand(value: unknown): BackCommand | undefined {

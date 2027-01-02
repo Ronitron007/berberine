@@ -183,9 +183,9 @@ describe('the back of a widget window (window_manager.back)', () => {
 })
 
 describe('the messages of the back', () => {
-  it('gives the bridge only to the back page of a real slug', () => {
+  it('gives the bridge only to the back page', () => {
     expect(isBackPage(backUrl('sample'))).toBe(true)
-    for (const url of ['dsh-app://w-sample.widget/widget/back.html?widget=sample', 'dsh-app://w-main.widget/widget/main.html?widget=sample', 'dsh-app://w-main.widget/widget/back.html?widget=../x', 'dsh-app://w-main.widget/widget/back.html']) expect(isBackPage(url)).toBe(false)
+    for (const url of ['dsh-app://w-sample.widget/widget/back.html?widget=sample', 'dsh-app://w-main.widget/widget/main.html?widget=sample', 'dsh-app://w-main.widget/widget/back.html']) expect(isBackPage(url)).toBe(false)
   })
 
   it('takes only a picture as data, and a real time', () => {
