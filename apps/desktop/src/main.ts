@@ -1848,6 +1848,7 @@ async function main(): Promise<void> {
     if (quitting) return
     // berberine-trim: memory_use.dsh_window; added block. macOS has no DSH window, so the workspace has no page to load.
     if (!keepsDshWindow) {
+      if (recovery.active) return
       enteredWorkspace = true
       raiseAfterUpdate = false
       refreshApplicationMenu()
@@ -1974,7 +1975,7 @@ async function main(): Promise<void> {
     if (menuBar !== undefined) { menuBar.open({ firstTab: true }); return }
     const window = welcomeWindow ?? mainWindow
     // berberine-trim: memory_use.dsh_window; added line. Before the menu bar starts, there is no window to focus.
-    if (window === undefined && !keepsDshWindow) return
+    if (!keepsDshWindow && (window === undefined || window.isDestroyed())) return
     if (window === undefined || window.isDestroyed()) {
       try { createMainWindow() } catch (error) { reportFatal(error, 'main'); return }
       void (backend.state.phase === 'ready' ? openInitialWindow() : navigateMain(applicationUrl)).catch((error: unknown) => { reportFatal(error, 'main') })
