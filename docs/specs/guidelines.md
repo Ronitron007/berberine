@@ -95,12 +95,12 @@ The checker is not a gate. [`docs/explore/guidelines/enforcement.md`](../explore
 
 The score tells how much of the guidelines the skin framework can say. It covers the 452 guidelines that a person can test on one part. A guideline counts in full, in half, or not at all. `berberine/guidelines/SKIN-SHEET.md` gives the rules of the score, and the rules stay the same between rounds.
 
-| Part of the guidelines | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
-|---|---|---|---|---|---|
-| All | 12.7% | 20.4% | 23.2% | 23.1% | 27.0% |
-| In both guides | 8.6% | 15.8% | 19.2% | 18.8% | 19.9% |
-| Level `first` | 20.8% | 33.1% | 43.1% | 42.3% | 43.1% |
-| About the look | 15.4% | 24.8% | 28.3% | 28.2% | 33.0% |
+| Part of the guidelines | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |
+|---|---|---|---|---|---|---|
+| All | 12.7% | 20.4% | 23.2% | 23.1% | 27.0% | 29.5% |
+| In both guides | 8.6% | 15.8% | 19.2% | 18.8% | 19.9% | 20.3% |
+| Level `first` | 20.8% | 33.1% | 43.1% | 42.3% | 43.1% | 46.9% |
+| About the look | 15.4% | 24.8% | 28.3% | 28.2% | 33.0% | 36.1% |
 
 - Round 2 gained most from the sizes and the bars that a skin can set.
 
@@ -111,6 +111,8 @@ The score tells how much of the guidelines the skin framework can say. It covers
 - The small drop in round 4 comes from one guideline. The click area of a small control is now always at least 24 points. A part holds this limit, and not the skin framework, so the rules of the score give no points for it.
 
 - Round 5 gained most from new sizes and spaces, and from looks for more states. 20 guidelines got more points, and none lost points.
+
+- Round 6 gained most from the motion of rows, Alerts, and charts, and from the icons. 14 guidelines got more points, and none lost points. Icons count as a covered part since this round, because a skin can now set them.
 
 The largest groups of missing points are pieces that the parts do not have, behaviour of the parts, and values that a part holds by itself. After them come sizes and spaces, the arrangement of the parts, and checks of a skin file.
 
