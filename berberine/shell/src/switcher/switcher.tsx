@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
 import { LookSchema, type Look } from '../main-widget/schema.ts'
 import { defaultGlyph, iconKey, LucideIcon } from '../main-widget/look-icon.tsx'
-import '../scroll-thumb.ts'
 import './switcher.css'
 
 const MessageSchema = z.object({

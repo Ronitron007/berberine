@@ -14,6 +14,7 @@ import { serveDressed } from '../apps/desktop/src/berberine-skin-door.ts'
 import { checkList } from './fixtures/check-list.mjs'
 import { appKit, gatePage } from './fixtures/page-gates.mjs'
 import { coreStyles, LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
+import { isGoodScroll, scrollPlaces } from './fixtures/scroll-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BEFORE_SKINS = '4280e8dbf'
@@ -155,7 +156,7 @@ try {
   server = serve({ [NOW]: now, [BEFORE]: before })
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve) })
   const base = `http://127.0.0.1:${String(server.address().port)}/widget`
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await chromium.launch({ channel: 'chrome', ignoreDefaultArgs: ['--hide-scrollbars'] })
   const errors = []
   const open = async (slug, colorScheme) => {
     const page = await browser.newPage({ viewport: { width: 400, height: 1000 }, colorScheme })
@@ -211,6 +212,9 @@ try {
       await page.locator('#line', { hasText: 'Saved' }).waitFor()
       const full = await height()
       check(`${mode}: a StatusLine of ${name} does not move the page when its text comes`, empty === full && full > 0, `${String(empty)} then ${String(full)}`)
+      for (const [place, seen] of Object.entries(await scrollPlaces(page))) {
+        check(`${mode}: the ${place} of ${name} scrolls with no system scroll bar, and the slim mark shows on top and fades`, isGoodScroll(seen), JSON.stringify(seen))
+      }
     }))
   }))
   check('no page has an error in its console', errors.length === 0, errors.join('\n'))

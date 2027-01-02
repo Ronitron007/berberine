@@ -5,9 +5,12 @@ import { serveWebDocument } from './web-document.ts'
 
 export const PAGE_SKIN = skin
 
+export const SCROLL_THUMB = { sheet: '/widget/scroll-thumb.css', script: '/widget/scroll-thumb.js' }
+
+const SHARED: readonly string[] = [skin.sheet, skin.oldPage.sheet, SCROLL_THUMB.sheet, SCROLL_THUMB.script]
 const SHELL_ASSET = /^\/widget\/assets\/[\w.-]+$/u
 
-export const isSkinFile = (path: string): boolean => path === skin.sheet || path === skin.oldPage.sheet || SHELL_ASSET.test(path)
+export const isSharedFile = (path: string): boolean => SHARED.includes(path) || SHELL_ASSET.test(path)
 
 async function isOldPage(pageDir: string): Promise<boolean> {
   const entries = await readdir(pageDir, { recursive: true, withFileTypes: true })
@@ -17,8 +20,9 @@ async function isOldPage(pageDir: string): Promise<boolean> {
 
 function dress(html: string, old: boolean): string {
   const marks = [...skin.marks, ...(old ? [skin.oldPage.mark] : [])].map((mark) => ` ${mark}="${skin.name}"`).join('')
-  const sheets = [skin.sheet, ...(old ? [skin.oldPage.sheet] : [])].map((sheet) => `<link rel="stylesheet" href="${sheet}">`).join('')
-  return html.replace(/<html(?=[\s>])/iu, (tag) => `${tag}${marks}`).replace(/<head(?:\s[^>]*)?>/iu, (tag) => `${tag}${sheets}`)
+  const sheets = [SCROLL_THUMB.sheet, skin.sheet, ...(old ? [skin.oldPage.sheet] : [])].map((sheet) => `<link rel="stylesheet" href="${sheet}">`).join('')
+  const script = `<script type="module" src="${SCROLL_THUMB.script}"></script>`
+  return html.replace(/<html(?=[\s>])/iu, (tag) => `${tag}${marks}`).replace(/<head(?:\s[^>]*)?>/iu, (tag) => `${tag}${sheets}${script}`)
 }
 
 export async function dressed(response: Response, pageDir?: string): Promise<Response> {

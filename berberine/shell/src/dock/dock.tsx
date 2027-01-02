@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { LookSchema, type Look } from '../main-widget/schema.ts'
 import { defaultGlyph, iconKey, LucideIcon } from '../main-widget/look-icon.tsx'
 import { freshAttention, jiggleMarks } from './attention.ts'
-import '../scroll-thumb.ts'
 import './dock.css'
 
 const MessageSchema = z.object({
