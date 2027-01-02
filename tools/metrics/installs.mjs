@@ -1,32 +1,13 @@
-import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 import { DAY_MS, lastWeeks, numbersOf, prepare, share, spread } from './numbers.mjs'
 
-const SERVER = fileURLToPath(new URL('../../berberine/usage-server/', import.meta.url))
-const PAGE_ROWS = 5_000
-const MAX_PAGE_BYTES = 64 * 1024 * 1024
 const WEEKS = 8
+const DAYS = 14
 const SLOW_MS = 1_000
 const SAME_TASK_MS = 10 * 60_000
 const SHOWN_LIMIT_MS = 60_000
 const BUILD_TOOLS = new Set(['widget_install', 'widget_reload'])
 const FROM_CHATS = new Set(['fast.existing', 'fast.new', 'right.asks', 'right.own_changes'])
-const run = promisify(execFile)
-
-export async function readRows(place = ['--remote']) {
-  const rows = []
-  for (let after = { install: '', id: '' }; after !== undefined;) {
-    const command = `SELECT install, id, line FROM lines WHERE (install, id) > ('${after.install}', '${after.id}') ORDER BY install, id LIMIT ${String(PAGE_ROWS)}`
-    const { stdout } = await run(join(SERVER, 'node_modules', '.bin', 'wrangler'), ['d1', 'execute', 'berberine-usage', ...place, '--json', '--command', command], { cwd: SERVER, maxBuffer: MAX_PAGE_BYTES })
-    const [{ results }] = JSON.parse(stdout)
-    rows.push(...results)
-    after = results.length === PAGE_ROWS ? results.at(-1) : undefined
-  }
-  return rows
-}
 
 export async function ownInstall(file) {
   const text = await readFile(file, 'utf8').catch((error) => {
@@ -130,6 +111,21 @@ function weeksOf(installs, now) {
   })
 }
 
+const inUseFrom = (installs, from, to) => installs.filter(({ lines }) => lines.some((line) => isUse(line) && line.at >= from && line.at < to)).map(({ install }) => install)
+
+function startOfDay(now, back) {
+  const day = new Date(now)
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - back).getTime()
+}
+
+function peopleOf(installs, now) {
+  const end = now + 1
+  const days = Array.from({ length: DAYS }, (_, at) => startOfDay(now, DAYS - 1 - at)).map((from, at, all) => ({ from, inUse: inUseFrom(installs, from, all[at + 1] ?? end).length }))
+  const week = new Set(inUseFrom(installs, startOfDay(now, 6), end))
+  const before = inUseFrom(installs, startOfDay(now, 13), startOfDay(now, 6))
+  return { total: installs.length, today: days.at(-1).inUse, week: week.size, before: before.length, back: before.filter((install) => week.has(install)).length, days }
+}
+
 function summaryOf({ install, lines }) {
   const uses = lines.filter(isUse)
   const calls = lines.filter(({ kind }) => kind === 'call')
@@ -137,11 +133,14 @@ function summaryOf({ install, lines }) {
     install,
     first: lines[0].at,
     last: lines.at(-1).at,
+    lastUse: uses.at(-1)?.at ?? null,
+    minutes: lines.filter(({ event, by }) => event === 'used' && by === 'user').length,
     version: lines.at(-1).version,
     daysInUse: new Set(uses.map(({ at }) => Math.floor(at / DAY_MS))).size,
     agents: [...new Set(lines.flatMap(({ agent }) => agent === undefined ? [] : [agent]))].sort(),
     widgets: new Set(uses.flatMap(({ widget }) => widget === undefined ? [] : [widget])).size,
     calls: calls.length,
+    failedBuilds: calls.filter(({ tool, result }) => BUILD_TOOLS.has(tool) && result !== 'ok').length,
     failedCalls: calls.filter(({ result }) => result !== 'ok').length,
     failures: failedLines(lines).failures.length,
   }
@@ -172,6 +171,7 @@ export function installsReport({ rows, own, only, withMe = false, now = Date.now
     lines: installs.reduce((sum, { lines }) => sum + lines.length, 0),
     days: installs.length === 0 ? 0 : (now - Math.min(...installs.map(({ prepared }) => prepared.eventsFrom))) / DAY_MS,
     ...(only !== undefined && { only: kept[0].install }),
+    people: peopleOf(kept, now),
     each: kept.map(summaryOf).sort((a, b) => b.last - a.last),
     ownInstall: ownState({ own, found, kept }),
     numbers: Object.fromEntries(Object.entries(numbers).map(([name, number]) => [name, { ...number, installs: each.filter((one) => one[name].count > 0).length }])),
