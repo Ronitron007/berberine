@@ -107,7 +107,7 @@ function eachText(each) {
   ]
 }
 
-export function installsText({ installs, lines, days, ownInstall, only, each, numbers, weeks }) {
+export function installsText({ installs, lines, days, ownInstall, only, people, each, numbers, weeks }) {
   if (installs === 0) return `The server has no data of other people yet. ${OWN_INSTALL[ownInstall]}`
   const codes = Object.entries(numbers['right.failed_calls'].codes).slice(0, 5).map(([code, count]) => `${code} ${String(count)}`)
   const kinds = Object.entries(numbers['right.failures'].kinds).slice(0, 10).map(([kind, { count, versions }]) => row(`  ${kind}`, String(count), `in ${versions.join(', ')}`))
@@ -117,6 +117,8 @@ export function installsText({ installs, lines, days, ownInstall, only, each, nu
     '',
     ...(codes.length === 0 ? [] : [`Why calls failed: ${codes.join(', ')}`]),
     ...(kinds.length === 0 ? [] : ['What failed in the app ("app ended" is also a power loss or a Force Quit):', ...kinds, '']),
+    `In use today: ${String(people.today)}. In the last 7 days: ${String(people.week)}, and ${String(people.back)} of ${String(people.before)} came back from the 7 days before.`,
+    '',
     ...eachText(each),
     row('Week from', 'installs in use', 'back from the week before'),
     ...weeks.map(({ from, inUse, before, back }) => row(day(from), String(inUse), before === 0 ? '-' : `${String(back)} of ${String(before)}`)),
