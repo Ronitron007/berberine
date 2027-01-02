@@ -6,7 +6,7 @@ import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { CustomAgentsView, customConnected, customRows } from './custom-agents.tsx'
 import { ConnectAppSchema, ConnectChangeSchema, CustomAgentsPartSchema, type ConnectApp, type ConnectChange } from './schema.ts'
-import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntilRefresh } from './settings.tsx'
+import { CallError, CopyButton, Loading, Section, SectionProblem } from './settings.tsx'
 import { WaitingHelp } from './wait-check.tsx'
 
 export type ConnectState = 'needs-repair' | 'connected' | 'waiting' | 'not-found' | 'not-connected'
@@ -68,6 +68,12 @@ const BUTTON: Record<ConnectButton, { action: ConnectAction, text: string, dw: s
 }
 
 const ANSWER_SCHEMA = z.object({ change: ConnectChangeSchema })
+const ANSWER_WAIT_MS = 60_000
+
+function newestChange(app: ConnectApp, started: ConnectChange | undefined, now: number): ConnectChange | undefined {
+  if (started === undefined || now - started.startedAt > ANSWER_WAIT_MS) return app.change
+  return app.change !== undefined && app.change.startedAt >= started.startedAt ? app.change : started
+}
 
 function EntryText({ app, state }: { app: ConnectApp, state: ConnectState }) {
   return (
@@ -105,12 +111,12 @@ export function ConnectRow({ app, base, refresh, now, help = true, blocked = fal
   app: ConnectApp, base: unknown, refresh: () => void, now: number, help?: boolean, blocked?: boolean, details?: boolean
 }) {
   const call = useCall()
-  const [started, keep] = useAnswerUntilRefresh<ConnectChange>(base)
+  const [started, keep] = useState<ConnectChange | undefined>(undefined)
   const [calling, setCalling] = useState(false)
   const [refused, setRefused] = useState<string | undefined>(undefined)
   const state = connectState(app)
   const view = STATE_VIEW[state]
-  const change = started ?? app.change
+  const change = newestChange(app, started, now)
   const busy = calling || change?.state === 'running'
 
   async function press(action: ConnectAction): Promise<void> {
