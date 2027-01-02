@@ -153,6 +153,7 @@ test('a candidate input publishes the files of that run and builds nothing', () 
   assert.equal(fetch.if, "inputs.candidate != ''")
   assert.doesNotMatch(fetch.run, /\$\{\{/, 'the input must reach the shell only as a variable')
   assert.ok(steps.indexOf(fetch) < steps.indexOf(stepNamed('Check the disk image against its commit')))
+  assert.match(stepNamed('Check the disk image against its commit').run, /--blockmap "\$BLOCKMAP"/)
   assert.match(stepNamed('Check the disk image against its commit').run, /cmp "\$RUNNER_TEMP\/receipt\.json" "\$CANDIDATE_RECEIPT"/)
 })
 

@@ -153,9 +153,10 @@ jobs:
           set -o pipefail
           args=(--dmg "$DMG" --commit "$(git rev-parse HEAD)")
           if [ -n "${ZIP:-}" ]; then args+=(--zip "$ZIP"); fi
+          if [ -n "${BLOCKMAP:-}" ]; then args+=(--blockmap "$BLOCKMAP"); fi
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then args+=(--release); fi
           node tools/check-desktop-release.mjs "${args[@]}" | tee "$RUNNER_TEMP/receipt.json"
-          # The receipt holds the commit and the hashes of both files, so equal receipts mean the same build.
+          # The receipt holds the commit and the hashes of all files, so equal receipts mean the same build.
           if [ -n "${CANDIDATE_RECEIPT:-}" ]; then cmp "$RUNNER_TEMP/receipt.json" "$CANDIDATE_RECEIPT"; fi
           {
             echo '```json'

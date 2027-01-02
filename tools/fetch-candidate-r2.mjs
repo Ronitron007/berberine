@@ -9,7 +9,7 @@ import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import aws4 from 'aws4'
-import { getR2Text, headR2Object, R2ClientError, readR2Config } from './r2-s3-client.mjs'
+import { getR2Text, R2ClientError, readR2Config } from './r2-s3-client.mjs'
 
 const MAX_TRIES = 5
 const RETRY_DELAY_MS = 5_000
@@ -31,7 +31,7 @@ function open(config, key) {
 async function downloadOnce(config, key, path) {
   const response = await open(config, key)
   if (response.statusCode !== 200) {
-    response.resume()
+    response.destroy()
     const Kind = response.statusCode >= 500 ? PassingError : FetchError
     throw new Kind(`r2 GET ${key}: status ${response.statusCode}`)
   }
@@ -92,15 +92,13 @@ export async function fetchCandidate({ candidate, version, build, commit, out, e
   const base = `berberine-${version}-mac-arm64`
   if (receipt.dmg !== `${base}.dmg`) throw new FetchError(`candidate: run ${candidate} has no signed disk image ${base}.dmg`)
   if (receipt.zip?.filename !== `${base}.zip`) throw new FetchError(`candidate: run ${candidate} has no update file ${base}.zip`)
-  const blockmapKey = `${prefix}${base}.zip.blockmap`
-  const blockmap = await headR2Object(config, blockmapKey)
-  if (blockmap === null) throw new FetchError(`candidate: ${blockmapKey} does not exist`)
+  if (receipt.blockmap?.filename !== `${base}.zip.blockmap`) throw new FetchError(`candidate: the receipt of run ${candidate} has no blockmap. Start a new candidate run.`)
 
   mkdirSync(out, { recursive: true })
   const files = {
     DMG: { key: `${prefix}${receipt.dmg}`, expected: receipt },
     ZIP: { key: `${prefix}${receipt.zip.filename}`, expected: receipt.zip },
-    BLOCKMAP: { key: blockmapKey, expected: blockmap },
+    BLOCKMAP: { key: `${prefix}${receipt.blockmap.filename}`, expected: receipt.blockmap },
   }
   const paths = {}
   for (const [name, { key, expected }] of Object.entries(files)) {

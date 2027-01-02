@@ -18,6 +18,7 @@ const receipt = {
   version: '0.3.0', build: 1, commit: COMMIT, dirty: false,
   dmg: `${NAME}.dmg`, size: dmg.length, sha256: sha256(dmg),
   zip: { filename: `${NAME}.zip`, size: zip.length, sha256: sha256(zip) },
+  blockmap: { filename: `${NAME}.zip.blockmap`, size: blockmap.length, sha256: sha256(blockmap) },
 }
 
 async function setup(t, { files = {}, change = {}, drops = 0 } = {}) {
@@ -30,8 +31,7 @@ async function setup(t, { files = {}, change = {}, drops = 0 } = {}) {
     const name = req.url.startsWith(PREFIX) ? req.url.slice(PREFIX.length) : undefined
     const body = name && objects[name]
     if (!body) return res.writeHead(404).end()
-    res.writeHead(200, { 'content-length': String(body.length), 'x-amz-meta-sha256': sha256(name.endsWith('.blockmap') ? blockmap : body) })
-    if (req.method === 'HEAD') return res.end()
+    res.writeHead(200, { 'content-length': String(body.length), 'x-amz-meta-sha256': sha256(body) })
     if (name.endsWith('.dmg') && left > 0) {
       left -= 1
       res.write(body.subarray(0, 1000))
@@ -74,6 +74,7 @@ test('refuses a tag on another commit before it downloads an image', async t => 
 test('refuses an unsigned candidate, a candidate with no update file, and an unknown run', async t => {
   await assert.rejects((await setup(t, { change: { dmg: `${NAME}-unsigned.dmg` } })).fetch(), /no signed disk image/)
   await assert.rejects((await setup(t, { change: { zip: undefined } })).fetch(), /no update file/)
+  await assert.rejects((await setup(t, { change: { blockmap: undefined } })).fetch(), /has no blockmap/)
   const { fetch } = await setup(t)
   await assert.rejects(fetch({ candidate: '8.1' }), /8\.1\/receipt\.json does not exist/)
   await assert.rejects(fetch({ candidate: '../7.1' }), /such as 32\.1/)
