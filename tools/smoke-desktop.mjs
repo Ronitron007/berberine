@@ -416,6 +416,7 @@ const appEnv = {
   BERBERINE_LOGS_DIR: appLogs,
   BERBERINE_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
   BERBERINE_USAGE: 'off',
+  BERBERINE_DSH_WINDOW: '1',
   BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off', BERBERINE_SAMPLE: process.env.DSH_SMOKE_CANVAS === '1' ? '0' : '1',
   BERBERINE_FIRST_RUN: process.env.DSH_SMOKE_FIRST_RUN === '1' ? 'on' : 'off',
   ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),

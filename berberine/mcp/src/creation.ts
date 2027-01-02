@@ -8,6 +8,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
 import type { ProgramRecord } from '@berberine/widgets'
+import { BuildTool } from './build-tool.ts'
 import { optionalLines, type GapRule } from './contract-gaps.ts'
 import { CONTRACT_GAP, gateNextStep, TYPE_ERROR } from './gate-next-step.ts'
 import type { Doer, EventLog } from './event-log.ts'
@@ -127,7 +128,7 @@ export interface PageKitSource {
 }
 
 interface Toolchain {
-  esbuild: typeof import('esbuild')
+  buildTool: BuildTool
   oxlint: string
   tsgolint: string
   zod: string
@@ -159,7 +160,7 @@ function tools(): Toolchain {
   const tsgolintRequire = createRequire(require.resolve('oxlint-tsgolint/package.json'))
   const binary = `tsgolint${process.platform === 'win32' ? '.exe' : ''}`
   toolchain = {
-    esbuild: require(physicalPath(require.resolve('esbuild'))) as typeof import('esbuild'),
+    buildTool: new BuildTool(require(physicalPath(require.resolve('esbuild'))) as typeof import('esbuild')),
     oxlint: physicalPath(join(dirname(require.resolve('oxlint/package.json')), 'bin', 'oxlint')),
     tsgolint: physicalPath(tsgolintRequire.resolve(`@oxlint-tsgolint/${process.platform}-${process.arch}/${binary}`)),
     zod: physicalPath(dirname(require.resolve('zod/package.json'))),
@@ -257,7 +258,7 @@ async function writeConfigs(staging: string, gaps: GapRule): Promise<{ tsconfig:
 async function compileGate(staging: string): Promise<{ report: GateReport, inputs: string[] }> {
   const started = performance.now()
   try {
-    const built = await tools().esbuild.build({
+    const built = await tools().buildTool.build({
       absWorkingDir: staging,
       entryPoints: [join(staging, 'src', 'index.ts')],
       outfile: join(staging, 'out', 'index.js'),

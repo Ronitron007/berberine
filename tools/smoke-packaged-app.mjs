@@ -317,9 +317,9 @@ const READ_UPDATE_FEED = `async function () {
   autoUpdater.setFeedURL({ provider: 'generic', url: 'https://dl.berberine.app/updates/', channel: 'stable' })
   try { return { version: (await autoUpdater.checkForUpdates())?.updateInfo.version } } catch (error) { return { error: String(error) } }
 }`
-const DSH_WINDOW_HIDDEN = `function () {
+const HAS_DSH_WINDOW = `function () {
   const { BrowserWindow } = process.getBuiltinModule('node:module').createRequire(process.resourcesPath + '/app.asar/package.json')('electron')
-  return BrowserWindow.getAllWindows().some((window) => window.webContents.getURL() === 'dsh-app://app/' && !window.isVisible())
+  return BrowserWindow.getAllWindows().some((window) => window.webContents.getURL() === 'dsh-app://app/')
 }`
 
 async function listTargets(port) {
@@ -667,13 +667,7 @@ try {
   for (const deadline = Date.now() + 180_000; listed.length < 4 && Date.now() < deadline; await delay(1000)) listed = (await mcp.callTool('widget_list', {})).parsed?.widgets ?? []
   check('the first start gives the four default widgets in the dock, and no sample', JSON.stringify(listed.map((row) => row.slug).sort()) === JSON.stringify(['canvas', 'handoff', 'morning', 'scene-slot']) && listed.every((row) => row.minimised === true), JSON.stringify(listed.map(({ slug, status, minimised }) => ({ slug, status, minimised }))))
 
-  const dshTarget = await waitForTarget(activeApp.rendererPort, (t) => t.url === 'dsh-app://app/')
-  let hello = ''
-  for (const deadline = Date.now() + 30_000; hello !== 'hello' && Date.now() < deadline; await delay(300)) {
-    hello = await cdpEvaluate(dshTarget.webSocketDebuggerUrl, "document.querySelector('[data-berberine-hello]')?.textContent ?? ''").catch(() => '')
-  }
-  check('the DSH window shows its page', hello === 'hello', hello)
-  check('the DSH window is hidden', await withMenuBar(activeApp.mainInspectPort, DSH_WINDOW_HIDDEN) === true)
+  check('the packaged app makes no DSH window', await withMenuBar(activeApp.mainInspectPort, HAS_DSH_WINDOW) === false)
   const feed = await withMenuBar(activeApp.mainInspectPort, READ_UPDATE_FEED)
   check('the updater of the packaged app reads the update feed', typeof feed?.version === 'string', JSON.stringify(feed))
 

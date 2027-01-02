@@ -383,6 +383,8 @@ export class DesktopHostProcess {
     const { inspectPort, primaryRuntime, packageManager, frameReceiverPath, environment = process.env, channels = [] } = this.options
     const child = spawn(this.node, [
       '--expose-internals',
+      // berberine-trim: memory_use.host_heap; added line. The Host gives memory back early instead of keeping it.
+      '--optimize-for-size',
       ...(inspectPort === undefined ? [] : [`--inspect=127.0.0.1:${String(inspectPort)}`]),
       entry,
       this.runtimeDir,
