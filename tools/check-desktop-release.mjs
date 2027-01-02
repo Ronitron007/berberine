@@ -163,6 +163,8 @@ async function main() {
     const blockmapPath = resolve(values.blockmap)
     if (basename(blockmapPath) !== `${base}.zip.blockmap`) throw new Error('blockmap filename does not match installed version and target')
     blockmapReceipt = { filename: basename(blockmapPath), ...await fingerprintFile(blockmapPath) }
+  } else if (values.release) {
+    throw new Error('release requires --blockmap FILE for macOS auto-updates')
   }
   const receipt = {
     ...identity,
