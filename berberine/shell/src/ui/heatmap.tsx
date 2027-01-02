@@ -44,24 +44,24 @@ function Heatmap({ label, hideLabel = false, rows, columns, values, unit, classN
   return (
     <div className={clsx("flex min-w-0 flex-col gap-1.5", className)} data-brne="heatmap">
       <div className="min-w-0 overflow-x-auto">
-        <table className="border-separate border-spacing-0.5 text-[10px] leading-3 text-muted-foreground">
+        <table className="border-separate border-spacing-(--brne-cell-gap,--spacing(0.5)) brne-text-axis brne-own-heat text-muted-foreground">
           <caption className={hideLabel ? "sr-only" : "pb-1 text-start brne-text-label"}>{label}</caption>
           <thead>
             <tr>
               <td />
-              {columns.map((column, c) => <th key={c} scope="col" className="px-0.5 text-center font-normal">{column}</th>)}
+              {columns.map((column, c) => <th key={c} scope="col" className="px-0.5 text-center [font-weight:inherit]">{column}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((row, r) => (
               <tr key={r}>
-                <th scope="row" className="pe-1 text-end font-normal whitespace-nowrap">{row}</th>
+                <th scope="row" className="pe-1 text-end [font-weight:inherit] whitespace-nowrap">{row}</th>
                 {columns.map((column, c) => {
                   const found = values[r]?.[c];
                   const value = typeof found === "number" && Number.isFinite(found) ? found : null;
                   return (
                     <td key={c} title={words(row, column, value, unit)}
-                      className={clsx("size-4 min-w-4 rounded-xs p-0", value === null && "border border-dashed border-input")}
+                      className={clsx("size-(--brne-cell-size,--spacing(4)) min-w-(--brne-cell-size,--spacing(4)) rounded-xs p-0", value === null && "border border-dashed border-input")}
                       style={value === null ? undefined : { backgroundColor: shade(value, low, high) }} data-brne="heatmap-cell">
                       <span className="sr-only">{value === null ? "no value" : String(value)}</span>
                     </td>
@@ -73,7 +73,7 @@ function Heatmap({ label, hideLabel = false, rows, columns, values, unit, classN
         </table>
       </div>
       {known.length === 0 ? null : (
-        <div aria-hidden="true" className="flex items-center gap-1 text-[10px] text-muted-foreground tabular-nums" data-brne="heatmap-key">
+        <div aria-hidden="true" className="flex items-center gap-1 brne-text-axis brne-own-key text-muted-foreground tabular-nums" data-brne="heatmap-key">
           <span>{String(low)}</span>
           {[0, 0.25, 0.5, 0.75, 1].map((share) => <span key={share} className="size-2.5 rounded-xs" style={{ backgroundColor: shade(low + share * (high - low), low, high) }} />)}
           <span>{unit === undefined ? String(high) : `${String(high)} ${unit}`}</span>

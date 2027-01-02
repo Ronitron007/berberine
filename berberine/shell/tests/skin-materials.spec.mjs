@@ -272,6 +272,19 @@ describe('a skin file that a person shares', () => {
     expect(paint('clearFill', '#111111')).toThrow('surface.note.rest: the contrast of the text of the tone clear')
   })
 
+  it('can give a link, a message that informs, and each series of a Chart a colour of their own', () => {
+    const { light } = readSkin(mvp).colours
+    const { text, fill, hairline, accent, success, accentPressed, errorFill, muted } = mvp.colours.light
+    expect(['link', 'info', 'infoFill', 'infoLine', 'series1', 'series2', 'series3', 'series4', 'series5'].map((role) => light[role])).toEqual([text, text, fill, hairline, accent, success, accentPressed, errorFill, muted])
+    const paint = (role, colour) => change((skin) => { skin.colours.light[role] = colour }, ink)
+    expect(compileSkin(paint('link', '#0A3CE0')())).toContain('--dsw-alias-link: #0A3CE0')
+    expect(paint('link', '#8FB0FF')).toThrow('colours.light.link: the contrast on page')
+    expect(paint('infoFill', '#1237B8')).toThrow('colours.light.info: the contrast on infoFill')
+    expect(paint('series2', '#FFD035')).toThrow('colours.light.series2: the distance from series1, which shows in the series of a chart')
+    expect(paint('series3', '#1B4DFF')).toThrow('colours.light.series3: the distance from series2, which shows in the series of a chart')
+    expect(paint('info', '#1E6B2E')).toThrow('the distance from info, which shows in the dots of a state')
+  })
+
   it('can leave out each layer', () => {
     const empty = readSkin({ version: 1, name: 'empty', title: 'Empty' })
     for (const layer of LAYERS) expect(empty[layer]).toBeUndefined()
@@ -325,7 +338,9 @@ describe('a skin that a person made with an older app', () => {
   const NOW_REFUSED = {
     'round-one/frost.json': 'surface.flat.chosen: the change from the look at rest in the dark mode is 0.01',
     'round-one/terminal.json': 'surface.raised.rest: the distance of the tone accent from the tone neutral in the light mode is 0.04',
-    'round-two/terminal.json': 'surface.raised.rest: the distance of the tone accent from the tone neutral in the light mode is 0.04',
+    'round-two/terminal.json': 'shape.sizes.group.gap: write a number from 6 to 16',
+    'round-three/ink.json': 'type.styles.tag.weight: the holes of small letters fill up',
+    'round-three/terminal.json': 'shape.sizes.group.gap: write a number from 6 to 16',
   }
   const files = readdirSync(OLD, { recursive: true }).filter((file) => file.endsWith('.json'))
   const read = (file) => () => readSkin(JSON.parse(readFileSync(`${OLD}${file}`, 'utf8')))
@@ -341,19 +356,19 @@ describe('a skin that a person made with an older app', () => {
 
 describe('the sizes of a skin', () => {
   const full = {
-    button: { xs: { height: 24, side: 8, icon: 12 }, sm: { height: 28, side: 10, icon: 16 }, md: { height: 32, side: 12, icon: 16 }, lg: { height: 36, side: 16, icon: 16 } },
-    field: { height: 32, side: 10, most: 320 }, chip: { height: 24, side: 10 }, badge: { height: 20, side: 8 }, tabs: { height: 32, side: 8, gap: 2, most: 320, segment: 4 },
+    button: { xs: { height: 24, side: 8, icon: 12, gap: 4 }, sm: { height: 28, side: 10, icon: 16, gap: 4 }, md: { height: 32, side: 12, icon: 16, gap: 8 }, lg: { height: 36, side: 16, icon: 16, gap: 8 } },
+    field: { height: 32, side: 10, most: 320, gap: 6 }, chip: { height: 24, side: 10, gap: 6 }, badge: { height: 20, side: 8, gap: 4 }, tabs: { height: 32, side: 8, gap: 2, most: 320, segment: 4 },
     checkbox: { size: 16 }, switch: { width: 32, height: 18, gap: 1, knob: { off: 8, on: 12, pressed: 14 } },
-    slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10, start: 16, end: 12, corner: 4, outer: 12 }, divider: { thick: 1, inset: 16 }, option: { height: 28, side: 8 },
+    slider: { track: 8, thumb: { width: 16, height: 16 } }, progress: { height: 8 }, row: { height: 40, side: 10, start: 16, end: 12, corner: 4, outer: 12, gap: 12, lines: 2 }, divider: { thick: 1, inset: 16 }, option: { height: 28, side: 8 },
     card: { side: 24, ends: 20, gap: 20 }, notice: { side: 12, ends: 8, gap: 10 }, dialog: { width: 384, side: 16, gap: 12, corner: 20 }, tip: { width: 224, side: 8, ends: 4, gap: 6 },
-    popup: { width: 256, side: 12, ends: 12, gap: 4 }, menu: { least: 120, most: 320, side: 4 }, avatar: { corner: 16 }, chart: { corner: 4 },
+    popup: { width: 256, side: 12, ends: 12, gap: 4 }, menu: { least: 120, most: 320, side: 4 }, avatar: { corner: 16, sm: 24, md: 36, lg: 56 }, dot: { size: 8, gap: 6 }, facts: { across: 16, down: 8 }, stat: { lines: 4, unit: 4 }, cell: { size: 20, gap: 3 }, chart: { corner: 4 },
     group: { gap: 6 }, focus: { width: 2, gap: 3 }, bar: { side: 12, ends: 8 }, page: { side: 12, width: 720, gap: 12 },
   }
   const written = compileSkin(readSkin({ version: 1, name: 'full', title: 'Full', shape: { corners: base.shape?.corners ?? load('bevel.json').shape.corners, density: 1, sizes: full } }))
   const names = new Set([...written.matchAll(/--(brne-[\w-]+): \d+px/g)].map((match) => match[1]))
-  const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
-  const uses = readers.matchAll(/--(brne-(?:button|field|chip|badge|tabs|checkbox|switch|slider|progress|row|divider|option|card|notice|popup|menu|dialog|tip|avatar|chart|group|focus|bar|page)-[\w-]+)/g)
-  const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over'])
+  const readers = [...PARTS, ...['charts-impl.tsx', 'program/layout.tsx', 'skin/arrange.ts'].map((file) => readFileSync(`${SRC}${file}`, 'utf8'))].join('\n')
+  const uses = readers.matchAll(/--(brne-(?:button|field|chip|badge|tabs|checkbox|switch|slider|progress|row|divider|option|card|notice|popup|menu|dialog|tip|avatar|dot|facts|stat|cell|chart|group|focus|bar|page)-[\w-]+)/g)
+  const own = new Set(['brne-page-top', 'brne-page-bottom', 'brne-bar-under', 'brne-bar-over', 'brne-chart-time', 'brne-chart-curve'])
   const read = new Set([...uses].map((match) => match[1]).filter((name) => !own.has(name)))
 
   it('have a kind for each kind that the contract knows', () => {

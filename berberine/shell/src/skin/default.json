@@ -5,7 +5,8 @@
     "data-skin-surface",
     "data-skin-shape",
     "data-skin-type",
-    "data-skin-motion"
+    "data-skin-motion",
+    "data-skin-arrangement"
   ],
   "sheet": "/widget/skin.css",
   "oldPage": {

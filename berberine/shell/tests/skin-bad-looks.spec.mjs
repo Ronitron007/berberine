@@ -3,13 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin, compileSurface } from '../src/skin/compile.ts'
 import { fontFaces } from '../src/skin/fonts.ts'
 import { readSkin } from '../src/skin/load.ts'
-import { base, loadSkin } from './skin-files.mjs'
+import { base, loadSkin, refusals } from './skin-files.mjs'
 
-const refusals = (name, edit) => {
-  const skin = structuredClone(loadSkin(`${name}.json`))
-  edit(skin)
-  try { readSkin(skin); return [] } catch (error) { return error.message.replace(/^skin: /, '').split('; ') }
-}
 const starts = (found) => [...new Set(found.map((line) => line.split(':')[0]))]
 
 describe('a sheen is measured between its stops too', () => {
@@ -180,9 +175,14 @@ describe('a thing that moves', () => {
     expect(moving({ control: { time: 180, curve: [0.25, 0, 0.75, 1] } })).toEqual([])
   })
 
-  it('has any curve when it takes no time, or when a popup only fades', () => {
+  it('has any curve when it takes no time', () => {
     expect(moving({ control: { time: 0, curve: [0, 0, 1, 1] } })).toEqual([])
-    expect(moving({ panel: { time: 120, curve: STRAIGHT, entry: { kind: 'fade' } } })).toEqual([])
+    expect(moving({ panel: { time: 0, curve: STRAIGHT, entry: { kind: 'fade' } } })).toEqual([])
+  })
+
+  it('and a popup that only fades has the pace of a panel that opens too, so it needs a soft curve', () => {
+    expect(moving({ panel: { time: 300, curve: STRAIGHT, entry: { kind: 'fade' } } })).toEqual(['motion.panel.curve'])
+    expect(moving({ leave: { time: 300, curve: STRAIGHT } })).toEqual(['motion.leave.curve'])
   })
 })
 
@@ -191,5 +191,14 @@ describe('the click box of a control', () => {
     const [rule] = /\.brne-reach::before \{[^}]*\}/.exec(compileBase(readSkin(base))) ?? []
     expect(rule).toContain('width: 24px; min-width: 100%; height: 24px')
     expect(rule).not.toMatch(/position|z-index|isolation/)
+  })
+})
+
+describe('a control stays apart from the things around it', () => {
+  it.each([
+    ['a shift in the look at rest, which moves a focus mark into a clipped edge', (skin) => { skin.surface.raised.rest.shift = [0, 3] }, 'surface.raised.rest.shift: a control at rest stays in its place'],
+    ['two Buttons that a finger can not tell apart', (skin) => { skin.shape.sizes = { group: { gap: 4 } } }, 'shape.sizes.group.gap: write a number from 6 to 16'],
+  ])('so %s is refused', (_, edit, fault) => {
+    expect(refusals('ink', edit)).toEqual([expect.stringContaining(fault)])
   })
 })

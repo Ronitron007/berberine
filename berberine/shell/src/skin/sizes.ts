@@ -7,7 +7,8 @@ export function size(least: number, most: number) {
 }
 const box = (height: Range, side: Range) => z.strictObject({ height: size(...height), side: size(...side) })
 
-const button = (height: Range, side: Range) => box(height, side).extend({ icon: size(10, 32).optional() })
+const inner = size(2, 12).optional()
+const button = (height: Range, side: Range) => box(height, side).extend({ icon: size(10, 32).optional(), gap: size(2, 16).optional() })
 const widest = size(160, 960).optional()
 
 const SWITCH_MARK = 8
@@ -16,15 +17,15 @@ const THICKEST_LINES = 6
 
 export const sizes = z.strictObject({
   button: z.strictObject({ xs: button([24, 40], [6, 20]), sm: button([24, 44], [6, 24]), md: button([28, 56], [8, 32]), lg: button([32, 64], [8, 40]) }),
-  field: box([28, 56], [6, 24]).extend({ most: widest }),
-  chip: box([24, 36], [6, 20]),
-  badge: box([18, 32], [4, 16]),
+  field: box([28, 56], [6, 24]).extend({ most: widest, gap: inner }),
+  chip: box([24, 36], [6, 20]).extend({ gap: inner }),
+  badge: box([18, 32], [4, 16]).extend({ gap: inner }),
   tabs: box([32, 48], [6, 24]).extend({ gap: size(0, 12).optional(), most: widest, segment: size(2, 24).optional() }),
   checkbox: z.strictObject({ size: size(16, 28) }),
   switch: z.strictObject({ width: size(28, 64), height: size(16, 32), gap: size(0, 6), knob: z.strictObject({ off: size(SWITCH_MARK, 32), on: size(SWITCH_MARK, 32), pressed: size(SWITCH_MARK, 32) }).optional() }),
   slider: z.strictObject({ track: size(4, 16), thumb: z.strictObject({ width: size(4, 24), height: size(12, 24) }) }),
   progress: z.strictObject({ height: size(4, 16) }),
-  row: box([28, 64], [6, 24]).extend({ start: size(0, 32).optional(), end: size(0, 32).optional(), corner: size(0, 28).optional(), outer: size(0, 28).optional() }),
+  row: box([28, 64], [6, 24]).extend({ start: size(0, 32).optional(), end: size(0, 32).optional(), corner: size(0, 28).optional(), outer: size(0, 28).optional(), gap: size(4, 24).optional(), lines: size(0, 8).optional() }),
   divider: z.strictObject({ thick: size(0, 4), inset: size(0, 64) }),
   option: box([24, 44], [6, 24]),
   card: z.strictObject({ side: size(8, 32), ends: size(8, 32), gap: size(4, 32) }),
@@ -33,9 +34,13 @@ export const sizes = z.strictObject({
   menu: z.strictObject({ least: size(0, 320), most: size(160, 640), side: size(0, 16) }),
   dialog: z.strictObject({ width: size(240, 640), side: size(12, 32), gap: size(8, 32), corner: size(0, 36).optional() }),
   tip: z.strictObject({ width: size(160, 400), side: size(4, 20).optional(), ends: size(2, 16).optional(), gap: size(0, 16).optional() }),
-  avatar: z.strictObject({ corner: size(0, 24) }),
+  avatar: z.strictObject({ corner: size(0, 24), sm: size(20, 28).optional(), md: size(28, 40).optional(), lg: size(40, 64).optional() }),
+  dot: z.strictObject({ size: size(6, 12), gap: size(4, 12) }),
+  facts: z.strictObject({ across: size(8, 32), down: size(2, 16) }),
+  stat: z.strictObject({ lines: size(0, 12), unit: size(2, 12) }),
+  cell: z.strictObject({ size: size(12, 28), gap: size(0, 6) }),
   chart: z.strictObject({ corner: size(0, 12) }),
-  group: z.strictObject({ gap: size(4, 16) }),
+  group: z.strictObject({ gap: size(6, 16) }),
   focus: z.strictObject({ width: size(2, 4), gap: size(1, 6) }),
   bar: z.strictObject({ side: size(5, 24), ends: size(5, 16) }),
   page: z.strictObject({ side: size(6, 32), width: size(480, 1600).optional(), gap: size(4, 32).optional() }),

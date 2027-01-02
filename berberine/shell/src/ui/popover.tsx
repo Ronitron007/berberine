@@ -3,6 +3,7 @@ import { Popover as PopoverRoot, PopoverContent, PopoverTrigger } from "@ui-sdk/
 
 import { clsx } from "clsx";
 
+import { Opening } from "./arrival.ts";
 import { buttonVariants } from "./button.tsx";
 import { useSkinSize } from "./skin-size.ts";
 
@@ -54,7 +55,7 @@ function Popover({ label, children, className, trigger, triggerClassName, defaul
         )}
         data-brne="popover-content"
       >
-        {children}
+        <Opening>{children}</Opening>
       </PopoverContent>
     </PopoverRoot>
   );

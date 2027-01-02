@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "name": "frost",
+  "title": "Frost",
+  "about": "Panes of milk glass with a lit top edge, round ends, and soft light under each control.",
+  "colours": {
+    "light": {
+      "page": "#E6E4F7", "card": "#E6E4F7", "control": "#F9F8FF", "popover": "#F9F8FF",
+      "fill": "#D9D6F2", "hover": "#D0CCEF", "well": "#F9F8FF", "veil": "#2A255059",
+      "text": "#1D1A3A", "muted": "#4E4A75", "accent": "#4F46E5", "onAccent": "#FFFFFF",
+      "accentLine": "#3B33C4", "accentPressed": "#3730A3", "line": "#7B76A8", "divider": "#7B76A840",
+      "hairline": "#BFBAE3", "thumbLine": "#FFFFFF", "focus": "#3730A3", "error": "#9C1137",
+      "errorFill": "#B3123B", "onError": "#FFFFFF", "success": "#145E46", "successFill": "#CDEFE2",
+      "successLine": "#7CC8AE", "warning": "#664300", "warningFill": "#FBE9C4", "warningLine": "#DDB96A",
+      "shade": "#2A2560", "shine": "#FFFFFF", "accentShade": "#1B1670B3", "accentShine": "#FFFFFF99",
+      "glow": "#4F46E599", "errorGlow": "#CC1C4866", "errorNote": "#FFE6EC", "errorNoteLine": "#E59AAE",
+      "clearFill": "#FFFFFF80"
+    },
+    "dark": {
+      "page": "#15122B", "card": "#15122B", "control": "#322C5E", "popover": "#241F47",
+      "fill": "#2B2553", "hover": "#3A3270", "well": "#0E0B20", "veil": "#05040FB3",
+      "text": "#F3F1FF", "muted": "#B9B3E0", "accent": "#8B83FF", "onAccent": "#0E0B20",
+      "accentLine": "#B4AEFF", "accentPressed": "#7A71F5", "line": "#7F78BE", "divider": "#7F78BE40",
+      "hairline": "#3A3370", "thumbLine": "#0E0B20", "focus": "#C7C2FF", "error": "#FF9DB4",
+      "errorFill": "#FF6F91", "onError": "#1B0610", "success": "#7FE3BF", "successFill": "#123A30",
+      "successLine": "#2F8F73", "warning": "#F5CE80", "warningFill": "#3D2F10", "warningLine": "#9C7B32",
+      "shade": "#000000", "shine": "#FFFFFF38", "accentShade": "#00000099", "accentShine": "#FFFFFF66",
+      "glow": "#8B83FF99", "errorGlow": "#FF6F9180", "errorNote": "#3A1730", "errorNoteLine": "#A34B66",
+      "clearFill": "#FFFFFF14"
+    }
+  },
+  "surface": {
+    "plate": {
+      "rest": { "fill": "popover/60", "sheen": { "angle": 165, "stops": [{ "at": 0, "colour": "shine/40" }, { "at": 55, "colour": "shine/0" }] }, "ink": "text", "line": "shine", "lineWidth": 1, "shadow": [{ "x": 0, "y": 8, "blur": 24, "spread": -6, "colour": "shade/28" }, { "x": 0, "y": 1, "blur": 2, "colour": "shade/14" }], "blur": 20 },
+      "hover": { "line": "accentLine", "shadow": [{ "x": 0, "y": 14, "blur": 32, "spread": -6, "colour": "shade/45" }] }
+    },
+    "overlay": {
+      "rest": { "fill": "popover/88", "sheen": { "angle": 165, "stops": [{ "at": 0, "colour": "shine/40" }, { "at": 55, "colour": "shine/0" }] }, "ink": "text", "line": "shine", "lineWidth": 1, "shadow": [{ "x": 0, "y": 14, "blur": 36, "spread": -6, "colour": "shade/40" }, { "x": 0, "y": 2, "blur": 6, "colour": "shade/20" }], "blur": 24 }
+    },
+    "raised": {
+      "rest": { "fill": "tone.fill", "sheen": { "angle": 180, "stops": [{ "at": 0, "colour": "tone.shine/24" }, { "at": 100, "colour": "tone.shine/0" }] }, "ink": "tone.ink", "line": "shine/70", "lineWidth": 1, "shadow": [{ "x": 0, "y": 1, "colour": "tone.shine/60", "inset": true }, { "x": 0, "y": 0, "spread": 1, "colour": "hairline/70" }, { "x": 0, "y": 4, "blur": 10, "spread": -2, "colour": "shade/30" }] },
+      "hover": { "fill": "tone.hover", "sheen": null, "shadow": [{ "x": 0, "y": 1, "colour": "tone.shine/60", "inset": true }, { "x": 0, "y": 0, "spread": 1, "colour": "hairline/70" }, { "x": 0, "y": 6, "blur": 16, "spread": -3, "colour": "shade/40" }], "shift": [0, -1] },
+      "pressed": { "fill": "tone.pressed", "sheen": null, "shadow": [{ "x": 0, "y": 2, "blur": 6, "colour": "tone.shade/40", "inset": true }], "shift": [0, 0] },
+      "chosen": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 180, "stops": [{ "at": 0, "colour": "accentShine/14" }, { "at": 100, "colour": "accentShine/0" }] }, "shadow": [{ "x": 0, "y": 2, "blur": 14, "colour": "glow" }] },
+      "open": { "fill": "tone.pressed", "sheen": null, "shadow": [{ "x": 0, "y": 2, "blur": 6, "colour": "tone.shade/40", "inset": true }] }
+    },
+    "flat": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "hover", "ink": "text", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/18" }] },
+      "chosen": { "fill": "popover", "ink": "text", "shadow": [{ "x": 0, "y": 0, "spread": 1, "colour": "accent/55", "inset": true }, { "x": 0, "y": 2, "blur": 8, "spread": -2, "colour": "shade/22" }] }
+    },
+    "well": {
+      "rest": { "fill": "well/70", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 2, "blur": 6, "colour": "shade/16", "inset": true }] },
+      "focus": { "fill": "popover", "line": "accentLine", "shadow": [{ "x": 0, "y": 0, "blur": 12, "colour": "glow" }] }
+    },
+    "track": {
+      "rest": { "fill": "well/55", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 2, "blur": 5, "colour": "shade/18", "inset": true }] },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine", "shadow": [{ "x": 0, "y": 0, "blur": 10, "colour": "glow" }] }
+    },
+    "choice": {
+      "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 1 },
+      "hover": { "ink": "text" },
+      "chosen": { "fill": "popover", "ink": "text", "line": "shine", "shadow": [{ "x": 0, "y": 2, "blur": 8, "spread": -1, "colour": "shade/30" }] },
+      "chosen.dragged": { "line": "accentLine", "shadow": [{ "x": 0, "y": 8, "blur": 18, "spread": -2, "colour": "shade/45" }] }
+    },
+    "thumb": {
+      "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 1, "shadow": [{ "x": 0, "y": 2, "blur": 5, "colour": "shade/40" }] },
+      "chosen": { "fill": "onAccent", "line": "onAccent" }
+    },
+    "handle": {
+      "rest": { "fill": "popover", "ink": "text", "line": "accentLine", "lineWidth": 2, "shadow": [{ "x": 0, "y": 3, "blur": 10, "colour": "glow" }] },
+      "dragged": { "fill": "accent", "shadow": [{ "x": 0, "y": 3, "blur": 16, "colour": "glow" }] }
+    },
+    "meter": {
+      "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 180, "stops": [{ "at": 0, "colour": "accentShine/60" }, { "at": 70, "colour": "accentShine/0" }] }, "shadow": [{ "x": 0, "y": 0, "blur": 10, "colour": "glow" }] }
+    },
+    "note": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "tone.line/50", "lineWidth": 1 },
+      "hover": { "fill": "tone.hover" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "shadow": [{ "x": 0, "y": 2, "blur": 10, "colour": "glow" }] }
+    },
+    "bar": {
+      "rest": { "fill": "none", "ink": "inherit", "line": "none", "lineWidth": 1, "lineSides": "facing" },
+      "scrolled": { "fill": "card/84", "line": "shine", "shadow": [{ "x": 0, "y": 6, "blur": 18, "spread": -6, "colour": "shade/18" }], "blur": 20 }
+    },
+    "dialog": {
+      "rest": { "fill": "popover", "ink": "text", "line": "shine", "lineWidth": 1, "shadow": [{ "x": 0, "y": 16, "blur": 40, "spread": -6, "colour": "shade/40" }] }
+    }
+  },
+  "shape": {
+    "corners": { "xs": 6, "sm": 10, "md": 16, "lg": 18, "xl": 20, "panel": 24, "knob": 999 },
+    "density": 1,
+    "icons": { "line": 1.5, "sizes": { "tiny": 12, "small": 14, "normal": 18, "large": 22, "huge": 28 } },
+    "sizes": {
+      "button": { "xs": { "height": 26, "side": 10 }, "sm": { "height": 30, "side": 14 }, "md": { "height": 36, "side": 18 }, "lg": { "height": 44, "side": 24 } },
+      "field": { "height": 36, "side": 14 },
+      "tabs": { "height": 36, "side": 14, "gap": 4, "segment": 10 },
+      "switch": { "width": 44, "height": 26, "gap": 1, "knob": { "off": 14, "on": 20, "pressed": 22 } },
+      "slider": { "track": 6, "thumb": { "width": 20, "height": 20 } },
+      "row": { "height": 44, "side": 14, "corner": 6, "outer": 16 },
+      "dialog": {
+        "width": 420,
+        "side": 20,
+        "gap": 16,
+        "corner": 28
+      },
+      "bar": {
+        "side": 16,
+        "ends": 10
+      },
+      "page": { "side": 16, "width": 880 },
+      "avatar": { "corner": 24 },
+      "badge": { "height": 22, "side": 10 },
+      "divider": { "thick": 1, "inset": 14 },
+      "popup": { "width": 280, "side": 16, "ends": 14, "gap": 8 },
+      "menu": { "least": 160, "most": 320, "side": 6 },
+      "focus": { "width": 3, "gap": 2 }
+    }
+  },
+  "type": {
+    "text": ["Avenir Next"],
+    "code": ["SF Mono", "Menlo"],
+    "strong": 600,
+    "styles": {
+      "title": { "size": 17, "line": 24, "weight": 600, "spacing": -0.01 },
+      "heading": { "size": 13, "line": 18, "weight": 600 },
+      "body": { "size": 14, "line": 22 },
+      "caption": { "size": 12, "line": 18 },
+      "number": { "size": 30, "line": 36, "weight": 400, "spacing": -0.02 },
+      "numberLarge": { "size": 44, "line": 50, "weight": 300, "spacing": -0.03 },
+      "numberHero": { "size": 68, "line": 76, "weight": 200, "spacing": -0.04 }
+    }
+  },
+  "motion": {
+    "control": { "time": 180, "curve": [0.2, 0, 0, 1] },
+    "panel": { "time": 240, "curve": [0.2, 1.2, 0.4, 1], "entry": { "kind": "grow", "from": 0.92 } },
+    "leave": { "time": 140, "curve": [0.4, 0, 1, 1] }
+  },
+  "arrangement": { "titles": "center", "tabs": "fill" }
+}

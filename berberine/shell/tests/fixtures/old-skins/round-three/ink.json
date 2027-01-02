@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "name": "ink",
+  "title": "Ink",
+  "about": "Thick lines, hard shadows, loud flat colour. A control drops onto the page when it is pressed.",
+  "colours": {
+    "light": {
+      "page": "#FFFDF5", "card": "#FFFDF5", "control": "#FFFFFF", "popover": "#FFFFFF",
+      "fill": "#D9EEFF", "hover": "#FFE27A", "well": "#FFFFFF", "veil": "#11111180",
+      "text": "#111111", "muted": "#55524A", "accent": "#FFD035", "onAccent": "#111111",
+      "accentLine": "#111111", "accentPressed": "#F5B800", "line": "#111111", "hairline": "#111111",
+      "thumbLine": "#111111", "focus": "#1B4DFF", "error": "#B3001E", "errorFill": "#FF6B5E",
+      "onError": "#111111", "success": "#1E6B2E", "successFill": "#C9F2C7", "successLine": "#111111",
+      "warning": "#7A4A00", "warningFill": "#FFE9A3", "warningLine": "#111111", "shade": "#111111",
+      "shine": "#FFFFFF", "accentShade": "#11111159", "accentShine": "#FFFFFF00", "glow": "#FFD03566",
+      "errorGlow": "#FF6B5E66", "errorNote": "#FFDAD4", "errorNoteLine": "#111111", "clearFill": "#FFFFFF"
+    },
+    "dark": {
+      "page": "#161616", "card": "#161616", "control": "#2A2A2A", "popover": "#222222",
+      "fill": "#24324A", "hover": "#4A3F10", "well": "#000000", "veil": "#000000B3",
+      "text": "#FFFDF5", "muted": "#BDB9AC", "accent": "#FFD035", "onAccent": "#111111",
+      "accentLine": "#FFFDF5", "accentPressed": "#F5B800", "line": "#FFFDF5", "hairline": "#6A675E",
+      "thumbLine": "#111111", "focus": "#8FB0FF", "error": "#FF8A80", "errorFill": "#FF6B5E",
+      "onError": "#111111", "success": "#8FE08B", "successFill": "#173A1B", "successLine": "#8FE08B",
+      "warning": "#FFA94D", "warningFill": "#3D2506", "warningLine": "#FFA94D", "shade": "#FFFDF5",
+      "shine": "#FFFFFF00", "accentShade": "#11111159", "accentShine": "#FFFFFF00", "glow": "#FFD03566",
+      "errorGlow": "#FF6B5E66", "errorNote": "#3D1512", "errorNoteLine": "#FF8A80", "clearFill": "#2A2A2A"
+    }
+  },
+  "surface": {
+    "plate": {
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 2, "shadow": [{ "x": 4, "y": 4, "colour": "shade" }] }
+    },
+    "overlay": {
+      "rest": { "fill": "popover", "ink": "text", "line": "line", "lineWidth": 2, "shadow": [{ "x": 4, "y": 4, "colour": "shade" }] }
+    },
+    "raised": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 2, "shadow": [{ "x": 2, "y": 2, "colour": "shade" }] },
+      "hover": { "fill": "tone.hover", "shadow": [{ "x": 3, "y": 3, "colour": "shade" }], "shift": [-1, -1] },
+      "pressed": { "fill": "tone.pressed", "shadow": [], "shift": [2, 2] },
+      "chosen": { "fill": "accent", "ink": "onAccent", "shadow": [], "shift": [2, 2] }
+    },
+    "flat": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "hover", "ink": "text" },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "well": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 2 }
+    },
+    "track": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 2 },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "choice": {
+      "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 2 },
+      "hover": { "ink": "text" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "line" }
+    },
+    "thumb": {
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 2 },
+      "chosen": { "fill": "onAccent", "line": "onAccent" }
+    },
+    "handle": {
+      "rest": { "fill": "accent", "ink": "onAccent", "line": "line", "lineWidth": 2, "shadow": [{ "x": 2, "y": 2, "colour": "shade" }] }
+    },
+    "meter": {
+      "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 135, "every": 9, "stops": [{ "at": 0, "colour": "none" }, { "at": 50, "colour": "none" }, { "at": 50, "colour": "onAccent/25" }, { "at": 100, "colour": "onAccent/25" }] } }
+    },
+    "note": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "line", "lineWidth": 2 },
+      "hover": { "fill": "tone.hover" },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "bar": {
+      "rest": { "fill": "none", "ink": "inherit", "line": "line", "lineWidth": 2, "lineSides": "facing" },
+      "scrolled": { "fill": "card", "ink": "text", "shadow": [{ "x": 0, "y": 4, "colour": "shade/20" }] }
+    },
+    "check": {
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 2 },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "tip": {
+      "rest": { "fill": "text", "ink": "page" }
+    }
+  },
+  "shape": {
+    "corners": { "xs": 3, "sm": 5, "md": 7, "lg": 9, "xl": 12, "panel": 14, "knob": 999 },
+    "density": 1,
+    "sizes": {
+      "button": { "xs": { "height": 26, "side": 10 }, "sm": { "height": 30, "side": 12 }, "md": { "height": 36, "side": 16 }, "lg": { "height": 44, "side": 22 } },
+      "field": { "height": 36, "side": 12 },
+      "tabs": { "height": 36, "side": 12 },
+      "checkbox": { "size": 20 },
+      "switch": { "width": 42, "height": 24, "gap": 2 },
+      "slider": { "track": 12, "thumb": { "width": 16, "height": 24 } },
+      "progress": { "height": 14 },
+      "card": { "side": 20, "ends": 20, "gap": 16 },
+      "group": { "gap": 10 }
+    }
+  },
+  "type": {
+    "text": ["Avenir Next"],
+    "title": ["Futura"],
+    "code": ["Menlo"],
+    "strong": 700,
+    "styles": {
+      "title": { "size": 17, "line": 22, "weight": 700 },
+      "heading": { "size": 13, "line": 18, "weight": 800 },
+      "control": { "size": 14, "line": 20, "weight": 800 },
+      "tag": { "size": 11, "line": 16, "weight": 800 },
+      "number": { "size": 30, "line": 34, "weight": 700, "spacing": -0.02 },
+      "numberLarge": { "size": 44, "line": 48, "weight": 700, "spacing": -0.02 },
+      "numberHero": { "size": 72, "line": 78, "weight": 700, "spacing": -0.03 }
+    }
+  },
+  "motion": {
+    "control": { "time": 70, "curve": [0.2, 0, 0, 1] },
+    "panel": { "time": 140, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 8 } },
+    "leave": { "time": 80, "curve": [0.4, 0, 1, 1] }
+  }
+}

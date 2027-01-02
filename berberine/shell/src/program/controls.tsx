@@ -48,7 +48,7 @@ export const Input = defineComponent({
   component: ({ props }) => {
     const field = useStateField(props.name, props.value)
     return (
-      <UiInput className="h-8 w-auto flex-1 min-w-32" name={props.name} placeholder={props.placeholder}
+      <UiInput className="w-auto flex-1 min-w-32" name={props.name} placeholder={props.placeholder}
         value={field.value ?? ''} onChange={(event) => { field.setValue(event.target.value) }} />
     )
   },

@@ -39,7 +39,7 @@
       "rest": { "fill": "tone.fill/10", "ink": "tone.mark", "line": "tone.line", "lineWidth": 1 },
       "hover": { "fill": "tone.mark", "ink": "page", "line": "tone.mark" },
       "pressed": { "fill": "tone.mark", "ink": "page", "line": "page", "lineStyle": "dashed" },
-      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent", "shadow": [{ "x": 0, "y": -3, "colour": "onAccent", "inset": true }] },
       "disabled": { "lineStyle": "dotted", "fill": "none" },
       "busy": { "lineStyle": "dashed", "fill": "none" }
     },
@@ -91,6 +91,7 @@
   "shape": {
     "corners": { "xs": 0, "sm": 0, "md": 0, "lg": 0, "xl": 0, "panel": 0, "knob": 0 },
     "density": 1,
+    "icons": { "line": 1.75, "ends": "square" },
     "sizes": {
       "button": { "xs": { "height": 24, "side": 8 }, "sm": { "height": 26, "side": 8 }, "md": { "height": 28, "side": 12 }, "lg": { "height": 32, "side": 16 } },
       "field": { "height": 28, "side": 8 },
@@ -99,7 +100,7 @@
       "slider": { "track": 4, "thumb": { "width": 8, "height": 18 } },
       "progress": { "height": 12 },
       "notice": { "side": 10, "ends": 6, "gap": 8 },
-      "group": { "gap": 4 },
+      "group": { "gap": 6 },
       "avatar": { "corner": 0 },
       "chart": { "corner": 0 },
       "divider": { "thick": 2, "inset": 0 },
@@ -122,12 +123,17 @@
       "tag": { "size": 11, "line": 16, "weight": 400 },
       "number": { "size": 24, "line": 30, "weight": 400 },
       "numberLarge": { "size": 36, "line": 42, "weight": 400 },
-      "numberHero": { "size": 56, "line": 64, "weight": 400 }
+      "numberHero": { "size": 56, "line": 64, "weight": 400 },
+      "axis": { "size": 12, "line": 16 },
+      "initials": { "size": 12, "weight": 400 }
     }
   },
   "motion": {
     "control": { "time": 0, "curve": [0, 0, 1, 1] },
     "panel": { "time": 90, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 4 } },
-    "leave": { "time": 0, "curve": [0, 0, 1, 1] }
-  }
+    "leave": { "time": 0, "curve": [0, 0, 1, 1] },
+    "arrive": { "time": 90, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 4 } },
+    "chart": { "time": 0, "curve": [0, 0, 1, 1] }
+  },
+  "arrangement": { "labels": "beside" }
 }

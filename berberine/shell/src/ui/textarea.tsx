@@ -35,7 +35,7 @@ export interface TextareaProps {
 function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, placeholder, rows = 2, help, error, readOnly = false, disabled = false, className }: TextareaProps) {
   const invalid = error !== undefined && error !== "";
   return (
-    <Field invalid={invalid} disabled={disabled} className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="textarea">
+    <Field invalid={invalid} disabled={disabled} className={clsx("brne-labels max-w-(--brne-field-most,none) min-w-0 gap-(--brne-field-gap,--spacing(1))", className)} data-brne="textarea">
       <FieldLabel className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)"}>{label}</FieldLabel>
       <TextareaControl
         value={value}

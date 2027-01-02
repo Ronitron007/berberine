@@ -124,12 +124,16 @@
       "tag": { "size": 11, "line": 14, "weight": 400 },
       "number": { "size": 22, "line": 26, "weight": 700 },
       "numberLarge": { "size": 32, "line": 36, "weight": 700 },
-      "numberHero": { "size": 52, "line": 60, "weight": 700 }
+      "numberHero": { "size": 52, "line": 60, "weight": 700 },
+      "axis": { "size": 11, "line": 14 },
+      "initials": { "size": 12, "weight": 700 }
     }
   },
   "motion": {
     "control": { "time": 0, "curve": [0, 0, 1, 1] },
     "panel": { "time": 0, "curve": [0, 0, 1, 1], "entry": { "kind": "fade" } },
-    "leave": { "time": 0, "curve": [0, 0, 1, 1] }
-  }
+    "leave": { "time": 0, "curve": [0, 0, 1, 1] },
+    "chart": { "time": 0, "curve": [0, 0, 1, 1] }
+  },
+  "arrangement": { "actions": "end", "tick": "start" }
 }

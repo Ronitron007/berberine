@@ -34,7 +34,7 @@ const COLORS = [
   "color-mix(in oklab, var(--chart-1), var(--chart-4))",
   "color-mix(in oklab, var(--chart-1), var(--chart-2))",
 ];
-const SIZES = { sm: "size-6 text-[10px] [&_svg]:size-3.5", md: "size-8 text-xs [&_svg]:size-4", lg: "size-12 text-base [&_svg]:size-6" };
+const SIZES = { sm: "size-(--brne-avatar-sm,--spacing(6)) *:text-[length:calc(5em/6)] [&_svg]:size-(--brne-icon-small,--spacing(3.5))", md: "size-(--brne-avatar-md,--spacing(8)) [&_svg]:size-(--brne-icon-normal,--spacing(4))", lg: "size-(--brne-avatar-lg,--spacing(12)) *:text-[length:calc(4em/3)] [&_svg]:size-(--brne-icon-huge,--spacing(6))" };
 
 /** The same name gives the same colour in each window and on each day. */
 function colorOf(name: string): string | undefined {
@@ -60,7 +60,7 @@ function Avatar({ name, src, mark, color = colorOf(name), size = "md", silent = 
   return (
     <AvatarRoot
       {...(silent ? { "aria-hidden": true } : { role: "img", title: name })}
-      className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-(--brne-avatar-corner,var(--dsw-radius-sm)) border align-middle font-semibold text-foreground select-none", SIZES[size], className)}
+      className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-(--brne-avatar-corner,var(--dsw-radius-sm)) border align-middle brne-text-initials text-foreground select-none", SIZES[size], className)}
       style={{ backgroundColor: `color-mix(in srgb, ${color} 30%, var(--card))`, borderColor: `color-mix(in srgb, ${color} 70%, var(--foreground))` }}
       data-brne="avatar"
     >

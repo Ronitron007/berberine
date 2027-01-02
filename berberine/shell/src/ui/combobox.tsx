@@ -54,7 +54,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
       autoHighlight
       disabled={disabled}
     >
-      <div className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="combobox">
+      <div className={clsx("brne-labels max-w-(--brne-field-most,none) min-w-0 gap-(--brne-field-gap,--spacing(1))", className)} data-brne="combobox">
         <ComboboxLabel className="brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{label}</ComboboxLabel>
         <div className="relative flex min-w-0 items-center text-muted-foreground">
           <ComboboxInput
@@ -71,7 +71,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
             className="absolute right-1 flex size-[max(24px,--spacing(6))] items-center justify-center rounded-sm brne-flat focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus data-disabled:opacity-(--brne-fade,45%)"
             data-brne="combobox-trigger"
           >
-            <ChevronDownIcon className="size-4" aria-hidden="true" />
+            <ChevronDownIcon className="size-(--brne-icon-normal,--spacing(4))" aria-hidden="true" />
           </ComboboxTrigger>
         </div>
       </div>
@@ -89,11 +89,11 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
                 value={item.value}
                 label={item.label}
                 disabled={item.disabled === true}
-                className="relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1lh+--spacing(3)))-1lh)/2)] pr-8 pl-(--brne-option-side,--spacing(2)) brne-text-field brne-own-option outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)"
+                className="brne-tick relative flex w-full cursor-default items-center gap-2 rounded-sm brne-flat py-[calc((var(--brne-option-height,calc(1lh+--spacing(3)))-1lh)/2)] brne-text-field brne-own-option outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)"
               >
                 <span className="min-w-0 truncate">{item.label}</span>
-                <ComboboxItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center">
-                  <CheckIcon className="size-3.5" aria-hidden="true" />
+                <ComboboxItemIndicator className="brne-tick-mark absolute flex size-(--brne-icon-small,--spacing(3.5)) items-center justify-center">
+                  <CheckIcon className="size-(--brne-icon-small,--spacing(3.5))" aria-hidden="true" />
                 </ComboboxItemIndicator>
               </ComboboxItem>
             ))
