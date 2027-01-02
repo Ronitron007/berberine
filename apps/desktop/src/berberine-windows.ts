@@ -46,7 +46,6 @@ export class DesktopWidgetWindows {
   private readonly pending = new Map<string, WindowChoice>()
   private readonly sending = new Map<string, ChoiceSend>()
   private readonly listed = new Set<string>()
-  private readonly closing = new Set<string>()
   private opening: { entry: WidgetWindow; until: number } | undefined
   readonly bars = new WidgetWindowBars({
     toggleLayer: (slug) => { this.toggleLayer(slug) },
@@ -63,7 +62,7 @@ export class DesktopWidgetWindows {
   }
   readonly dock = new WidgetDock(this.dockOwner, () => this.bars.cursorPoint())
   readonly switcher = new WidgetSwitcher({
-    widgets: () => [...this.windows].filter(([, { window }]) => !window.isDestroyed()).map(([slug]) => {
+    widgets: () => [...this.windows].filter(([, { window, closing }]) => !window.isDestroyed() && !closing).map(([slug]) => {
       const frame = this.host.get(slug)
       return { slug, title: frame?.chip.title ?? slug, value: frame?.chip.value ?? '', look: frame?.look, minimised: this.data.get(slug)?.minimised === true }
     }),
@@ -256,7 +255,7 @@ export class DesktopWidgetWindows {
     const contents = page.webContents
     const stamp = this.pages?.pages.get(slug)
     const bar = this.bars.attach(slug, window, contents, { layer: data.layer, title: this.titleOf(slug) })
-    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], row, page, bar, nativeMove: false, nativeMoving: false }
+    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], row, page, bar, nativeMove: false, nativeMoving: false, closing: false }
     this.windows.set(slug, entry)
     this.switcher.order.opened(slug)
     this.startup.mark('window-created', { slug, minimised: data.minimised })
@@ -304,7 +303,7 @@ export class DesktopWidgetWindows {
   private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    if (this.offScreen(slug)) {
+    if (this.offScreen(slug, entry)) {
       window.hide()
       entry.bar.unload()
     } else {
@@ -350,7 +349,7 @@ export class DesktopWidgetWindows {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
       this.startup.mark('load-end', { slug, load })
-      if (!this.offScreen(slug)) {
+      if (!this.offScreen(slug, entry)) {
         window.showInactive()
         this.bars.watch()
         if (this.opening?.entry === entry && Date.now() < this.opening.until) this.takeFocus(entry)
@@ -414,22 +413,23 @@ export class DesktopWidgetWindows {
     this.load(slug, entry)
   }
 
-  private offScreen(slug: string): boolean {
-    return this.closing.has(slug) || this.data.get(slug)?.minimised === true
+  private offScreen(slug: string, { closing }: WidgetWindow): boolean {
+    return closing || this.data.get(slug)?.minimised === true
   }
 
   private async closeChosen(slug: string): Promise<void> {
     const entry = this.windows.get(slug)
-    if (entry === undefined || this.closing.has(slug)) return
-    this.closing.add(slug)
+    if (entry === undefined || entry.closing) return
+    entry.closing = true
     this.present(slug, entry)
     const off = await turnOffWidget(this.target, slug, 'header')
-    if (off || this.windows.get(slug) !== entry || !this.closing.delete(slug) || this.stopped) return
-    this.present(slug, entry)
+    if (this.windows.get(slug) !== entry || this.stopped) return
+    entry.closing = false
+    if (off) this.close(slug)
+    else this.present(slug, entry)
   }
 
   private close(slug: string): void {
-    this.closing.delete(slug)
     this.pending.delete(slug)
     this.sending.get(slug)?.drop()
     const entry = this.windows.get(slug)
@@ -572,7 +572,7 @@ export class DesktopWidgetWindows {
 
   shortcutWindows(): ShortcutWindows {
     const minimised = (slug: string): boolean => this.data.get(slug)?.minimised === true
-    const windows = [...this.windows].map(([slug, { window }]) => ({ slug, window, minimised: minimised(slug) }))
+    const windows = [...this.windows].filter(([, { closing }]) => !closing).map(([slug, { window }]) => ({ slug, window, minimised: minimised(slug) }))
     return { windows, minimise: (slug) => { this.minimiseChosen(slug, true) } }
   }
 

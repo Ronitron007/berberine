@@ -2144,7 +2144,7 @@ async function checkWmTurnOn(deadline) {
 async function checkWmClose(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const statusOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.status ?? null", [])
-  const pressed = await wmMain(deadline, "const failed = await clicks('close', 2, 120); hover({ x: -100000, y: -100000 }); return { failed }")
+  const pressed = await wmMain(deadline, "const failed = await clicks('close', 1, 0); hover({ x: -100000, y: -100000 }); return { failed }")
   if (pressed?.failed !== undefined) return `wm: ${String(pressed.failed)}`
   const from = Date.now()
   let shown = await windowShown('sample', deadline)

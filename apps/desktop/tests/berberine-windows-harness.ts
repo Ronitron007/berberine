@@ -58,7 +58,8 @@ const fake = await vi.hoisted(async () => {
     setBackgroundColor() {}
     setMovable() {}
   }
-  return { FakeWindow, FakeView, windows, bar, dock }
+  const switcher: { widgets: (() => readonly { slug: string }[]) | undefined } = { widgets: undefined }
+  return { FakeWindow, FakeView, windows, bar, dock, switcher }
 })
 
 vi.mock('electron', () => ({
@@ -86,6 +87,15 @@ vi.mock('../src/berberine-dock.ts', () => ({
   WidgetDock: class {
     constructor(owner: { turnOff: (slug: string) => void }) { fake.dock.owner = owner }
     setItems(items: { slug: string }[]) { fake.dock.slugs = items.map(item => item.slug) }
+    stop() {}
+  },
+}))
+
+vi.mock('../src/berberine-switcher.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/berberine-switcher.ts')>(),
+  WidgetSwitcher: class {
+    readonly order = { opened: () => {}, focused: () => {} }
+    constructor(source: { widgets: () => readonly { slug: string }[] }) { fake.switcher.widgets = source.widgets }
     stop() {}
   },
 }))
@@ -161,6 +171,17 @@ export const chosen = {
 
 export function hostGone(): void {
   open?.hostGone()
+}
+
+export function endWindow(): void {
+  fake.windows.at(-1)?.destroy()
+}
+
+export function pickable(): { shortcuts: string[]; switcher: string[] } {
+  return {
+    shortcuts: open?.shortcutWindows().windows.map(item => item.slug) ?? [],
+    switcher: fake.switcher.widgets?.().map(item => item.slug) ?? [],
+  }
 }
 
 export function quit(): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { answer, chosen, DATA, host, hostGone, push, screenState, settled, SLUG, start, windowFrame } from './berberine-windows-harness.ts'
+import { answer, chosen, DATA, endWindow, host, hostGone, pickable, push, screenState, settled, SLUG, start, windowFrame } from './berberine-windows-harness.ts'
 
 describe('Close in the header (window_manager.header.close)', () => {
   const TURN_OFF = { action: 'turnOff', args: { slug: SLUG } }
@@ -27,9 +27,38 @@ describe('Close in the header (window_manager.header.close)', () => {
     await settled()
     expect(window.visible).toBe(false)
     answer('turned-off')
-    push(windowFrame(false))
+    await vi.waitFor(() => { expect(window.destroyed).toBe(true) })
+  })
+
+  it('ends the window at the answer, so a lost removed frame does not keep the next window hidden', async () => {
+    const window = await start()
+    chosen.close()
+    await vi.waitFor(() => { expect(host.answers).toHaveLength(1) })
+    answer('turned-off')
+    await vi.waitFor(() => { expect(window.destroyed).toBe(true) })
+    push({ type: 'hello', slugs: [SLUG], windows: { [SLUG]: DATA } })
+    await vi.waitFor(() => { expect(screenState.windows[1]?.visible).toBe(true) })
+  })
+
+  it('shows the next window after a refusal, when the closing window ended by itself', async () => {
+    await start()
+    chosen.close()
+    await vi.waitFor(() => { expect(host.answers).toHaveLength(1) })
+    endWindow()
+    answer('change-failed')
     await settled()
-    expect(window.visible).toBe(false)
+    push(windowFrame(false))
+    await vi.waitFor(() => { expect(screenState.windows[1]?.visible).toBe(true) })
+  })
+
+  it('leaves a closing window out of Minimise all and the switcher', async () => {
+    await start()
+    expect(pickable()).toEqual({ shortcuts: [SLUG], switcher: [SLUG] })
+    chosen.close()
+    expect(pickable()).toEqual({ shortcuts: [], switcher: [] })
+    await vi.waitFor(() => { expect(host.answers).toHaveLength(1) })
+    answer('change-failed')
+    await vi.waitFor(() => { expect(pickable()).toEqual({ shortcuts: [SLUG], switcher: [SLUG] }) })
   })
 
   it('opens on the screen again after Turn on, also when Turn on comes before the answer of Close', async () => {
@@ -62,6 +91,7 @@ describe('Close in the header (window_manager.header.close)', () => {
     chosen.close()
     await settled()
     expect(window.visible).toBe(true)
+    expect(window.shows, 'the window went and came back').toBe(2)
     expect(host.posts).toEqual([])
   })
 })

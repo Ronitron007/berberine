@@ -52,7 +52,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-bar=presence]::before{content:"";flex:none;width:6px;height:6px;background:var(--success);border-radius:50%}
 [data-bar=harness]{max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (width < 240px){[data-bar=harness]{display:none}}
-@media (width < 110px){
+@media (width < 130px){
   [data-bar=header]{padding:0 1px;column-gap:1px}
   [data-watching=true] [data-bar=presence]{padding-left:2px}
   [data-bar=header] button[data-bar]{width:13px}
