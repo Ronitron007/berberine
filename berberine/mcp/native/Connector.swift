@@ -286,7 +286,7 @@ final class Connector {
       switch response.mediaType {
       case "text/event-stream":
         var events = EventStream()
-        while let piece = try response.next() {
+        while let piece = try autoreleasepool(invoking: { try response.next() }) {
           autoreleasepool {
             events.feed(piece) { data in if let json = JSONText(data) { deliver(exchange, json) } }
           }
@@ -326,7 +326,7 @@ final class Connector {
   }
 
   private func deliver(_ exchange: Exchange, _ json: JSONText) {
-    guard json["jsonrpc"]?.string == "2.0" else { return }
+    guard json["jsonrpc"]?.string == "2.0", json["error"].map({ $0.kind == .object }) ?? true else { return }
     if json["method"] == nil, let id = RequestID(json["id"]) {
       let request = locked { exchange.pending[id] }
       if !settle(exchange, id), locked({ exchange.cancelled.contains(id) }) { return }

@@ -614,6 +614,16 @@ describe.each(launchers)('connect.adapter in %s', (_name, launch) => {
     expect(run.lines[1]).toMatchObject({ id: 2, result: { ok: true } })
   })
 
+  it('gives a good error when berberine refuses with a body that is not JSON-RPC', async () => {
+    const server = await fake((_req, _body, res) => { json(res, { jsonrpc: '2.0', id: null, error: 'bad' }, 400) })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.some(line => (line as { id: unknown }).id === 1))
+    expect(run.lines.at(-1)).toMatchObject({ id: 1, error: { code: -32003, data: { detail: 'berberine answered 400' } } })
+    run.stdin.end()
+    await run.exit
+  })
+
   it('never puts a line break of a message into a header', async () => {
     const server = await fake((_req, body, res) => { json(res, reply(body)) })
     const run = start(await home(server.port))
