@@ -42,6 +42,7 @@ const fake = await vi.hoisted(async () => {
     isDestroyed() { return this.destroyed }
     destroy() {
       this.destroyed = true
+      this.visible = false
       this.emit('closed')
     }
 
