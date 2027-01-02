@@ -1,13 +1,14 @@
 import type { BuildOptions, BuildResult } from 'esbuild'
 
 type Esbuild = Pick<typeof import('esbuild'), 'build' | 'stop'>
+type TracedBuild = BuildOptions & { metafile: true }
 
 export class BuildTool {
   private openBuilds = 0
 
   constructor(private readonly esbuild: Esbuild) {}
 
-  async build<Options extends BuildOptions>(options: Options): Promise<BuildResult<Options>> {
+  async build(options: TracedBuild): Promise<BuildResult<TracedBuild>> {
     this.openBuilds += 1
     try {
       return await this.esbuild.build(options)
