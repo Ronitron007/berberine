@@ -14,7 +14,7 @@ The spec uses the terms of `window_manager.terms`. The research is in `dock.rese
 
 | Term | Meaning |
 |---|---|
-| dock | One window of Electron main. It shows one item for each minimised widget. |
+| dock | One window of Electron main. It shows one item for each minimised widget, and for each widget that is not in view (`dock.in_view`). |
 | item | The part of the dock for one widget. It shows the icon of the widget on the colour of the widget. |
 | look | The icon and the colour of a widget |
 | icon | A Lucide icon or a glyph |
@@ -288,6 +288,34 @@ On 2026-12-28 the operator asked for a dock that is visible by default: "For a u
 - The setting `dock.hide` in `settings.json` is false by default. When it is true, the part `dock.hide` applies in full.
 
 - The switch "Automatically hide the dock" of the Settings tab sets it, and the dock changes at once.
+
+## Widgets that are not in view `dock.in_view`
+
+The operator asked for this on 2027-01-02: the dock also shows each widget that other windows cover. The scope and the tests are in `snap_view` of `docs/explore/widget-system/snap-and-in-view.md`. The unit `dock.in_view` builds it.
+
+### The rule `dock.in_view.rule`
+
+- The share in view is the part of a widget window that no other window covers and that is on a display.
+
+- A widget goes into the dock when its share stays below 25% for 1 s. It leaves the dock when its share stays at 40% or more for 150 ms. The two limits stop an item that comes and goes.
+
+- A widget on another desktop has a share of 0.
+
+- The windows of the dock, the switcher, and the snap outline do not count as cover.
+
+- Electron main reads the window list of macOS 4 times each second, only while a widget is open on screen and the screen is not locked. The read needs no permission of macOS. It uses only the number, the layer, the opacity, and the bounds of each window. It reads no title and no content.
+
+- When the read fails, and on Windows and Linux, the dock shows only the minimised widgets. Electron main writes one warning to the log.
+
+### The items `dock.in_view.items`
+
+- The covered widgets come after the minimised ones, the longest covered first. Each covered item shows its icon on an outline in place of a full tile.
+
+- A click brings the window to the front with the focus. Its size and its place do not change. For a window on another desktop, macOS goes to that desktop.
+
+- A covered widget causes no peek of the hidden dock. An `attention` of a covered widget does nothing new.
+
+- The record of the widget does not change. An agent sees `minimised` false, and the panel shows the widget in On screen.
 
 ## The dock hides `dock.hide`
 

@@ -47,7 +47,7 @@ The work has three stages, in this order:
 | Decision | Source |
 |---|---|
 | The runtime `@deepwidgets/widgets` keeps the window data. No new plugin. | `wm_design.owner` |
-| Move, resize, size, layer, lock, reset position, and one display place. No snap, no opacity, no desktop level, no click-through. | `wm_design.operations` |
+| Move, resize, size, layer, lock, reset position, and one display place. On 2027-01-02, the operator added snap (`window_manager.snap`). No opacity, no desktop level, no click-through. | `wm_design.operations` |
 | A bar on hover, with a drag handle, a layer button, and a lock button. No Hide button. | `wm_design.controls` |
 | An operator choice stays through each event, except the Remove of `main`. An agent default applies only to a new widget. | `wm_design.persistence` |
 | The reset goes in the panel. One desktop only is not in scope. The screenshot tool goes in `interact`. The tools that change a window go in a new gated mode `window`. An agent can change only a field with no operator choice. On 2026-12-10, the operator made this last rule a setting that is off by default (`window_manager.agent_choices`). | `wm_design.derived` |
@@ -60,6 +60,7 @@ The work has three stages, in this order:
 | An agent can show a hidden widget window. On 2026-12-17, `minimised` replaced `shown` for this. On 2026-12-23, the operator let an agent turn on a widget too (`widget_reach.turn_on`). | The operator, 2026-12-16 (`window_manager.one_state`) |
 | A window off the screen has one state, Minimised. Close, Hide, and Hidden go. Turn off stays, because it stops the widget. | The operator, 2026-12-17 (`window_manager.one_state`) |
 | The header has a Close button again. It turns the widget off and keeps its data. | The operator, 2027-01-02: "add a close button on header that closes the widget for good" (`window_manager.header.close`) |
+| A widget window snaps to the left or the right side of a display, or fills it. It is not on top while it is snapped. A widget with a fixed size keeps its size. | The operator, 2027-01-02 (`window_manager.snap`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
 ## One state off the screen `window_manager.one_state`
@@ -135,6 +136,7 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 | `resizable` | `true`, `false` | The agent default, else `false` | Nobody after the first record |
 | `minimised` | `true`, `false` | `false` | The operator (`window_manager.one_state`, `window_manager.auto_minimise`), and an agent (`window_manager.agent_minimise`) |
 | `autoMinimise` | `true`, `false` | The agent default, else `false` | The operator, and an agent (`window_manager.auto_minimise`) |
+| `snap` | `side` (`left`, `right`, or `fill`), and `x` and `y`, the middle of the display | None | The operator, by a drag and in the more menu (`window_manager.snap`) |
 | `name` | The name that the operator picked | None. The title in the widget code shows. | The operator, with `setName` and `resetName` of `main`. A reinstall, Turn off, Turn on, an agent `widget_remove`, and a host start keep it. The Remove of `main` deletes it. |
 | `chosen` | The names of the fields with an operator choice | None | The runtime. An operator change adds the name of each field that it changes. An agent change removes the name of each field that it changes (`window_manager.agent_choices`). |
 
@@ -266,7 +268,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Double click on the header:** a double click on the drag area minimises the window, as a double click on a macOS title bar can.
 
-- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, and Minimise. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu. The unit `wm.auto_minimise` adds the item Minimise When Inactive (`window_manager.auto_minimise`).
+- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, and Minimise. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu. The unit `wm.auto_minimise` adds the item Minimise When Inactive (`window_manager.auto_minimise`). The unit `wm.snap` adds Snap Left, Snap Right, Fill Screen, and Put Back (`window_manager.snap.menu`).
 
 - **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
 
@@ -344,9 +346,64 @@ The operator asked for this on 2027-01-02. [Ronitron007/berberine#678](https://g
 
 - Only a move that the operator starts is an operator choice. A move that macOS makes, for example at a change of the displays, is not one.
 
+## Snap to a side `window_manager.snap`
+
+The operator asked for this on 2027-01-02. The scope, the tests, and the three decisions are in `snap_view` of `docs/explore/widget-system/snap-and-in-view.md`. The unit `wm.snap` builds it.
+
+### The sides `window_manager.snap.sides`
+
+| Side | A widget that resizes | A widget with a fixed size |
+|---|---|---|
+| `left`, `right` | It takes that half of the work area. | It goes to that side at its own size, in the middle of the height. |
+| `fill` | It takes the full work area. | It does not fill. |
+
+- A snapped window acts as a window of the layer `normal`. It is not on top, and it shows on one desktop. The stored layer does not change, so the window is on top again after it leaves the side.
+
+- When the work area changes, the window takes its new bounds. When the display is gone, the window goes to the nearest display.
+
+### The drag `window_manager.snap.drag`
+
+- The pointer within 4 points of the left or the right edge of a display picks that half. The top edge picks `fill`. A corner picks the left or the right half.
+
+- An edge that touches another display picks a side only after the pointer stays there for 400 ms. Thus a drag to the other display does not stop.
+
+- An outline shows where the window goes. A release there snaps the window. A release at another place moves the window, as before.
+
+- A drag of a snapped window gives its old size back at the first move, and the window stays under the pointer.
+
+- While a drag goes on, the hidden dock does not open at the right edge.
+
+- A locked window does not snap, because it does not move.
+
+### The menu `window_manager.snap.menu`
+
+- The more menu and the native menu have Snap Left, Snap Right, Fill Screen, and Put Back. They use the display that holds the most of the window.
+
+- The item of the present side has a check mark. Put Back is grey while the window is not snapped. Fill Screen is grey for a fixed size. All four are grey for a locked window.
+
+- Put Back gives the window the size and the place from before the snap.
+
+- While a window is snapped, its pin shows the layer `normal`. A click on the pin puts the window back and on top.
+
+### The data `window_manager.snap.data`
+
+- `x`, `y`, `width`, and `height` keep the place and the size from before the snap. Electron main works out the snapped bounds, and it never stores them.
+
+- The snap stays through a minimise, a reinstall, Turn off and Turn on, and a start of the app.
+
+- A write of `x` and `y`, of `width` and `height`, of `layer` `top`, or of `reset` clears the snap, also from an agent. A write that has `snap` too keeps the new snap.
+
+- A resize at the edges of a snapped window ends the snap. The window keeps the bounds that the operator gave it.
+
+- The route takes `snap` as an object or as null. `fill` for a window with a fixed size gives `not-resizable`.
+
+- `window_get` gives `snap`. `window_set` does not take it. `snap` is never in `chosen`, because only the operator can set it.
+
+- macOS gives no animation here. An animated `setBounds` stops Electron main for about 350 ms.
+
 ## The host route `window_manager.route`
 
-- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice. The unit `wm.chip` added `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`.
+- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice. The unit `wm.chip` added `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`. The unit `wm.snap` adds `snap`.
 
 - The route refuses `shown` with `bad-request`, as it refuses each unknown field (`window_manager.one_state`).
 
@@ -729,7 +786,9 @@ The operator did not decide these items. A later decision can change each one.
 
 ## Not in this spec `window_manager.later`
 
-- Snap to edges or to a grid
+- Snap to a quarter of the display, to a grid, or to another widget
+
+- A key for snap, and a snap by an agent
 
 - Opacity
 
