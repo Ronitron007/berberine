@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.19",
+    "date": "2027-01-02",
+    "notes": "berberine has one new, calmer look, in light and dark. The widgets that you already have get it too, and you do not have to change them. Grey text is easier to read, most of all in the dark mode. Buttons react when you point at them. In widgets that an agent makes from now on, a new row in a list fades in. When Reduce Motion is on, nothing slides. Small controls, such as a checkbox and the close mark of a tab, are easier to click. A warning in a widget shows a warning icon, so you see it at a glance. The title of a card no longer touches the edge of the card. A widget that you remove while berberine updates its own widgets no longer comes back."
+  },
+  {
     "version": "0.3.18",
     "date": "2026-12-28",
     "notes": "The dock with your minimised widgets now stays in view. To hide it until you move the pointer to the right edge of the screen, turn on \"Automatically hide the dock\" in Settings. Click the name of a widget in the panel to rename it. The name stays when an agent updates the widget, and you can go back to the original name. The first start is calm: the default widgets wait in the dock, and the test widget Sample is gone. The setup guide makes sure that you copy the message, lets you go back from the last screen, and tells you how to switch widgets. In the switcher, the up and down arrow keys work too. After an agent draws on the Canvas, it can bring your view to the new drawing. macOS no longer calls berberine damaged because a chat app started it while you copied a new version. When you use widgets with the keyboard, you can see which control has the focus. In a narrow 3D scene window, the text of switches and buttons stays readable."
