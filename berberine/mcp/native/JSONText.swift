@@ -34,10 +34,44 @@ struct JSONText {
     }
   }
 
+  var isNull: Bool { raw.first == UInt8(ascii: "n") }
+
   var string: String? {
     guard kind == .string else { return nil }
-    return try? JSONSerialization.jsonObject(with: Data(raw), options: .fragmentsAllowed) as? String
+    var units: [UInt16] = []
+    var out = ""
+    var plain = range.lowerBound + 1
+    var i = plain
+    let end = range.upperBound - 1
+    func flush(_ to: Int) {
+      if plain == to { return }
+      if !units.isEmpty { out += String(decoding: units, as: UTF16.self) }
+      units = []
+      out += String(decoding: bytes[plain..<to], as: UTF8.self)
+    }
+    while i < end {
+      guard bytes[i] == UInt8(ascii: "\\") else {
+        i += 1
+        continue
+      }
+      flush(i)
+      let code = bytes[i + 1]
+      if code == UInt8(ascii: "u") {
+        units.append(UInt16(String(decoding: bytes[(i + 2)..<(i + 6)], as: UTF8.self), radix: 16) ?? 0xfffd)
+        i += 6
+      } else {
+        units.append(JSONText.escapes[code] ?? UInt16(code))
+        i += 2
+      }
+      plain = i
+    }
+    flush(end)
+    return units.isEmpty ? out : out + String(decoding: units, as: UTF16.self)
   }
+
+  private static let escapes: [UInt8: UInt16] = [
+    UInt8(ascii: "b"): 8, UInt8(ascii: "f"): 12, UInt8(ascii: "n"): 10, UInt8(ascii: "r"): 13, UInt8(ascii: "t"): 9,
+  ]
 
   var number: Double? {
     kind == .number ? Double(String(decoding: raw, as: UTF8.self)) : nil

@@ -577,13 +577,53 @@ describe.each(launchers)('connect.adapter in %s', (_name, launch) => {
     expect(await run.exit).toBe(0)
   })
 
+  it('drops a late answer for a cancelled id, also when the chat app uses that id again', async () => {
+    const held: ServerResponse[] = []
+    const server = await fake((_req, body, res) => {
+      if (body.startsWith('[')) { held.push(res); return }
+      const message = JSON.parse(body) as { id?: unknown }
+      if (message.id === undefined) { res.writeHead(202); res.end(); return }
+      setTimeout(() => { json(res, reply(body, 'new')) }, 200)
+    })
+    const run = start(await home(server.port), undefined, 5000)
+    run.send([{ jsonrpc: '2.0', id: 1, method: 'ping' }, { jsonrpc: '2.0', id: 2, method: 'ping' }])
+    await until(() => held.length === 1)
+    run.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } })
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => server.posts.length === 3)
+    if (launch === inSwift) {
+      json(held[0]!, [{ jsonrpc: '2.0', id: 1, result: 'late' }, { jsonrpc: '2.0', id: 2, result: 'two' }])
+      await until(() => run.lines.length === 2)
+      expect(run.lines).toEqual([{ jsonrpc: '2.0', id: 2, result: 'two' }, { jsonrpc: '2.0', id: 1, result: 'new' }])
+    }
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('gives a new message its own full budget when an older one started the handshake', async () => {
+    const dir = await home()
+    const run = start(dir, undefined, 1500)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await new Promise(done => setTimeout(done, 1000))
+    run.send({ jsonrpc: '2.0', id: 2, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, error: { data: { reason: 'not-running' } } })
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    await writePort(dir, server.port, server.nonce)
+    await until(() => run.lines.length === 2)
+    expect(run.lines[1]).toMatchObject({ id: 2, result: { ok: true } })
+  })
+
   it('never puts a line break of a message into a header', async () => {
     const server = await fake((_req, body, res) => { json(res, reply(body)) })
     const run = start(await home(server.port))
     const _meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' }
     run.send({ jsonrpc: '2.0', id: 1, method: 'ping\r\nx-evil: 1', params: { _meta } })
     run.send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'a\r\nx-evil: 1', _meta } })
-    await until(() => run.lines.length === 2)
+    run.send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'é "😀" \ud83d', _meta } })
+    await until(() => run.lines.length === 3)
+    const names = server.posts.map(post => String(post.headers['mcp-name']))
+    expect(names).toContain(`=?base64?${Buffer.from('é "😀" \ufffd').toString('base64')}?=`)
     expect(run.lines.find(line => (line as { id: number }).id === 1)).toMatchObject({ error: { data: { reason: 'bad-answer' } } })
     expect(run.lines.find(line => (line as { id: number }).id === 2)).toMatchObject({ result: { ok: true } })
     expect(server.posts.every(post => post.headers['x-evil'] === undefined)).toBe(true)
@@ -597,6 +637,15 @@ describe.skipIf(native === undefined)('the native connector', () => {
     expect(execFileSync(native ?? '', ['--check'], { encoding: 'utf8' })).toBe('')
     const linked = execFileSync('otool', ['-L', native ?? ''], { encoding: 'utf8' }).trim().split('\n').slice(1)
     expect(linked.every(line => /^\s+\/(usr\/lib|System\/Library)\//u.test(line))).toBe(true)
+  })
+
+  it('refuses a line over 16 MiB and goes on', async () => {
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    const run = starter(inSwift)(await home(server.port), undefined, 5000)
+    run.stdin.write(`"${'x'.repeat(16 * 1024 * 1024)}"\n`)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.length === 2)
+    expect(run.lines).toMatchObject([{ id: null, error: { code: -32700 } }, { id: 1, result: { ok: true } }])
   })
 
   it('uses BERBERINE_HOME before DSH_HOME', async () => {

@@ -37,13 +37,21 @@ func readLines(_ connector: Connector) {
   var tooLong = false
   var chunk = [UInt8](repeating: 0, count: readSize)
   func finish() {
-    if tooLong { connector.refuseLongLine() } else { connector.accept(line) }
+    if line.last == UInt8(ascii: "\r") { line.removeLast() }
+    autoreleasepool {
+      if tooLong || line.count > lineLimit { connector.refuseLongLine() } else { connector.accept(line) }
+    }
     line = []
     tooLong = false
   }
   while true {
     let count = read(STDIN_FILENO, &chunk, readSize)
     if count < 0, errno == EINTR { continue }
+    if count < 0, errno == EAGAIN {
+      var item = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+      poll(&item, 1, -1)
+      continue
+    }
     if count <= 0 { break }
     var rest = chunk[..<count]
     while !rest.isEmpty {
@@ -54,11 +62,9 @@ func readLines(_ connector: Connector) {
         line = []
       }
       if !tooLong { line += piece }
-      guard let end else { break }
-      if line.last == UInt8(ascii: "\r") { line.removeLast() }
-      if line.count > lineLimit { tooLong = true }
+      guard end != nil else { break }
       finish()
-      rest = rest[(end + 1)...]
+      rest = rest[(piece.endIndex + 1)...]
     }
   }
   if tooLong || !line.isEmpty { finish() }

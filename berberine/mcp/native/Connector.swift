@@ -100,7 +100,11 @@ final class Connector {
       refuse(message, duplicates)
       return
     }
-    let thread = Thread { [self] in run(exchange) }
+    start { [self] in run(exchange) }
+  }
+
+  private func start(_ work: @escaping () -> Void) {
+    let thread = Thread(block: work)
     thread.stackSize = Connector.stackSize
     thread.start()
   }
@@ -161,30 +165,30 @@ final class Connector {
 
   private func bind(_ exchange: Exchange, deadline: Date) throws -> Binding {
     state.lock()
-    while let current = recovery, binding == nil {
-      while current.result == nil, !exchange.aborted {
-        guard state.wait(until: deadline) else {
-          state.unlock()
-          throw Retry(wait: 0, text: "the handshake did not end within the budget of this message")
-        }
+    defer { state.unlock() }
+    if let binding { return binding }
+    let current = recovery ?? startRecovery()
+    while true {
+      if exchange.aborted { throw CancellationError() }
+      if let result = current.result { return try result.get() }
+      guard state.wait(until: deadline) else {
+        throw Retry(wait: 0, text: "the handshake did not end within the budget of this message")
       }
-      let aborted = exchange.aborted
-      let result = current.result
-      state.unlock()
-      if aborted { throw CancellationError() }
-      if let result { return try result.get() }
-      state.lock()
     }
-    if let binding {
-      state.unlock()
-      return binding
-    }
-    let mine = Recovery()
-    recovery = mine
+  }
+
+  private func startRecovery() -> Recovery {
+    let started = Recovery()
+    recovery = started
     generation += 1
-    let next = generation
-    state.unlock()
-    let result = Result { try handshake.run(generation: next, deadline: min(deadline, Date(timeIntervalSinceNow: Handshake.timeout))) }
+    start { [self, generation] in
+      let result = Result { try handshake.run(generation: generation, deadline: Date(timeIntervalSinceNow: Handshake.timeout)) }
+      finish(started, result)
+    }
+    return started
+  }
+
+  private func finish(_ started: Recovery, _ result: Result<Binding, Error>) {
     if case .success(let bound) = result, locked({ host != nil && host != bound.nonce }) {
       write("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}")
     }
@@ -193,11 +197,10 @@ final class Connector {
         host = bound.nonce
         binding = bound
       }
-      mine.result = result
+      started.result = result
       recovery = nil
       state.broadcast()
     }
-    return try result.get()
   }
 
   private func drop(_ failed: Binding) {
@@ -212,6 +215,7 @@ final class Connector {
     let deadline = Date(timeIntervalSinceNow: budget)
     var unauthorized = 0
     while true {
+      guard deadline > Date() else { throw Failure(reason: .notRunning, text: "berberine did not answer within the budget") }
       do {
         let bound = try bind(exchange, deadline: deadline)
         guard let response = try post(exchange, headers, bound, deadline) else {
@@ -283,7 +287,9 @@ final class Connector {
       case "text/event-stream":
         var events = EventStream()
         while let piece = try response.next() {
-          events.feed(piece) { data in if let json = JSONText(data) { deliver(exchange, json) } }
+          autoreleasepool {
+            events.feed(piece) { data in if let json = JSONText(data) { deliver(exchange, json) } }
+          }
         }
       case "application/json":
         guard let json = JSONText(try response.body()) else {
@@ -301,25 +307,29 @@ final class Connector {
   private func relayRefusal(_ exchange: Exchange, _ body: [UInt8]) {
     guard let json = JSONText(body) else { return }
     for item in json.kind == .array ? json.elements : [json] {
-      guard let error = item["error"], item["id"]?.kind == .literal else {
+      guard let error = item["error"], error.kind == .object, item["jsonrpc"]?.string == "2.0", item["id"]?.isNull == true else {
         deliver(exchange, item)
         continue
       }
-      for request in locked({ Array(exchange.pending.values) }) where settle(request.id) {
+      for request in locked({ Array(exchange.pending.values) }) where settle(exchange, request.id) {
         write(Array("{\"jsonrpc\":\"2.0\",\"id\":".utf8) + request.id.raw + Array(",\"error\":".utf8) + error.oneLine + Array("}".utf8))
       }
     }
   }
 
-  private func settle(_ id: RequestID) -> Bool {
-    locked { owners.removeValue(forKey: id)?.pending.removeValue(forKey: id) != nil }
+  private func settle(_ exchange: Exchange, _ id: RequestID) -> Bool {
+    locked {
+      guard exchange.pending.removeValue(forKey: id) != nil else { return false }
+      owners[id] = nil
+      return true
+    }
   }
 
   private func deliver(_ exchange: Exchange, _ json: JSONText) {
     guard json["jsonrpc"]?.string == "2.0" else { return }
     if json["method"] == nil, let id = RequestID(json["id"]) {
-      let request = locked { owners[id]?.pending[id] }
-      if !settle(id), locked({ exchange.cancelled.contains(id) }) { return }
+      let request = locked { exchange.pending[id] }
+      if !settle(exchange, id), locked({ exchange.cancelled.contains(id) }) { return }
       if request?.method == "initialize", let version = json["result"]?["protocolVersion"]?.string {
         locked { negotiated = version < Outgoing.modernRevision ? version : "" }
       }
