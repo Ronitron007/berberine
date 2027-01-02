@@ -34,7 +34,7 @@ export async function checkSkinDoor({ slug, page, socket, evaluate, cdpSession, 
   const reload = async () => {
     const session = await cdpSession(await socket(), soon())
     try {
-      await cdpCall(session, 'Page.reload', {})
+      await cdpCall(session, 'Page.reload', { ignoreCache: true })
     } finally {
       session.close()
     }
