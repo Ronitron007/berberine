@@ -22,6 +22,8 @@ const fake = await vi.hoisted(async () => {
     destroyed = false
     readonly showInactive = vi.fn(() => { this.visible = true })
     readonly focus = vi.fn(() => { fake.focused = this })
+    level: unknown[] = []
+    readonly setAlwaysOnTop = vi.fn((...args: unknown[]) => { this.level = args })
     readonly setBackgroundColor = vi.fn()
     readonly webContents = Object.assign(new EventEmitter(), {
       setWindowOpenHandler: vi.fn<(handler: (details: { url: string }) => { action: string }) => void>(),
@@ -228,6 +230,18 @@ describe('the panel (main_widget.panel)', () => {
     expect(widget.focus).not.toHaveBeenCalled()
     expect(fake.app.hide).toHaveBeenCalledOnce()
     expect(widget.showInactive).not.toHaveBeenCalled()
+  })
+
+  it('is above the pinned widgets and the dock each time it opens, also after the library sets it back to a normal window (panel_under_pinned_widget)', () => {
+    const { menubar } = make()
+    const panel = withPanel(menubar)
+    const resets = [() => menubar.emit('after-show'), () => menubar.emit('after-show'),
+      () => panel.webContents.emit('devtools-opened'), () => panel.webContents.emit('devtools-closed')]
+    for (const reset of resets) {
+      panel.setAlwaysOnTop(false)
+      reset()
+      expect(panel.level).toEqual([true, 'pop-up-menu'])
+    }
   })
 
   it('does not take the keys when a click opens it', () => {

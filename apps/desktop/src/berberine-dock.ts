@@ -100,7 +100,7 @@ export class WidgetDock {
     this.window = window
     this.loaded = false
     this.reveal = DOCK_HIDDEN
-    window.setAlwaysOnTop(true)
+    window.setAlwaysOnTop(true, 'status')
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
     window.once('closed', () => { if (this.window === window) this.window = undefined })
     const contents = window.webContents

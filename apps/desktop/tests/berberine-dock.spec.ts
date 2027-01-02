@@ -89,7 +89,7 @@ describe('the dock window', () => {
       frame: false, transparent: true, roundedCorners: false, acceptFirstMouse: true, alwaysOnTop: true, skipTaskbar: true, show: false, movable: false,
     })
     expect(window.options.webPreferences).toMatchObject({ preload: 'bar-preload.cjs', sandbox: true, contextIsolation: true, nodeIntegration: false })
-    expect(window.top).toBe(true)
+    expect(window.level).toEqual([true, 'status'])
     expect(window.allSpaces).toEqual([true, { visibleOnFullScreen: true, skipTransformProcessType: true }])
     expect(window.webContents.loadURL).toHaveBeenCalledWith(DOCK_URL)
     expect(window.bounds).toEqual(dockLayout(area, 2, false).bounds)

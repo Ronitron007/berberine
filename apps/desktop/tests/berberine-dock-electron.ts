@@ -25,7 +25,7 @@ export class FakeWindow extends EventEmitter {
   visible = false
   bounds: { x: number; y: number; width: number; height: number }
   allSpaces: unknown[] = []
-  top = false
+  level: unknown[] = []
   readonly webContents: Contents = Object.assign(new EventEmitter(), {
     mainFrame: { name: 'main' },
     isDestroyed: () => this.destroyed,
@@ -49,7 +49,7 @@ export class FakeWindow extends EventEmitter {
   hide() { this.visible = false }
   getBounds() { return this.bounds }
   setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
-  setAlwaysOnTop(value: boolean) { this.top = value }
+  setAlwaysOnTop(...args: unknown[]) { this.level = args }
   setVisibleOnAllWorkspaces(...args: unknown[]) { this.allSpaces = args }
   destroy() { this.destroyed = true; this.emit('closed') }
 }

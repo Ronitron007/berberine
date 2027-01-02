@@ -26,6 +26,7 @@ import { checkPanelScroll } from './smoke-panel-scroll.mjs'
 import { checkFirstRun } from './smoke-first-run.mjs'
 import { checkSkinDoor } from './smoke-skin-door.mjs'
 import { checkAgentFixes } from './smoke-agent-fixes.mjs'
+import { checkOnTop } from './smoke-on-top.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const root = join(import.meta.dirname, '..')
@@ -473,6 +474,9 @@ try {
         }
         if (failed === undefined && process.env.DSH_SMOKE_SWITCHER === '1') {
           failed = await checkSwitcher({ deadline, note, pollUntil, withMainInstance, withWidgetWindows, writeTileBundle, installBundle, removeBundle, root })
+        }
+        if (failed === undefined && process.env.DSH_SMOKE_ON_TOP === '1') {
+          failed = await checkOnTop({ deadline, note, pollUntil, withWidgetWindows, withMenuBar, mcpClient, mcpTool, root, temp })
         }
         if (failed === undefined && process.env.DSH_SMOKE_MAIN === '1') failed = await checkMain(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CONNECT === '1') failed = await checkConnect(deadline)
