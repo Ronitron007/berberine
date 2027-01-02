@@ -1,0 +1,250 @@
+{
+ "steps": [
+  {
+   "name": "open",
+   "at": 2205,
+   "share": {
+    "normal": 1,
+    "pinned": 1,
+    "fixed": 1
+   },
+   "isVisible": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    {
+     "name": "pinned",
+     "e": "show",
+     "at": 1027
+    },
+    {
+     "name": "fixed",
+     "e": "show",
+     "at": 1027
+    },
+    {
+     "name": "normal",
+     "e": "show",
+     "at": 1027
+    }
+   ]
+  },
+  {
+   "name": "all of normal covered",
+   "at": 3709,
+   "share": {
+    "normal": 0,
+    "pinned": 1,
+    "fixed": 1
+   },
+   "isVisible": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    {
+     "name": "normal",
+     "e": "hide",
+     "at": 2230
+    }
+   ],
+   "coveredAt": 2205
+  },
+  {
+   "name": "90% of normal covered",
+   "at": 5212,
+   "share": {
+    "normal": 0.1,
+    "pinned": 1,
+    "fixed": 1
+   },
+   "isVisible": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    {
+     "name": "normal",
+     "e": "show",
+     "at": 3726
+    }
+   ],
+   "coveredAt": 3709
+  },
+  {
+   "name": "all three covered",
+   "at": 6715,
+   "share": {
+    "normal": 0,
+    "pinned": 1,
+    "fixed": 0
+   },
+   "isVisible": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    {
+     "name": "fixed",
+     "e": "hide",
+     "at": 5241
+    },
+    {
+     "name": "normal",
+     "e": "hide",
+     "at": 5241
+    }
+   ],
+   "coveredAt": 5213
+  },
+  {
+   "name": "uncovered",
+   "at": 7917,
+   "share": {
+    "normal": 1,
+    "pinned": 1,
+    "fixed": 1
+   },
+   "isVisible": [
+    true,
+    true,
+    true
+   ],
+   "events": [
+    {
+     "name": "fixed",
+     "e": "show",
+     "at": 6725
+    },
+    {
+     "name": "normal",
+     "e": "show",
+     "at": 6725
+    }
+   ]
+  },
+  {
+   "name": "macOS tile left: normal",
+   "before": {
+    "x": 100,
+    "y": 230,
+    "width": 360,
+    "height": 328
+   },
+   "after": {
+    "x": 0,
+    "y": 30,
+    "width": 1280,
+    "height": 1410
+   },
+   "area": {
+    "x": 0,
+    "y": 30,
+    "width": 2560,
+    "height": 1410
+   }
+  },
+  {
+   "name": "macOS tile left: pinned",
+   "before": {
+    "x": 500,
+    "y": 230,
+    "width": 360,
+    "height": 328
+   },
+   "after": {
+    "x": 0,
+    "y": 30,
+    "width": 1280,
+    "height": 1410
+   },
+   "area": {
+    "x": 0,
+    "y": 30,
+    "width": 2560,
+    "height": 1410
+   }
+  },
+  {
+   "name": "macOS tile left: fixed",
+   "before": {
+    "x": 900,
+    "y": 230,
+    "width": 360,
+    "height": 328
+   },
+   "after": {
+    "x": 0,
+    "y": 571,
+    "width": 360,
+    "height": 328
+   },
+   "area": {
+    "x": 0,
+    "y": 30,
+    "width": 2560,
+    "height": 1410
+   }
+  },
+  {
+   "name": "our snap right: normal",
+   "ms": 358,
+   "want": {
+    "x": 1280,
+    "y": 30,
+    "width": 1280,
+    "height": 1410
+   },
+   "after": {
+    "x": 1280,
+    "y": 30,
+    "width": 1280,
+    "height": 1410
+   }
+  },
+  {
+   "name": "back: normal",
+   "same": true
+  },
+  {
+   "name": "our snap right: pinned",
+   "ms": 352,
+   "want": {
+    "x": 1280,
+    "y": 30,
+    "width": 1280,
+    "height": 1410
+   },
+   "after": {
+    "x": 1280,
+    "y": 30,
+    "width": 1280,
+    "height": 1410
+   }
+  },
+  {
+   "name": "back: pinned",
+   "same": true
+  },
+  {
+   "name": "our snap right: fixed",
+   "ms": 351,
+   "want": "edge, same size",
+   "after": {
+    "x": 2200,
+    "y": 30,
+    "width": 360,
+    "height": 328
+   }
+  },
+  {
+   "name": "back: fixed",
+   "same": true
+  }
+ ]
+}
