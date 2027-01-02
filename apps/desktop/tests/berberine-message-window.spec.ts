@@ -27,6 +27,7 @@ const fixture = await vi.hoisted(async () => {
     setBounds(bounds: FakeWindow['bounds']) { this.bounds = bounds; this.log.push('bounds') }
     getBounds() { return this.bounds }
     show() { this.log.push('show') }
+    showInactive() { this.log.push('showInactive') }
     focus() { this.log.push('focus') }
     isDestroyed() { return this.destroyed }
     destroy() { this.destroyed = true; this.webContents.emit('destroyed') }
@@ -53,7 +54,7 @@ beforeEach(() => {
   fixture.state.mouse = 1
   fixture.state.failLoad = false
   fixture.windows.length = 0
-  dialog = new DesktopUpdateDialog('preload-update-dialog.cjs', resolveDesktopLocale('en'), { create: overlay })
+  dialog = new DesktopUpdateDialog('preload-update-dialog.cjs', resolveDesktopLocale('en'), { create: overlay }, item => item === 'native:update' ? { x: 900, y: 400 } : undefined)
 })
 afterEach(() => {
   dialog.dispose()
@@ -113,6 +114,21 @@ it('comes to the front on the display of the mouse', async () => {
   expect(window.bounds).toMatchObject({ x: 2320, height: 130 })
   dialog.cancel()
   await pending
+})
+
+it('opens a quiet card beside the dock with no focus, and the next dialog goes back to the middle', async () => {
+  const card = show({ beside: 'native:update', quiet: true })
+  fromPage(UPDATE_DIALOG_IPC.resize, 130)
+  const window = fixture.windows[0]!
+  expect(window.log).toEqual(['bounds', 'showInactive'])
+  expect(window.bounds).toEqual({ x: 900, y: 400, width: 360, height: 130 })
+  const about = show({ message: 'berberine' })
+  await card
+  fromPage(UPDATE_DIALOG_IPC.resize, 130)
+  expect(window.bounds).toMatchObject({ x: 570 })
+  expect(window.log.at(-1)).toBe('focus')
+  dialog.cancel()
+  await about
 })
 
 it('closes the window after the answer, and opens a new one for the next dialog', async () => {

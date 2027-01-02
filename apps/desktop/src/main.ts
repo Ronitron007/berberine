@@ -73,6 +73,7 @@ import { readDesktopRuntime } from './runtime-tree.ts'
 import { DesktopBrowserGuests } from './browser-guests.ts'
 import { installDesktopShortcuts } from './keyboard.ts'
 import { DesktopUpdateOverlays } from './update-overlay.ts'
+import { DesktopUpdateNotice } from './berberine-update-notice.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
@@ -646,7 +647,9 @@ async function main(): Promise<void> {
   const ordinaryDialogs = new Set<AbortController>()
   const currentDialogWindow = (): BrowserWindow | undefined => welcomeWindow ?? mainWindow
   const updateOverlays = new DesktopUpdateOverlays()
-  const updateDialog = new DesktopUpdateDialog(fileURLToPath(new URL('./preload-update-dialog.cjs', import.meta.url)), () => locale, updateOverlays)
+  const updateDialog = new DesktopUpdateDialog(fileURLToPath(new URL('./preload-update-dialog.cjs', import.meta.url)), () => locale, updateOverlays,
+    (item, size) => widgetWindows.dock.beside(item, size))
+  let updateNotice: DesktopUpdateNotice | undefined
   const isMandatory = (): boolean => mandatoryPolicy?.state.blocking === true
   // berberine-trim: packaged_app.release_build; added lines. On macOS the DSH main window stays hidden, so an overlay
   // attached to it would be invisible. Then the dialog gets a window of its own (berberine-message-window.ts). A native
@@ -918,6 +921,7 @@ async function main(): Promise<void> {
     if (failure !== undefined) failureLog.record(failure)
     updateState = state
     mandatoryUI?.sync()
+    updateNotice?.observe(state)
     // berberine-trim: packaged_app.release_build. Surface available/ready updates in the macOS menu bar menu.
     if (menuBar !== undefined) {
       const label = state.phase === 'ready'
@@ -963,7 +967,7 @@ async function main(): Promise<void> {
           if (workspaceRecovery === recovery) workspaceRecovery = undefined
         })
       }
-      void showUpdateFailure(state).catch((error: unknown) => { console.error(error) })
+      if (updateNotice?.active !== true) void showUpdateFailure(state).catch((error: unknown) => { console.error(error) })
     }
     return state
   }
@@ -1051,8 +1055,9 @@ async function main(): Promise<void> {
       }
       if (isMandatory()) {
         if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
-      } else {
-        const result = await updateDialog.show(ownWindow ? undefined : parent, confirmation)
+      } else if (active || updateNotice?.confirmedRestart(updates.state.version) !== true) {
+        const result = updateNotice?.active === true ? await updateNotice.ask(confirmation)
+          : await updateDialog.show(ownWindow ? undefined : parent, confirmation)
         if (result.response !== 0 || isMandatory()) return false
       }
       // The update lock rejects new HTTP requests, including analytics intake.
@@ -1107,10 +1112,13 @@ async function main(): Promise<void> {
 
   const updateSchedule = new DesktopUpdateSchedule(updates, resolveDesktopUpdateScheduleConfig(process.env))
 
-  const downloadUpdate = async (version: string, revision = updates.revision): Promise<DesktopUpdateState> => {
+  const startDownload = (version: string, revision = updates.revision): Promise<DesktopUpdateState> => {
     void track('desktop_upgrade_click', {})
     updateJournal?.action('download-requested')
-    const state = await updates.download(version, revision)
+    return updates.download(version, revision)
+  }
+  const downloadUpdate = async (version: string, revision = updates.revision): Promise<DesktopUpdateState> => {
+    const state = await startDownload(version, revision)
     if (state.phase !== 'ready' || quitting) return state
     // Only a completed user-driven download opens this prompt; cancelling installation does not reopen it.
     // A confirmation on a hidden window would go unseen, so it waits for the next show; the mandatory
@@ -1422,6 +1430,10 @@ async function main(): Promise<void> {
       if (manual && configurationPrompt !== undefined) updateDialog.focus()
       return showConfigurationError()
     }
+    if (manual && updateNotice !== undefined && mandatoryPolicy === undefined) {
+      updateNotice.start()
+      return Promise.resolve()
+    }
     if (authenticationOperation !== undefined) {
       policyAuth?.focus(); updateDialog.focus()
     }
@@ -1688,6 +1700,18 @@ async function main(): Promise<void> {
     const berberineFolder = join(resolveDshHome(undefined, process.env), 'berberine')
     const setup = new DesktopSetupWindow({ app, record: join(berberineFolder, FIRST_RUN_RECORD), iconBounds: () => menuBar?.tray.getBounds() })
     setupWindow = setup
+    updateNotice = new DesktopUpdateNotice({
+      state: () => updates.state,
+      check: () => { updateJournal?.action('check-requested'); return updateSchedule.check(true) },
+      download: version => startDownload(version),
+      install: version => updates.install(version),
+      messages: () => locale.messages,
+      appVersion: () => app.getVersion(),
+      dock: (items) => { widgetWindows.dock.setNative(items) },
+      show: options => updateDialog.show(undefined, options),
+      focus: () => { updateDialog.focus() },
+      cancel: () => { updateDialog.cancel() },
+    })
     menuBar = new DesktopMenuBar(app, {
       // The app is an LSUIElement app: without the front, the panel can open behind the window of the active app.
       about: () => { app.focus({ steal: true }); app.showAboutPanel() },
@@ -2010,6 +2034,7 @@ async function main(): Promise<void> {
     nodeProcess.off('SIGTERM', onSigterm)
     quitting = true
     // berberine-trim: widget_mvp.windows stops its stream at once. It awaits nothing, so it cannot hold the quit.
+    updateNotice?.stop()
     widgetWindows.stop()
     // berberine-trim: agent_library.build_gate.render. A running check ends with its window.
     renderChecks.stop()
@@ -2050,6 +2075,7 @@ async function main(): Promise<void> {
       nodeProcess.off('SIGTERM', onSigterm)
       shuttingDown = true
       // berberine-trim: widget_mvp.windows stops its stream at once.
+      updateNotice?.stop()
       widgetWindows.stop()
       // berberine-trim: agent_library.build_gate.render. A running check ends with its window.
       renderChecks.stop()

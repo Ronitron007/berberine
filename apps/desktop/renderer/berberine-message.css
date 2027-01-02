@@ -18,6 +18,9 @@ header { display: flex; align-items: center; gap: 7px; height: 24px; margin: -14
 
 h1 { margin: 0; font-size: 15px; font-weight: 600; line-height: 21px; overflow-wrap: anywhere; }
 p { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+progress { display: block; width: 100%; height: 6px; margin-top: 12px; appearance: none; border: 0; border-radius: 3px; overflow: hidden; background: var(--bb-control); }
+progress::-webkit-progress-bar { background: transparent; }
+progress::-webkit-progress-value { border-radius: 3px; background: var(--dsw-alias-button-primary-fill); }
 details { margin-top: 10px; font-size: 12px; line-height: 17px; }
 summary { width: fit-content; color: var(--dsw-alias-label-secondary); border-radius: var(--dsw-radius-sm); }
 pre { margin: 8px 0 0; padding: 8px 10px; max-height: 180px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-markdown-inline-code); font: 11.5px/16px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }

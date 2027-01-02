@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { BrowserWindow, ipcMain, Menu, screen, type IpcMainEvent } from 'electron'
 import { DOCK_PAGE_PATH, parseDockCommand, WIDGET_DOCK_IPC, type DockItem, type DockMessage } from './berberine-dock-protocol.ts'
-import { dockLayout, dockOrder, dockPointer } from './berberine-dock-place.ts'
+import { besideDock, dockLayout, dockOrder, dockPointer } from './berberine-dock-place.ts'
 import { clearReveal, DOCK_HIDDEN, newsPeek, peekReveal, revealView, stepReveal, type DockReveal, type DockTimes } from './berberine-dock-reveal.ts'
-import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
+import type { ScreenPoint, ScreenRect, ScreenSize } from './berberine-window-place.ts'
 
 const DOCK_POLL_MS = 100
 export const DOCK_URL = `dsh-app://app${DOCK_PAGE_PATH}`
@@ -12,6 +12,10 @@ const barPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs
 
 export interface WidgetDockEntry extends DockItem {
   readonly minimisedAt: number | undefined
+}
+
+export interface DockNativeItem extends WidgetDockEntry {
+  open(): void
 }
 
 export interface WidgetDockOwner {
@@ -24,6 +28,8 @@ export class WidgetDock {
   private window: BrowserWindow | undefined
   private items: readonly DockItem[] = []
   private entries: readonly WidgetDockEntry[] = []
+  private widgets: readonly WidgetDockEntry[] = []
+  private natives: readonly DockNativeItem[] = []
   private readonly known = new Map<string, DockTimes>()
   private reveal: DockReveal = DOCK_HIDDEN
   private hides = false
@@ -44,6 +50,22 @@ export class WidgetDock {
   }
 
   setItems(entries: readonly WidgetDockEntry[]): void {
+    this.widgets = entries
+    this.sync()
+  }
+
+  setNative(items: readonly DockNativeItem[]): void {
+    this.natives = items
+    this.sync()
+  }
+
+  beside(slug: string, size: ScreenSize): ScreenPoint | undefined {
+    const index = this.items.findIndex(item => item.slug === slug)
+    return index === -1 ? undefined : besideDock(screen.getPrimaryDisplay().workArea, this.items.length, index, size)
+  }
+
+  private sync(): void {
+    const entries = [...this.widgets, ...this.natives]
     const docked = new Set(this.items.map(item => item.slug))
     const items = dockOrder(entries).map(({ slug, title, value, look, attentionAt }) => ({ slug, title, value, look, attentionAt }))
     const changed = JSON.stringify(items) !== JSON.stringify(this.items)
@@ -148,18 +170,28 @@ export class WidgetDock {
       console.warn('berberine-dock: dropped an unknown dock message')
       return
     }
+    const native = this.natives.find(item => item.slug === slug)
+    if (native !== undefined) {
+      if ('open' in command) native.open()
+      else this.popMenu(window, [{ label: 'Open', click: () => { native.open() } }])
+      return
+    }
     if ('open' in command) this.owner.open(slug)
     else this.showMenu(window, slug)
   }
 
   private showMenu(window: BrowserWindow, slug: string): void {
     const { settings } = this.owner
-    const menu = Menu.buildFromTemplate([
+    this.popMenu(window, [
       { label: 'Open', click: () => { this.owner.open(slug) } },
       ...settings === undefined ? [] : [{ label: 'Settings…', click: () => { settings(slug) } }],
       { type: 'separator' },
       { label: 'Close', click: () => { this.owner.turnOff(slug) } },
     ])
+  }
+
+  private popMenu(window: BrowserWindow, items: Electron.MenuItemConstructorOptions[]): void {
+    const menu = Menu.buildFromTemplate(items)
     this.popup = menu
     menu.popup({ window, callback: () => { if (this.popup === menu) this.popup = undefined } })
   }

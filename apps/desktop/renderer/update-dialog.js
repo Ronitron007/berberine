@@ -33,6 +33,12 @@ function render(state) {
   document.getElementById('title').textContent = state.message
   document.getElementById('detail').textContent = state.detail
   document.getElementById('detail').hidden = state.detail === ''
+  const progress = document.getElementById('progress')
+  if (progress !== null) {
+    progress.hidden = state.progress === undefined
+    progress.value = state.progress ?? 0
+  }
+  document.getElementById('actions').hidden = state.buttons.length === 0
   document.getElementById('close').disabled = state.busyButton !== undefined
   document.getElementById('close').setAttribute('aria-label', state.closeLabel)
   document.getElementById('technical-details').hidden = state.technicalDetails === ''

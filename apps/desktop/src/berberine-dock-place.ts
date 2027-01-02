@@ -1,4 +1,4 @@
-import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
+import type { ScreenPoint, ScreenRect, ScreenSize } from './berberine-window-place.ts'
 
 export const DOCK_ITEM_SIZE = 28
 export const DOCK_ITEM_GAP = 6
@@ -27,6 +27,16 @@ export function dockLayout(area: ScreenRect, count: number, wide: boolean): Dock
   const x = area.x + area.width - DOCK_EDGE_GAP - width
   const y = area.y + Math.round((area.height - height) / 2)
   return { bounds: { x, y, width, height }, scroll: column > limit }
+}
+
+export function besideDock(area: ScreenRect, count: number, index: number, size: ScreenSize): ScreenPoint {
+  const { bounds } = dockLayout(area, count, true)
+  const item = bounds.y + DOCK_PADDING + index * (DOCK_ITEM_SIZE + DOCK_ITEM_GAP) + DOCK_ITEM_SIZE / 2
+  const middle = Math.min(item, bounds.y + bounds.height - DOCK_PADDING)
+  return {
+    x: Math.max(area.x, bounds.x - DOCK_EDGE_GAP - size.width),
+    y: Math.round(Math.max(area.y, Math.min(middle - size.height / 2, area.y + area.height - size.height))),
+  }
 }
 
 export type DockPointer = 'edge' | 'gap' | 'dock' | 'away'
