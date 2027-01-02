@@ -128,7 +128,7 @@ export function compileOldPage({ name, surface, type }: Skin): string {
   if (surface === undefined || type === undefined) throw new Error(`skin: an old page needs the surface and the type of ${name}`)
   const scope = `:root[${OLD_PAGE}="${name}"]`
   const parts = PARTS.map((part) => partRules(surface, scope, part))
-  const solid = `@media (prefers-reduced-transparency: reduce) { ${scope} .bg-popover.brne-raised { --popover: ${onTheCard(lookOf(surface, 'overlay')?.rest.fill ?? 'none', keptValue)}; backdrop-filter: none } }`
+  const solid = `@media (prefers-reduced-transparency: reduce) { ${scope} .bg-popover.brne-raised { --popover: ${colourOf(onTheCard(lookOf(surface, 'overlay')?.rest.fill ?? 'none'), keptValue)}; backdrop-filter: none } }`
   return [
     `${LAYER_ORDER}\n@layer ${OVER_UTILITIES};\n`,
     `${block(`${scope} body`, NEW_NAMES.map((role) => [ROLES[role].reads.slice(2), `var(--${ROLES[role].sets[0]})`]))}\n`,

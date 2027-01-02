@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { clsx } from "clsx";
 
+import { whileBusy } from "./press.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 export type ToggleProps = {
@@ -11,6 +12,8 @@ export type ToggleProps = {
   pressed: boolean;
   onPressedChange: (pressed: boolean) => void;
   disabled?: boolean;
+  /** It works on the last press. A turning mark takes the place of its content, it keeps its size and the focus, and a press does nothing. */
+  busy?: boolean;
   /** Layout classes, such as a margin. */
   className?: string;
 } & (
@@ -26,7 +29,7 @@ export type ToggleProps = {
  * @match-rule tag=button + attr=data-active + notInside=role:group,role:tablist
  * @program later: programs.controls
  */
-function Toggle({ label, hideLabel = false, icon, pressed, onPressedChange, disabled = false, className }: ToggleProps) {
+function Toggle({ label, hideLabel = false, icon, pressed, onPressedChange, disabled = false, busy = false, className }: ToggleProps) {
   const toggle = (
     <ToggleRoot
       pressed={pressed}
@@ -37,8 +40,10 @@ function Toggle({ label, hideLabel = false, icon, pressed, onPressedChange, disa
         hideLabel ? "w-(--brne-button-sm-height,--spacing(7))" : "px-(--brne-button-sm-side,--spacing(2.5))",
         "focus-visible:outline-(length:--brne-focus-width,2px) focus-visible:outline-offset-(--brne-focus-gap,3px) focus-visible:outline-focus",
         "data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%)",
+        busy && "brne-busy",
         className,
       )}
+      {...(busy ? whileBusy : {})}
       data-brne="toggle"
     >
       {icon === undefined ? null : <ToggleIcon className="inline-flex">{icon}</ToggleIcon>}

@@ -22,6 +22,7 @@ import { Switch } from '@berberine/shell/ui/switch.tsx'
 import { Tabs, TabsList, TabsTrigger } from '@berberine/shell/ui/tabs.tsx'
 import { Textarea } from '@berberine/shell/ui/textarea.tsx'
 import { Later } from './later.tsx'
+import { More } from './more.tsx'
 
 export function Parts() {
   return (
@@ -73,6 +74,7 @@ export function Parts() {
         <Dialog label="Open plan" title="A plan">Text</Dialog>
       </div>
       <Later />
+      <More />
     </div>
   )
 }
@@ -107,7 +109,7 @@ export const SIGNS = { inactive: 1, hover: 2, focus: 3, open: 4, pressed: 5, bus
 for (const [state, x] of Object.entries(SIGNS)) stately.surface.raised[state] = { ...stately.surface.raised[state], ...sign(x) }
 stately.surface.raised.rest.shadow = []
 for (const state of ['inactive', 'hover', 'focus', 'pressed', 'chosen', 'chosen.inactive', 'chosen.focus', 'chosen.pressed']) stately.surface.flat[state] = { ...stately.surface.flat[state], shadow: sign(SIGNS[state]).shadow }
-export const IN_A_CHOSEN_ROW = [[[], ['chosen', undefined]], [['inactive'], ['chosen.inactive', undefined]], [['hover'], ['chosen', 'hover']], [['focus'], ['chosen', 'chosen.focus']], [['hover', 'pressed'], ['chosen', 'chosen.pressed']]]
+export const IN_A_CHOSEN_ROW = [[[], ['chosen', undefined]], [['inactive'], ['chosen.inactive', undefined]], [['hover'], ['chosen', 'chosen']], [['focus'], ['chosen', 'chosen.focus']], [['hover', 'pressed'], ['chosen', 'chosen.pressed']]]
 stately.surface.raised.pressed.corner = 2
 stately.surface.fade = 60
 Object.assign(stately.shape.sizes, {
@@ -115,7 +117,7 @@ Object.assign(stately.shape.sizes, {
   button: { xs: { height: 24, side: 8, icon: 14 }, sm: { height: 28, side: 10 }, md: { height: 36, side: 12, icon: 22 }, lg: { height: 40, side: 16 } },
   switch: { width: 52, height: 32, gap: 2, knob: { off: 12, on: 20, pressed: 28 } },
   row: { height: 44, side: 10, start: 18, end: 6, corner: 3, outer: 15 }, tabs: { height: 36, side: 8, gap: 7, most: 200, segment: 9 },
-  popup: { width: 222, side: 21, ends: 17, gap: 13 }, menu: { least: 190, most: 300, side: 6 },
+  popup: { width: 222, side: 21, ends: 17, gap: 13 }, menu: { least: 190, most: 300, side: 6 }, bar: { side: 14, ends: 12 },
 })
 export const states = readSkin(stately)
 const laidOut = (name, arrangement) => readSkin({ version: 1, name, title: name, arrangement })
@@ -123,6 +125,6 @@ export const laid = laidOut('laid', { actions: 'end', labels: 'beside', rows: 'a
 export const spread = laidOut('spread', { actions: 'fill' })
 export const COMBINED = [
   [[], undefined], [['inactive'], 'inactive'], [['inactive', 'hover'], 'hover'], [['hover', 'focus'], 'focus'], [['focus', 'open'], 'open'], [['open', 'hover', 'pressed'], 'pressed'],
-  [['busy', 'hover'], 'busy'], [['busy', 'disabled'], 'disabled'], [['chosen'], 'chosen'], [['chosen', 'inactive'], 'chosen.inactive'], [['chosen', 'hover'], 'chosen.hover'],
+  [['busy', 'hover'], 'busy'], [['busy', 'disabled'], 'busy'], [['chosen'], 'chosen'], [['chosen', 'inactive'], 'chosen.inactive'], [['chosen', 'hover'], 'chosen.hover'],
   [['chosen', 'hover', 'pressed'], 'chosen.pressed'], [['chosen', 'focus'], 'chosen.focus'], [['chosen', 'disabled', 'inactive'], 'chosen.disabled'],
 ]

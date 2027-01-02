@@ -58,7 +58,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
       data-slot="table-row"
       className={clsx(
         arrival,
-        "border-b-(length:--brne-divider-thick,1px) transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+        "border-b-(length:--brne-divider-thick,1px) transition-colors brne-flat brne-row",
         className,
       )}
       {...props}

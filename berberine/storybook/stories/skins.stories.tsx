@@ -119,7 +119,7 @@ export const Motion: Story = { render: () => <Movements />, play: async ({ canva
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const knob = getComputedStyle(canvas.getByRole('switch').firstElementChild ?? document.body)
   await expect(milliseconds(knob.transitionDuration)).toBeCloseTo(timeOf('control', '150ms'))
-  await expect(knob.transitionProperty.includes('transform')).toBe(!still)
+  await expect(knob.transitionProperty.includes('translate')).toBe(!still)
   for (const [name, part] of [['Popover', 'popover-content'], ['Dialog', 'dialog-content']] as const) {
     await userEvent.click(canvas.getByRole('button', { name }))
     const box = await waitFor(() => { const found = document.querySelector(`[data-brne=${part}]`); if (found === null) throw new Error(`no ${part}`); return found }, SLOW)

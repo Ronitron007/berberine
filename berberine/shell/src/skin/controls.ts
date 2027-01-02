@@ -1,0 +1,2 @@
+export const CONTROL = 'a[href], button, input, select, textarea, label, summary, audio, video, :is([role=button], [role=link], [role=tab], [role=option], [role=treeitem], [role=gridcell][tabindex], [role^=menuitem], [role=radio], [role=checkbox], [role=switch], [role=slider], [role=spinbutton], [role=textbox], [role=searchbox], [role=combobox]), [tabindex]:not([tabindex="-1"]), [contenteditable], [data-brne=slider]'
+export const FRAMED = '.brne-raised, .brne-flat, .brne-well, .brne-track, .brne-choice, .brne-note'

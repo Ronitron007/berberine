@@ -60,7 +60,7 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
         step={step}
         disabled={disabled}
       >
-        <NumberInputGroup className="flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))">
+        <NumberInputGroup className="flex min-w-0 flex-wrap items-center brne-group gap-(--brne-group-gap,--spacing(1.5))">
           <NumberInputControl
             {...(placeholder === undefined ? {} : { placeholder })}
             className={clsx(
@@ -71,7 +71,7 @@ function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCo
             data-brne="number-input-control"
           />
           {unit === undefined ? null : <FieldDescription className="m-0 min-w-0 brne-text-caption wrap-anywhere text-muted-foreground data-disabled:opacity-(--brne-fade,45%)">{unit}</FieldDescription>}
-          <div className="flex gap-(--brne-group-gap,--spacing(1.5))">
+          <div className="flex brne-group gap-(--brne-group-gap,--spacing(1.5))">
             <NumberInputDecrement aria-label={`Decrease ${label}`} className={STEP}><MinusIcon aria-hidden="true" /></NumberInputDecrement>
             <NumberInputIncrement aria-label={`Increase ${label}`} className={STEP}><PlusIcon aria-hidden="true" /></NumberInputIncrement>
           </div>

@@ -64,7 +64,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
       {head || named ? (
         <div className="flex min-w-0 flex-col gap-1" data-brne="status-card-head">
           {head ? (
-            <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5)) brne-text-caption text-muted-foreground" data-brne="status-card-top">
+            <div className="flex min-h-5 min-w-0 flex-wrap items-center brne-group gap-(--brne-group-gap,--spacing(1.5)) brne-text-caption text-muted-foreground" data-brne="status-card-top">
               {status === undefined ? null : (
                 <Badge
                   id={state}
@@ -92,7 +92,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
         </div>
       )}
       {nothing(actions) ? null : (
-        <div className="brne-actions flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))" data-brne="status-card-actions">
+        <div className="brne-actions flex min-w-0 flex-wrap items-center brne-group gap-(--brne-group-gap,--spacing(1.5))" data-brne="status-card-actions">
           {actions}
         </div>
       )}

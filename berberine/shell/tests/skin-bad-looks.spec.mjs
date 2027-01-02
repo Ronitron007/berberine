@@ -64,7 +64,7 @@ describe('an empty track', () => {
 describe('a bar with a sheen and no fill', () => {
   it('keeps its sheen when a person asks for less transparency, because no content lies under it then', () => {
     const sheen = { angle: 180, stops: [{ at: 0, colour: 'card' }, { at: 100, colour: 'card' }] }
-    const css = compileBase(readSkin({ ...base, surface: { ...base.surface, bar: { rest: { fill: 'none', ink: 'inherit', sheen, blur: 20 }, scrolled: {} } } }))
+    const css = compileBase(readSkin({ ...base, surface: { ...base.surface, bar: { rest: { fill: 'none', ink: 'inherit', sheen, blur: 20, line: 'divider', lineWidth: 1, lineSides: 'facing' }, scrolled: {} } } }))
     const less = css.split('\n').filter((line) => line.startsWith('@media (prefers-reduced-transparency: reduce)') && line.includes('.brne-bar')).join('\n')
     expect(less).toContain('backdrop-filter: none')
     expect(less).not.toContain('background-image')
@@ -187,6 +187,11 @@ describe('a thing that moves', () => {
 })
 
 describe('the click box of a control', () => {
+  it('makes a layer in a group only while it has the focus', () => {
+    expect(compileBase(readSkin(base))).toContain('.brne-group:where(:focus-within) { isolation: isolate }')
+    expect(compileBase(readSkin(base))).not.toContain('.brne-group {')
+  })
+
   it('is 24 points or more, and it makes no layer, so a header with no z-index covers it', () => {
     const [rule] = /\.brne-reach::before \{[^}]*\}/.exec(compileBase(readSkin(base))) ?? []
     expect(rule).toContain('width: 24px; min-width: 100%; height: 24px')
@@ -197,7 +202,7 @@ describe('the click box of a control', () => {
 describe('a control stays apart from the things around it', () => {
   it.each([
     ['a shift in the look at rest, which moves a focus mark into a clipped edge', (skin) => { skin.surface.raised.rest.shift = [0, 3] }, 'surface.raised.rest.shift: a control at rest stays in its place'],
-    ['two Buttons that a finger can not tell apart', (skin) => { skin.shape.sizes = { group: { gap: 4 } } }, 'shape.sizes.group.gap: write a number from 6 to 16'],
+    ['two groups that are as far apart as two cards', (skin) => { skin.shape.sizes = { group: { gap: 40 } } }, 'shape.sizes.group.gap: write a number from 0 to 32'],
   ])('so %s is refused', (_, edit, fault) => {
     expect(refusals('ink', edit)).toEqual([expect.stringContaining(fault)])
   })
