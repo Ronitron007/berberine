@@ -8,7 +8,7 @@ vi.mock('electron', () => ({
   screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
 }))
 
-const { CLOSE_TOOLTIP, MORE_TOOLTIP, WIDGET_BAR_URL, WINDOW_BUTTON_TOOLTIP } = await import('../src/berberine-window-bar.ts')
+const { CLOSE_TOOLTIP, DONE_TOOLTIP, MORE_TOOLTIP, WIDGET_BAR_URL, WINDOW_BUTTON_TOOLTIP } = await import('../src/berberine-window-bar.ts')
 const { LAYER_MARK } = await import('../src/berberine-window-bar-protocol.ts')
 const { WIDGET_MENU_HEIGHT } = await import('../src/berberine-window-header.ts')
 const { LOCK_MARK_TOOLTIP, LOCK_SHAPE } = await import('../src/berberine-window-lock.ts')
@@ -24,7 +24,7 @@ describe('the header page', () => {
     expect(PAGE).toContain('content="default-src \'none\'; style-src \'unsafe-inline\'"')
     expect(PAGE).not.toMatch(/<script/i)
     const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
-    const order = ['header', 'close', 'window-button', 'title', 'lock-mark', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise']
+    const order = ['header', 'close', 'window-button', 'title', 'lock-mark', 'layer-mark', 'more', 'done', 'menu', 'settings', 'layer', 'reset', 'minimise']
     expect(order.map(at).every(index => index > -1)).toBe(true)
     expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
     expect(PAGE).not.toMatch(/#FF5F57|#FEBC2E/i)
@@ -65,6 +65,7 @@ describe('the header page', () => {
     expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise.')
     expect(tip('layer-mark')).toBe(LAYER_MARK.top.tip)
     expect(tip('more')).toBe(MORE_TOOLTIP)
+    expect(tip('done')).toBe(DONE_TOOLTIP)
     expect(MORE_TOOLTIP).toMatch(/click/i)
     for (const name of ['close', 'window-button', 'lock-mark', 'layer-mark', 'more']) expect(tag(name)).not.toMatch(/ title=/)
     expect(PAGE.match(/role="tooltip"/g)).toHaveLength(1)
@@ -78,11 +79,11 @@ describe('the header page', () => {
     expect(PAGE).not.toContain('M12.83 2.18')
   })
 
-  it('names the three menu items Show on All Desktops, Reset Position, and Minimise, with no Close and no Lock Position', () => {
+  it('names the four menu items Settings, Show on All Desktops, Reset Position, and Minimise, with no Close and no Lock Position', () => {
     const item = /role="menuitem(?:checkbox)?" data-bar="([a-z]+)"[^>]*>.*?<span>([^<]+)<\/span>/g
     const items = [...PAGE.matchAll(item)].map(match => [match[1], match[2]])
-    expect(items).toEqual([['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise']])
-    expect(WIDGET_MENU_HEIGHT).toBe(106)
+    expect(items).toEqual([['settings', 'Settings'], ['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise']])
+    expect(WIDGET_MENU_HEIGHT).toBe(141)
   })
 })
 

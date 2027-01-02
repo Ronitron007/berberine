@@ -47,7 +47,7 @@ beforeAll(async () => {
 })
 
 const setState = (change: Record<string, unknown> = {}): void => {
-  ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: true, ...change })
+  ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: true, back: false, ...change })
 }
 
 beforeEach(() => {
@@ -57,13 +57,23 @@ beforeEach(() => {
 })
 
 describe('the header preload', () => {
+  it('shows only Done at the right end while the back shows, and sends settings and done', () => {
+    const shown = (name: string): boolean => getComputedStyle(at(name)).display !== 'none'
+    expect([shown('done'), shown('more')]).toEqual([false, true])
+    at('settings').click()
+    setState({ back: true })
+    expect([shown('done'), shown('more'), shown('layer-mark')]).toEqual([true, false, false])
+    at('done').click()
+    expect(commands()).toEqual(['settings', 'done'])
+  })
+
   it('shows the title, the mark, the hover, the focus, and the menu that Electron main sends', () => {
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: false })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: false, back: false })
     const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')!
     expect(at('title').textContent).toBe('Counter')
     expect(dataOf(bar)).toMatchObject({ layer: 'top', menu: 'false', hover: 'true', focused: 'false' })
     expect(at('layer').getAttribute('aria-checked')).toBe('true')
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: true, hover: false, focused: true })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: true, hover: false, focused: true, back: false })
     expect(dataOf(bar)).toMatchObject({ layer: 'normal', menu: 'true', hover: 'false', focused: 'true' })
     expect(at('layer').getAttribute('aria-checked')).toBe('false')
     expect(at('more').getAttribute('aria-expanded')).toBe('true')
@@ -71,7 +81,7 @@ describe('the header preload', () => {
     expect(document.querySelector('[data-bar=lock]')).toBeNull()
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top' })
     expect(bar.dataset.layer).toBe('normal')
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false, back: false })
   })
 
   it('draws nothing before its first state, so an unpinned window never shows the pin of a pinned one', () => {

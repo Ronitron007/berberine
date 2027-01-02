@@ -71,7 +71,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
 
 function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const owner = {
-    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), close: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), close: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(), settings: vi.fn(), done: vi.fn(),
   }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
@@ -160,14 +160,14 @@ describe('the bar channel', () => {
     const contents = f.view.webContents as unknown as { send: ReturnType<typeof vi.fn> }
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false, back: false,
     })
     const sends = contents.send.mock.calls.length
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenCalledTimes(sends)
     f.send('more')
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: true, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: true, hover: false, focused: false, back: false,
     })
   })
 })
@@ -233,12 +233,13 @@ describe('the more menu', () => {
       expect(fake.menus.length).toBe(built + 1)
       const menu = fake.menus.at(-1)!
       expect(menu.template.map(item => [item.label ?? item.type, item.checked])).toEqual([
-        ['Show on All Desktops', false], ['separator', undefined], ['Reset Position', undefined], ['separator', undefined],
+        ['Settings', undefined], ['separator', undefined], ['Show on All Desktops', false], ['separator', undefined], ['Reset Position', undefined], ['separator', undefined],
         ['Minimise', undefined],
       ])
       expect(f.view.bounds).toEqual(barBounds(size, false))
       expect(menu.popup.mock.calls[0]?.[0]).toMatchObject({ window: f.window, y: WIDGET_HEADER_HEIGHT })
       for (const item of menu.template) item.click?.()
+      expect(f.owner.settings.mock.calls).toEqual([['sample']])
       expect(f.owner.toggleLayer.mock.calls).toEqual([['sample']])
       expect(f.owner.reset.mock.calls).toEqual([['sample']])
       expect(f.owner.minimise.mock.calls).toEqual([['sample']])

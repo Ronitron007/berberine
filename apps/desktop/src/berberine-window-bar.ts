@@ -7,6 +7,7 @@ import {
   WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH,
 } from './berberine-window-header.ts'
 import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
+import type { WidgetSide } from './berberine-window-back-protocol.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
 import { HeaderTip, headerPoint, PIN_OFF_SHAPE, PIN_SHAPE, TIP_LABEL, TIP_SHEET, tipBounds } from './berberine-window-tips.ts'
 import { barSkinSheet } from './berberine-skin.ts'
@@ -23,6 +24,7 @@ export const DRAG_POLL_MS = 16
 
 export const CLOSE_TOOLTIP = 'Click to close. Turn it on again in the panel.'
 export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise.'
+export const DONE_TOOLTIP = 'Click to go back to the widget.'
 export const MORE_TOOLTIP = 'Click for the window menu.'
 
 const barPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs', import.meta.url))
@@ -72,6 +74,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-locked=true] [data-bar=lock-mark],[data-bar=lock-mark][data-ghost]{display:flex}
 [data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
 [data-bar=close]:hover,[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
+[data-bar=done]{all:unset;display:none;box-sizing:border-box;height:${String(CONTROL_SIZE)}px;padding:0 6px;border-radius:5px;line-height:${String(CONTROL_SIZE)}px;font-size:12px;font-weight:500;color:var(--fg)}
+[data-bar=done]:hover{background:var(--hover)}
+[data-back=true] [data-bar=done]{display:block}
+[data-back=true] [data-bar=end]>:not([data-bar=done]){display:none}
 [data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}
 [data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;right:${String(WIDGET_MENU_INSET)}px;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid color-mix(in srgb,var(--fg) 14%,transparent);border-radius:8px}
 [data-menu=true] [data-bar=menu]{display:block}
@@ -81,13 +87,15 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [aria-checked=true] .check{visibility:visible}
 hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
 ${TIP_SHEET}
-</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false" hidden>
+</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false" data-back="false" hidden>
 <div data-bar="header">
 <span data-bar="start"><button type="button" data-bar="close" data-tip="${CLOSE_TOOLTIP}" aria-label="Close">${CROSS}</button><button type="button" data-bar="window-button" data-tip="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
 <span data-bar="caption"><span data-bar="title"></span><span data-bar="presence" role="status"><span data-bar="harness"></span></span></span>
-<span data-bar="end"><button type="button" data-bar="lock-mark" data-tip="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" data-tip="${LAYER_MARK.top.tip}" aria-label="${LAYER_MARK.top.label}" aria-description="${LAYER_MARK.top.tip}">${PINS}</button><button type="button" data-bar="more" data-tip="${MORE_TOOLTIP}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
+<span data-bar="end"><button type="button" data-bar="lock-mark" data-tip="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" data-tip="${LAYER_MARK.top.tip}" aria-label="${LAYER_MARK.top.label}" aria-description="${LAYER_MARK.top.tip}">${PINS}</button><button type="button" data-bar="more" data-tip="${MORE_TOOLTIP}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button><button type="button" data-bar="done" data-tip="${DONE_TOOLTIP}">Done</button></span>
 </div>
 <div data-bar="menu" role="menu">
+<button type="button" role="menuitem" data-bar="settings" title="Turn the widget over to its settings and memories.">${CHECK}<span>Settings</span></button>
+<hr>
 <button type="button" role="menuitemcheckbox" data-bar="layer" aria-checked="true" title="Show the window on all desktops, above the other windows, or only on this desktop.">${CHECK}<span>Show on All Desktops</span></button>
 <hr>
 <button type="button" role="menuitem" data-bar="reset" title="Move the window back to its first place.">${CHECK}<span>Reset Position</span></button>
@@ -103,6 +111,8 @@ export interface WidgetBarOwner {
   reset(slug: string): void
   minimise(slug: string): void
   close(slug: string): void
+  settings(slug: string): void
+  done(slug: string): void
   movable(slug: string): boolean
   drag(slug: string, point: ScreenPoint, done: boolean, start: ScreenPoint): void
 }
@@ -112,6 +122,8 @@ export interface WidgetBar {
   load(): void
   unload(): void
   setState(state: WindowTitle): void
+  setSide(side: WidgetSide): void
+  closeMenuAtPress(contents: WebContents): void
 }
 
 interface BarDrag {
@@ -138,6 +150,7 @@ interface BarEntry {
   menu: boolean
   hover: boolean
   focused: boolean
+  side: WidgetSide
   popup: Menu | undefined
   drag: BarDrag | undefined
   presses: number
@@ -173,7 +186,7 @@ export class WidgetWindowBars {
   attach(slug: string, window: BrowserWindow, page: WebContents, state: WindowTitle): WidgetBar {
     this.listen()
     const entry: BarEntry = {
-      slug, window, header: undefined, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(),
+      slug, window, header: undefined, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(), side: 'front',
       popup: undefined, drag: undefined, presses: 0, movedPress: undefined,
     }
     this.bars.add(entry)
@@ -192,10 +205,20 @@ export class WidgetWindowBars {
       this.unload(entry)
       this.bars.delete(entry)
     })
-    page.on('input-event', (_event, input) => {
-      if (input.type === 'mouseDown') this.setMenu(entry, false)
-    })
+    const closeMenuAtPress = (contents: WebContents): void => {
+      contents.on('input-event', (_event, input) => {
+        if (input.type === 'mouseDown') this.setMenu(entry, false)
+      })
+    }
+    closeMenuAtPress(page)
     return {
+      closeMenuAtPress,
+      setSide: (side) => {
+        if (entry.side === side) return
+        entry.side = side
+        entry.header?.tip.hide()
+        this.send(entry)
+      },
       get view() { return entry.header?.view },
       load: () => { this.load(entry) },
       unload: () => { this.unload(entry) },
@@ -300,6 +323,8 @@ export class WidgetWindowBars {
     else if (command === 'reset') this.owner.reset(entry.slug)
     else if (command === 'minimise') this.owner.minimise(entry.slug)
     else if (command === 'close') this.owner.close(entry.slug)
+    else if (command === 'settings') this.owner.settings(entry.slug)
+    else if (command === 'done') this.owner.done(entry.slug)
     else if (command === 'drag-start') this.startDrag(entry)
     else if (command === 'header-double-click' && (entry.movedPress === undefined || entry.movedPress < entry.presses - 1)) {
       this.owner.minimise(entry.slug)
@@ -309,6 +334,8 @@ export class WidgetWindowBars {
   private popupMenu(entry: BarEntry): void {
     const { slug, window, state } = entry
     const menu = Menu.buildFromTemplate([
+      { label: 'Settings', click: () => { this.owner.settings(slug) } },
+      { type: 'separator' },
       { label: 'Show on All Desktops', type: 'checkbox', checked: state.layer === 'top', click: () => { this.owner.toggleLayer(slug) } },
       { type: 'separator' },
       { label: 'Reset Position', click: () => { this.owner.reset(slug) } },
@@ -355,7 +382,7 @@ export class WidgetWindowBars {
   private send(entry: BarEntry): void {
     const contents = entry.header?.contents
     entry.locked = !this.owner.movable(entry.slug)
-    const message: WidgetBarMessage = { ...entry.state, ...watcherState(this.watchers[entry.slug]), locked: entry.locked, menu: entry.menu, hover: entry.hover, focused: entry.focused }
+    const message: WidgetBarMessage = { ...entry.state, ...watcherState(this.watchers[entry.slug]), locked: entry.locked, menu: entry.menu, hover: entry.hover, focused: entry.focused, back: entry.side === 'back' }
     if (contents?.isDestroyed() === false) contents.send(WIDGET_BAR_IPC.state, message)
   }
 

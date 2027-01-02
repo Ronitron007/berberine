@@ -1,5 +1,6 @@
 import type { BrowserWindow, WebContentsView } from 'electron'
 import type { WidgetPageMode } from './berberine-origin.ts'
+import type { WidgetBack } from './berberine-window-back.ts'
 import type { WidgetBar } from './berberine-window-bar.ts'
 
 export interface LoadDocument {
@@ -21,6 +22,7 @@ export interface WidgetWindow {
   readonly row: number
   readonly page: WebContentsView
   readonly bar: WidgetBar
+  readonly back: WidgetBack
   nativeMove: boolean
   nativeMoving: boolean
   closing: boolean

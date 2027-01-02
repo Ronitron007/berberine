@@ -16,6 +16,7 @@ export default defineConfig({
       input: {
         index: fileURLToPath(new URL('index.html', import.meta.url)),
         main: fileURLToPath(new URL('main.html', import.meta.url)),
+        back: fileURLToPath(new URL('back.html', import.meta.url)),
         dock: fileURLToPath(new URL('dock.html', import.meta.url)),
         setup: fileURLToPath(new URL('setup.html', import.meta.url)),
         switcher: fileURLToPath(new URL('switcher.html', import.meta.url)),

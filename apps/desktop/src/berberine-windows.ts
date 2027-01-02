@@ -9,6 +9,7 @@ import { bringAllToFront, type ShortcutWindows } from './berberine-shortcuts.ts'
 import {
   ChoiceSend, sendWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
+import { WidgetBack } from './berberine-window-back.ts'
 import { WidgetWindowBars } from './berberine-window-bar.ts'
 import { followSkinFill } from './berberine-skin.ts'
 import { WidgetDock, type WidgetDockOwner } from './berberine-dock.ts'
@@ -19,7 +20,7 @@ import type { WidgetWindow } from './berberine-window-entry.ts'
 import { reportPageUse, WINDOW_USE_MESSAGE, type ReportWindowUse } from './berberine-window-use.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
 import { activateFor } from './berberine-window-front.ts'
-import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
+import { backFits, pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
   newWindowData, placeWindow, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN, type HostWindowData, type ScreenPoint,
@@ -53,6 +54,8 @@ export class DesktopWidgetWindows {
     reset: (slug) => { this.resetChosen(slug) },
     minimise: (slug) => { this.minimiseChosen(slug, true) },
     close: (slug) => { void this.closeChosen(slug) },
+    settings: (slug) => { this.openSettings(slug) },
+    done: (slug) => { this.windows.get(slug)?.back.done() },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
@@ -255,7 +258,8 @@ export class DesktopWidgetWindows {
     const contents = page.webContents
     const stamp = this.pages?.pages.get(slug)
     const bar = this.bars.attach(slug, window, contents, { layer: data.layer, title: this.titleOf(slug) })
-    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], row, page, bar, nativeMove: false, nativeMoving: false, closing: false }
+    const back = new WidgetBack({ slug, window, page: contents, bar })
+    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], row, page, bar, back, nativeMove: false, nativeMoving: false, closing: false }
     this.windows.set(slug, entry)
     this.switcher.order.opened(slug)
     this.startup.mark('window-created', { slug, minimised: data.minimised })
@@ -265,7 +269,7 @@ export class DesktopWidgetWindows {
     window.on('focus', () => {
       if (!window.isFocused()) return
       this.opening = undefined
-      if (!contents.isDestroyed() && !contents.isFocused()) contents.focus()
+      if (!back.focus() && !contents.isDestroyed() && !contents.isFocused()) contents.focus()
       if (this.windows.get(slug) === entry) this.switcher.order.focused(slug)
     })
     window.once('closed', () => {
@@ -304,6 +308,7 @@ export class DesktopWidgetWindows {
     const { window } = entry
     if (window.isDestroyed()) return
     if (this.offScreen(slug, entry)) {
+      entry.back.drop()
       window.hide()
       entry.bar.unload()
     } else {
@@ -590,6 +595,14 @@ export class DesktopWidgetWindows {
     else data.attentionAt = undefined
     this.present(slug, entry)
     this.choose(slug, { minimised })
+  }
+
+  private openSettings(slug: string): void {
+    const entry = this.windows.get(slug)
+    if (entry === undefined || entry.window.isDestroyed()) return
+    const { settings } = this.dockOwner
+    if (settings !== undefined && !backFits(entry.window.getContentBounds())) settings(slug)
+    else entry.back.open()
   }
 
   private openFromDock(slug: string): void {
