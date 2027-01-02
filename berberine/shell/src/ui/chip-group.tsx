@@ -46,7 +46,7 @@ function ChipGroup<Value extends string>({ label, hideLabel = false, options, va
         onValueChange={(next) => { onValueChange([...next]); }}
         multiple={multiple}
         disabled={disabled}
-        className="flex min-w-0 flex-wrap gap-(--brne-group-gap,--spacing(1.5))"
+        className="flex min-w-0 flex-wrap brne-group gap-(--brne-group-gap,--spacing(1.5))"
       >
         {options.map((option) => (
           <Toggle

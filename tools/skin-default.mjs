@@ -9,10 +9,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WIDGET_CSP } from '../apps/desktop/src/berberine-origin.ts'
 import { servePageFile } from '../apps/desktop/src/berberine-page-path.ts'
+import { probeScript } from '../apps/desktop/src/berberine-render-check.ts'
 import { serveDressed } from '../apps/desktop/src/berberine-skin-door.ts'
 import { checkList } from './fixtures/check-list.mjs'
 import { appKit, gatePage } from './fixtures/page-gates.mjs'
-import { LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
+import { coreStyles, LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BEFORE_SKINS = '4280e8dbf'
@@ -168,6 +169,10 @@ try {
     const [newer, older] = await Promise.all([NOW, BEFORE].map((slug) => open(slug, mode)))
     const [want, got] = await Promise.all([newer, older].map((page) => page.evaluate(READ, PAINT)))
     const differences = (got) => Object.keys(want).flatMap((id) => PAINT.filter((key) => want[id][key] !== got[id]?.[key]).map((key) => `${id}.${key} ${got[id]?.[key]} for ${want[id][key]}`))
+    for (const page of [newer, older]) {
+      const { lost } = JSON.parse(await page.evaluate(probeScript(coreStyles())))
+      check(`${mode}: the install check of the app finds each fixed style on a page of ${page === newer ? 'today' : 'before the skins'}`, lost.length === 0, lost.join('\n'))
+    }
     const other = differences(got)
     check(`${mode}: each part of a page from before the skins has the paint of a page of today`, other.length === 0, other.join('\n'))
     const bare = await older.evaluate((mark) => { const was = document.documentElement.getAttribute(mark); document.documentElement.removeAttribute(mark); return was }, skin.oldPage.mark)

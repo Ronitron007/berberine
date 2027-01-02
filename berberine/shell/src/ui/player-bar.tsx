@@ -146,7 +146,7 @@ function PlayerBar({ label, playing, onPlayingChange, position, duration, onSeek
   const rate = `${speed.toLocaleString()}×`;
   return (
     <div role="group" aria-label={label} className={clsx("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-md brne-bar", className)} data-brne="player-bar">
-      <div className="flex grow items-center gap-(--brne-group-gap,--spacing(1.5))">
+      <div className="flex grow items-center brne-group gap-(--brne-group-gap,--spacing(1.5))">
         <div className="flex-1" />
         {skipButton(-skip, "Back", <RotateCcwIcon aria-hidden="true" />)}
         <Tooltip text={playing ? "Pause" : "Play"}>

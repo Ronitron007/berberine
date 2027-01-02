@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { ARRANGED, ARRANGEMENTS, formRules } from '../src/skin/arrange.ts'
 import { compileBase, compileSkin } from '../src/skin/compile.ts'
 import { readSkin } from '../src/skin/load.ts'
-import { base, PARTS } from './skin-files.mjs'
+import { base, PARTS, PARTS_AND_SCRIPTS } from './skin-files.mjs'
 
 const skinOf = (arrangement) => readSkin({ version: 1, name: 'laid-out', title: 'Laid out', arrangement })
 const FORMS = ARRANGED.flatMap((name) => Object.keys(ARRANGEMENTS[name].forms).map((form) => [name, form]))
 
 describe('the arrangement of a skin', () => {
   it.each(ARRANGED)('%s has a part that takes it, and starts with the form of the default look', (name) => {
-    expect(PARTS.some((source) => new RegExp(`["\\s]brne-${name}["\\s]`).test(source))).toBe(true)
+    expect(name === 'popups' ? PARTS_AND_SCRIPTS.includes('--brne-popups-edge') : PARTS.some((source) => new RegExp(`["\\s]brne-${name}["\\s]`).test(source))).toBe(true)
     expect(Object.keys(ARRANGEMENTS[name].forms)[0]).toBe(ARRANGEMENTS[name].own)
   })
 

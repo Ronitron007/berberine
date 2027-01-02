@@ -92,10 +92,15 @@ aside .said:empty{display:none}
 .dawn ol{margin:6px 0 12px;padding:0;list-style:none}
 .dawn li{position:relative;padding:7px 0;border-bottom:1px solid var(--quiet)}
 .lesson{padding:7px 0}
-.feed{margin-top:10px;color:var(--muted-foreground)}
-.feed strong,.feed span{display:block}
-.feed strong{color:var(--foreground);font-weight:500}
 .ghost{position:fixed;z-index:50;max-width:300px;padding:9px 14px;border-radius:6px;transform:translate(-20px,16px) rotate(-1.5deg);background:var(--foreground);color:var(--background);font-size:15px;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:999px){
+ .board{gap:6px}
+ .ruler,aside{display:contents}
+ .ruler>*{order:1}
+ .ruler>.now~*{order:3}
+ aside>*{order:4;margin:12px 0 0}
+ aside>.said,aside>.beside,aside>.painted,aside>.owed{order:2;margin:10px 0 10px 72px}
+}
 @media(min-width:1000px){
  .dawn{padding:14px 20px}
  .dawn .title{font-size:36px}
@@ -134,7 +139,6 @@ aside .past summary span{white-space:normal}
 aside .kept{margin:0;padding:10px 12px;border-radius:6px;background:var(--muted)}
 aside .kept small{display:block;margin-top:2px;color:var(--muted-foreground)}
 
-.touches p{padding:10px 0 4px;font-size:13px;color:var(--muted-foreground)}
 .mornings{display:flex;flex-flow:row-reverse wrap;justify-content:flex-end;column-gap:min(22px,2%);overflow:hidden;margin-bottom:10px;font-size:12px;line-height:1.35;font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
 .mornings div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;white-space:nowrap}
 .mornings b{font-weight:500}
@@ -142,4 +146,28 @@ aside .kept small{display:block;margin-top:2px;color:var(--muted-foreground)}
 .mornings .on{color:var(--foreground)}
 .mornings .on b{font-weight:650}
 .mornings .on i{background:currentColor}
-@media(min-width:1900px){.touches p,.mornings{font-size:14px}}
+@media(min-width:1900px){.mornings{font-size:14px}}
+
+.stale{padding:14px 0}
+.words a,.lines a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.place{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:12px}
+.top .place small{color:inherit}
+.place small button{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.later .place small{float:none;margin:0}
+.claim{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:7px 0;border-bottom:1px solid var(--quiet)}
+.claim small{display:block}
+.claim.wrong p{text-decoration:line-through;color:var(--muted-foreground)}
+.recap .quiet{margin-top:8px}
+.asked [role=tablist]{display:none}
+.top .asked,.later .asked{margin-top:14px;cursor:auto;user-select:text}
+.top .asked{--primary:var(--primary-foreground);--primary-foreground:#fff;--primary-border:var(--primary-foreground)}
+textarea.own-answer{padding:8px 10px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:6px}
+.beside .lines{margin-top:10px}
+.later em{display:block;font-style:normal;font-size:12px;color:var(--muted-foreground)}
+.leave{--primary:var(--muted);--primary-foreground:var(--foreground);--primary-border:var(--border)}
+.owed>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:5px 0}
+.learned h2{margin:16px 0 6px}
+.hours{display:flex;align-items:flex-end;gap:2px;height:56px;border-bottom:1px solid var(--quiet)}
+.hours i{flex:1;background:var(--primary)}
+.ticks{display:flex}
+.ticks small{flex:1}

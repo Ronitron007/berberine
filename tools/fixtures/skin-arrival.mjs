@@ -79,3 +79,16 @@ export async function arrivals(open, layers, media) {
   return { first, added, opened, shown }
 }
 export const STILL = { moved: [], old: 0, jumps: 0, rest: true }
+
+export async function knobPlaces(open, layers, media) {
+  const page = await open(layers, media)
+  const places = await page.evaluate(async () => {
+    const control = document.getElementById('switch')
+    const seen = new Set([control.firstElementChild.getBoundingClientRect().left])
+    control.click()
+    for (const end = performance.now() + 500; performance.now() < end; await new Promise(requestAnimationFrame)) seen.add(control.firstElementChild.getBoundingClientRect().left)
+    return seen.size
+  })
+  await page.close()
+  return places
+}

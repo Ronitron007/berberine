@@ -42,7 +42,7 @@ const CORE_END = '/* brne-core:end */'
 
 const MARKERS = new Map([
   ...Object.entries(MATERIALS).filter(([, { of }]) => of !== undefined).map(([name, { of }]) => [`brne-${name}`, `a look that a skin can give apart from ${of}`]),
-  ...Object.entries(ARRANGEMENTS).filter(([, { forms, own }]) => forms[own].length === 0).map(([name, { about }]) => [`brne-${name}`, `a skin can pick another form for ${about}`]),
+  ...Object.entries(ARRANGEMENTS).filter(([, { forms, on, own }]) => on === undefined && forms[own].length === 0).map(([name, { about }]) => [`brne-${name}`, `a skin can pick another form for ${about}`]),
   ['brne-over', 'the fill of a plate over text, for a skin with a see-through plate.'],
   ['peer', 'Tailwind marker for `peer-*` variants; it has no rule of its own.'],
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],

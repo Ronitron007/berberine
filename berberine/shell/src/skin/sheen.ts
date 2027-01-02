@@ -6,8 +6,9 @@ export interface DrawnSheen { shades: readonly Colour[], patches: readonly Colou
 
 const STEPS = 8
 const PATCH = 8
-export const BOX = { across: 96, down: 32 } as const
-export const PATCHES = BOX.across / PATCH * (BOX.down / PATCH)
+export interface Box { across: number, down: number }
+export const BOX: Box = { across: 96, down: 32 }
+export const NARROW: Box = { across: 24, down: 24 }
 
 const CLEAR: Colour = [0, 0, 0, 0]
 const upTo = (count: number) => Array.from({ length: count }, (_, at) => at)
@@ -36,22 +37,22 @@ function colourAlong(stops: readonly Stop[], place: number): Colour {
   return between(from.colour, to.colour, (place - from.at) / (to.at - from.at))
 }
 
-export function drawn({ angle, every, stops: given }: Sheen): DrawnSheen {
+export function drawn({ angle, every, stops: given }: Sheen, box = BOX): DrawnSheen {
   const stops = placed(given)
   const [first = 0, last = 0] = [stops[0]?.at, stops.at(-1)?.at]
   const [across, down] = [Math.sin(angle * Math.PI / 180), -Math.cos(angle * Math.PI / 180)]
-  const long = Math.abs(BOX.across * across) + Math.abs(BOX.down * down)
+  const long = Math.abs(box.across * across) + Math.abs(box.down * down)
   const period = last - first
   const inPeriod = (place: number) => period === 0 ? last : first + (((place - first) % period) + period) % period
   const at = (x: number, y: number) => {
-    const share = ((x - BOX.across / 2) * across + (y - BOX.down / 2) * down) / long + 0.5
+    const share = ((x - box.across / 2) * across + (y - box.down / 2) * down) / long + 0.5
     return colourAlong(stops, every === undefined ? share * 100 : inPeriod(share * long / every * 100))
   }
-  const pattern = every === undefined ? [] : upTo(PATCH * 2).map((step) => colourAlong(stops, first + (step + 0.5) / (PATCH * 2) * period))
+  const pattern = every === undefined ? [] : upTo(PATCH * 2).map((step) => colourAlong(stops, inPeriod((step + 0.5) / (PATCH * 2) * Math.min(period, long / every * 100))))
   const patch = (index: number) => {
-    const [left, top] = [index % (BOX.across / PATCH) * PATCH, Math.floor(index / (BOX.across / PATCH)) * PATCH]
+    const [left, top] = [index % (box.across / PATCH) * PATCH, Math.floor(index / (box.across / PATCH)) * PATCH]
     return average(upTo(PATCH * PATCH).map((point) => at(left + point % PATCH + 0.5, top + Math.floor(point / PATCH) + 0.5)))
   }
   const fine = every !== undefined && every * period / 100 <= PATCH ? average(pattern) : undefined
-  return { shades: shadesOf(stops), patches: upTo(PATCHES).map((index) => fine ?? patch(index)), pattern, at }
+  return { shades: shadesOf(stops), patches: upTo(box.across / PATCH * (box.down / PATCH)).map((index) => fine ?? patch(index)), pattern, at }
 }

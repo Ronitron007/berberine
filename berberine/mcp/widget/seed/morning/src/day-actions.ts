@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { readDay } from './day-view'
-import { brief } from './schemas'
-import { action, dateOf, today, type Day, type Touch } from './state'
+import { brief, id } from './schemas'
+import { address, openOnMac, siteOf } from './links'
+import { note } from './cards'
+import { settleGuess } from './order'
+import { action, dateOf, takeBack, today, type Day, type Touch } from './state'
 
 const PAGE = 'Only for the user, from the page:'
 export const SYNC = 'handoff'
@@ -46,12 +49,26 @@ export function dayActions(day: Day) {
     }),
     action({
       name: 'undo', kind: 'mutation', description: `${PAGE} take back the last move.`,
-      handler: (_args, w) => day.edit(w, (state) => {
-        if (state.prev === null) throw new Error('Nothing to undo.')
-        const { core, talk } = state.prev
-        const later = state.talk.filter((line) => !talk.some((old) => old.at === line.at))
-        return { ...state, core, talk: [...talk, ...later].sort((a, b) => a.at - b.at), prev: null, said: 'Undone.' }
+      handler: (_args, w) => day.edit(w, takeBack),
+    }),
+    action({
+      name: 'strike', kind: 'mutation', args: z.object({ text: z.string() }), description: `${PAGE} strike out a line of recap that is wrong, or take the strike back.`,
+      handler: ({ text }, w) => day.edit(w, (state) => {
+        if (state.recap === null) return state
+        return { ...state, recap: { ...state.recap, items: state.recap.items.map((one) => (one.text === text ? { ...one, wrong: one.wrong !== true } : one)) } }
       }),
+    }),
+    action({
+      name: 'go', kind: 'mutation', timeoutMs: 6000, description: `${PAGE} open the page or the chat of a card, or a link in a text, on this Mac.`,
+      args: z.object({ url: address, id: id.optional() }),
+      handler: async ({ url, id: wanted }, w) => {
+        await openOnMac(url)
+        return day.edit(w, (state, now) => {
+          const card = state.core.ideas.find((idea) => idea.id === wanted)
+          const settled = card !== undefined && card.id === state.core.guess?.id ? settleGuess(state.core, now, true) : state.core
+          return { ...state, core: card === undefined ? settled : note(settled, now, 'open', card), prev: null, said: `Opened ${siteOf(url)}.` }
+        })
+      },
     }),
     action({
       name: 'sync', kind: 'mutation', args: z.object({ value: brief }), description: 'Automatic: takes in the latest brief of the Sync widget. Never call it by hand.',

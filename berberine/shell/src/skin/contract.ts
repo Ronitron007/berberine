@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { arrangement } from './arrange.ts'
+import { CONTROL } from './controls.ts'
 import { besideText, icons } from './icons.ts'
 import { motion } from './motion.ts'
 import { size, sizes } from './sizes.ts'
@@ -67,12 +68,12 @@ const SEE_THROUGH = ['divider', 'clearFill', 'veil', 'shade', 'shine', 'accentSh
 
 export const TONE_KEYS = ['fill', 'hover', 'pressed', 'ink', 'muted', 'line', 'mark', 'shine', 'shade'] as const
 export type ToneKey = (typeof TONE_KEYS)[number]
-export type Layered = 'accent+onAccent/10' | 'errorFill+onError/10' | 'fill+text/8'
+export type Layered = `${string}+${string}/${number}`
 export type Ref = Role | Layered | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
 
 const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
 const AROUND: readonly Ref[] = ['text', 'muted', 'inherit']
-const MARKED_INSIDE: readonly string[] = ['flat', 'choice']
+const MARKED_INSIDE: readonly string[] = ['flat', 'row', 'choice']
 export const marksInItsInk = (name: Material, state: State, { ink = 'inherit' }: Change) => MARKED_INSIDE.includes(name) && isChosen(state) && !AROUND.includes(ink)
 export const mutedOf = (ink: Ref): Ref => ink === 'tone.ink' ? 'tone.muted' : KEEPS_MUTED.includes(ink) ? 'muted' : ink
 
@@ -90,7 +91,7 @@ export const TONES = {
 } as const
 export type Tone = keyof typeof TONES
 
-export const MOMENTS = ['inactive', 'hover', 'focus', 'open', 'pressed', 'busy', 'dragged', 'disabled'] as const
+export const MOMENTS = ['inactive', 'hover', 'focus', 'open', 'pressed', 'dragged', 'disabled', 'busy'] as const
 export type Moment = (typeof MOMENTS)[number]
 export type State = 'rest' | Moment | 'chosen' | `chosen.${Moment}` | 'scrolled'
 const whileChosen = (moment: Moment): State => `chosen.${moment}`
@@ -99,10 +100,12 @@ export const isChosen = (state: State) => state.startsWith('chosen')
 export const momentOf = (state: State): Moment | undefined => MOMENTS.find((moment) => state === moment || state === whileChosen(moment))
 
 const PRESSABLE = ':where(button, a[href], summary, label, [role=button], [role=tab], [role=option], [role=gridcell], [role=menuitem], [role=radio], [role=checkbox], [role=switch]):where(:not(:disabled, [aria-disabled=true], [data-disabled]))'
-export const CHOSEN = ':where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen])'
+export const CHOSEN = ':where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-state=selected], [data-checked], [data-chosen])'
 const IN_A_CHOSEN_ROW = '[data-chosen] > [data-covers]'
 const CHOSEN_OR_IN_IT = `:where(${CHOSEN}, ${IN_A_CHOSEN_ROW})`
 const OF_NO_CHOSEN_ROW = `:where(:not(${IN_A_CHOSEN_ROW}))`
+const IN_A_TABLE = ':where(tr:hover)'
+const ROWS: readonly Material[] = ['flat', 'row']
 const FOCUS_INSIDE = ':where(:focus-visible, :has(:focus-visible))'
 const WHEN: Record<Moment, readonly string[]> = {
   inactive: [':where([data-inactive] *)'],
@@ -112,37 +115,45 @@ const WHEN: Record<Moment, readonly string[]> = {
   pressed: [`${PRESSABLE}:where(:active)`],
   busy: [':where([aria-busy=true])'],
   dragged: [':where([data-dragging], [data-dragging] > [role=tab])'],
-  disabled: [':where(:disabled, [aria-disabled=true], [data-disabled])'],
+  disabled: [':where(:disabled, [aria-disabled=true]:not([data-busy]), [data-disabled])'],
 }
+const IN_A_PRESSED_SWITCH = `:where(${PRESSABLE}:where(:active) > *)`
+const COVERED = '[data-covers=card]'
+const onTheCard = (doing: string) => `:where(:has(> ${COVERED})${doing}:not(:has(:is(${CONTROL}):not(${COVERED})${doing})))`
+const ON_A_CARD: Partial<Record<Moment, string>> = { hover: onTheCard(':hover'), focus: `:where(:has(> ${COVERED}:focus-visible))`, pressed: onTheCard(':active') }
 export function selectorsOf(name: Material, state: State): readonly string[] {
   const moment = momentOf(state)
   if (moment === undefined) return [state === 'rest' ? '' : state === 'chosen' ? CHOSEN : ':where([data-scrolled])']
-  const whens = moment === 'focus' && MATERIALS[name].holds ? [FOCUS_INSIDE] : WHEN[moment]
+  if (name === 'knob' && moment === 'pressed') return [`${isChosen(state) ? CHOSEN : ''}${IN_A_PRESSED_SWITCH}`]
+  const more = name === 'plate' ? ON_A_CARD[moment] : moment === 'hover' && ROWS.includes(name) ? IN_A_TABLE : undefined
+  const whens = moment === 'focus' && MATERIALS[name].holds ? [FOCUS_INSIDE] : more === undefined ? WHEN[moment] : [...WHEN[moment], more]
   if (isChosen(state)) return whens.map((when) => `${name === 'flat' && moment !== 'inactive' ? CHOSEN_OR_IN_IT : CHOSEN}${when}`)
   return whens.map((when) => name === 'flat' && moment !== 'hover' ? `${when}${OF_NO_CHOSEN_ROW}` : when)
 }
 
 const ONE_TONE: readonly Tone[] = ['neutral']
-interface Traits { tones?: readonly Tone[], line?: boolean, shifts?: boolean, outermost?: boolean, holds?: boolean, corner?: boolean }
+interface Traits { tones?: readonly Tone[], line?: boolean, shifts?: boolean, outermost?: boolean, holds?: boolean, corner?: boolean, words?: boolean }
 interface States { gives: readonly State[], may?: readonly Moment[], chosenMay?: readonly Moment[] }
-const material = (about: string, { gives, may = [], chosenMay = [] }: States, { tones = ONE_TONE, line = true, shifts = false, outermost = false, holds = false, corner = false }: Traits = {}) => ({ about, states: gives, may: [...may, ...chosenMay.map(whileChosen)], tones, line, shifts, outermost, holds, corner, of: undefined })
-const finer = <const P extends 'track' | 'overlay' | 'thumb'>(of: P, about: string, states: States, traits: Traits = {}) => ({ ...material(about, states, traits), of })
+const material = (about: string, { gives, may = [], chosenMay = [] }: States, { tones = ONE_TONE, line = true, shifts = false, outermost = false, holds = false, corner = false, words = false }: Traits = {}) => ({ about, states: gives, may: [...may, ...chosenMay.map(whileChosen)], tones, line, shifts, outermost, holds, corner, words, of: undefined })
+const finer = <const P extends 'flat' | 'track' | 'overlay' | 'thumb'>(of: P, about: string, states: States, traits: Traits = {}) => ({ ...material(about, states, traits), of })
 export const MATERIALS = {
-  plate: material('a box that groups things, such as a Card', { gives: ['rest'], may: ['hover', 'pressed', 'dragged'] }),
+  plate: material('a box that groups things, such as a Card', { gives: ['rest'], may: ['hover', 'focus', 'pressed', 'dragged'] }),
   overlay: material('a box that floats over the page: Popover, the list of a Select, and a Dialog or a Tooltip with no look of its own', { gives: ['rest'] }),
-  raised: material('a control that a person presses, such as a Button or a Toggle', { gives: ['rest', 'hover', 'pressed', 'chosen'], may: ['inactive', 'focus', 'open', 'busy', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'open', 'pressed', 'busy', 'disabled'] }, { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true, corner: true }),
-  flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { line: false }),
+  raised: material('a control that a person presses, such as a Button or a Toggle', { gives: ['rest', 'hover', 'pressed', 'chosen'], may: ['inactive', 'focus', 'open', 'disabled', 'busy'], chosenMay: ['inactive', 'hover', 'focus', 'open', 'pressed', 'disabled', 'busy'] }, { tones: ['neutral', 'quiet', 'accent', 'danger'], shifts: true, corner: true }),
+  flat: material('a control with no body at rest: a ghost Button, a row of a list, an item of a menu', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { line: false, corner: true }),
+  row: finer('flat', 'a row of a Table', { gives: ['rest', 'hover', 'chosen'], may: ['inactive'], chosenMay: ['inactive', 'hover'] }, { line: false }),
+  link: material('words that a person presses, such as the link variant of a Button', { gives: ['rest', 'hover'], may: ['inactive', 'focus', 'open', 'pressed', 'disabled', 'busy'] }, { line: false, words: true }),
   well: material('a place that takes a value: Input, Textarea, Select', { gives: ['rest'], may: ['focus', 'open', 'disabled'] }, { holds: true }),
   track: material('a groove that holds something: Slider, Progress, the bar of the Tabs, and a Checkbox or a Switch with no look of its own', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }),
   choice: material('an item in a track, such as one tab', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'dragged', 'disabled'] }, { corner: true, holds: true }),
   thumb: material('a thing that slides in a track: the knob of a Switch and the handle of a Slider with no look of their own', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }, { holds: true }),
   meter: material('the filled part of a track', { gives: ['rest'], may: ['inactive', 'disabled'] }, { line: false }),
   note: material('a label or a message with a tone: Badge, Alert, a chip', { gives: ['rest', 'hover', 'chosen'], may: ['inactive', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { tones: Object.keys(TONES) as Tone[], corner: true }),
-  bar: material('a strip of controls that stays while content scrolls: the top and the bottom of a Page, a Toolbar, a PlayerBar', { gives: ['rest', 'scrolled'] }, { outermost: true }),
+  bar: material('a strip of controls that stays while content scrolls: the top and the bottom of a Page, a Toolbar, a PlayerBar', { gives: ['rest', 'scrolled'], may: ['inactive'] }, { outermost: true }),
   check: finer('track', 'a mark that is on or off: Checkbox, Switch', { gives: ['rest', 'chosen'], may: ['inactive', 'hover', 'focus', 'pressed', 'disabled'], chosenMay: ['inactive', 'hover', 'focus', 'pressed', 'disabled'] }, { corner: true }),
   tip: finer('overlay', 'the small box of a Tooltip', { gives: ['rest'] }),
   dialog: finer('overlay', 'the box of a Dialog', { gives: ['rest'] }),
-  knob: finer('thumb', 'the knob of a Switch', { gives: ['rest', 'chosen'], may: ['disabled'], chosenMay: ['disabled'] }),
+  knob: finer('thumb', 'the knob of a Switch', { gives: ['rest', 'chosen'], may: ['pressed', 'disabled'], chosenMay: ['pressed', 'disabled'] }),
   handle: finer('thumb', 'the handle of a Slider', { gives: ['rest'], may: ['focus', 'dragged', 'disabled'] }, { holds: true }),
 }
 export type Material = keyof typeof MATERIALS
@@ -168,6 +179,7 @@ const change = z.strictObject({
   blur: size(0, 40),
   shift: z.tuple([step, step]),
   corner: size(0, 28),
+  underline: z.boolean(),
 }).partial()
 const rest = change.required({ fill: true, ink: true })
 export type Change = z.output<typeof change>
@@ -189,8 +201,8 @@ export const looks = z.strictObject({ rest, ...Object.fromEntries(OTHERS.map((st
 export type Looks = z.output<typeof looks>
 
 function restOf(name: Material, given: Looks['rest']): Change {
-  const { line, shifts } = MATERIALS[name]
-  return { sheen: null, shadow: [], blur: 0, ...(line ? NO_LINE : {}), ...(shifts ? { shift: [...NO_SHIFT.shift] } : {}), ...given }
+  const { line, shifts, words } = MATERIALS[name]
+  return { sheen: null, shadow: [], blur: 0, ...(line ? NO_LINE : {}), ...(shifts ? { shift: [...NO_SHIFT.shift] } : {}), ...(words ? { underline: false } : {}), ...given }
 }
 
 export function buildsOn(state: State): State[] {
@@ -214,7 +226,16 @@ const MAY_STAY: readonly State[] = ['scrolled']
 const WITH_A_BODY: readonly State[] = ['rest', 'chosen', 'chosen.inactive', 'chosen.dragged', 'chosen.disabled']
 const CORNER_MOVES: readonly State[] = ['hover', 'pressed', 'chosen', 'chosen.hover', 'chosen.pressed', 'chosen.dragged']
 export const BY_ITS_TRACK: readonly Material[] = ['thumb', 'knob']
-export const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
+export function laidOf(ref: Ref): { below: Ref, top: Ref, share: number } | undefined {
+  const at = ref.lastIndexOf('+')
+  const [top, share] = ref.slice(at + 1).split('/')
+  return at === -1 ? undefined : { below: ref.slice(0, at) as Ref, top: top as Ref, share: Number(share) }
+}
+export function strengthOf(fill: Ref): number {
+  const laid = laidOf(fill)
+  if (laid !== undefined) return 100 - (100 - strengthOf(laid.below)) * (100 - laid.share) / 100
+  return fill === 'none' ? 0 : Number(fill.split('/')[1] ?? 100)
+}
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
 
@@ -237,9 +258,9 @@ export function spansOf(name: Material, looks: Looks, among: readonly State[] = 
 }
 
 function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: boolean): Generator<{ path: string[], message: string }> {
-  const { states, may, tones, line, shifts, outermost, corner } = MATERIALS[name]
+  const { states, may, tones, line, shifts, outermost, corner, words } = MATERIALS[name]
   if (first.shift?.some((step) => step !== 0) === true) yield { path: ['rest', 'shift'], message: 'a control at rest stays in its place. Write the shift in a state, such as pressed' }
-  if (name === 'flat' && (strengthOf(first.fill) > BARE || (first.sheen ?? null) !== null)) yield { path: ['rest', 'fill'], message: `flat has no body at rest, so that a chosen row shows below it. Write none, or a strength of ${String(BARE)} or less` }
+  if (ROWS.includes(name) && (strengthOf(first.fill) > BARE || (first.sheen ?? null) !== null)) yield { path: ['rest', 'fill'], message: `${name} has no body at rest, so that a chosen row shows below it. Write none, or a strength of ${String(BARE)} or less` }
   const segments = first.sheen
   if (name === 'track' && segments !== undefined && segments !== null && segments.angle % UPRIGHT !== 0 && segments.stops.some(({ at, colour }, index) => { const next = segments.stops[index + 1]; return next !== undefined && next.colour !== colour && next.at - at < BARE })) yield { path: ['rest', 'sheen'], message: 'a hard edge across a track makes one of its segments look chosen. Turn the sheen to 180, or put its stops farther apart' }
   const toned = tones.length > 1
@@ -257,7 +278,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: b
     if (![...states, ...may].includes(state)) yield { path: [state], message: `${name} has no state ${state}` }
     for (const [key, value] of Object.entries(recipe)) {
       if (!line && key in NO_LINE) yield { path: [state, key], message: `${name} has no line, so that its row does not move` }
-      if (key === 'lineSides' && state === 'scrolled') yield { path: [state, key], message: 'only the look at rest sets the sides of the line, so that the bar keeps its height' }
+      if (key === 'lineSides' && state !== 'rest' && outermost) yield { path: [state, key], message: 'only the look at rest sets the sides of the line, so that the bar keeps its height' }
       if (key === 'lineSides' && value === 'facing' && !outermost) yield { path: [state, key], message: 'only a bar has a side that faces the content' }
       if (key === 'fill' && outermost && typeof value === 'string' && value !== 'none' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a full colour, with a strength when content must show through, such as card/72` }
       if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }
@@ -266,6 +287,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: b
       if (key === 'ink' && value === 'muted' && HOLDS_A_TITLE.includes(name)) yield { path: [state, key], message: `${name} holds a title and a quiet text, and they must not look the same. Write text or inherit` }
       if (name === 'choice' && !WITH_A_BODY.includes(state) && key !== 'ink') yield { path: [state, key], message: 'this state can change only the ink of a choice, because its label can be apart from its body' }
       if (key === 'corner' && !(corner && CORNER_MOVES.includes(state))) yield { path: [state, key], message: corner ? `the corner at rest comes from the shape. A look can change it for ${CORNER_MOVES.join(', ')}` : `the corner of ${name} comes from the shape` }
+      if (!words && key === 'underline') yield { path: [state, key], message: `only words that a person presses, such as a link, can have a line below them` }
       if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }
       if (!toned && JSON.stringify(value).includes('"tone.')) yield { path: [state, key], message: `${name} has no tone, so name a colour role` }
       if (key !== 'ink' && JSON.stringify(value).includes('"inherit"')) yield { path: [state, key], message: 'only ink can be inherit' }
@@ -337,3 +359,4 @@ export const skinSchema = z.strictObject({
   if (message !== undefined) context.addIssue({ code: 'custom', path: ['shape', 'icons', 'line'], message })
 })
 export type Skin = z.output<typeof skinSchema>
+export interface ReadSkin extends Skin { made?: Surface }

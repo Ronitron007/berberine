@@ -51,6 +51,7 @@ const { WIDGET_HEADER_HEIGHT } = await import('../src/berberine-window-header.ts
 const { TIP_DELAY_MS } = await import('../src/berberine-window-tips.ts')
 
 const TIPS = {
+  close: 'Click to close. Turn it on again in the panel.',
   'window-button': 'Click to minimise.',
   'lock-mark': 'Position locked. Click to unlock.',
   'layer-mark': 'Shows on all desktops. Click to show it only on this desktop.',
@@ -77,7 +78,8 @@ function layout(element: Element): Rect {
   }
   if (name === undefined || !shows(element)) return { x: 0, y: 0, width: 0, height: 0 }
   if (name === 'presence') return { x: 160, y: 2, width: 90, height: 24 }
-  if (name === 'window-button') return { x: 4, y: 4, width: 20, height: 20 }
+  if (name === 'close') return { x: 4, y: 4, width: 20, height: 20 }
+  if (name === 'window-button') return { x: 24, y: 4, width: 20, height: 20 }
   let right = WINDOW.width - 4
   for (const item of ['more', 'layer-mark', 'lock-mark'] as const) {
     if (!shows(at(item))) continue
@@ -113,7 +115,7 @@ afterEach(() => {
 function make() {
   vi.useFakeTimers()
   const owner = {
-    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => false), drag: vi.fn(), unlock: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), close: vi.fn(), movable: vi.fn(() => false), drag: vi.fn(), unlock: vi.fn(),
   }
   const window = Object.assign(new EventEmitter(), {
     destroyed: false, visible: true,
@@ -187,7 +189,7 @@ describe('the tooltip view of the header (window_manager.header)', () => {
     await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
     const right = label()?.box
     expect((right?.x ?? 0) + (right?.width ?? 0)).toBe(WINDOW.width - 4)
-    await f.onControl('window-button')
+    await f.onControl('close')
     await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
     expect(label()?.box.x).toBe(4)
   })

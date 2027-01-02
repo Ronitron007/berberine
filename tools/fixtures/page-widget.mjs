@@ -99,6 +99,10 @@ export const LOST_STYLES = '@layer brne-core {\n  .brne-surface { padding: 0 !im
 export const WARNING_STYLES = 'body { height: 0; }\n#root { width: 640px; }\n'
 
 export const templateText = (name) => readFileSync(join(TEMPLATE, name), 'utf8')
+export const coreStyles = () => {
+  const styles = templateText('styles.css')
+  return styles.slice(styles.indexOf('/* brne-core:begin'), styles.indexOf('/* brne-core:end */'))
+}
 
 export function writePageWidget(dir, slug, files = {}) {
   const all = {

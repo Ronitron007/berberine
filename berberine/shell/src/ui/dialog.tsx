@@ -56,4 +56,16 @@ function Dialog({ label, title, children, className }: DialogProps) {
   );
 }
 
-export { Dialog };
+export interface DialogActionsProps {
+  /** Buttons, in the order in which a person meets them. The skin says if they stand at the start, at the end, or share the width. */
+  children?: ReactNode;
+  /** Layout classes. */
+  className?: string;
+}
+
+/** The Buttons at the end of a Dialog. */
+function DialogActions({ children, className }: DialogActionsProps) {
+  return <div className={clsx("brne-actions flex min-w-0 flex-wrap items-center gap-(--brne-dialog-actions,--spacing(2))", className)} data-brne="dialog-actions">{children}</div>;
+}
+
+export { Dialog, DialogActions };
