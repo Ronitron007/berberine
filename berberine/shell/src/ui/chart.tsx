@@ -3,10 +3,13 @@
    The legend (unused by shadcn-widgets@1) keeps the recharts 2 prop verticalAlign. */
 "use client";
 
+import { usePageVisible } from "@berberine/widget-kit";
 import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 
 import { clsx } from "clsx";
+
+import { useSkinSize, useSkinValue } from "./skin-size.ts";
 
 const THEMES = { light: "", dark: "@media (prefers-color-scheme: dark)" } as const;
 
@@ -61,7 +64,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={clsx(
-          "flex aspect-video justify-center text-xs [&_.recharts-text:is([fill='#666'],[fill='#808080'],[fill='#ccc'])]:fill-muted-foreground [&_line:is([stroke='#666'],[stroke='#ccc'])]:stroke-border [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface:focus-visible]:outline-2 [&_.recharts-surface:focus-visible]:-outline-offset-2 [&_.recharts-surface:focus-visible]:outline-focus",
+          "flex aspect-video justify-center brne-text-axis [&_.recharts-text:is([fill='#666'],[fill='#808080'],[fill='#ccc'])]:fill-muted-foreground [&_line:is([stroke='#666'],[stroke='#ccc'])]:stroke-border [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface:focus-visible]:outline-2 [&_.recharts-surface:focus-visible]:-outline-offset-2 [&_.recharts-surface:focus-visible]:outline-focus",
           className,
         )}
         {...props}
@@ -102,6 +105,17 @@ ${colorConfig
 };
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
+
+type ChartMotion = Pick<RechartsPrimitive.BarProps, "isAnimationActive" | "animationDuration" | "animationEasing">;
+
+/** The pace of the skin for the bars and the lines of a chart, as in `<Bar {...useChartMotion()} />`. A chart that nobody sees changes at once. */
+function useChartMotion(): ChartMotion {
+  const time = useSkinSize("--brne-chart-time", 0);
+  const curve = useSkinValue("--brne-chart-curve");
+  const seen = usePageVisible();
+  if (time === 0 || !seen) return { isAnimationActive: false };
+  return { isAnimationActive: "auto", animationDuration: time, animationEasing: curve as NonNullable<ChartMotion["animationEasing"]> };
+}
 
 function ChartTooltipContent({
   active,
@@ -163,7 +177,7 @@ function ChartTooltipContent({
   return (
     <div
       className={clsx(
-        "grid min-w-[8rem] items-start gap-1.5 rounded-md px-2.5 py-1.5 text-xs brne-overlay",
+        "grid min-w-[8rem] items-start gap-1.5 rounded-md px-2.5 py-1.5 brne-text-axis brne-overlay",
         className,
       )}
     >
@@ -324,6 +338,7 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
 }
 
 export {
+  useChartMotion,
   ChartContainer,
   ChartLegend,
   ChartLegendContent,

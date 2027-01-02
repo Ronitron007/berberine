@@ -151,15 +151,16 @@ A tone does not pass to a child. A `raised` Button in a `danger` box is `neutral
 
 ## A skin `materials.skin`
 
-A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`, a `name`, a `title`, and one or more of the five layers.
+A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`, a `name`, a `title`, and one or more of the six layers.
 
 | Layer | What it holds |
 |---|---|
 | `colours` | One value for each colour role, for `light` and for `dark` |
 | `surface` | One recipe for each material, with the states that differ from `rest` |
-| `shape` | The corner sizes `xs` to `xl`, the corner of a panel, the corner of a thumb, the density of the spacing, and the sizes of the parts (`materials.sizes`) |
+| `shape` | The corner sizes `xs` to `xl`, the corner of a panel, the corner of a thumb, the density of the spacing, the sizes of the parts (`materials.sizes`), and the icons (`materials.icons`) |
 | `type` | The font of text, of a title, and of code, the weight of strong text, the letter case of a control, and the text styles (`materials.text_styles`) |
 | `motion` | The time and the curve of a control, of a panel that comes, and of a panel that goes, and how a popup comes in (`materials.motion`) |
+| `arrangement` | How the pieces of a part stand beside each other (`materials.arrangement`) |
 
 - A person can mix layers: the colours of one skin with the surface of another.
 
@@ -179,7 +180,7 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 
 - The pointer changes only the ink of a `choice`, because its label can be apart from its body.
 
-- Six colour roles are optional. A skin that leaves one out gets the role in the last column.
+- These colour roles are optional. A skin that leaves one out gets the role in the last column.
 
 | Role | What it is | Without it |
 |---|---|---|
@@ -189,6 +190,11 @@ A skin is one JSON file in `berberine/shell/src/skin/skins/`. It has a `version`
 | `errorNote` | The fill of an error message, such as an Alert. `errorFill` stays the fill of a control that destroys. | `card` |
 | `errorNoteLine` | The line of an error message | `error` |
 | `clearFill` | The fill of a label with the tone `clear`, such as an outline Badge. It can be see-through. | No fill |
+| `link` | The words of a link, such as a Button of the kind `link` | `text` |
+| `info` | The text and the dot of a message that only informs | `text` |
+| `infoFill` | The fill of a message that only informs | `fill` |
+| `infoLine` | The line of a message that only informs | `hairline` |
+| `series1` to `series5` | The series of a Chart. A Heatmap and an Avatar use them too. | `accent`, `success`, `accentPressed`, `errorFill`, `muted` |
 
 ## Sizes `materials.sizes`
 
@@ -196,16 +202,16 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 | Kind | Fields | Parts |
 |---|---|---|
-| `button` | `height`, `side`, and `icon`* for `xs`, `sm`, `md`, and `lg` | Button, Toggle |
-| `field` | `height`, `side`, `most`* | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible |
-| `chip` | `height`, `side` | ChipGroup |
-| `badge` | `height`, `side` | Badge |
+| `button` | `height`, `side`, `icon`*, and `gap`* for `xs`, `sm`, `md`, and `lg` | Button, Toggle. `gap` is the space between an icon and the text. |
+| `field` | `height`, `side`, `most`*, `gap`* | Input, Select, Combobox, NumberInput, DatePicker, Textarea, Collapsible. `gap` is the space between the label, the control, and the help, also for the label of a Slider, a ChipGroup, and a SegmentedControl. |
+| `chip` | `height`, `side`, `gap`* | ChipGroup. `gap` is the space between the colour, the text, and the number of a chip. |
+| `badge` | `height`, `side`, `gap`* | Badge. `gap` is the space between an icon and the text. |
 | `tabs` | `height`, `side`, `gap`*, `most`*, `segment`* | Tabs, SegmentedControl, ClosableTabs. `segment` is the side of a segment of a SegmentedControl. |
 | `checkbox` | `size` | Checkbox |
 | `switch` | `width`, `height`, `gap`, and `knob`* with `off`, `on`, and `pressed` | Switch. `knob` is the width of the knob in each state. It never covers the `gap` or the line of the Switch, so a surface with a thick line makes a wide knob smaller. |
 | `slider` | `track`, and `width` and `height` of the `thumb` | Slider, PlayerBar |
 | `progress` | `height` | Progress |
-| `row` | `height`, `side`, `start`*, `end`*, `corner`*, `outer`* | List, Table. Only a List has the last four. `corner` is the corner of each row. `outer` is the corner at the two ends of a List. |
+| `row` | `height`, `side`, `start`*, `end`*, `corner`*, `outer`*, `gap`*, `lines`* | List, Table. Only a List has the last six. `gap` is the space between the mark, the text, and the end of a row. `lines` is the space between the title and the note. `corner` is the corner of each row. `outer` is the corner at the two ends of a List. |
 | `divider` | `thick`, `inset` | The lines of a List, a Table, a Separator, and a Toolbar. Only a List has the `inset`, which is the space at the left of the line. |
 | `option` | `height`, `side` | The lists of a Select and a Combobox |
 | `card` | `side`, `ends`, `gap` | Card |
@@ -214,9 +220,13 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | `menu` | `least`, `most`, `side` | The lists of a Select and a Combobox. `least` and `most` are widths. `side` is the space around the options. |
 | `dialog` | `width`, `side`, `gap`, `corner`* | Dialog |
 | `tip` | `width`, `side`*, `ends`*, `gap`* | Tooltip. `gap` is the distance from the control. |
-| `avatar` | `corner` | Avatar |
+| `avatar` | `corner`, and `sm`*, `md`*, and `lg`* | Avatar. The last three are the size of the box. |
+| `dot` | `size`, `gap` | StatusDot. `gap` is the space between the dot and its label. |
+| `facts` | `across`, `down` | KeyValue. `across` is the space between a label and its value. `down` is the space between two rows. |
+| `stat` | `lines`, `unit` | Stat. `lines` is the space between the label, the number, and the note. `unit` is the space between the number and its unit. |
+| `cell` | `size`, `gap` | Heatmap. `gap` is the space between two cells. |
 | `chart` | `corner` | The bars of a BarChart |
-| `group` | `gap` | Toolbar, ChipGroup, and other groups of controls |
+| `group` | `gap` | Toolbar, ChipGroup, and other groups of controls. The gap is 6 points or more, so that a person does not press the wrong Button. |
 | `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
 | `bar` | `side`, `ends` | The top and the bottom of a Page, and a bar with a body |
 | `page` | `side`, `width`*, `gap`* | The middle of a Page. `gap` is the space between the parts of a program, such as between two cards. |
@@ -243,6 +253,26 @@ A size does not fit a material. A size belongs to what a part is, and a material
 
 - `sizes.ts` holds the bounds. Some relations need a rule of their own. The heights of a Button do not fall from `xs` to `lg`. An icon leaves 2 points or more above and below it. A knob is not higher than its room in the Switch. The `least` of a menu is not more than its `most`. The thumb of a Switch is 8 points or more inside the thickest line, and has room to move. The thumb of a Slider is not lower than its track.
 
+## Icons `materials.icons`
+
+`shape.icons` sets how the icons look. The icons come from Lucide. Each one is a drawing of lines on a square of 24 units.
+
+| Field | Values | What it does |
+|---|---|---|
+| `line` | 1.25 to 3, and 2 when it is out | The thickness of each line, in units of the square. A line of 2 is 1.33 points thick in an icon of 16 points. |
+| `ends` | `round` (the default), `square` | The ends and the corners of the lines |
+| `sizes`* | `tiny`, `small`, `normal`, `large`, `huge` | The sizes of the icons in points. The default sizes are 12, 14, 16, 20, and 24. |
+
+- Each part reads one of the five sizes. The icon of a Button is not one of them, because `shape.sizes.button` has it.
+
+- An icon that a page draws with a line of its own keeps that line. A size class of an agent wins too.
+
+- The line of the smallest icon is 0.75 points thick or more. A thinner line fades away.
+
+- The line fits the words of a Button. An icon of the size `normal` has a line from half of the thickness of a letter to 1.6 times that thickness. The loader estimates this thickness from the size and the weight of the text style `control`. It checks this only when the skin has both `icons` and `type`.
+
+- A skin cannot pick another set of icons.
+
 ## Text styles `materials.text_styles`
 
 A text style says how one kind of text looks. The kind is what the text does, and not the part that shows it. Thus a skin sets the text of 30 parts with a few names. `type.styles` holds them.
@@ -261,8 +291,12 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | `number` | `brne-text-number` | The number of a Stat | 24, 32 |
 | `numberLarge` | `brne-text-number-large` | The number of a large Stat | 36, 40 |
 | `numberHero` | `brne-text-number-hero` | The number of the biggest Stat | 60, 75 |
+| `axis` | `brne-text-axis` | The words and the numbers of a chart, and the names beside a Heatmap | 12, 16. The names beside a Heatmap have 10, 12. |
+| `initials` | `brne-text-initials` | The letters in an Avatar of the normal size | 12 |
 
 - A style has a `size` and a `line` in points. It can have a `weight`, and a `spacing` of the letters in parts of the size.
+
+- `initials` has no `line`, because its letters stand alone. A small Avatar has 5/6 of its size, and a large one has 4/3 of it.
 
 - A skin names only the styles that it changes. A style that it leaves out stays as it is today.
 
@@ -289,6 +323,8 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | `control` | A Button under the pointer, the knob of a Switch, a tab, the bar of a Progress | 150 ms |
 | `panel` | A popup or a Dialog that comes in, a Collapsible that opens, the side of a SplitView | 100 ms for a popup, 150 ms for the others |
 | `leave` | The same things when they go | The same as `panel` |
+| `arrive` | A row that a List or a Table gets while a person looks at it, and an Alert that appears | They show at once |
+| `chart` | The bars and the lines of a BarChart and a LineChart, and the small box of each chart that follows the pointer | The bars and the lines change at once. The box takes 400 ms. |
 
 - Each one has a `time` in milliseconds and a `curve` of four numbers, as `cubic-bezier` in CSS. A curve can go past its end and come back.
 
@@ -296,15 +332,41 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - A `time` of 0 is allowed. A menu that shows at once and fades away has a `panel` of 0 and a `leave` of 150.
 
-- A skin gives all three fields, because one time alone makes a mix that nobody saw.
+- A skin gives `control`, `panel`, and `leave` together, because one time alone makes a mix that nobody saw. `arrive` and `chart` are optional.
 
 - The class `transition-colors` of an agent follows `control` too, unless the agent gives a time.
+
+### Rows, Alerts, and charts `materials.motion.data`
+
+- `arrive.entry` says how a new row comes in. `{ "kind": "fade" }` and `{ "kind": "slide", "by": 8 }` are the two ways. A slide comes from above, and it fades too.
+
+- A row that opens together with its List or its Table does not move. This is also true for a row that comes in the first 600 ms, because the first data often comes a moment later. Only a row that comes after that moves in.
+
+- An Alert follows the thing that it stands in: the page, a tab, a Popover, or a Dialog. It moves in only when it comes later than that thing.
+
+- A row or an Alert moves in one time. It stays still when its List hides and shows again, or when the row changes its place.
+
+- No row and no Alert moves in while nobody sees the window. Thus a picture of a minimised window shows them whole.
+
+- A List and a Table of a program find each row again by its words. First they compare all the words, then the title or the first cell, and then the words without their numbers. Thus a new row at the top is the row that moves, also while each value changes.
+
+- An agent that writes its own page gives each row a key that belongs to its content. With the place of the row as its key, the wrong row moves in.
+
+- A row or an Alert that goes away is gone at once. The page takes it out, so no sheet can move it.
+
+- The bars and the lines of a chart draw themselves when the chart shows. When a value changes, they go from the old value to the new one.
+
+- The curve of `chart` stays between its two ends. A bar that runs past its value tells a wrong number for a moment.
+
+- A chart in a window that nobody sees changes at once. Thus a picture that an agent takes of a minimised window shows the real values.
+
+- An agent that draws its own chart gives the pace to it with `useChartMotion` of `@berberine/shell/ui/chart.tsx`: `<Bar {...useChartMotion()} />`. Without it, such a chart keeps the pace of its library.
 
 ### Reduce Motion `materials.motion.reduced`
 
 - With Reduce Motion of macOS, nothing moves over the screen. The knob of a Switch, the handle of a Slider, the bar of a Progress, and a pressed Button jump to their place. Before this version, they moved.
 
-- A popup and a panel show at once, as before.
+- A popup, a panel, a new row, a new Alert, and a chart show at once. The small box of a chart jumps to the pointer.
 
 - A colour can still change slowly, because that is no movement.
 
@@ -313,6 +375,31 @@ A text style says how one kind of text looks. The kind is what the text does, an
 - The pulse of a StatusDot becomes a still ring, so a person still sees that the thing runs.
 
 - Loops, such as the wheel of a Button that waits, belong to berberine. A skin cannot change them.
+
+## Arrangement `materials.arrangement`
+
+The layer `arrangement` tells how the pieces of a part stand beside each other. berberine writes each form, and a skin picks a form by its name. Thus a skin holds no layout of its own.
+
+| Name | Forms, the default first | Parts |
+|---|---|---|
+| `actions` | `start`, `end`, `fill` | The Buttons at the end of a Card and a StatusCard. With `fill`, they share the whole width. |
+| `labels` | `above`, `beside` | The label of a Select, a Combobox, a NumberInput, a DatePicker, a Textarea, a ChipGroup, and a SegmentedControl |
+| `rows` | `lines`, `apart` | List. With `apart`, a small space stands between two rows, and no line. |
+| `tabs` | `fit`, `fill` | Tabs. With `fill`, the bar is as wide as its place. |
+| `titles` | `start`, `center` | The title of a Dialog, and the head of a Card with no action |
+| `tick` | `end`, `start` | The mark of the picked option in a Select and a Combobox |
+
+- A form changes only where a piece stands. It never changes the order in which a screen reader reads, or in which the Tab key moves. The pieces show in that same order, from the top and from the left.
+
+- In the form `beside`, 12 points or more lie between a label and its control.
+
+- A label that the author hides takes no place in the form `beside`. That part looks as it does with `above`.
+
+- Each name can stay out. The part then has its default form.
+
+- A layout class that an agent puts on a part wins over a form.
+
+- `arrange.ts` holds the forms. A new form is one entry there. An older app does not know it, and asks for an update.
 
 ## What a skin cannot change `materials.fixed`
 
@@ -345,24 +432,48 @@ A text style says how one kind of text looks. The kind is what the text does, an
 | A message with the tone `error`, `success`, or `warning` that a person cannot find on the window, on a Card, or on a popup | A distance of 0.028 for the fill, the line, or the shadow. The loader adds the light that a screen reflects, because two dark colours look more alike on a real screen. |
 | A plain control or a message that is the same as the Card or the popup below it | A distance of 0.03 |
 | Grey text that is as strong as the main text | The contrast of the text is 1.2 times the contrast of the grey text |
-| A divider that is stronger than the text | Not stronger |
+| A divider that is stronger than the text, or than the line and the fill of a field | Not stronger |
 | A veil that leaves the page behind a Dialog as clear as before | It takes 20% of the distance between the text and the page |
 | A danger colour, a danger Button, or an error message that is not red | A red strength of 0.07 in OKLab, between pink and orange red. A fill with no colour is right when its text is red. |
-| Two state dots, or two series of a chart, with almost the same colour | A distance of 0.07 in OKLab |
+| Two state dots, or two series of a chart, with almost the same colour. A `series3` that a skin leaves out is free, because it is near to `accent`. | A distance of 0.07 in OKLab |
 | A warning with the colour of the accent | The same distance |
 | A chosen item with the fill of a warning | A distance of 0.03 |
 | A row whose hover does not show on a popup | A contrast of 1.09 on its fill, and 1.05 on each stop of its sheen |
-| In the dark mode, a popup that is darker than the page and the Card below it | Not darker |
-| A text style whose lines lie over each other, or a body or a caption with lines that are too near | A line of 1 time the size, and 1.2 for `body` and `caption` |
-| A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption` and `label` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
+| In the dark mode, a popup that is darker than the page and the Card below it, or a Card that is darker than the page | Not darker |
+| A Card that a person cannot find on the window, which has the colour `card`, or a popup that a person cannot find on the window or on a Card | A distance of 0.02 for the fill, the line, or the shadow |
+| A popup whose shadow reaches less far than the shadow of a Card. A Tooltip is free. | Not less far |
+| A veil that makes the page lighter | Not lighter |
+| Coloured text that a Card or a popup hides: the text of an error, a success, a warning, an information, or a link. The sheen of the box counts. | 4.5 |
+| A focus mark that a person cannot find on a Card, a popup, a bar, a chosen tab, or a chosen row | 3 |
+| Text over an inner shadow that reaches the text. The loader reads the shadow at 8 points from each edge. | The limits of that text |
+| A chosen look that is the same as the look at hover | A distance of 0.03 |
+| The ink `muted` on a Card, a popup, a Dialog, or a bar, because its title would look like its quiet text | Not allowed at rest |
+| A `flat` with a body at rest, because it hides the mark of a chosen row and takes the place of the main Button | A fill of 20% or less, and no sheen |
+| A hard edge across a track, because one of its segments then looks chosen | 20% between two colours, unless the sheen goes from top to bottom |
+| A success text that is not green, or a warning text that is not yellow, orange, or brown | A strength of 0.04 for that colour in OKLab |
+| A text style whose lines lie over each other, or a body, a caption, or a field with lines that are too near | A line of 1 time the size, and 1.2 for `body`, `caption`, and `field` |
+| Small text that is too heavy, or text that is too thin. A text style with no weight of its own can take the weight `strong`. | The weight 700 for a size of 11 or less, and the weight 400 for a size below 20 |
+| An icon with a line that fades away, or that does not fit the words beside it | `materials.icons` |
+| A title, a caption, or a label in the wrong order of size | `title` is not smaller than `body`. `caption`, `label`, and `axis` are not bigger. `control` is not smaller than `controlSmall`. The numbers do not get smaller. |
 | A look for a state that is the same as the look that it changes, and a chosen look for a state that is the same as the look of that state when it is not chosen. Also a look for `inactive`, `focus`, or `disabled` that is the same as the chosen look, when the chosen one has no look for that state. | A distance of 0.03 |
 | A control that is off and looks as if it is on. This counts only when `surface.fade` is more than 70. | A distance of 0.07 |
 | The text or the tick of a control that is off, when nobody can find it. The strength of `surface.fade` counts, also when the skin gives no `disabled` look. | 1.5 |
-| A thing that moves at one speed: a control, or a popup that slides or grows | The curve bends by 0.05 or more. With the time 0, or for a popup that only fades, each curve is right. |
-| A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` |
+| A thing that moves at one speed: a control, a panel that comes, a panel that goes, a row that arrives, or a chart. A popup that only fades has the curve of a panel too, because a Collapsible and a SplitView move with it. | The curve bends by 0.05 or more. With the time 0, each curve is right. |
+| A popup that comes from far away, because it then lies over its own control for a moment | 12 points |
+| A time that keeps a person waiting | 300 ms for `control` and `leave`, 400 ms for `panel` and `arrive`, 800 ms for `chart` |
+| A chart whose bars run past their value | A curve between 0 and 1 |
+| Initials that do not fit in the smallest Avatar of the skin | 1.7 times the size of the letters. With no `sizes.avatar.sm`, the smallest Avatar is 24 times the density. |
 | Text on a glass bar or on a glass popup, measured over the colour of the text, the worst that can show through | 4.5, and 3 for grey text |
 
 - The loader does not find each fault. It measures a sheen on a box of 96 by 32 points. On a much bigger box, a pattern with small steps can look different. It refuses a hover that only turns a pattern with steps of 8 points or less, because it compares the mean colour of such a pattern.
+
+- Three faults are not refused. berberine takes care of them instead.
+
+  - The focus mark lies inside a chosen tab and a chosen row. When such an item has a strong fill, the mark takes the colour of the text on that fill. The button of a chosen row does the same, also below the pointer.
+
+  - A see-through Card is hard to read when it lies over text, as the side panel of a narrow SplitView does. Thus that panel always takes its full colour, also when the Card is frosted glass.
+
+  - A person who cannot tell red from green needs a word, not only a colour. Thus each part that shows a state has a label, and the loader does not compare the colours for this.
 
 - The loader does not refuse a small click box. Each part takes a click on 24 by 24 points or more, also when the skin draws it smaller (`materials.sizes`).
 
@@ -380,7 +491,7 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 - The skins of each round are frozen in `berberine/shell/tests/fixtures/old-skins/`. A test loads each of them.
 
-- No skin can leave the repository yet. Until that day, a new check may refuse a frozen skin for a fault that a person sees. The test names each of these skins and its fault. Today they are the first Frost and the first two versions of Terminal.
+- No skin can leave the repository yet. Until that day, a new check may refuse a frozen skin for a fault that a person sees. The test names each of these skins and its fault. Today they are the first Frost, the first three versions of Terminal, and the third Ink.
 
 - After that day, a change that refuses a frozen skin needs a new `version`.
 
@@ -388,12 +499,12 @@ A text style says how one kind of text looks. The kind is what the text does, an
 
 | Later need | Where it goes |
 |---|---|
-| Arrangement | A layer of its own, `arrangement`, with forms that berberine writes and a skin picks by name |
+| More forms | One entry in `arrange.ts`, with its default first |
 | More states | One entry in the list of states, as `open` |
 | More text styles | One entry in the list of styles, with its default |
 | Motion of one part | A finer entry in `motion`, as with the materials |
-| More colour roles | One entry in the list of roles, with `falls`. The next ones are the text on a full success fill, and the fifth series of a chart. Today `success` is the text of a success message, so its fill must stay pale. The fifth series and the text of an axis share `muted`. |
-| Icons | The sizes outside a Button in `shape.sizes`, and the set in `arrangement` |
+| More colour roles | One entry in the list of roles, with `falls`. The next one is the text on a full success fill. Today `success` is the text of a success message, so its fill must stay pale. |
+| Another set of icons | One entry in `shape.icons` |
 
 ## How it runs `materials.compile`
 
@@ -482,9 +593,9 @@ The third improvement round changes a look only in these cases.
 | The bad looks spec of the shell, `tests/skin-bad-looks.spec.mjs` | A skin loads with one of these faults: a text that is gone in the middle of a sheen, a state that only its data tells, a colour that does the wrong job, or a thing that moves at one speed |
 | The contract spec of the shell | A skin file breaks the schema, a skin of an earlier round does not load, a refusal does not fire, a size loses against the wrong class, or a generated file in git is old |
 | The contrast spec of the shell | A colour pair of a skin is under its limit, or the text of a material is, in one of its states, tones, or modes. It also fails when a person cannot see a field, a thumb, or the active row of a popup, or cannot tell apart two series of a chart, two state dots, or the main Button and the danger Button |
-| The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, or a material can still move with Reduce Motion |
+| The text and motion spec of the shell | A style reaches no part, a part names a style that does not exist, a line does not have its whole height, a popup has a time of its own, a row that opens with its List moves, or a material can still move with Reduce Motion |
 | `tools/brand-classes.mjs` | A part draws a surface of its own in place of a material |
-| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. |
+| `tools/skin-served.mjs` | A page that was built before a skin existed does not wear it, or one layer changes another one. It also fails when the title font of a skin does not load there, when a header with no `z-index` does not cover a control under it, or when a size class of an agent loses. It fails too when a row that opens with its List moves, when a new row does not move, or when a row moves with Reduce Motion. |
 | The stories `Text Styles` and `Motion` | A popup does not have the time of the skin, or does not come to rest at its place |
 | The stories of Page | Content does not go behind a glass bar, the focus stays behind a bar, or a child that fills the middle does not fit |
 | `berberine/storybook/check.mjs` with a skin | A story has an error, is wider than 320 points, loses its focus mark, or has a control with a click box under 24 points at the smallest density. In the dark run, which has Reduce Motion, it also fails when any part has a transition that moves it |
@@ -501,7 +612,7 @@ The third improvement round changes a look only in these cases.
 
 - A skin cannot pick a font for one text style. The titles and the numbers have the title font, and all other text has the text font.
 
-- The text of a chart, of a Heatmap, and of an Avatar keeps its size, because the room for it is fixed.
+- A row and an Alert cannot leave with a movement. The page takes them out before a sheet can act.
 
 - The gap between a Badge and its text is fixed. Thus a `tag` has 12 points or less.
 
@@ -517,7 +628,7 @@ A new material, or a form that a skin picks by name, is the way out of each limi
 
 - The switch in the app. The key `skin.name` of `skins.foresight` is free for it. The app must serve the sheet to each widget page, and the header and the dock must read the same values.
 
-- A skin from another person: the import, the message for each refused value, and the preview. The loader refuses a skin that a person cannot read (`materials.refuses`). It still takes many inner shadows that lie over each other, and it does not measure a shadow over text.
+- A skin from another person: the import, the message for each refused value, and the preview. The loader refuses a skin that a person cannot read (`materials.refuses`). It still takes many inner shadows that lie over each other.
 
 - The base look and the four old names for a page from before this version.
 

@@ -38,7 +38,7 @@ export interface NumberInputProps {
   className?: string;
 }
 
-const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%) [&_svg]:size-3.5";
+const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 items-center justify-center rounded-md brne-raised transition-all data-disabled:pointer-events-none data-disabled:opacity-(--brne-fade,45%) [&_svg]:size-(--brne-icon-small,--spacing(3.5))";
 
 /**
  * A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`.
@@ -49,7 +49,7 @@ const STEP = "inline-flex h-(--brne-field-height,--spacing(8)) w-7 shrink-0 item
 function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCommit, min, max, step = 1, unit, placeholder, help, error, disabled = false, className }: NumberInputProps) {
   const invalid = error !== undefined && error !== "";
   return (
-    <Field invalid={invalid} disabled={disabled} className={clsx("flex max-w-(--brne-field-most,none) min-w-0 flex-col gap-1", className)} data-brne="number-input">
+    <Field invalid={invalid} disabled={disabled} className={clsx("brne-labels max-w-(--brne-field-most,none) min-w-0 gap-(--brne-field-gap,--spacing(1))", className)} data-brne="number-input">
       <FieldLabel className={hideLabel ? "sr-only" : "brne-text-label text-muted-foreground data-disabled:opacity-(--brne-fade,45%)"}>{label}</FieldLabel>
       <NumberInputRoot
         value={value}

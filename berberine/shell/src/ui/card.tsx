@@ -26,7 +26,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={clsx(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-(--brne-card-side,--spacing(6)) has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-(--brne-card-ends,--spacing(6))",
+        "brne-titles @container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-(--brne-card-side,--spacing(6)) has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-(--brne-card-ends,--spacing(6))",
         className,
       )}
       {...props}
@@ -72,7 +72,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-footer"
-      className={clsx("flex items-center px-(--brne-card-side,--spacing(6)) [.border-t]:pt-(--brne-card-ends,--spacing(6))", className)}
+      className={clsx("brne-actions flex items-center px-(--brne-card-side,--spacing(6)) [.border-t]:pt-(--brne-card-ends,--spacing(6))", className)}
       {...props}
     />
   );

@@ -45,7 +45,7 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
         onValueCommit(next);
       }}
       {...ends}
-      className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-(--brne-fade,45%)", className)}
+      className={clsx("flex min-w-0 flex-col gap-(--brne-field-gap,--spacing(1)) data-disabled:opacity-(--brne-fade,45%)", className)}
       data-brne="slider"
     >
       <div className="flex items-center justify-between gap-2 brne-text-label">

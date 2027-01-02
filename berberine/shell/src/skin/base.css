@@ -9,7 +9,7 @@
 .brne-tone-error { --brne-tone-fill: var(--error-note, var(--card)); --brne-tone-hover: var(--error-note, var(--card)); --brne-tone-pressed: var(--error-note, var(--card)); --brne-tone-ink: var(--destructive-text); --brne-tone-muted: var(--dsw-alias-label-tertiary); --brne-tone-line: var(--error-note-line, var(--destructive-text)); --brne-tone-mark: var(--destructive-text); --brne-tone-shine: var(--bb-depth-hilite); --brne-tone-shade: var(--bb-depth-shadow) }
 .brne-tone-success { --brne-tone-fill: var(--success-fill); --brne-tone-hover: var(--success-fill); --brne-tone-pressed: var(--success-fill); --brne-tone-ink: var(--success); --brne-tone-muted: var(--dsw-alias-label-tertiary); --brne-tone-line: var(--success-border); --brne-tone-mark: var(--success); --brne-tone-shine: var(--bb-depth-hilite); --brne-tone-shade: var(--bb-depth-shadow) }
 .brne-tone-warning { --brne-tone-fill: var(--warning-fill); --brne-tone-hover: var(--warning-fill); --brne-tone-pressed: var(--warning-fill); --brne-tone-ink: var(--warning); --brne-tone-muted: var(--dsw-alias-label-tertiary); --brne-tone-line: var(--warning-border); --brne-tone-mark: var(--warning); --brne-tone-shine: var(--bb-depth-hilite); --brne-tone-shade: var(--bb-depth-shadow) }
-.brne-tone-info { --brne-tone-fill: var(--secondary); --brne-tone-hover: var(--secondary); --brne-tone-pressed: var(--secondary); --brne-tone-ink: var(--foreground); --brne-tone-muted: var(--dsw-alias-label-tertiary); --brne-tone-line: var(--dsw-alias-border-l1); --brne-tone-mark: var(--foreground); --brne-tone-shine: var(--bb-depth-hilite); --brne-tone-shade: var(--bb-depth-shadow) }
+.brne-tone-info { --brne-tone-fill: var(--info-fill, var(--secondary)); --brne-tone-hover: var(--info-fill, var(--secondary)); --brne-tone-pressed: var(--info-fill, var(--secondary)); --brne-tone-ink: var(--info, var(--foreground)); --brne-tone-muted: var(--dsw-alias-label-tertiary); --brne-tone-line: var(--info-border, var(--dsw-alias-border-l1)); --brne-tone-mark: var(--info, var(--foreground)); --brne-tone-shine: var(--bb-depth-hilite); --brne-tone-shade: var(--bb-depth-shadow) }
 .brne-tone-clear { --brne-tone-fill: var(--clear-fill, transparent); --brne-tone-hover: var(--accent); --brne-tone-pressed: var(--accent); --brne-tone-ink: var(--foreground); --brne-tone-muted: var(--dsw-alias-label-tertiary); --brne-tone-line: var(--input); --brne-tone-mark: var(--foreground); --brne-tone-shine: var(--bb-depth-hilite); --brne-tone-shade: var(--bb-depth-shadow) }
 }
 @layer brne-skin.base {
@@ -61,6 +61,8 @@
 .brne-text-number { font-size: 1.5rem; line-height: 1.3334; font-weight: var(--font-weight-semibold, 600) }
 .brne-text-number-large { font-size: 2.25rem; line-height: 1.1112; font-weight: var(--font-weight-semibold, 600) }
 .brne-text-number-hero { font-size: 3.75rem; line-height: 1.25; font-weight: var(--font-weight-semibold, 600) }
+.brne-text-axis { font-size: 0.75rem; line-height: 1.3334 }
+.brne-text-initials { font-size: 0.75rem; font-weight: var(--font-weight-semibold, 600) }
 .brne-own-card { font-size: inherit; line-height: 1 }
 .brne-own-status { line-height: 1.375 }
 .brne-own-dialog { font-family: var(--bb-font-brand) }
@@ -70,13 +72,20 @@
 .brne-own-hint { line-height: 1.4546 }
 .brne-own-option { font-size: 0.75rem; line-height: 1.3334 }
 .brne-own-chip { font-size: 0.6875rem; line-height: inherit }
+.brne-own-heat { font-size: 0.625rem; line-height: 0.75rem }
+.brne-own-key { font-size: 0.625rem; line-height: inherit }
 .brne-enter { transition-property: opacity, transform; transition-duration: var(--brne-panel-time, 100ms); transition-timing-function: var(--brne-panel-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-ending-style]) { transition-duration: var(--brne-leave-time, 100ms); transition-timing-function: var(--brne-leave-curve, cubic-bezier(0.4, 0, 0.2, 1)) }
 .brne-enter:where([data-starting-style], [data-ending-style]) { opacity: 0 }
+.brne-actions { justify-content: flex-start }
+.brne-labels { display: flex; flex-direction: column }
+.brne-tabs { width: fit-content }
+.brne-tick { padding-inline: var(--brne-option-side, calc(var(--spacing) * 2)) calc(var(--spacing) * 8) }
+.brne-tick > .brne-tick-mark { inset-inline-end: calc(var(--spacing) * 2) }
 }
 @layer brne-skin.fixed {
 :is(.brne-well, .brne-track, .brne-raised, .brne-flat, .brne-note)[aria-invalid=true] { border-color: var(--destructive-text) !important }
-@media (prefers-reduced-motion: reduce) { .brne-plate, .brne-overlay, .brne-raised, .brne-flat, .brne-well, .brne-track, .brne-choice, .brne-thumb, .brne-meter, .brne-note, .brne-bar, .brne-check, .brne-tip, .brne-dialog, .brne-knob, .brne-handle { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } }
+@media (prefers-reduced-motion: reduce) { .brne-plate, .brne-overlay, .brne-raised, .brne-flat, .brne-well, .brne-track, .brne-choice, .brne-thumb, .brne-meter, .brne-note, .brne-bar, .brne-check, .brne-tip, .brne-dialog, .brne-knob, .brne-handle { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } .brne-arrive { animation: none !important } }
 @media (prefers-reduced-transparency: reduce) { .brne-plate, .brne-overlay, .brne-raised, .brne-thumb, .brne-well, .brne-track, .brne-flat, .brne-choice, .brne-meter, .brne-note, .brne-bar { backdrop-filter: none !important } }
 @media (prefers-contrast: more) { .brne-plate, .brne-overlay, .brne-raised, .brne-thumb, .brne-choice:where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen]) { box-shadow: 0 0 0 1px var(--foreground) !important } .brne-well, .brne-track { box-shadow: inset 0 0 0 1px var(--foreground) !important } .brne-bar:where([data-brne=page-top], [data-brne=page-bottom]) { border-width: calc(var(--brne-faces-start, 0) * max(var(--brne-line, 0px), 1px)) 0 calc(var(--brne-faces-end, 0) * max(var(--brne-line, 0px), 1px)) !important; border-style: solid !important; border-color: var(--foreground) !important } }
 @media (forced-colors: active) { .brne-plate, .brne-overlay, .brne-raised, .brne-thumb, .brne-well, .brne-track, .brne-flat, .brne-choice, .brne-meter, .brne-note, .brne-bar { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } .brne-plate, .brne-overlay, .brne-raised, .brne-thumb, .brne-well, .brne-track, .brne-note, .brne-choice:where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen]) { border: 1px solid CanvasText !important } .brne-flat:where([aria-pressed=true], [aria-selected=true]:not([role=option]), [aria-checked=true], [data-state=active], [data-state=checked], [data-state=on], [data-checked], [data-chosen]):not(:focus-visible) { outline: 1px solid CanvasText !important; outline-offset: -1px !important } .brne-bar:where([data-brne=page-top], [data-brne=page-bottom]) { border-width: calc(var(--brne-faces-start, 0) * max(var(--brne-line, 0px), 1px)) 0 calc(var(--brne-faces-end, 0) * max(var(--brne-line, 0px), 1px)) !important; border-style: solid !important; border-color: CanvasText !important } .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }

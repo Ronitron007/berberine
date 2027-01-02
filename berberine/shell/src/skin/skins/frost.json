@@ -90,6 +90,7 @@
   "shape": {
     "corners": { "xs": 6, "sm": 10, "md": 16, "lg": 18, "xl": 20, "panel": 24, "knob": 999 },
     "density": 1,
+    "icons": { "line": 1.5, "sizes": { "tiny": 12, "small": 14, "normal": 18, "large": 22, "huge": 28 } },
     "sizes": {
       "button": { "xs": { "height": 26, "side": 10 }, "sm": { "height": 30, "side": 14 }, "md": { "height": 36, "side": 18 }, "lg": { "height": 44, "side": 24 } },
       "field": { "height": 36, "side": 14 },
@@ -127,12 +128,17 @@
       "caption": { "size": 12, "line": 18 },
       "number": { "size": 30, "line": 36, "weight": 400, "spacing": -0.02 },
       "numberLarge": { "size": 44, "line": 50, "weight": 300, "spacing": -0.03 },
-      "numberHero": { "size": 68, "line": 76, "weight": 200, "spacing": -0.04 }
+      "numberHero": { "size": 68, "line": 76, "weight": 200, "spacing": -0.04 },
+      "axis": { "size": 12, "line": 16, "weight": 500 },
+      "initials": { "size": 13, "weight": 500 }
     }
   },
   "motion": {
     "control": { "time": 180, "curve": [0.2, 0, 0, 1] },
     "panel": { "time": 240, "curve": [0.2, 1.2, 0.4, 1], "entry": { "kind": "grow", "from": 0.92 } },
-    "leave": { "time": 140, "curve": [0.4, 0, 1, 1] }
-  }
+    "leave": { "time": 140, "curve": [0.4, 0, 1, 1] },
+    "arrive": { "time": 260, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 8 } },
+    "chart": { "time": 600, "curve": [0.2, 0, 0, 1] }
+  },
+  "arrangement": { "titles": "center", "tabs": "fill" }
 }

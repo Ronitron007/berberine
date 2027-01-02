@@ -47,7 +47,7 @@ function Picture({ ref, image, picture, real, onRealChange }: PictureProps) {
       >
         {gone ? (
           <span className="m-auto flex flex-col items-center gap-2 brne-text-caption text-muted-foreground">
-            <ImageOffIcon aria-hidden="true" className="size-6" />
+            <ImageOffIcon aria-hidden="true" className="size-(--brne-icon-huge,--spacing(6))" />
             This image is gone.
           </span>
         ) : <img src={picture} alt="" width={image.width} height={image.height} draggable={false} className={clsx("rounded-sm", real ? "max-w-none" : "size-full object-scale-down")} />}

@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "name": "plain",
+  "title": "Plain",
+  "about": "Flat controls in quiet grey, plates in place of lines, and yellow only for the main action and the chosen item. Menus are glass.",
+  "colours": {
+    "light": {
+      "page": "#FFFFFF", "card": "#F4F5F6", "control": "#E8E9EB", "popover": "#FFFFFF", "fill": "#DDDEE1", "chosen": "#FFE9AD",
+      "hover": "#D9DADD", "well": "#FFFFFF", "veil": "#0A0A0B66", "text": "#0A0A0B",
+      "muted": "#545459", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#8A6608",
+      "accentPressed": "#C99A0E", "line": "#828388", "divider": "#E1E2E4", "hairline": "#E8E9EB", "thumbLine": "#0A0A0B",
+      "focus": "#8A6608", "error": "#8E1D1D", "errorFill": "#F6E3E2", "onError": "#8E1D1D",
+      "success": "#4F6A24", "successFill": "#E4EBCF", "successLine": "#C9D29E", "warning": "#9A3E08",
+      "warningFill": "#FFDCC2", "warningLine": "#F2B48C", "shade": "#00000080", "shine": "#FFFFFFB3",
+      "accentShade": "#000000", "accentShine": "#FFFFFF2E", "glow": "#FFC41F33", "errorGlow": "#8E1D1D29", "errorNote": "#F6E3E2",
+      "clearFill": "#E3E3E6"
+    },
+    "dark": {
+      "page": "#28282C", "card": "#1A1A1D", "control": "#38383D", "popover": "#303035", "fill": "#3F3F44", "chosen": "#3F3512",
+      "hover": "#4A4A4F", "well": "#151517", "veil": "#0A0A0B66", "text": "#E8E2D2",
+      "muted": "#C1BDB1", "accent": "#FFC41F", "onAccent": "#0A0A0B", "accentLine": "#C99A0E",
+      "accentPressed": "#C99A0E", "line": "#7E7E85", "divider": "#3F3F44", "hairline": "#38383D", "thumbLine": "#0A0A0B",
+      "focus": "#FFC41F", "error": "#FF9A90", "errorFill": "#3A2323", "onError": "#FF9A90",
+      "success": "#B2C45E", "successFill": "#2A3512", "successLine": "#3D4620", "warning": "#FFA257",
+      "warningFill": "#45290F", "warningLine": "#7A4517", "shade": "#000000", "shine": "#FFFFFF0D",
+      "accentShade": "#000000", "accentShine": "#FFFFFF59", "glow": "#FFC41F24", "errorGlow": "#FF9A9024", "errorNote": "#3A2323",
+      "clearFill": "#3E3E43"
+    }
+  },
+  "surface": {
+    "plate": {
+      "rest": { "fill": "page", "ink": "text", "line": "none", "lineWidth": 0 }
+    },
+    "overlay": {
+      "rest": { "fill": "popover/82", "ink": "text", "line": "none", "lineWidth": 0, "blur": 24, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/14" }, { "x": 0, "y": 2, "blur": 6, "colour": "shade/14" }, { "x": 0, "y": 12, "blur": 32, "colour": "shade/40" }] }
+    },
+    "dialog": {
+      "rest": { "fill": "popover", "ink": "text", "line": "none", "lineWidth": 0, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/14" }, { "x": 0, "y": 2, "blur": 6, "colour": "shade/14" }, { "x": 0, "y": 12, "blur": 32, "colour": "shade/40" }] }
+    },
+    "tip": {
+      "rest": { "fill": "text", "ink": "page", "line": "none", "lineWidth": 0 }
+    },
+    "raised": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "none", "lineWidth": 0, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "hairline" }] },
+      "hover": { "fill": "tone.hover", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/4" }, { "at": 100, "colour": "tone.shade/4" }] }, "shadow": [{ "x": 0, "y": 1, "blur": 3, "colour": "shade/50" }] },
+      "pressed": { "fill": "tone.pressed", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/8" }, { "at": 100, "colour": "tone.shade/8" }] }, "shadow": [], "shift": [0, 1] },
+      "chosen": { "fill": "chosen", "ink": "text" }
+    },
+    "flat": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "hover" },
+      "chosen": { "fill": "chosen", "ink": "text", "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "hairline" }] }
+    },
+    "well": {
+      "rest": { "fill": "well", "ink": "text", "line": "line", "lineWidth": 1 }
+    },
+    "track": {
+      "rest": { "fill": "text/9", "ink": "text", "line": "none", "lineWidth": 0 },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "check": {
+      "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1.5 },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine" }
+    },
+    "choice": {
+      "rest": { "fill": "none", "ink": "muted", "line": "none", "lineWidth": 0 },
+      "hover": { "ink": "text" },
+      "chosen": { "fill": "popover", "ink": "text", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "accentShine/38" }, { "at": 100, "colour": "accentShine/38" }] }, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "text/6" }, { "x": 0, "y": 1, "blur": 3, "colour": "shade/30" }] }
+    },
+    "thumb": {
+      "rest": { "fill": "text", "ink": "text", "line": "none", "lineWidth": 0 },
+      "chosen": { "fill": "onAccent" }
+    },
+    "knob": {
+      "rest": { "fill": "line", "ink": "text", "line": "none", "lineWidth": 0 },
+      "chosen": { "fill": "onAccent" }
+    },
+    "meter": {
+      "rest": { "fill": "accent", "ink": "onAccent" }
+    },
+    "note": {
+      "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "none", "lineWidth": 0, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "hairline" }] },
+      "hover": { "fill": "tone.hover" },
+      "chosen": { "fill": "chosen", "ink": "text" }
+    },
+    "bar": {
+      "rest": { "fill": "none", "ink": "inherit", "line": "none", "lineWidth": 1, "lineSides": "facing" },
+      "scrolled": { "line": "divider" }
+    }
+  },
+  "shape": {
+    "corners": { "xs": 4, "sm": 6, "md": 8, "lg": 12, "xl": 12, "panel": 16, "knob": 999 },
+    "density": 1,
+    "sizes": {
+      "button": { "xs": { "height": 24, "side": 8 }, "sm": { "height": 28, "side": 12 }, "md": { "height": 32, "side": 16 }, "lg": { "height": 40, "side": 20 } },
+      "field": { "height": 32, "side": 12 },
+      "chip": { "height": 28, "side": 12 },
+      "tabs": { "height": 32, "side": 12 },
+      "checkbox": { "size": 18 },
+      "switch": { "width": 38, "height": 22, "gap": 2 },
+      "slider": { "track": 8, "thumb": { "width": 4, "height": 20 } },
+      "progress": { "height": 4 },
+      "row": { "height": 40, "side": 12 },
+      "option": { "height": 30, "side": 12 },
+      "card": { "side": 16, "ends": 16, "gap": 16 },
+      "notice": { "side": 16, "ends": 12, "gap": 8 },
+      "dialog": { "width": 384, "side": 20, "gap": 16 },
+      "group": { "gap": 8 },
+      "bar": { "side": 16, "ends": 12 },
+      "page": { "side": 16 }
+    }
+  },
+  "type": {
+    "text": ["SF Pro Text"],
+    "title": ["Bricolage Grotesque"],
+    "code": ["SF Mono", "Menlo"],
+    "strong": 600,
+    "styles": {
+      "title": { "size": 15, "line": 20, "weight": 600, "spacing": -0.01 },
+      "heading": { "size": 11, "line": 14, "weight": 600, "spacing": 0 },
+      "body": { "size": 13, "line": 18 },
+      "caption": { "size": 11, "line": 15 },
+      "label": { "size": 11, "line": 18 },
+      "field": { "size": 13, "line": 18 },
+      "control": { "size": 13, "line": 18, "weight": 600 },
+      "controlSmall": { "size": 11, "line": 14, "weight": 600 },
+      "tag": { "size": 11, "line": 16, "weight": 600 },
+      "number": { "size": 32, "line": 36, "weight": 700, "spacing": -0.02 },
+      "numberLarge": { "size": 44, "line": 46, "weight": 700, "spacing": -0.02 },
+      "numberHero": { "size": 72, "line": 72, "weight": 700, "spacing": -0.015 }
+    }
+  },
+  "motion": {
+    "control": { "time": 120, "curve": [0.2, 0, 0, 1] },
+    "panel": { "time": 180, "curve": [0.2, 0, 0, 1], "entry": { "kind": "grow", "from": 0.96 } },
+    "leave": { "time": 120, "curve": [0.2, 0, 0, 1] }
+  }
+}

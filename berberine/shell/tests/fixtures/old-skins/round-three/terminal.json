@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "name": "terminal",
+  "title": "Terminal",
+  "about": "One colour of light on a dark tube. Lines and no bodies, and a choice turns its colours around.",
+  "colours": {
+    "light": {
+      "page": "#F3F1E4", "card": "#F3F1E4", "popover": "#FAF8EE", "fill": "#E0E6D2",
+      "hover": "#D3DFC4", "well": "#FAF8EE", "veil": "#1A2A1D66", "text": "#12402A",
+      "muted": "#52594F", "accent": "#1B6B43", "onAccent": "#F7F5EA", "accentLine": "#12402A",
+      "accentPressed": "#12502F", "line": "#4A7A60", "divider": "#B6C4AC", "hairline": "#B6C4AC",
+      "thumbLine": "#F7F5EA", "focus": "#12402A", "error": "#9C2213", "errorFill": "#9C2213",
+      "onError": "#FFF5F0", "success": "#5A6600", "successFill": "#E8EDC6", "successLine": "#9DB05A",
+      "warning": "#6B4A08", "warningFill": "#F5E6B8", "warningLine": "#C2A04E", "shade": "#12402A",
+      "shine": "#FFFFFF00", "accentShade": "#00000040", "accentShine": "#FFFFFF00", "glow": "#1B6B4333",
+      "errorGlow": "#9C221333"
+    },
+    "dark": {
+      "page": "#0A0F0B", "card": "#0A0F0B", "popover": "#0D140E", "fill": "#12301B",
+      "hover": "#15391F", "well": "#050805", "veil": "#000000B3", "text": "#5CF592",
+      "muted": "#3CC46C", "accent": "#4CF084", "onAccent": "#061008", "accentLine": "#4CF084",
+      "accentPressed": "#35B863", "line": "#2E9E55", "divider": "#1D5A31", "hairline": "#1D5A31",
+      "thumbLine": "#061008", "focus": "#D6FFE3", "error": "#FF7B6B", "errorFill": "#FF7B6B",
+      "onError": "#160503", "success": "#C2EB4E", "successFill": "#212A0B", "successLine": "#86A832",
+      "warning": "#FFCB5C", "warningFill": "#33280C", "warningLine": "#A8842F", "shade": "#000000",
+      "shine": "#4CF08433", "accentShade": "#00000080", "accentShine": "#FFFFFF00", "glow": "#4CF08466",
+      "errorGlow": "#FF7B6B66"
+    }
+  },
+  "surface": {
+    "plate": {
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1, "lineStyle": "dashed" }
+    },
+    "overlay": {
+      "rest": { "fill": "card", "ink": "text", "line": "line", "lineWidth": 1 }
+    },
+    "raised": {
+      "rest": { "fill": "tone.fill/10", "ink": "tone.mark", "line": "tone.line", "lineWidth": 1 },
+      "hover": { "fill": "tone.mark", "ink": "page", "line": "tone.mark" },
+      "pressed": { "fill": "tone.mark", "ink": "page", "line": "page", "lineStyle": "dashed" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" }
+    },
+    "flat": {
+      "rest": { "fill": "none", "ink": "inherit" },
+      "hover": { "fill": "text", "ink": "page" },
+      "chosen": { "ink": "text", "shadow": [{ "x": 3, "y": 0, "colour": "accentLine", "inset": true }] }
+    },
+    "well": {
+      "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1, "lineSides": "bottom" }
+    },
+    "track": {
+      "rest": { "fill": "none", "ink": "text", "line": "line", "lineWidth": 1 },
+      "chosen": { "fill": "fill", "line": "accentLine" }
+    },
+    "choice": {
+      "rest": { "fill": "none", "ink": "muted" },
+      "hover": { "ink": "text" },
+      "chosen": { "fill": "accent", "ink": "onAccent" }
+    },
+    "thumb": {
+      "rest": { "fill": "line", "ink": "text" },
+      "chosen": { "fill": "onAccent" }
+    },
+    "handle": {
+      "rest": { "fill": "accent", "ink": "onAccent", "line": "accentLine", "lineWidth": 1 }
+    },
+    "meter": {
+      "rest": { "fill": "accent", "ink": "onAccent", "sheen": { "angle": 90, "every": 8, "stops": [{ "at": 0, "colour": "none" }, { "at": 75, "colour": "none" }, { "at": 75, "colour": "page" }, { "at": 100, "colour": "page" }] } }
+    },
+    "note": {
+      "rest": { "fill": "none", "ink": "tone.mark", "line": "tone.mark/60", "lineWidth": 1, "lineStyle": "dashed" },
+      "hover": { "line": "tone.mark", "lineStyle": "solid" },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accent" }
+    },
+    "bar": {
+      "rest": { "fill": "none", "ink": "inherit", "line": "divider", "lineWidth": 1, "lineStyle": "dashed", "lineSides": "facing" },
+      "scrolled": { "fill": "well", "line": "line", "lineStyle": "solid" }
+    },
+    "check": {
+      "rest": { "fill": "none", "ink": "text", "line": "muted", "lineWidth": 1 },
+      "chosen": { "fill": "accent", "ink": "onAccent", "line": "accentLine" }
+    },
+    "tip": {
+      "rest": { "fill": "text", "ink": "page" }
+    }
+  },
+  "shape": {
+    "corners": { "xs": 0, "sm": 0, "md": 0, "lg": 0, "xl": 0, "panel": 0, "knob": 0 },
+    "density": 1,
+    "sizes": {
+      "button": { "xs": { "height": 24, "side": 8 }, "sm": { "height": 26, "side": 8 }, "md": { "height": 28, "side": 12 }, "lg": { "height": 32, "side": 16 } },
+      "field": { "height": 28, "side": 8 },
+      "row": { "height": 28, "side": 8 },
+      "option": { "height": 24, "side": 8 },
+      "slider": { "track": 4, "thumb": { "width": 8, "height": 18 } },
+      "progress": { "height": 12 },
+      "notice": { "side": 10, "ends": 6, "gap": 8 },
+      "group": { "gap": 4 }
+    }
+  },
+  "type": {
+    "text": ["Menlo"],
+    "code": ["Menlo"],
+    "strong": 600,
+    "controlCase": "lowercase",
+    "styles": {
+      "title": { "size": 13, "line": 18, "weight": 600 },
+      "heading": { "size": 12, "line": 18, "weight": 600 },
+      "body": { "size": 13, "line": 18 },
+      "field": { "size": 13, "line": 18 },
+      "control": { "size": 13, "line": 18, "weight": 400 },
+      "controlSmall": { "size": 12, "line": 16, "weight": 400 },
+      "tag": { "size": 11, "line": 16, "weight": 400 },
+      "number": { "size": 24, "line": 30, "weight": 400 },
+      "numberLarge": { "size": 36, "line": 42, "weight": 400 },
+      "numberHero": { "size": 56, "line": 64, "weight": 400 }
+    }
+  },
+  "motion": {
+    "control": { "time": 0, "curve": [0, 0, 1, 1] },
+    "panel": { "time": 90, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 4 } },
+    "leave": { "time": 0, "curve": [0, 0, 1, 1] }
+  }
+}

@@ -92,7 +92,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
         </div>
       )}
       {nothing(actions) ? null : (
-        <div className="flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))" data-brne="status-card-actions">
+        <div className="brne-actions flex min-w-0 flex-wrap items-center gap-(--brne-group-gap,--spacing(1.5))" data-brne="status-card-actions">
           {actions}
         </div>
       )}

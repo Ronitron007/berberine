@@ -13,7 +13,16 @@
       "onError": "#111111", "success": "#1E6B2E", "successFill": "#C9F2C7", "successLine": "#111111",
       "warning": "#7A4A00", "warningFill": "#FFE9A3", "warningLine": "#111111", "shade": "#111111",
       "shine": "#FFFFFF", "accentShade": "#11111159", "accentShine": "#FFFFFF00", "glow": "#FFD03566",
-      "errorGlow": "#FF6B5E66", "errorNote": "#FFDAD4", "errorNoteLine": "#111111", "clearFill": "#FFFFFF"
+      "errorGlow": "#FF6B5E66", "errorNote": "#FFDAD4", "errorNoteLine": "#111111", "clearFill": "#FFFFFF",
+      "link": "#1B4DFF",
+      "info": "#1237B8",
+      "infoFill": "#DDE6FF",
+      "infoLine": "#111111",
+      "series1": "#FFD035",
+      "series2": "#1B4DFF",
+      "series3": "#1E6B2E",
+      "series4": "#E5484D",
+      "series5": "#111111"
     },
     "dark": {
       "page": "#161616", "card": "#161616", "control": "#2A2A2A", "popover": "#222222",
@@ -24,7 +33,16 @@
       "onError": "#111111", "success": "#8FE08B", "successFill": "#173A1B", "successLine": "#8FE08B",
       "warning": "#FFA94D", "warningFill": "#3D2506", "warningLine": "#FFA94D", "shade": "#FFFDF5",
       "shine": "#FFFFFF00", "accentShade": "#11111159", "accentShine": "#FFFFFF00", "glow": "#FFD03566",
-      "errorGlow": "#FF6B5E66", "errorNote": "#3D1512", "errorNoteLine": "#FF8A80", "clearFill": "#2A2A2A"
+      "errorGlow": "#FF6B5E66", "errorNote": "#3D1512", "errorNoteLine": "#FF8A80", "clearFill": "#2A2A2A",
+      "link": "#8FB0FF",
+      "info": "#A9C2FF",
+      "infoFill": "#1C2747",
+      "infoLine": "#A9C2FF",
+      "series1": "#FFD035",
+      "series2": "#6E93FF",
+      "series3": "#8FE08B",
+      "series4": "#FF6B60",
+      "series5": "#FFFDF5"
     }
   },
   "surface": {
@@ -87,6 +105,7 @@
   "shape": {
     "corners": { "xs": 3, "sm": 5, "md": 7, "lg": 9, "xl": 12, "panel": 14, "knob": 999 },
     "density": 1,
+    "icons": { "line": 2.75, "ends": "square" },
     "sizes": {
       "button": { "xs": { "height": 26, "side": 10 }, "sm": { "height": 30, "side": 12 }, "md": { "height": 36, "side": 16 }, "lg": { "height": 44, "side": 22 } },
       "field": { "height": 36, "side": 12 },
@@ -108,15 +127,20 @@
       "title": { "size": 17, "line": 22, "weight": 700 },
       "heading": { "size": 13, "line": 18, "weight": 800 },
       "control": { "size": 14, "line": 20, "weight": 800 },
-      "tag": { "size": 11, "line": 16, "weight": 800 },
+      "tag": { "size": 11, "line": 16, "weight": 700 },
       "number": { "size": 30, "line": 34, "weight": 700, "spacing": -0.02 },
       "numberLarge": { "size": 44, "line": 48, "weight": 700, "spacing": -0.02 },
-      "numberHero": { "size": 72, "line": 78, "weight": 700, "spacing": -0.03 }
+      "numberHero": { "size": 72, "line": 78, "weight": 700, "spacing": -0.03 },
+      "axis": { "size": 11, "line": 14, "weight": 600 },
+      "initials": { "size": 13, "weight": 700 }
     }
   },
   "motion": {
     "control": { "time": 70, "curve": [0.2, 0, 0, 1] },
     "panel": { "time": 140, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 8 } },
-    "leave": { "time": 80, "curve": [0.4, 0, 1, 1] }
-  }
+    "leave": { "time": 80, "curve": [0.4, 0, 1, 1] },
+    "arrive": { "time": 140, "curve": [0.2, 0, 0, 1], "entry": { "kind": "slide", "by": 8 } },
+    "chart": { "time": 240, "curve": [0.2, 0, 0, 1] }
+  },
+  "arrangement": { "actions": "fill" }
 }

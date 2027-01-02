@@ -10,7 +10,8 @@ import { compileSkin, wear } from '../berberine/shell/src/skin/compile.ts'
 import { LAYERS } from '../berberine/shell/src/skin/contract.ts'
 import { gatePage } from './fixtures/page-gates.mjs'
 import { LIBRARY, PAGE_CATALOG } from './fixtures/page-widget.mjs'
-import { COMBINED, IN_A_CHOSEN_ROW, other, PARTS, SIGNS, skin, states, still, titled } from './fixtures/skin-parts.mjs'
+import { arrivals, LATER, moving, STILL } from './fixtures/skin-arrival.mjs'
+import { COMBINED, IN_A_CHOSEN_ROW, laid, other, PARTS, SIGNS, skin, spread, states, still, titled } from './fixtures/skin-parts.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const { chromium } = createRequire(join(ROOT, 'berberine/storybook/package.json'))('playwright-core')
@@ -46,7 +47,7 @@ function serve(folder) {
     const api = /^\/api\/widgets\/[^/]+\/(\w+)$/.exec(url.pathname)?.[1]
     if (api === 'stream') { response.writeHead(200, { 'content-type': 'text/event-stream' }).write('data: {"type":"hello","rev":1,"programRev":1}\n\n'); return }
     if (api !== undefined) { send('application/json', JSON.stringify(answers[api])); return }
-    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states].map(compileSkin).join('\n')); return }
+    if (url.pathname === '/skin.css') { send('text/css', [skin, other, still, titled, states, laid, spread, moving].map(compileSkin).join('\n')); return }
     const asset = /^\/widget\/assets\/([\w.-]+)$/.exec(url.pathname)?.[1]
     if (asset !== undefined && readdirSync(SHELL_ASSETS).includes(asset)) { send(TYPES[extname(asset)] ?? 'application/octet-stream', readFileSync(join(SHELL_ASSETS, asset))); return }
     const file = url.pathname.replace(`/widget/${SLUG}/`, '') || 'index.html'
@@ -100,7 +101,7 @@ check('the build has the base look of the source (run build:artifacts)', sheet('
 let browser
 let server
 try {
-  const outcome = await gatePage(work, SLUG, { 'page/parts.tsx': PARTS, 'page/library.tsx': `import { Parts } from './parts.tsx'\n${LIBRARY.replace(PLAIN, '<div data-brne="note">{props.text}<Parts /></div>')}` })
+  const outcome = await gatePage(work, SLUG, { 'page/parts.tsx': PARTS, 'page/later.tsx': LATER, 'page/library.tsx': `import { Parts } from './parts.tsx'\n${LIBRARY.replace(PLAIN, '<div data-brne="note">{props.text}<Parts /></div>')}` })
   check('the page passes the page gates', outcome.build !== undefined, JSON.stringify(outcome.gates.filter((gate) => !gate.ok)))
   const folder = join(work, 'profile', SLUG, outcome.build.name)
   const built = readdirSync(folder, { recursive: true }).map(String).filter((file) => /\.(?:css|js|html)$/.test(file)).map((file) => readFileSync(join(folder, file), 'utf8')).join('\n')
@@ -265,6 +266,63 @@ try {
     await page.close()
     return missed
   }
+  const arranged = async (layers) => {
+    const page = await open(layers)
+    const found = await page.evaluate(() => {
+      const root = document.getElementById('laid')
+      const all = (selector) => [...root.querySelectorAll(selector)]
+      const box = (element) => element.getBoundingClientRect()
+      const text = (element) => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect() }
+      const [ours, hidden] = all('[data-brne=number-input]')
+      const fieldOf = (part) => { const [label, control] = [part.firstElementChild, part.querySelector('input:not([type=hidden]), textarea, button')]; return [text(label), box(control)] }
+      const beside = (part) => { const [label, control] = fieldOf(part); return Math.round(control.left - label.right) >= 12 && label.top < control.bottom && label.bottom > control.top }
+      const footer = root.querySelector('[data-slot=card-footer]')
+      const [cancel, store] = [...footer.children].map(box)
+      const tabs = root.querySelector('[data-slot=tabs-list]')
+      const [lunch, dinner] = all('[data-brne=list-row]').map(box)
+      const title = text(root.querySelector('[data-slot=card-title]'))
+      const pieces = all('label, input:not([type=hidden]), textarea, button, [data-brne=list-row], [data-slot=card-title]').filter((piece) => box(piece).width > 1).map(box)
+      return {
+        beside: [ours, ...all('[data-brne=textarea], [data-brne=chip-group], [data-brne=select]')].map(beside),
+        lost: Math.round(box(hidden.querySelector('input')).left - box(hidden).left),
+        ends: [Math.round(cancel.left - box(footer).left), Math.round(box(footer).right - store.right)],
+        shared: Math.abs(cancel.width - store.width) < 1,
+        tabs: Math.round(box(tabs.parentElement).width - box(tabs).width) === 0,
+        between: Math.round(dinner.top - lunch.bottom),
+        middle: Math.abs((title.left + title.right) / 2 - (box(root).left + box(root).right) / 2) < 1,
+        backward: pieces.filter((piece, at) => at > 0 && piece.bottom <= pieces[at - 1].top + 1).length + pieces.filter((piece, at) => at > 0 && Math.abs(piece.top - pieces[at - 1].top) < 2 && piece.left < pieces[at - 1].left).length,
+        wide: root.scrollWidth <= root.clientWidth,
+      }
+    })
+    await page.locator('#laid [data-brne=select] [role=combobox]').click()
+    const option = page.getByRole('option', { name: 'Kilogram' })
+    await option.waitFor()
+    found.tickFirst = await option.evaluate((row) => row.querySelector('svg').getBoundingClientRect().left < row.firstElementChild.getBoundingClientRect().left)
+    await page.keyboard.press('Escape')
+    await page.locator('#laid [data-brne=dialog-trigger]').click()
+    found.dialogMiddle = await page.locator('[data-brne=dialog-content]').evaluate((dialog) => {
+      const range = document.createRange()
+      range.selectNodeContents(dialog.querySelector('h2'))
+      const [title, around] = [range.getBoundingClientRect(), dialog.getBoundingClientRect()]
+      return Math.abs((title.left + title.right) / 2 - (around.left + around.right) / 2) < 1
+    })
+    await page.close()
+    return found
+  }
+  const drawnMarks = async (layers) => {
+    const page = await open(layers)
+    const style = (selector) => page.locator(selector).first().evaluate((element) => { const { color, outlineColor, outlineStyle, strokeWidth, strokeLinecap, width } = getComputedStyle(element); return { color, outlineColor, outlineStyle, strokeWidth, strokeLinecap, width } })
+    const marks = []
+    for (const control of ['#laid [role=tab]:text-is("Day")', '#plain']) {
+      await page.locator(control).focus()
+      await page.keyboard.press('Shift')
+      await page.waitForTimeout(400)
+      marks.push(await style(control))
+    }
+    const found = { marks, lines: await Promise.all(['usual', 'own', 'classed'].map((name) => style(`#${name}-line`))), chevron: await style('#laid [data-brne=select] [role=combobox] svg'), link: await style('#link') }
+    await page.close()
+    return found
+  }
   const [plain, whole, colours, surface, shape, type, dark, forced, mixed, motion] = await Promise.all([look(), look(LAYERS), look(['colours']), look(['surface']), look(['shape']), look(['type']), look(LAYERS, { colorScheme: 'dark' }), look(LAYERS, { forcedColors: 'active' }), look([`colours:${skin.name}`, `surface:${other.name}`]), look(['motion'])])
 
   check('the built page wears a skin that came after the build', whole.press.borderTopWidth === '3px' && whole.press.borderTopLeftRadius === '13px' && whole.press.fontFamily.includes('Courier New') && whole.press.backgroundColor === 'rgb(138, 28, 124)' && whole.press.color === 'rgb(255, 255, 255)', JSON.stringify(whole.press))
@@ -308,6 +366,20 @@ try {
   same('a skin sets the line between two rows and the space at the start and the end of a row', ({ line, start }) => [...line, ...start], [['1px', false, 'none', '10px', '10px'], ['2px', true, 'none', '18px', '6px']])
   same('a skin sets the gap and the side of a segment, and how wide the control becomes, and max-w-none of the author wins', ({ segments }) => segments, [['0px', '4px', 344, 344], ['7px', '9px', 200, 344]])
   same('a skin sets the distance, the width, and the inner space of a Popover and of a menu', ({ popup, menu }) => [popup, menu], [[{ gap: 4, width: 256, padding: '12px' }, { gap: 4, width: 96, padding: '4px' }], [{ gap: 13, width: 222, padding: '17px 21px' }, { gap: 13, width: 190, padding: '6px' }]])
+  const [today, moved, filled] = [await arranged(), await arranged([`arrangement:${laid.name}`]), await arranged([`arrangement:${spread.name}`])]
+  const forms = ({ beside, lost, shared, tabs, between, middle, tickFirst, dialogMiddle }) => ({ beside, lost, shared, tabs, between, middle, tickFirst, dialogMiddle })
+  check('the default look keeps each piece in its place', JSON.stringify(forms(today)) === JSON.stringify({ beside: [false, false, false, false], lost: 0, shared: false, tabs: false, between: 0, middle: false, tickFirst: false, dialogMiddle: false }), JSON.stringify(today))
+  check('a skin picks the form of each part', JSON.stringify(forms(moved)) === JSON.stringify({ beside: [true, true, true, true], lost: 0, shared: false, tabs: true, between: 4, middle: true, tickFirst: true, dialogMiddle: true }), JSON.stringify(moved))
+  check('the Buttons stand at the start, at the end, or share the width', today.ends[0] < today.ends[1] && moved.ends[0] > moved.ends[1] && filled.shared && filled.ends[0] === filled.ends[1], JSON.stringify([today, moved, filled].map(({ ends }) => ends)))
+  check('no form turns the order of the page around, and nothing is wider than its place', [today, moved, filled].every(({ backward, wide }) => backward === 0 && wide), JSON.stringify([today, moved, filled].map(({ backward, wide }) => [backward, wide])))
+  const [bare, inked, airy] = [await drawnMarks(), await drawnMarks(LAYERS), await drawnMarks([`shape:${other.name}`])]
+  check('the focus mark on a chosen tab with a strong fill has the colour of its label, and the mark on a Button keeps its own', inked.marks[0].outlineStyle === 'solid' && inked.marks[0].outlineColor === inked.marks[0].color && inked.marks[1].outlineColor !== inked.marks[1].color && bare.marks[0].outlineColor === bare.marks[1].outlineColor, JSON.stringify([bare.marks, inked.marks]))
+  check('a skin sets the line and the size of an icon, and a line of the author wins', JSON.stringify([bare, inked, airy].map(({ lines, chevron }) => [...lines.map(({ strokeWidth }) => strokeWidth), chevron.width])) === JSON.stringify([['2px', '1px', '1px', '16px'], ['2.75px', '1px', '1px', '16px'], ['1.5px', '1px', '1px', '18px']]) && inked.lines[0].strokeLinecap === 'square', JSON.stringify([bare, inked, airy].map(({ lines, chevron }) => [lines, chevron])))
+  check('a link has a colour of its own', bare.link.color === plain.title.color && inked.link.color === 'rgb(27, 77, 255)', JSON.stringify([bare.link, plain.title, inked.link]))
+  const [silent, arriving, calm] = [await arrivals(open), await arrivals(open, [`motion:${moving.name}`]), await arrivals(open, [`motion:${moving.name}`], { reducedMotion: 'reduce' })]
+  check('a new row of a List and of a Table and a new Alert move in, and they come to rest', JSON.stringify(arriving.added) === JSON.stringify({ ...STILL, moved: ['alert', 'list-row', 'table-row'] }), JSON.stringify(arriving))
+  check('a row that opens with its page or with its List, or whose List shows again, stays still', [arriving.first, arriving.opened, arriving.shown].every((seen) => JSON.stringify(seen) === JSON.stringify(STILL)), JSON.stringify(arriving))
+  check('nothing arrives in the default look or with Reduce Motion', [silent, calm].every((seen) => Object.values(seen).every((one) => JSON.stringify(one) === JSON.stringify(STILL))), JSON.stringify([silent, calm]))
   const missed = [...await missedAtTheEdge(), ...await missedAtTheEdge(LAYERS)]
   const slides = [await knobPlaces(), await knobPlaces(LAYERS), await knobPlaces(undefined, { reducedMotion: 'reduce' })]
   check('the knob of a Switch slides, and it jumps only with Reduce Motion', slides[0] > 3 && slides[1] > 3 && slides[2] === 2, JSON.stringify(slides))

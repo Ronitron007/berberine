@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import { arrangement } from './arrange.ts'
+import { besideText, icons } from './icons.ts'
 import { motion } from './motion.ts'
 import { size, sizes } from './sizes.ts'
-import { styles } from './text.ts'
+import { crowdedBy, initialsIn, styles, TEXTS } from './text.ts'
 
-export const LAYERS = ['colours', 'surface', 'shape', 'type', 'motion'] as const
+export const LAYERS = ['colours', 'surface', 'shape', 'type', 'motion', 'arrangement'] as const
 export type Layer = (typeof LAYERS)[number]
 
 export const ROLES = {
@@ -11,34 +13,43 @@ export const ROLES = {
   card: { reads: '--card', sets: ['dsw-alias-bg-layer-1'], about: 'the fill of a box' },
   control: { reads: '--control', sets: ['bb-control'], falls: 'card', about: 'the fill of a plain control at rest, such as a plain Button or a chip' },
   popover: { reads: '--popover', sets: ['dsw-alias-bg-layer-2'], about: 'the fill of a box that floats' },
-  fill: { reads: '--secondary', sets: ['dsw-alias-interactive-bg-hover-solid', 'dsw-alias-state-warn-bg', 'dsw-alias-markdown-inline-code', 'bb-info-fill'], about: 'a quiet fill, such as a second Button' },
+  fill: { reads: '--secondary', sets: ['dsw-alias-interactive-bg-hover-solid', 'dsw-alias-state-warn-bg', 'dsw-alias-markdown-inline-code'], about: 'a quiet fill, such as a second Button' },
   chosen: { reads: '--chosen', sets: ['bb-chosen'], falls: 'fill', about: 'the quiet fill of a chosen item, such as a chosen row. It is not a warning' },
   hover: { reads: '--accent', sets: ['dsw-alias-interactive-bg-hover'], about: 'the fill under the pointer' },
   well: { reads: '--well', sets: ['dsw-alias-bg-skeleton', 'bb-glass-mist'], about: 'the fill of a field and of a groove' },
   veil: { reads: '--backdrop', sets: ['bb-backdrop'], about: 'the sheet behind a Dialog' },
-  text: { reads: '--foreground', sets: ['dsw-alias-label-primary', 'dsw-alias-link', 'dsw-alias-state-business-primary', 'dsw-alias-state-warn-label', 'bb-info-text'], about: 'text' },
-  muted: { reads: '--dsw-alias-label-tertiary', sets: ['dsw-alias-label-tertiary', 'dsw-alias-label-secondary', 'dsw-alias-state-idle-primary', 'bb-chart-5'], about: 'text of less weight' },
-  accent: { reads: '--primary', sets: ['dsw-alias-button-primary-fill', 'dsw-alias-brand-primary', 'bb-chart-1'], about: 'the one loud colour' },
+  text: { reads: '--foreground', sets: ['dsw-alias-label-primary', 'dsw-alias-state-warn-label'], about: 'text' },
+  muted: { reads: '--dsw-alias-label-tertiary', sets: ['dsw-alias-label-tertiary', 'dsw-alias-label-secondary', 'dsw-alias-state-idle-primary'], about: 'text of less weight' },
+  accent: { reads: '--primary', sets: ['dsw-alias-button-primary-fill', 'dsw-alias-brand-primary'], about: 'the one loud colour' },
   onAccent: { reads: '--primary-foreground', sets: ['dsw-alias-button-primary-text'], about: 'text on the accent' },
   accentLine: { reads: '--primary-border', sets: ['dsw-alias-button-primary-border', 'dsw-alias-border-l3'], about: 'the line of an accent surface, and the accent as text' },
-  accentPressed: { reads: '--primary-pressed', sets: ['bb-accent-pressed', 'bb-chart-3'], about: 'the accent while it is pressed' },
+  accentPressed: { reads: '--primary-pressed', sets: ['bb-accent-pressed'], about: 'the accent while it is pressed' },
   line: { reads: '--input', sets: ['dsw-alias-border-l2'], about: 'the line of a control or a box. A person must see it on a card' },
   divider: { reads: '--border', sets: ['bb-divider'], falls: 'line', about: 'the line between two rows or two parts of a page. It may be quiet' },
-  hairline: { reads: '--dsw-alias-border-l1', sets: ['dsw-alias-border-l1', 'bb-info-border'], about: 'a faint line, such as the edge of a lit pane' },
+  hairline: { reads: '--dsw-alias-border-l1', sets: ['dsw-alias-border-l1'], about: 'a faint line, such as the edge of a lit pane' },
   thumbLine: { reads: '--thumb-border', sets: ['bb-thumb-border'], about: 'the line of a thumb, also on the accent' },
   focus: { reads: '--ring', sets: ['bb-focus'], about: 'the focus mark' },
   error: { reads: '--destructive-text', sets: ['dsw-alias-state-error-primary'], about: 'error text' },
-  errorFill: { reads: '--destructive', sets: ['bb-error-fill', 'bb-chart-4'], about: 'the fill of a control that destroys' },
+  errorFill: { reads: '--destructive', sets: ['bb-error-fill'], about: 'the fill of a control that destroys' },
   onError: { reads: '--destructive-foreground', sets: ['bb-on-berry'], about: 'text on the error fill' },
   errorNote: { reads: '--error-note', sets: ['bb-error-note'], falls: 'card', about: 'the fill of an error message, such as an Alert' },
   errorNoteLine: { reads: '--error-note-line', sets: ['bb-error-note-line'], falls: 'error', about: 'the line of an error message' },
   clearFill: { reads: '--clear-fill', sets: ['bb-clear-fill'], falls: 'none', about: 'the fill of a label with no tone, such as an outline Badge' },
-  success: { reads: '--success', sets: ['bb-success-text', 'dsw-alias-state-success-primary', 'bb-chart-2'], about: 'success text' },
+  success: { reads: '--success', sets: ['bb-success-text', 'dsw-alias-state-success-primary'], about: 'success text' },
   successFill: { reads: '--success-fill', sets: ['bb-success-fill'], about: 'the fill of a success note' },
   successLine: { reads: '--success-border', sets: ['bb-success-border'], about: 'the line of a success note' },
   warning: { reads: '--warning', sets: ['bb-warning-text', 'bb-warning-dot', 'bb-warning-dot-line', 'dsw-alias-state-warn-primary', 'dsw-alias-state-done-primary'], about: 'warning text, and the dot of a warning state' },
   warningFill: { reads: '--warning-fill', sets: ['bb-warning-fill'], about: 'the fill of a warning note' },
   warningLine: { reads: '--warning-border', sets: ['bb-warning-border'], about: 'the line of a warning note' },
+  link: { reads: '--link', sets: ['dsw-alias-link'], falls: 'text', about: 'the words of a link' },
+  info: { reads: '--info', sets: ['bb-info-text', 'dsw-alias-state-business-primary'], falls: 'text', about: 'the text and the dot of a message that only informs' },
+  infoFill: { reads: '--info-fill', sets: ['bb-info-fill'], falls: 'fill', about: 'the fill of a message that only informs' },
+  infoLine: { reads: '--info-border', sets: ['bb-info-border'], falls: 'hairline', about: 'the line of a message that only informs' },
+  series1: { reads: '--chart-1', sets: ['bb-chart-1'], falls: 'accent', about: 'the first series of a Chart, and a Heatmap' },
+  series2: { reads: '--chart-2', sets: ['bb-chart-2'], falls: 'success', about: 'the second series of a Chart' },
+  series3: { reads: '--chart-3', sets: ['bb-chart-3'], falls: 'accentPressed', about: 'the third series of a Chart' },
+  series4: { reads: '--chart-4', sets: ['bb-chart-4'], falls: 'errorFill', about: 'the fourth series of a Chart' },
+  series5: { reads: '--chart-5', sets: ['bb-chart-5'], falls: 'muted', about: 'the fifth series of a Chart' },
   shade: { reads: '--bb-depth-shadow', sets: ['bb-depth-shadow'], about: 'the dark side of depth' },
   shine: { reads: '--bb-depth-hilite', sets: ['bb-depth-hilite'], about: 'the light side of depth' },
   accentShade: { reads: '--bb-accent-press-shadow', sets: ['bb-accent-press-shadow'], about: 'the dark side of a pressed accent' },
@@ -60,6 +71,9 @@ export type Layered = 'accent+onAccent/10' | 'errorFill+onError/10' | 'fill+text
 export type Ref = Role | Layered | `${Role}/${number}` | `tone.${ToneKey}` | `tone.${ToneKey}/${number}` | 'none' | 'inherit'
 
 const KEEPS_MUTED: readonly Ref[] = ['inherit', 'text', 'muted']
+const AROUND: readonly Ref[] = ['text', 'muted', 'inherit']
+const MARKED_INSIDE: readonly string[] = ['flat', 'choice']
+export const marksInItsInk = (name: Material, state: State, { ink = 'inherit' }: Change) => MARKED_INSIDE.includes(name) && isChosen(state) && !AROUND.includes(ink)
 export const mutedOf = (ink: Ref): Ref => ink === 'tone.ink' ? 'tone.muted' : KEEPS_MUTED.includes(ink) ? 'muted' : ink
 
 const tone = (fill: Ref, hover: Ref, pressed: Ref, ink: Ref, line: Ref, mark: Ref, over: Partial<Record<ToneKey, Ref>> = {}): Record<ToneKey, Ref> => ({ fill, hover, pressed, ink, line, mark, muted: 'muted', shine: 'shine', shade: 'shade', ...over })
@@ -71,7 +85,7 @@ export const TONES = {
   error: tone('errorNote', 'errorNote', 'errorNote', 'error', 'errorNoteLine', 'error'),
   success: tone('successFill', 'successFill', 'successFill', 'success', 'successLine', 'success'),
   warning: tone('warningFill', 'warningFill', 'warningFill', 'warning', 'warningLine', 'warning'),
-  info: tone('fill', 'fill', 'fill', 'text', 'hairline', 'text'),
+  info: tone('infoFill', 'infoFill', 'infoFill', 'info', 'infoLine', 'info'),
   clear: tone('clearFill', 'hover', 'hover', 'text', 'line', 'text'),
 } as const
 export type Tone = keyof typeof TONES
@@ -164,6 +178,9 @@ const CLEAR = new RegExp(`^(?:none|${SEE_THROUGH.join('|')})$`)
 const NO_INK = /\/|^tone\.(?!(?:ink|muted|mark)$)/
 export const POPUPS = ['overlay', 'dialog', 'tip'] as const satisfies Material[]
 const BOXES: readonly Material[] = ['plate', ...POPUPS]
+const HOLDS_A_TITLE: readonly Material[] = ['plate', 'overlay', 'dialog', 'bar']
+const BARE = 20
+const UPRIGHT = 180
 const SOFT = 8
 export const HALF = 50
 
@@ -201,9 +218,10 @@ export const strengthOf = (fill: Ref) => fill === 'none' ? 0 : Number(fill.split
 export const seesThrough = ({ fill = 'none' }: Change) => fill !== 'none' && strengthOf(fill) < 100
 export const lastOf = ({ rest: first, scrolled }: Looks): Change => ({ ...first, ...scrolled })
 
+const hidesText = (recipe: Change) => !seesThrough(recipe) || ((recipe.blur ?? 0) >= SOFT && strengthOf(recipe.fill ?? 'none') >= HALF)
+
 function* throughFaults(path: string[], recipe: Change): Generator<{ path: string[], message: string }> {
-  const { fill = 'none', blur = 0 } = recipe
-  if (seesThrough(recipe) && (blur < SOFT || strengthOf(fill) < HALF)) yield { path, message: `text over text can not be read. A box or a bar that content shows through needs a blur of ${String(SOFT)} or more and a strength of ${String(HALF)} or more` }
+  if (!hidesText(recipe)) yield { path, message: `text over text can not be read. A box or a bar that content shows through needs a blur of ${String(SOFT)} or more and a strength of ${String(HALF)} or more` }
 }
 
 function* barFaults(looks: Looks): Generator<{ path: string[], message: string }> {
@@ -220,6 +238,10 @@ export function spansOf(name: Material, looks: Looks, among: readonly State[] = 
 
 function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: boolean): Generator<{ path: string[], message: string }> {
   const { states, may, tones, line, shifts, outermost, corner } = MATERIALS[name]
+  if (first.shift?.some((step) => step !== 0) === true) yield { path: ['rest', 'shift'], message: 'a control at rest stays in its place. Write the shift in a state, such as pressed' }
+  if (name === 'flat' && (strengthOf(first.fill) > BARE || (first.sheen ?? null) !== null)) yield { path: ['rest', 'fill'], message: `flat has no body at rest, so that a chosen row shows below it. Write none, or a strength of ${String(BARE)} or less` }
+  const segments = first.sheen
+  if (name === 'track' && segments !== undefined && segments !== null && segments.angle % UPRIGHT !== 0 && segments.stops.some(({ at, colour }, index) => { const next = segments.stops[index + 1]; return next !== undefined && next.colour !== colour && next.at - at < BARE })) yield { path: ['rest', 'sheen'], message: 'a hard edge across a track makes one of its segments look chosen. Turn the sheen to 180, or put its stops farther apart' }
   const toned = tones.length > 1
   const given: Partial<Record<State, Change | undefined>> = { rest: first, ...others }
   for (const state of states) if (given[state] === undefined) yield { path: [state], message: `${name} needs a look for ${state}${MAY_STAY.includes(state) ? '. Write {} when it does not change' : ''}` }
@@ -241,6 +263,7 @@ function* faults(name: Material, { rest: first, ...others }: Looks, needsLine: b
       if (key === 'fill' && BOXES.includes(name) && typeof value === 'string' && CLEAR.test(value.split('/')[0] ?? '')) yield { path: [state, key], message: `${name} needs a colour that is not see-through, because it can lie over other text` }
       if (key === 'lineWidth' && state !== 'rest') yield { path: [state, key], message: 'only the look at rest sets the width of the line, so that a control keeps its size' }
       if (key === 'ink' && typeof value === 'string' && (NO_INK.test(value) || CLEAR.test(value))) yield { path: [state, key], message: 'text needs a full colour. Of a tone, take tone.ink, tone.muted, or tone.mark' }
+      if (key === 'ink' && value === 'muted' && HOLDS_A_TITLE.includes(name)) yield { path: [state, key], message: `${name} holds a title and a quiet text, and they must not look the same. Write text or inherit` }
       if (name === 'choice' && !WITH_A_BODY.includes(state) && key !== 'ink') yield { path: [state, key], message: 'this state can change only the ink of a choice, because its label can be apart from its body' }
       if (key === 'corner' && !(corner && CORNER_MOVES.includes(state))) yield { path: [state, key], message: corner ? `the corner at rest comes from the shape. A look can change it for ${CORNER_MOVES.join(', ')}` : `the corner of ${name} comes from the shape` }
       if (!shifts && key in NO_SHIFT) yield { path: [state, key], message: `${name} does not move` }
@@ -278,6 +301,7 @@ const shape = z.strictObject({
   corners: z.strictObject({ xs: size(0, 8), sm: size(0, 14), md: size(0, 16), lg: size(0, 20), xl: size(0, 24), panel: size(0, 28), knob: size(0, 999) }),
   density: size(0.875, 1.125),
   sizes: sizes.optional(),
+  icons: icons.optional(),
 })
 const font = z.string().regex(/^[A-Za-z][A-Za-z0-9 -]{0,40}$/, 'write the name of one font')
 const type = z.strictObject({
@@ -300,5 +324,16 @@ export const skinSchema = z.strictObject({
   shape: shape.optional(),
   type: type.optional(),
   motion: motion.optional(),
+  arrangement: arrangement.optional(),
+}).superRefine(({ shape, type }, context) => {
+  if (type === undefined) return
+  const crowded = crowdedBy(type.strong, type.styles)
+  if (crowded !== undefined) context.addIssue({ code: 'custom', path: ['type', 'strong'], message: crowded })
+  const wide = type.styles?.initials && initialsIn(type.styles.initials.size, shape)
+  if (wide !== undefined) context.addIssue({ code: 'custom', path: ['type', 'styles', 'initials', 'size'], message: wide })
+  if (shape?.icons === undefined) return
+  const { size: letters, weight = type.strong } = { ...TEXTS.control.own, ...type.styles?.control }
+  const message = besideText(shape.icons, { size: letters, weight })
+  if (message !== undefined) context.addIssue({ code: 'custom', path: ['shape', 'icons', 'line'], message })
 })
 export type Skin = z.output<typeof skinSchema>

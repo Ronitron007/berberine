@@ -140,6 +140,7 @@ const REFUSED_MIXES = {
   'bevel on frost': 'in the dark mode',
   'plain on frost': 'the distance of a plain one from the card or the popup below it in the dark mode',
   'plain on terminal': 'the light of a popup against the light of the page',
+  ...Object.fromEntries(['berberine', 'bevel', 'ink'].map((surface) => [`plain on ${surface}`, 'the light of a Card against the light of the page in the dark mode'])),
 }
 const NO_LINES = 'plain'
 const NEEDS_AN_OWN_GREY = 'the distance of a plain one from the card or the popup below it'

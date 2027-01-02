@@ -1,4 +1,6 @@
-import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { ARRANGED, formRules, ownForms } from './arrange.ts'
+import { type Change, fallOf, lastOf, type Layer, LAYERS, type Looks, lookOf, MATERIALS, type Material, MATERIAL_NAMES, type Moment, mutedOf, type Palette, buildsOn, CHOSEN, isChosen, momentOf, selectorsOf, spansOf, type Recipe, recipesOf, type Ref, type Role, ROLES, marksInItsInk, seesThrough, type Skin, type State, type Surface, TONE_KEYS, TONES } from './contract.ts'
+import { iconRule } from './icons.ts'
 import { fontFaces } from './fonts.ts'
 import { type Curve, type Motion } from './motion.ts'
 import { lengths } from './sizes.ts'
@@ -81,22 +83,33 @@ function held(name: Material, looks: Looks, state: State, { shift = [0, 0] }: Ch
   return [...(shift.every((step) => step === 0) ? [['translate: 0 0', ''] as [string, string]] : []), [`content: ""; position: absolute; inset: ${inset}`, '::after']]
 }
 
+const AS_ITS_WORDS = '--bb-focus: currentColor'
+function markColour(name: Material, state: State, recipe: Change, chosen: Change | undefined): string {
+  if (recipe.ink !== undefined && marksInItsInk(name, state, recipe)) return `--bb-focus: ${colourOf(recipe.ink)}`
+  return chosen !== undefined && isChosen(state) && marksInItsInk(name, 'chosen', chosen) ? AS_ITS_WORDS : ''
+}
+
 function materialRules(name: Material, looks: Looks, scope: string): string[] {
   const { rest: _rest, ...changes } = looks
   const moving = new Set(Object.values(changes).flatMap((change) => keysOf(change ?? {})))
   if (moving.has('lineSides')) for (const key of ['line', 'lineWidth'] as const) moving.add(key)
-  return recipesOf(name, looks).map(([state, recipe]) => {
+  const recipes = recipesOf(name, looks)
+  const chosen = recipes.find(([state]) => state === 'chosen')?.[1]
+  return recipes.map(([state, recipe]) => {
     const body = declarations(recipe, state === 'rest' ? new Set(keysOf(recipe)) : recipe.ink === 'muted' && moving.has('fill') ? new Set([...moving, 'ink'] as const) : moving)
     const { outermost } = MATERIALS[name]
     const rules = (part: string, look: string, inside = '') => look === '' ? [] : selectorsOf(name, state).map((selector) => {
       const rule = `${scope}.brne-${part}${outermost ? `:where(:not(.brne-${part} *))` : ''}${selector}${inside} { ${look} }`
       return selector.includes(':hover') ? `@media (hover: hover) { ${rule} }` : rule
     })
-    const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', DRAW.ink(recipe.ink, recipe)) : []
+    const mark = markColour(name, state, recipe, chosen)
+    const label = name === 'choice' && recipe.ink !== undefined ? rules('choice-label', [DRAW.ink(recipe.ink, recipe), mark].filter((line) => line !== '').join('; ')) : []
     const full = SOLID.includes(name) && recipe.fill?.includes('/') ? DRAW.fill(recipe.fill.split('/')[0] as Ref, recipe) : ''
+    const overText = name === 'plate' ? rules(name, full, '.brne-over') : []
+    const covers = name === 'flat' && state === 'chosen' && mark !== '' ? rules(name, AS_ITS_WORDS, ' > [data-covers]') : []
     const solid = rules(name, full).map((rule) => `@media (prefers-reduced-transparency: reduce) { ${rule} }`)
     const room = outermost && state === 'rest' && hasBody(recipe) ? rules(name, BODY_ROOM) : []
-    return [...rules(name, body), ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
+    return [...rules(name, body), ...rules(name, mark), ...covers, ...overText, ...room, ...label, ...solid, ...held(name, looks, state, recipe).flatMap(([look, inside]) => rules(name, look, inside))].join('\n')
   }).filter((rule) => rule !== '')
 }
 
@@ -124,10 +137,10 @@ const LEADING = TEXT_NAMES.filter((name) => TEXTS[name].font === 'title')
 const TITLE_FONT = 'font-family: var(--bb-font-brand)'
 const lines = (of: [property: string, value: string | undefined][]) => of.flatMap(([property, value]) => value === undefined ? [] : [`${property}: ${value}`]).join('; ')
 const em = (value: number | undefined) => value === undefined ? undefined : `${String(value)}em`
-const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', `${String(size)}px`], ['line-height', ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
+const rem = (size: number) => `${String(size / 16)}rem`
+const styleLines = ({ size, line, weight, spacing }: TextStyle) => lines([['font-size', rem(size)], ['line-height', line === undefined ? undefined : ratioOf(line, size)], ['font-weight', weight === undefined ? undefined : String(weight)], ['letter-spacing', em(spacing)]])
 
 function ownText(): string {
-  const rem = (size: number) => `${String(size / 16)}rem`
   return [
     ...TEXT_NAMES.map((name) => {
       const { size, line, strong } = { line: undefined, strong: false, ...TEXTS[name].own }
@@ -163,17 +176,27 @@ function entryRules(entry: Motion['panel']['entry'], scope: string): string[] {
   return [`${popup}${AWAY} { ${from([0, 1])} }`, ...Object.entries(FROM_ITS_CONTROL).map(([side, away]) => `${popup}${AWAY}:where([data-side=${side}]) { ${from(away)} }`)]
 }
 
+const arriveRules = ({ time, curve, entry }: NonNullable<Motion['arrive']>, scope: string) => [
+  '@keyframes brne-arrive { from { opacity: 0; transform: translate(0, var(--brne-arrive-from)) } }',
+  `${scope} .brne-arrive { --brne-arrive-from: ${entry.kind === 'slide' ? `-${px(entry.by)}` : '0px'}; animation: brne-arrive ${ms(time)} ${bezier(curve)} }`,
+]
+const chartRules = ({ time, curve }: NonNullable<Motion['chart']>, scope: string) => [
+  block(`${scope} body`, [['brne-chart-time', ms(time)], ['brne-chart-curve', bezier(curve)]]),
+  `@media (prefers-reduced-motion: no-preference) { ${scope} .recharts-tooltip-wrapper[style*=transition] { transition-duration: ${ms(time)} !important; transition-timing-function: ${bezier(curve)} !important } }`,
+]
+
 const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => string } = {
   colours: ({ light, dark }, scope) => [
     block(`${scope} body`, skinTokens(light)),
     `@media (prefers-color-scheme: dark) { ${block(`${scope} body`, skinTokens(dark))} }`,
   ].join('\n'),
   surface: (value, scope) => [compileSurface(value, `${scope} `), ...barLayers(value.bar, `${scope} body`), ...(value.fade === undefined ? [] : [block(`${scope} body`, [['brne-fade', `${String(value.fade)}%`]])])].join('\n'),
-  shape: ({ corners, density, sizes = {} }, scope) => block(`${scope} body`, [
+  shape: ({ corners, density, sizes = {}, icons }, scope) => [block(`${scope} body`, [
     ...Object.entries(corners).map(([name, value]): [string, string] => [name === 'knob' ? 'bb-radius-knob' : `dsw-radius-${name}`, `${String(value)}px`]),
     ['spacing', `${String(density * 0.25)}rem`],
     ...lengths(sizes, 'brne'),
-  ]),
+    ...lengths(icons?.sizes ?? {}, 'brne-icon'),
+  ]), ...(icons === undefined ? [] : [iconRule(icons, scope)])].join('\n'),
   type: ({ text, title, code, strong, controlCase, controlSpacing, styles = {} }, scope) => [
     ...fontFaces([...text, ...title ?? [], ...code]),
     block(`${scope} body`, [
@@ -186,14 +209,17 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
     `${scope} :is(${LEADING.map((name) => `.${textClass(name)}`).join(', ')}) { ${TITLE_FONT} }`,
     ...TEXT_NAMES.flatMap((name) => styles[name] === undefined ? [] : [`${name === 'body' ? `${scope} body, ` : ''}${scope} .${textClass(name)} { ${styleLines(styles[name])} }`]),
   ].join('\n'),
-  motion: ({ control, panel, leave }, scope) => [
+  motion: ({ control, panel, leave, arrive, chart }, scope) => [
     block(`${scope} body`, [
       ['default-transition-duration', ms(control.time)],
       ['default-transition-timing-function', bezier(control.curve)],
       ...Object.entries({ control, panel, leave }).flatMap(([name, { time, curve }]): [string, string][] => [[`brne-${name}-time`, ms(time)], [`brne-${name}-curve`, bezier(curve)]]),
     ]),
     ...entryRules(panel.entry, scope),
+    ...(arrive === undefined ? [] : arriveRules(arrive, scope)),
+    ...(chart === undefined ? [] : chartRules(chart, scope)),
   ].join('\n'),
+  arrangement: (forms, scope) => ARRANGED.flatMap((name) => forms[name] === undefined ? [] : formRules(name, forms[name], `${scope} `)).join('\n'),
 }
 
 const OWN_CORNER = '@property --brne-corner { syntax: "*"; inherits: false }\n'
@@ -234,7 +260,7 @@ function fixedRules(): string {
   const boxed = `${all([...OUTSIDE, ...INSIDE, 'note'])}, ${CHOSEN_CHOICE}`
   return [
     `:is(${all(['well', 'track', 'raised', 'flat', 'note'])})[aria-invalid=true] { border-color: var(--destructive-text) !important }`,
-    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } }`,
+    `@media (prefers-reduced-motion: reduce) { ${all(MATERIAL_NAMES)} { transition-property: color, background-color, border-color, outline-color, box-shadow, fill, stroke !important } .brne-enter { transition-property: none !important; transform: none !important } .brne-arrive { animation: none !important } }`,
     `@media (prefers-reduced-transparency: reduce) { ${depth} { backdrop-filter: none !important } }`,
     `@media (prefers-contrast: more) { ${all(OUTSIDE)}, ${CHOSEN_CHOICE} { box-shadow: 0 0 0 1px var(--foreground) !important } ${all(INSIDE)} { box-shadow: inset 0 0 0 1px var(--foreground) !important } ${edge('var(--foreground)')} }`,
     `@media (forced-colors: active) { ${depth} { box-shadow: none !important; background-image: none !important; backdrop-filter: none !important } ${boxed} { border: 1px solid CanvasText !important } ${CHOSEN_ROW}:not(:focus-visible) { outline: 1px solid CanvasText !important; outline-offset: -1px !important } ${edge('CanvasText')} .brne-meter { background-color: Highlight !important; forced-color-adjust: none !important } }`,
@@ -249,7 +275,7 @@ export function compileBase(base: Skin): string {
   return [
     `${PART_ORDER}\n`,
     within('tone', toneRules()),
-    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion()].join('\n')),
+    within('base', [compileSurface(base.surface), flatWithoutGlass, reach, ownText(), ownMotion(), ownForms()].join('\n')),
     within('fixed', fixedRules()),
   ].join('')
 }

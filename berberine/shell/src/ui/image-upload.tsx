@@ -60,7 +60,7 @@ function Tile({ image, name, picture, onOpen, onRemove }: TileProps) {
         onClick={onOpen}
         className={clsx("flex size-full items-center justify-center rounded-md brne-raised", FOCUS, picture === undefined && "animate-pulse bg-foreground/12 motion-reduce:animate-none")}
       >
-        {picture === null ? <ImageOffIcon aria-hidden="true" className="size-5 text-muted-foreground" /> : null}
+        {picture === null ? <ImageOffIcon aria-hidden="true" className="size-(--brne-icon-large,--spacing(5)) text-muted-foreground" /> : null}
         {typeof picture === "string" ? <img src={picture} alt="" draggable={false} className="size-full rounded-[inherit] object-cover" /> : null}
       </button>
       {onRemove === undefined ? null : (
@@ -71,7 +71,7 @@ function Tile({ image, name, picture, onOpen, onRemove }: TileProps) {
           className={clsx("absolute end-0 top-0 flex size-[max(24px,--spacing(6))] items-center justify-center rounded-sm rounded-se-md transition-colors brne-raised", FOCUS, "focus-visible:z-1")}
           data-brne="image-upload-remove"
         >
-          <XIcon aria-hidden="true" className="size-3" />
+          <XIcon aria-hidden="true" className="size-(--brne-icon-tiny,--spacing(3))" />
         </button>
       )}
     </li>
@@ -114,11 +114,11 @@ function Add({ small, hidden, max, disabled }: { small: boolean; hidden: boolean
     FOCUS,
   );
   if (small) {
-    return <FileInputTrigger aria-label={name} disabled={disabled} className={clsx("flex size-16 shrink-0 items-center justify-center rounded-md", hidden ? "sr-only" : look)} data-brne="image-upload-add"><ImagePlusIcon aria-hidden="true" className={clsx("size-5", QUIET)} /></FileInputTrigger>;
+    return <FileInputTrigger aria-label={name} disabled={disabled} className={clsx("flex size-16 shrink-0 items-center justify-center rounded-md", hidden ? "sr-only" : look)} data-brne="image-upload-add"><ImagePlusIcon aria-hidden="true" className={clsx("size-(--brne-icon-large,--spacing(5))", QUIET)} /></FileInputTrigger>;
   }
   return (
     <FileInputTrigger disabled={disabled} className={clsx("flex min-h-16 w-full min-w-0 items-center justify-center gap-2.5 rounded-md px-3 py-2 text-start", look)} data-brne="image-upload-add">
-      <ImagePlusIcon aria-hidden="true" className={clsx("size-5 shrink-0", QUIET)} />
+      <ImagePlusIcon aria-hidden="true" className={clsx("size-(--brne-icon-large,--spacing(5)) shrink-0", QUIET)} />
       <span className="flex min-w-0 flex-col">
         <span className="brne-text-control-small">{name}</span>
         <span className={clsx("brne-text-label brne-own-hint group-data-drag-accept/drop:hidden", QUIET)}>or paste, or drop {max === 1 ? "one" : "them"} here</span>
@@ -221,7 +221,7 @@ function ImageUpload({ label, hideLabel = false, value, onValueChange, save, loa
       announcement={() => null}
       onValueChange={(picked) => { void add(picked); }}
       onReject={(rejected) => { setProblem(whyNot(rejected, max)); }}
-      className={clsx("flex min-w-0 flex-col gap-1", className)}
+      className={clsx("flex min-w-0 flex-col gap-(--brne-field-gap,--spacing(1))", className)}
       data-brne="image-upload"
     >
       <div className={hideLabel ? "sr-only" : clsx("flex min-w-0 justify-between gap-2 brne-text-label text-muted-foreground", disabled && "opacity-(--brne-fade,45%)")}>
