@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, vi } from 'vitest'
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events')
   const windows: FakeWindow[] = []
-  const bar: { controls: { minimise: (slug: string) => void; close: (slug: string) => void } | undefined } = { controls: undefined }
+  const bar: { controls: { minimise: (slug: string) => void; close: (slug: string) => void; settings: (slug: string) => void } | undefined } = { controls: undefined }
   const dock: { owner: { turnOff: (slug: string) => void } | undefined; slugs: string[] } = { owner: undefined, slugs: [] }
   class FakeView {
     readonly webContents = Object.assign(new EventEmitter(), {
@@ -76,7 +76,7 @@ vi.mock('electron', () => ({
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
-    constructor(controls: { minimise: (slug: string) => void; close: (slug: string) => void }) { fake.bar.controls = controls }
+    constructor(controls: { minimise: (slug: string) => void; close: (slug: string) => void; settings: (slug: string) => void }) { fake.bar.controls = controls }
     attach() { return { setState: () => {}, load: () => {}, unload: () => {} } }
     watch() {}
     stop() {}

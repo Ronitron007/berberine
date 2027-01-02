@@ -115,7 +115,7 @@ afterEach(() => {
 function make() {
   vi.useFakeTimers()
   const owner = {
-    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), close: vi.fn(), movable: vi.fn(() => false), drag: vi.fn(), unlock: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), close: vi.fn(), movable: vi.fn(() => false), drag: vi.fn(), unlock: vi.fn(), settings: vi.fn(), done: vi.fn(),
   }
   const window = Object.assign(new EventEmitter(), {
     destroyed: false, visible: true,

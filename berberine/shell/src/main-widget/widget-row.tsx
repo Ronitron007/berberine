@@ -123,7 +123,7 @@ function ConfirmBox({ id, label, action, busy, onRun, onCancel, children }: {
   )
 }
 
-export function Controls({ widget, control, confirm }: { widget: Widget, control: RowControl, confirm?: Confirm | undefined }) {
+export function Controls({ widget, control, confirm, onOwnWindow = false }: { widget: Widget, control: RowControl, confirm?: Confirm | undefined, onOwnWindow?: boolean }) {
   const { busy, error } = control
   const [asked, setAsked] = useState(confirm)
   const confirming = confirmable(widget, asked)
@@ -135,7 +135,7 @@ export function Controls({ widget, control, confirm }: { widget: Widget, control
   }
 
   const off = widgetOff(widget)
-  const eye = eyeAction(widget)
+  const eye = onOwnWindow ? undefined : eyeAction(widget)
   return (
     <div className="flex flex-col gap-2" data-brne="controls">
       {confirming === 'remove' ? (
@@ -350,7 +350,7 @@ function kindLine(widget: Widget): string {
   return parts.join(' · ')
 }
 
-export function DetailView({ widget, detail, control, onBack, onRenamed, icon, confirm }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, onRenamed: () => void, icon?: ReactNode, confirm?: Confirm | undefined }) {
+export function DetailView({ widget, detail, control, onBack, onRenamed, icon, confirm }: { widget: Widget, detail: DetailCache, control: RowControl, onBack?: (() => void) | undefined, onRenamed: () => void, icon?: ReactNode, confirm?: Confirm | undefined }) {
   const { fetch } = detail
   useEffect(() => { fetch() }, [fetch])
   const [openAt] = useState(detail.at)
@@ -360,7 +360,7 @@ export function DetailView({ widget, detail, control, onBack, onRenamed, icon, c
   const rev = loaded?.state?.rev
   return (
     <div className="brnem-detail" data-brne="widget-details">
-      <button type="button" className="brnem-back" onClick={onBack} data-brne="detail-back">‹ Widgets</button>
+      {onBack === undefined ? null : <button type="button" className="brnem-back" onClick={onBack} data-brne="detail-back">‹ Widgets</button>}
       <div className="brnem-detail-head">
         {icon}
         <WidgetName widget={widget} onChanged={onRenamed}>
@@ -370,7 +370,7 @@ export function DetailView({ widget, detail, control, onBack, onRenamed, icon, c
         <StatusPill status={widget.status} />
       </div>
       <StatusCallout widget={widget} />
-      <Controls widget={widget} control={control} confirm={confirm} />
+      <Controls widget={widget} control={control} confirm={confirm} onOwnWindow={onBack === undefined} />
       <section className="brnem-detail-section" aria-label="Window">
         <WindowFields widget={widget} control={control} />
       </section>

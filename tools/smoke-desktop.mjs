@@ -19,6 +19,7 @@ import { checkMainActivity } from './smoke-main-activity.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
 import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkDockSwitch } from './smoke-dock-setting.mjs'
+import { checkWmBack } from './smoke-back.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
@@ -150,7 +151,7 @@ const WM_HEADER_SHOTS = join(tmpdir(), 'berberine-wm-header')
 const WM_HEADER_HEIGHT = 28
 
 const WM_NATIVE_MENU_ITEMS = JSON.stringify([
-  ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
+  ['Settings', false, true, true], ['separator', false, true, true], ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
   ['Minimise', false, true, true],
 ])
 const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
@@ -1197,6 +1198,7 @@ async function checkWmSteps(deadline) {
     return `wm: the header is not the top ${String(WM_HEADER_HEIGHT)} points of the window with the page under it: ${JSON.stringify({ barBounds: start.barBounds, pageBounds: start.pageBounds, window: start.bounds })}`
   }
   const failed = await checkWmHeader(deadline)
+    ?? await checkWmBack({ deadline, wmMain, saveWmShot, note })
     ?? await checkWmAgentRaces(deadline)
     ?? await checkWmSmallWindow(deadline)
     ?? await checkWmWindowButton(deadline)
@@ -1447,8 +1449,8 @@ async function checkWmHeader(deadline) {
   const box = menu.box
   if (!isRect(box) || box.y < WM_HEADER_HEIGHT || Math.abs(box.x + box.width - (bounds.width - 4)) > 0.5) return `wm: the menu is not under the header at the right edge of the window: ${JSON.stringify({ box, window: bounds })}`
   const items = JSON.stringify(menu.items.map((item) => [item.name, item.text, item.checked, item.shown]))
-  const want = JSON.stringify([['layer', 'Show on All Desktops', 'true', true], ['reset', 'Reset Position', null, true], ['minimise', 'Minimise', null, true]])
-  if (items !== want) return `wm: the menu of the header does not show only Show on All Desktops, Reset Position, and Minimise: ${items}`
+  const want = JSON.stringify([['settings', 'Settings', null, true], ['layer', 'Show on All Desktops', 'true', true], ['reset', 'Reset Position', null, true], ['minimise', 'Minimise', null, true]])
+  if (items !== want) return `wm: the menu of the header does not show only Settings, Show on All Desktops, Reset Position, and Minimise: ${items}`
   if (menu.closed !== true || !sameRect(menu.after, headerRect)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
   await saveWmShot('menu.png', menu.shot)
   const right = await wmMain(deadline, `
@@ -1566,7 +1568,7 @@ async function checkWmSmallWindow(deadline) {
     const closeAndRestore = () => wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } setPage(320, 300); return true').catch(() => undefined)
     if (opened?.ok !== true || items !== WM_NATIVE_MENU_ITEMS || opened.menu !== false) {
       await closeAndRestore()
-      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with only Show on All Desktops, Reset Position, and Minimise: ${JSON.stringify({ items, menu: opened?.menu })}`
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with only Settings, Show on All Desktops, Reset Position, and Minimise: ${JSON.stringify({ items, menu: opened?.menu })}`
     }
     if (!sameRect(opened.barBounds, headerRect) || opened.hover !== true) {
       await closeAndRestore()

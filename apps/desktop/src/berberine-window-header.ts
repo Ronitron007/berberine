@@ -7,7 +7,10 @@ export const WIDGET_MENU_WIDTH = 184
 export const MENU_PADDING = 4
 export const MENU_ITEM_HEIGHT = 26
 export const MENU_SEPARATOR_HEIGHT = 9
-export const WIDGET_MENU_HEIGHT = 2 * MENU_PADDING + 3 * MENU_ITEM_HEIGHT + 2 * MENU_SEPARATOR_HEIGHT + 2
+export const WIDGET_MENU_HEIGHT = 2 * MENU_PADDING + 4 * MENU_ITEM_HEIGHT + 3 * MENU_SEPARATOR_HEIGHT + 2
+const BACK_MIN_WIDTH = 240
+const BACK_MIN_HEIGHT = 120
+
 export interface ContentSize {
   readonly width: number
   readonly height: number
@@ -30,6 +33,10 @@ export function barBounds(content: ContentSize, menu: boolean): ScreenRect {
   if (!menu) return { x: 0, y: 0, width: content.width, height: header }
   const height = Math.max(header, Math.min(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT, content.height))
   return { x: 0, y: 0, width: content.width, height }
+}
+
+export function backFits(content: ContentSize): boolean {
+  return content.width >= BACK_MIN_WIDTH && content.height >= WIDGET_HEADER_HEIGHT + BACK_MIN_HEIGHT
 }
 
 export function menuFits(content: ContentSize): boolean {

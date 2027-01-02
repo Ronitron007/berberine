@@ -30,12 +30,13 @@ describe('the bar protocol', () => {
     expect(commands.map(parseBarCommand)).toEqual(commands)
     const unknown = [undefined, 'hide', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
     expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
-    const message = { layer: 'normal', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: true, menu: true, hover: true, focused: false }
+    const message = { layer: 'normal', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: true, menu: true, hover: true, focused: false, back: false }
     expect(parseBarMessage(message)).toEqual(message)
     expect(parseBarMessage({ ...message, locked: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, title: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, hover: 'yes' })).toBeUndefined()
     expect(parseBarMessage({ ...message, focused: undefined })).toBeUndefined()
+    expect(parseBarMessage({ ...message, back: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, layer: 'desktop' })).toBeUndefined()
     expect(parseBarMessage(null)).toBeUndefined()
   })
@@ -45,4 +46,11 @@ it('rejects malformed agent counts, names and empty groups before forwarding', (
   for (const sample of [[], [{ harness: 'Codex', count: 0 }], [{ harness: 7, count: 1 }]]) {
     expect(watchersSchema.safeParse({ sample }).success).toBe(false)
   }
+})
+
+describe('the room for the back (window_manager.back)', () => {
+  it('needs a window that can show a setting under the header', async () => {
+    const { backFits } = await import('../src/berberine-window-header.ts')
+    expect([backFits({ width: 240, height: 148 }), backFits({ width: 239, height: 148 }), backFits({ width: 240, height: 147 })]).toEqual([true, false, false])
+  })
 })

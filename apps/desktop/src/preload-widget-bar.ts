@@ -1,6 +1,8 @@
 import { ipcRenderer } from 'electron'
+import { exposeBack, exposeFlip } from './berberine-back-preload.ts'
 import { exposeDock, isDockPage } from './berberine-dock-preload.ts'
 import { exposeSwitcher, isSwitcherPage } from './berberine-switcher-preload.ts'
+import { FLIP_URL, isBackPage } from './berberine-window-back-protocol.ts'
 import { LAYER_MARK, parseBarMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage, type WidgetLayer } from './berberine-window-bar-protocol.ts'
 
 let state: WidgetBarMessage | undefined
@@ -46,6 +48,7 @@ function apply(): void {
   bar.dataset.menu = String(state.menu)
   bar.dataset.hover = String(state.hover)
   bar.dataset.focused = String(state.focused)
+  bar.dataset.back = String(state.back)
   const title = control('title')
   if (title !== null && title.textContent !== state.title) title.textContent = state.title
   control('more')?.setAttribute('aria-expanded', String(state.menu))
@@ -91,6 +94,8 @@ function wireLockMark(): void {
 
 if (isDockPage(location.href)) exposeDock()
 if (isSwitcherPage(location.href)) exposeSwitcher()
+if (isBackPage(location.href)) exposeBack()
+if (location.href === FLIP_URL) exposeFlip()
 
 window.addEventListener('DOMContentLoaded', () => {
   const header = control('header')
@@ -100,12 +105,14 @@ window.addEventListener('DOMContentLoaded', () => {
   wireLockMark()
   control('layer-mark')?.addEventListener('click', () => { send('layer') })
   control('more')?.addEventListener('click', () => { send('more') })
-  for (const name of ['layer', 'reset', 'minimise'] as const) control(name)?.addEventListener('click', () => { send(name) })
+  for (const name of ['settings', 'done', 'layer', 'reset', 'minimise'] as const) control(name)?.addEventListener('click', () => { send(name) })
   document.addEventListener('pointerdown', (event) => {
     if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=header], [data-bar=menu]') !== null)) send('dismiss')
   })
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && state?.menu === true) send('dismiss')
+    if (event.key !== 'Escape') return
+    if (state?.menu === true) send('dismiss')
+    else if (state?.back === true) send('done')
   })
   apply()
 })

@@ -1,0 +1,6 @@
+html, body { margin: 0; overflow: hidden; background: transparent !important; }
+
+[data-flip=place] { position: fixed; }
+[data-flip=card] { position: absolute; inset: 0; transform-style: preserve-3d; }
+[data-flip=card] img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; backface-visibility: hidden; }
+[data-flip=card] [data-flip=back] { transform: rotateY(180deg); }
