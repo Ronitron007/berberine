@@ -80,6 +80,18 @@ describe('design guide: the concept', () => {
   })
 })
 
+describe('design guide: the answers of the user', () => {
+  const start = DESIGN_GUIDE.indexOf('\n## Input from the user')
+  const section = DESIGN_GUIDE.slice(start, DESIGN_GUIDE.indexOf('\n## ', start + 1))
+
+  it('says what an answer changes, takes an answer in the user\'s own words, and takes an answered question away', () => {
+    expect(start).toBeGreaterThan(0)
+    expect(section).toMatch(/say what it changes and when/)
+    expect(section).toMatch(/also offer a text field/)
+    expect(section).toMatch(/An answered question leaves/)
+  })
+})
+
 describe('design guide: the Slot', () => {
   const slot = DESIGN_GUIDE.slice(DESIGN_GUIDE.indexOf(SLOT_HEADING))
 
