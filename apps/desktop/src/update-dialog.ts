@@ -126,6 +126,7 @@ export class DesktopUpdateDialog {
     clearTimeout(this.closing)
     this.closing = undefined
     const existing = this.view
+    if (existing !== undefined && 'aim' in existing) existing.aim(options)
     const surface = existing ?? (parent === undefined ? openMessageWindow(this.preload, { beside: options.beside, quiet: options.quiet, place: this.place }) : this.overlays.create(parent, this.preload))
     const url = parent === undefined ? MESSAGE_PAGE : page
     this.view = surface

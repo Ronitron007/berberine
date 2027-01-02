@@ -134,6 +134,58 @@ it('shows an install that fails after the hand-off, and a thrown error', async (
   expect(thrown.item()?.value).toBe('!')
 })
 
+it('keeps the question about running tasks at a second click, and shows the install after a yes', async () => {
+  const { notice, owner, publish, item, card, press } = await readyNotice()
+  item()!.open()
+  await press(0)
+  const yes = notice.ask({ message: en.updateActiveTasks, buttons: [en.updateStopTasks, en.updateLater], cancelId: 1 })
+  item()!.open()
+  notice.start()
+  expect(owner.focus).toHaveBeenCalledTimes(2)
+  expect(card()?.message).toBe(en.updateActiveTasks)
+  await press(0)
+  await yes
+  expect(card()?.message).toBe(en.updateInstalling)
+  publish({ phase: 'error', failedOperation: 'install', version, message: 'busy' })
+  expect(card()?.buttons).toEqual([en.updateTryAgain, en.later])
+})
+
+it('opens a failed install again from the menu bar, with no check and no download', async () => {
+  const { notice, owner, end, item, card, press } = await readyNotice()
+  item()!.open()
+  await press(0)
+  await end('install', { phase: 'error', failedOperation: 'install', version, message: 'busy' })
+  await press(1)
+  expect(item()).toBeUndefined()
+  notice.start()
+  expect(card()?.technicalDetails).toBe('busy')
+  expect(owner.check).toHaveBeenCalledOnce()
+  expect(owner.download).toHaveBeenCalledOnce()
+})
+
+it('brings an open card to the front, and goes when the channel changes', async () => {
+  const { notice, owner, publish, item } = await readyNotice()
+  notice.start()
+  notice.start()
+  expect(owner.focus).toHaveBeenCalledOnce()
+  publish({ phase: 'checking' })
+  expect(item()).toBeUndefined()
+})
+
+it('joins a download that already runs, and downloads nothing after the quit starts', async () => {
+  const running = make()
+  running.publish({ phase: 'downloading', version, percent: 10 })
+  running.notice.start()
+  expect(running.item()?.value).toBe('10%')
+  expect(running.owner.check).not.toHaveBeenCalled()
+
+  const quitting = make()
+  quitting.notice.start()
+  quitting.notice.stop()
+  await quitting.end('check', { phase: 'available', version })
+  expect(quitting.owner.download).not.toHaveBeenCalled()
+})
+
 it('makes no item for a check in the background, and joins a second click', async () => {
   const { notice, owner, publish, item, card } = make()
   publish({ phase: 'available', version })

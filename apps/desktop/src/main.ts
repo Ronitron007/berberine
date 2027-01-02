@@ -1056,7 +1056,8 @@ async function main(): Promise<void> {
       if (isMandatory()) {
         if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
       } else if (active || updateNotice?.confirmedRestart(updates.state.version) !== true) {
-        const result = await updateDialog.show(ownWindow ? undefined : parent, confirmation)
+        const result = updateNotice?.active === true ? await updateNotice.ask(confirmation)
+          : await updateDialog.show(ownWindow ? undefined : parent, confirmation)
         if (result.response !== 0 || isMandatory()) return false
       }
       // The update lock rejects new HTTP requests, including analytics intake.

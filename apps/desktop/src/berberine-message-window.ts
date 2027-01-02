@@ -8,6 +8,7 @@ export const MESSAGE_WIDTH = 360
 
 export interface DesktopMessageWindow extends DesktopUpdateOverlay {
   fit(height: number): void
+  aim(options: Pick<MessageWindowOptions, 'beside' | 'quiet'>): void
 }
 
 export type MessagePlace = (item: string, size: ScreenSize) => ScreenPoint | undefined
@@ -18,7 +19,8 @@ export interface MessageWindowOptions {
   readonly place?: MessagePlace | undefined
 }
 
-export function openMessageWindow(preload: string, { beside, quiet, place: placeBeside }: MessageWindowOptions = {}): DesktopMessageWindow {
+export function openMessageWindow(preload: string, options: MessageWindowOptions = {}): DesktopMessageWindow {
+  let { beside, quiet } = options
   const window = new BrowserWindow({
     width: MESSAGE_WIDTH,
     height: 160,
@@ -41,7 +43,7 @@ export function openMessageWindow(preload: string, { beside, quiet, place: place
   let placed = false
   const mouseDisplay = () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const place = (height: number): void => {
-    const item = beside === undefined ? undefined : placeBeside?.(beside, { width: MESSAGE_WIDTH, height })
+    const item = beside === undefined ? undefined : options.place?.(beside, { width: MESSAGE_WIDTH, height })
     if (item !== undefined) {
       window.setBounds({ ...item, width: MESSAGE_WIDTH, height })
       return
@@ -59,6 +61,12 @@ export function openMessageWindow(preload: string, { beside, quiet, place: place
   }
   return {
     webContents: window.webContents,
+    aim(next) {
+      quiet = next.quiet
+      if (next.beside === beside) return
+      beside = next.beside
+      placed = false
+    },
     fit(height) {
       if (window.isDestroyed()) return
       const tall = Math.ceil(height)

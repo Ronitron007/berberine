@@ -51,6 +51,7 @@ export class DesktopUpdateNotice {
   private card: symbol | undefined
   private timer: ReturnType<typeof setTimeout> | undefined
   private stopped = false
+  private asking = false
 
   constructor(private readonly owner: UpdateNoticeOwner) {}
 
@@ -63,19 +64,25 @@ export class DesktopUpdateNotice {
   start(): void {
     if (this.stopped) return
     const kind = this.notice?.kind
-    if (kind !== undefined && kind !== 'current' && kind !== 'failed') { this.open(); return }
-    const state = this.owner.state()
-    if (state.phase === 'ready' && state.version !== undefined) {
-      this.set({ kind: 'ready', version: state.version })
-      this.open()
-      return
-    }
-    void this.check()
+    if (kind !== undefined && kind !== 'current' && kind !== 'failed') { this.show(); return }
+    const held = this.held(this.owner.state())
+    if (held === undefined) { void this.check(); return }
+    this.set(held)
+    this.show()
+  }
+
+  async ask(options: UpdateDialogOptions): Promise<{ response: number }> {
+    this.card = undefined
+    this.asking = true
+    const answer = await this.owner.show({ ...options, beside: UPDATE_ITEM }).finally(() => { this.asking = false })
+    if (answer.response === 0 && this.notice?.kind === 'installing') this.open()
+    return answer
   }
 
   observe(state: DesktopUpdateState): void {
     const { notice } = this
     if (notice === undefined) return
+    if (state.phase === 'checking' || (state.phase === 'error' && state.failedOperation === 'configuration')) { this.dismiss(); return }
     if (state.phase === 'error' && state.failedOperation !== 'check') { this.fail({ ...state, phase: 'error' }); return }
     if (state.version === undefined) return
     if (state.phase === 'ready') this.ready(state.version, notice.kind !== 'installing')
@@ -95,16 +102,26 @@ export class DesktopUpdateNotice {
   private async check(): Promise<void> {
     this.set({ kind: 'checking' })
     const state = await this.run('check', () => this.owner.check())
-    if (state === undefined || this.notice?.kind !== 'checking') return
+    if (state === undefined || this.stopped || this.notice?.kind !== 'checking') return
     if (state.phase === 'idle') {
       this.set({ kind: 'current' })
       this.open(true)
       this.timer = setTimeout(() => { this.dismiss() }, UP_TO_DATE_MS)
       return
     }
-    if (state.version !== undefined && (state.phase === 'available' || state.phase === 'error')) await this.download(state.version)
+    if (state.version !== undefined && (state.phase === 'available' || (state.phase === 'error' && state.failedOperation === 'download'))) await this.download(state.version)
     else if (state.phase === 'ready') this.observe(state)
     else this.dismiss()
+  }
+
+  private held(state: DesktopUpdateState): UpdateNotice | undefined {
+    const { version } = state
+    if (version === undefined) return undefined
+    if (state.phase === 'ready') return { kind: 'ready', version }
+    if (state.phase === 'downloading' || state.phase === 'verifying') {
+      return { kind: 'downloading', version, percent: Math.floor(state.percent ?? 0), verifying: state.phase === 'verifying' }
+    }
+    return state.phase === 'error' && state.failedOperation === 'install' ? { kind: 'failed', state: { ...state, phase: 'error' } } : undefined
   }
 
   private async download(version: string): Promise<void> {
@@ -185,12 +202,12 @@ export class DesktopUpdateNotice {
     this.owner.dock(notice === undefined || this.stopped ? [] : [{
       slug: UPDATE_ITEM, title: this.owner.messages().updatesItem, value: dockValue(notice), look: LOOK,
       minimisedAt: this.since, attentionAt: this.attentionAt,
-      open: () => { this.fromDock() },
+      open: () => { this.show() },
     }])
   }
 
-  private fromDock(): void {
-    if (this.card !== undefined) this.owner.focus()
+  private show(): void {
+    if (this.card !== undefined || this.asking) this.owner.focus()
     else this.open()
   }
 
