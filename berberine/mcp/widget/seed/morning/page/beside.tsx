@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { SlotData } from '@berberine/shell/slot'
 import { Composer } from '@berberine/shell/ui/composer.tsx'
 import { useCall } from '@berberine/widget-kit'
-import { Agreed, LooseQuestion, NewIdea } from './asked.tsx'
+import { Agreed, LooseQuestions, NewIdea } from './asked.tsx'
 import type { DayData, Run } from './data.ts'
 import type { Model } from './day-model.ts'
 import { keepDraft, readDraft } from './drafts.ts'
@@ -52,7 +52,7 @@ export function Beside({ data, slot, opened, model, now, hands, run, status }: {
   return (
     <aside>
       <p role="status" className={status.error === '' ? 'said' : 'bad'}>{status.error || status.said}</p>
-      <LooseQuestion data={data} slot={slot} opened={opened} />
+      <LooseQuestions data={data} slot={slot} opened={opened} />
       <NewIdea data={data} slot={slot} run={run} />
       <Agreed owed={data.owed} run={run} />
       <NoteBox />
