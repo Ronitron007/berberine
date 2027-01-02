@@ -8,7 +8,8 @@
    background foreground card card-foreground popover popover-foreground primary primary-foreground secondary
    secondary-foreground muted muted-foreground accent accent-foreground destructive destructive-foreground
    destructive-text primary-border thumb-border backdrop link info info-fill info-border success success-fill
-   success-border warning warning-fill warning-border border input ring chart-1 chart-2 chart-3 chart-4 chart-5
+   success-border warning warning-fill warning-border warning-dot warning-dot-line border input ring chart-1 chart-2
+   chart-3 chart-4 chart-5
 */
 
 /* brne-core:begin. Do not change this block: the install compares it with the template. */
