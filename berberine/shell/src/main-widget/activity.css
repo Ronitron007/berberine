@@ -5,7 +5,7 @@
 
 .brnem-call-filters { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 2px 0 6px; }
 
-.brnem-calls { margin: 0; padding: 4px; border-radius: 12px; background: var(--background); box-shadow: inset 0 1px 0 var(--bb-depth-hilite), 0 3px 3px -3px var(--bb-depth-shadow); list-style: none; }
+.brnem-calls { margin: 0; padding: 4px; border-radius: 12px; background: var(--background); list-style: none; }
 .brnem-calls li + li { margin-top: 2px; }
 .brnem-calls-note { padding: 8px 6px; }
 .brnem-calls-none { display: flex; flex: 1; flex-direction: column; justify-content: center; padding: 0 32px; }

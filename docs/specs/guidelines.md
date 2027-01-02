@@ -1,6 +1,6 @@
 # Design guidelines and the new look `guidelines`
 
-**Status: merged on 2026-12-30 with [Ronitron007/berberine#649](https://github.com/Ronitron007/berberine/pull/649). The part of the new look that a skin can say is the skin Plain. No skin picker exists in the app, and the look of today stays the default. The operator decides if Plain becomes the default.**
+**Status: merged on 2026-12-30 with [Ronitron007/berberine#649](https://github.com/Ronitron007/berberine/pull/649). The part of the new look that a skin can say is the skin Plain. On 2026-12-31 the operator decided that Plain is the default look of the app, also for widgets built before it (`skins.default`). No skin picker exists in the app.**
 
 The operator said on 2026-12-29 that the apps look tasteless and dated. He asked for the design guidelines of Material 3 and of the Apple Human Interface Guidelines, sorted and ranked. He also asked for a search with the pictures of the guides, and for a new version of the parts that he can compare.
 
@@ -71,7 +71,7 @@ One idea holds the look together. Space separates, a fill groups, yellow means "
 
 Where the two guides contradict, the value for a pointer on a Mac wins. 18 guidelines contradict. The field `pick` of each one gives our choice, and `pick_why` gives its reason.
 
-The new look has no soft depth. Thus it goes against the decision of 2026-12-02 in [`design.decisions`](design.md). The parts that ship keep that decision until the operator changes it.
+The new look has no soft depth. Thus it goes against the decision of 2026-12-02 in [`design.decisions`](design.md). On 2026-12-31 the operator changed that decision (`skins.default`).
 
 ## What the checker found `guidelines.counts`
 
@@ -132,8 +132,8 @@ The largest groups of missing points are pieces that the parts do not have, beha
 
 - On 2026-12-30 the operator chose orange for warnings, with a warning icon. Yellow keeps one meaning, which is "press this". Plain has the orange. The icon shows in each skin.
 
-## Open points `guidelines.open`
+- On 2026-12-31 the operator said yes to Plain as the default for everyone, with no switcher for now. It replaces the look before it, and with it the soft depth of `design.decisions`. Widgets built before it get it too (`skins.default`).
 
-- Does Plain replace the look of today, and with it the soft depth of `design.decisions`?
+## Open points `guidelines.open`
 
 - Can the install answer of an agent page have hints from the checker? `design.agents` says that no gate warns about design.

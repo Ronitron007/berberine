@@ -32,6 +32,20 @@ describe('a layer lies above or below another one', () => {
     expect(over('card/80', 20)).toBe(true)
     expect(over('card', 0)).toBe(false)
   })
+
+  it.each([
+    ['text/0', 'color-mix(in srgb, var(--foreground) 0%, var(--card))'],
+    ['card/20', 'color-mix(in srgb, var(--card) 20%, var(--card))'],
+  ])('and a panel with the fill %s has the colour there that its words are measured on', (fill, colour) => {
+    const skin = loadSkin('ink.json')
+    Object.assign(skin.surface.plate.rest, { fill, ink: 'text' })
+    expect(compileSkin(readSkin(skin))).toContain(`:root[data-skin-surface="ink"] .brne-plate.brne-over { background-color: ${colour} }`)
+  })
+
+  it('and a groove keeps its shade for a person who asks for less transparency', () => {
+    const less = compileSkin(readSkin(loadSkin('plain.json'))).split('\n').filter((line) => line.includes('prefers-reduced-transparency') && line.includes('.brne-track'))
+    expect(less).toEqual([expect.stringContaining('{ background-color: color-mix(in srgb, var(--foreground) 9%, var(--card)) }')])
+  })
 })
 
 describe('text and marks are measured where they lie', () => {

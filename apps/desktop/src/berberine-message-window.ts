@@ -1,4 +1,5 @@
-import { BrowserWindow, nativeTheme, screen } from 'electron'
+import { BrowserWindow, screen } from 'electron'
+import { windowFill } from './berberine-skin.ts'
 import type { DesktopUpdateOverlay } from './update-overlay.ts'
 
 export const MESSAGE_PAGE = 'dsh-app://shell/berberine-message.html'
@@ -23,7 +24,7 @@ export function openMessageWindow(preload: string): DesktopMessageWindow {
     maximizable: false,
     fullscreenable: false,
     title: 'berberine',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0A0A0B' : '#F4F5F6',
+    backgroundColor: windowFill(),
     webPreferences: { preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true },
   })
   window.setAlwaysOnTop(true, 'modal-panel')

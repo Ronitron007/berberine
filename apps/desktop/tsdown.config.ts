@@ -23,15 +23,16 @@ const preloadImports = { packages: new Set(['electron', 'events', 'timers', 'url
 const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
 /**
- * skins.main_pages: Electron main takes the colours of the header and of each window fill from the skin source of the
- * shell (`src/berberine-skin.ts`). tsc writes `src` to `lib/types`, one folder deeper, so the relative import of the
- * skin source resolves here to the file, and rolldown puts its values in the main bundle. The packaged app needs no
- * file of the shell.
+ * skins.default: Electron main takes the colours of the header and of each window fill, and the marks of each page, from
+ * the default skin of the shell (`src/berberine-skin.ts`, `src/berberine-skin-door.ts`). tsc writes `src` to
+ * `lib/types`, one folder deeper, so the relative import of the skin source resolves here to the file, and rolldown puts
+ * its values in the main bundle. The packaged app needs no file of the shell for them. A preload reaches the same import
+ * through `src/update-dialog.ts`, and rolldown leaves the values out of it.
  */
-const SKIN_SOURCE = fileURLToPath(new URL('../../berberine/shell/src/skins.json', import.meta.url))
+const SKIN_SOURCE = fileURLToPath(new URL('../../berberine/shell/src/skin/default.json', import.meta.url))
 const skinSourcePlugin = {
   name: 'berberine-skin-source',
-  resolveId: (source: string) => source.endsWith('/berberine/shell/src/skins.json') ? SKIN_SOURCE : null,
+  resolveId: (source: string) => source.endsWith('/berberine/shell/src/skin/default.json') ? SKIN_SOURCE : null,
 }
 
 /** Use the client environment this build already received, otherwise the repository's own version and commit. */
@@ -120,7 +121,7 @@ export default defineConfig([
   ...(['preload-app', 'preload-welcome', 'preload-platform-account', 'preload-mandatory', 'preload-update-dialog', 'preload-widget-bar'] as const).map(name => ({
     // Sandboxed Electron preloads run as CommonJS even though the application package is ESM.
     entry: { [name]: `lib/types/${name}.js` },
-    plugins: [packagedImportsPlugin(preloadImports)],
+    plugins: [skinSourcePlugin, packagedImportsPlugin(preloadImports)],
     outDir: 'lib',
     format: 'cjs' as const,
     codeSplitting: false,

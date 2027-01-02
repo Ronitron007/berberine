@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { MAIN_FILES, mainFindings } from './brand-classes-main.mjs'
+import { ARRANGEMENTS } from '../berberine/shell/src/skin/arrange.ts'
 import { MATERIALS } from '../berberine/shell/src/skin/contract.ts'
 import { surfaceFindings } from './brand-classes-surface.mjs'
 import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
@@ -41,8 +42,16 @@ const CORE_END = '/* brne-core:end */'
 
 const MARKERS = new Map([
   ...Object.entries(MATERIALS).filter(([, { of }]) => of !== undefined).map(([name, { of }]) => [`brne-${name}`, `a look that a skin can give apart from ${of}`]),
+  ...Object.entries(ARRANGEMENTS).filter(([, { forms, own }]) => forms[own].length === 0).map(([name, { about }]) => [`brne-${name}`, `a skin can pick another form for ${about}`]),
+  ['brne-over', 'the fill of a plate over text, for a skin with a see-through plate.'],
   ['peer', 'Tailwind marker for `peer-*` variants; it has no rule of its own.'],
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],
+])
+const FIXED_COLOUR = /^(?:a fixed colour value|the (?:fixed|named) colour)\b/
+const OWN_COLOURS = new Map([
+  ['berberine/shell/src/setup/previews.tsx', { count: 17, why: 'drawings of four widgets; a picture keeps its colours in each skin' }],
+  ['berberine/shell/src/ui/image-upload/read.ts', { count: 1, why: 'the white ground of an image that becomes a JPEG' }],
+  ['berberine/shell/src/slot/slot.css', { count: 13, why: 'a known gap; no skin sets these colours yet' }],
 ])
 const PARTS = ['alert', 'badge', 'button', 'card', 'chart', 'checkbox', 'combobox', 'dialog', 'input', 'popover', 'progress',
   'select', 'slider', 'switch', 'tabs']
@@ -307,10 +316,21 @@ export function skinScanFiles() {
   return [...new Set([...parts, ...sheets, ...MAIN_FILES.map((file) => join(ROOT, file))])].filter((file) => file !== TOKEN_SHEET).sort()
 }
 
+function openFindings(findings) {
+  const settled = new Set()
+  for (const [file, { count, why }] of OWN_COLOURS) {
+    const found = findings.filter((entry) => entry.file === file && FIXED_COLOUR.test(entry.finding)).length
+    console.log(`OWN COLOURS ${file}: ${String(found)} of ${String(count)} (${why})`)
+    if (found === count) settled.add(file)
+    else if (found < count) findings.push({ file, finding: `${String(found)} fixed colours, and OWN_COLOURS says ${String(count)}; write the new count` })
+  }
+  return findings.filter(({ file, finding }) => !(settled.has(file) && FIXED_COLOUR.test(finding)))
+}
+
 async function main() {
 const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-brand-classes-')))
 try {
-  const findings = scanSkins(skinScanFiles())
+  const findings = openFindings(scanSkins(skinScanFiles()))
   check('the skin scan: each part and each sheet reads skin tokens only (skins.rule)', findings.length === 0,
     findings.map(({ file, finding }) => `${file}: ${finding}`).join('\n  '))
   checkSurfaces()

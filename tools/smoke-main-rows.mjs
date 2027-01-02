@@ -245,6 +245,8 @@ async function checkTwelve(h, bundles) {
     if (!moved.ok || windows.some((value) => value !== visible)) return `main rows: the batch of ${button} did not move each of the 12 widgets to ${group}: ${JSON.stringify({ heads: moved.value?.heads, windows })}`
   }
   await h.withWidgetWindows(h.deadline, `function () { for (const slug of ['sample', 'smoke-tile-1', 'smoke-tile-2', 'smoke-tile-3', 'smoke-tile-4']) this.minimiseChosen(slug, true); return true }`)
+  const regrouped = await pollRows(h, (value) => JSON.stringify(value.heads?.map((head) => head.text)) === '["On screen · 7","Minimised · 5"]', 30_000)
+  if (!regrouped.ok) return `main rows: after the minimise of 5 widgets, the list does not show 7 On screen and 5 Minimised: ${JSON.stringify(regrouped.value?.heads ?? regrouped.value)}`
   const menu = await rowMenu(h, 'smoke-tile-5', 'turnOff')
   if (menu !== undefined) return `main rows: ${menu}`
   const mixed = await pollRows(h, (value) => JSON.stringify(value.heads?.map((head) => head.text)) === '["On screen · 6","Minimised · 5","Off · 1"]' && value.rows?.some((item) => item.busy) === false, 30_000)

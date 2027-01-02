@@ -47,7 +47,7 @@ export function RowMenu({ label, items, place, onClose }: { label: string, items
     }
   }
   return createPortal(
-    <div ref={node} className="brnem-menu" role="menu" aria-label={label} style={{ left: at.x, top: at.y }} onKeyDown={keys}
+    <div ref={node} className="brnem-menu brne-overlay" role="menu" aria-label={label} style={{ left: at.x, top: at.y }} onKeyDown={keys}
       onContextMenu={(event) => { event.preventDefault() }} data-brne="row-menu">
       {items.map((item) => (
         <button key={item.id} type="button" role="menuitem" tabIndex={-1} className="brnem-menu-item" data-danger={item.danger === true ? 'true' : 'false'}
