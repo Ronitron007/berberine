@@ -18,7 +18,7 @@ function faultOf(seen, old) {
   return sheets.every((sheet, index) => loaded[index]?.[0] === sheet && loaded[index][1] > 0) ? undefined : `the first sheets are not ${sheets.join(', ')}`
 }
 
-export async function checkSkinDoor({ slug, page, socket, evaluate, soon, note }) {
+export async function checkSkinDoor({ slug, page, socket, evaluate, cdpSession, cdpCall, soon, note }) {
   const wears = async (label, old) => {
     const until = soon()
     let seen
@@ -31,7 +31,14 @@ export async function checkSkinDoor({ slug, page, socket, evaluate, soon, note }
     const fault = faultOf(seen, old)
     return fault === undefined ? undefined : `skin door: ${label}: ${fault}: ${JSON.stringify(seen)}`
   }
-  const reload = async () => { await evaluate(await socket(), 'location.reload()', soon()) }
+  const reload = async () => {
+    const session = await cdpSession(await socket(), soon())
+    try {
+      await cdpCall(session, 'Page.reload', {})
+    } finally {
+      session.close()
+    }
+  }
   const sheets = readdirSync(page, { recursive: true }).filter((name) => name.endsWith('.css')).map((name) => join(page, name)).map((path) => ({ path, text: readFileSync(path, 'utf8') }))
   const failed = await wears('a page of today', false)
   if (failed !== undefined) return failed

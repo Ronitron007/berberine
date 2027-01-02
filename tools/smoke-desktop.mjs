@@ -2856,7 +2856,7 @@ async function checkCreate(deadline) {
   let failed = await waitPages(url, 1, soon(), 'after widget_install')
   if (failed !== undefined) return `create: ${failed}`
   if (hasPage) {
-    failed = await checkSkinDoor({ slug, page: installed.body.page, socket: async () => (await findWidgetPage(slug, soon(), 'page'))?.webSocketDebuggerUrl, evaluate, soon, note })
+    failed = await checkSkinDoor({ slug, page: installed.body.page, socket: async () => (await findWidgetPage(slug, soon(), 'page'))?.webSocketDebuggerUrl, evaluate, cdpSession, cdpCall, soon, note })
     if (failed !== undefined) return `create: ${failed}`
     failed = await checkServing(slug, dir, tool, deadline)
     if (failed !== undefined) return `create: serving: ${failed}`
