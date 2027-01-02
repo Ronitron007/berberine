@@ -117,13 +117,14 @@ async function main() {
     options: {
       dmg: { type: 'string' },
       zip: { type: 'string' },
+      blockmap: { type: 'string' },
       commit: { type: 'string' },
       'expect-update-url': { type: 'string' },
       release: { type: 'boolean' },
     },
   })
   if (!values.dmg || !values.commit) {
-    throw new Error('usage: --dmg FILE [--zip FILE] --commit FULL_SHA [--expect-update-url URL] [--release]')
+    throw new Error('usage: --dmg FILE [--zip FILE] [--blockmap FILE] --commit FULL_SHA [--expect-update-url URL] [--release]')
   }
   const release = releaseAt(values.commit, root)
   const dmg = resolve(values.dmg)
@@ -157,6 +158,14 @@ async function main() {
   } else if (values.release) {
     throw new Error('release requires --zip FILE for macOS auto-updates')
   }
+  let blockmapReceipt
+  if (values.blockmap) {
+    const blockmapPath = resolve(values.blockmap)
+    if (basename(blockmapPath) !== `${base}.zip.blockmap`) throw new Error('blockmap filename does not match installed version and target')
+    blockmapReceipt = { filename: basename(blockmapPath), ...await fingerprintFile(blockmapPath) }
+  } else if (values.release) {
+    throw new Error('release requires --blockmap FILE for macOS auto-updates')
+  }
   const receipt = {
     ...identity,
     dmg: basename(dmg),
@@ -164,6 +173,7 @@ async function main() {
     sha256: dmgDigest.sha256,
     sha512: dmgDigest.sha512,
     ...(zipReceipt ? { zip: zipReceipt } : {}),
+    ...(blockmapReceipt ? { blockmap: blockmapReceipt } : {}),
   }
   if (values.release) {
     if (git(['status', '--porcelain']) || git(['rev-parse', 'HEAD']) !== values.commit) throw new Error('release requires a clean checkout at the expected commit')
