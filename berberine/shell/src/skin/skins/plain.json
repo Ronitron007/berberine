@@ -44,11 +44,14 @@
       "rest": { "fill": "tone.fill", "ink": "tone.ink", "line": "none", "lineWidth": 0, "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "hairline" }] },
       "hover": { "fill": "tone.hover", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/4" }, { "at": 100, "colour": "tone.shade/4" }] }, "shadow": [{ "x": 0, "y": 1, "blur": 3, "colour": "shade/50" }] },
       "pressed": { "fill": "tone.pressed", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/8" }, { "at": 100, "colour": "tone.shade/8" }] }, "shadow": [], "shift": [0, 1] },
+      "open": { "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "tone.shade/18" }, { "at": 100, "colour": "tone.shade/18" }] } },
       "chosen": { "fill": "chosen", "ink": "text" }
     },
     "flat": {
       "rest": { "fill": "none", "ink": "inherit" },
       "hover": { "fill": "hover" },
+      "pressed": { "fill": "hover", "sheen": { "angle": 0, "stops": [{ "at": 0, "colour": "shade/12" }, { "at": 100, "colour": "shade/12" }] } },
+      "open": { "fill": "hover" },
       "chosen": { "fill": "chosen", "ink": "text", "shadow": [{ "x": 0, "y": 0, "spread": 0.5, "colour": "hairline" }] }
     },
     "well": {

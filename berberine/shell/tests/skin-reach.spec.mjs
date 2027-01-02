@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { compileBase, compileSkin } from '../src/skin/compile.ts'
 import { readSkin } from '../src/skin/load.ts'
+import { wear } from '../src/skin/measure.ts'
 import { base, loadSkin, NAMED_PARTS, only, refusals } from './skin-files.mjs'
 
 const source = Object.fromEntries(NAMED_PARTS)
@@ -67,6 +68,13 @@ describe('a size reaches the parts that had a fixed one', () => {
   it('the colour marks of a Chart have a corner', () => {
     expect(source.chart.match(/rounded-\(--brne-chart-mark,2px\)/g)).toHaveLength(2)
     expect(source.chart).not.toContain('rounded-[')
+  })
+
+  it('an open Button of Plain keeps its body and its place, so it does not go into the page', () => {
+    const { rest, open } = wear('raised', readSkin(loadSkin('plain.json')).surface.raised)
+    const body = ({ fill, shadow, shift }) => ({ fill, shadow, shift })
+    expect(body(open)).toEqual(body(rest))
+    expect(open.sheen).not.toEqual(rest.sheen)
   })
 
   it('a skin leaves the space around a widget alone, because a page can undo it with a fixed margin', () => {

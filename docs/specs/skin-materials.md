@@ -638,6 +638,17 @@ The sixth improvement round changes the default look only in this case.
 |---|---|---|
 | Toolbar, ChipGroup, and other groups of controls | A Button beside the focused one could cover a part of its focus mark | The focused Button lies above the one beside it. The group makes a layer only while it has the focus. |
 
+The sixth improvement round changes Plain in these cases. The comparison has pictures of 351 stories in both modes.
+
+| Part | Before | Now |
+|---|---|---|
+| A Button with an open popup, and the header of an open Collapsible | They looked the same open and closed | They are darker while they are open. The body, the edge, and the place stay. |
+| A row, a tab, or a Button with no body, during a press | It looked as it does under the pointer | It is darker than under the pointer |
+| A chosen chip or Toggle under the pointer or during a press | Nothing changed | Its chosen colour gets a tint of the text colour |
+| A chosen row of a List under the pointer or during a press | It became grey, as a row that is not chosen | It keeps its chosen colour, with a tint of the text colour |
+| A row of a Table under the pointer | It had half of the grey fill that a row of a List has | It has the whole fill, as a row of a List |
+| The lowest step of a Heatmap in the light mode | It was almost the colour of the page | It has 20% of the accent colour |
+
 ## Checks `materials.checks`
 
 | Check | It fails when |
