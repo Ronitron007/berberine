@@ -15,6 +15,7 @@
     "src/create-guide.ts",
     "src/loop-check.ts",
     "src/contract-gaps.ts",
+    "src/source-copy.ts",
     "src/stored-data-check.ts",
     "src/test-gate.ts",
     "src/output-gate.ts",

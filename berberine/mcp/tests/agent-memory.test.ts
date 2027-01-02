@@ -54,7 +54,7 @@ describe('agent_memory.describe: widget_describe', () => {
 
   it('gives the title of the installed code in safe mode, also next to a name that the user picked', async () => {
     off = { reason: 'safe-mode', message: 'safe mode' }
-    const installer = { root: '/no/such/folder', source: () => Promise.resolve('/src'), stored: () => Promise.resolve(new Map([['canvas', { title: 'Canvas from code' }]])) } as never
+    const installer = { root: '/no/such/folder', sourceFolder: () => Promise.resolve({ from: 'folder', folder: '/src', recorded: '/src' }), stored: () => Promise.resolve(new Map([['canvas', { title: 'Canvas from code' }]])) } as never
     expect(await describeAnswer(ctx, installer, { slug: 'canvas' })).toMatchObject({ title: 'Canvas from code', source: '/src' })
     named = 'Mine'
     expect(await describeAnswer(ctx, installer, { slug: 'canvas' })).toMatchObject({ title: 'Mine', codeTitle: 'Canvas from code' })

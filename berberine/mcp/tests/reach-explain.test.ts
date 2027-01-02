@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { WidgetStanding, WidgetStatus } from '@berberine/widgets'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { createExplain, ReachError } from '../src/reach.ts'
+import type { SourceFolder } from '../src/source-copy.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'reach-explain-'))
 const settingsFile = join(dir, 'settings.json')
@@ -19,7 +20,9 @@ const all = [
   standing('broken', { kind: 'failed', reason: 'timer throw' }),
   standing('held', { kind: 'failed', reason: 'its saved data cannot be read', dataHeld: true }),
 ]
-const explainWith = (source: string | undefined) => createExplain({ standings: () => Promise.resolve(all), source: () => Promise.resolve(source), settingsFile })
+const at = (from: SourceFolder['from'], folder = dir): SourceFolder => ({ from, folder, recorded: from === 'copy' ? '/gone' : folder })
+const explainFrom = (source: SourceFolder | undefined) => createExplain({ standings: () => Promise.resolve(all), sourceFolder: () => Promise.resolve(source), settingsFile })
+const explainWith = (folder: string) => explainFrom(at('folder', folder))
 const missing = (slug: string) => Object.assign(new Error(`no widget ${slug}`), { code: 'unknown-widget' })
 
 describe('agent_fixes.errors: a slug that is not live', () => {
@@ -47,11 +50,16 @@ describe('agent_fixes.errors: the next step of widget-failed', () => {
   })
 
   it('names no folder and no widget_reload when the folder is gone, or when there is none', async () => {
-    for (const source of [join(dir, 'gone'), undefined]) {
-      const error = await explainWith(source)('broken', missing('broken'))
+    for (const source of [at('none'), undefined]) {
+      const error = await explainFrom(source)('broken', missing('broken'))
       expect(error).toMatchObject({ code: 'widget-failed', detail: {} })
       expect(error).toHaveProperty('nextStep', undefined)
     }
+  })
+
+  it('names the copy, a new folder, and widget_install when only the copy is left', async () => {
+    const error = await explainFrom(at('copy'))('broken', missing('broken'))
+    expect(error).toMatchObject({ code: 'widget-failed', nextStep: expect.stringMatching(/new folder.*widget_install/), detail: { source: dir } })
   })
 
   it('names no widget_reload when the mode create is off, and says to tell the user', async () => {
