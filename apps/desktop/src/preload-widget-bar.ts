@@ -1,8 +1,8 @@
 import { ipcRenderer } from 'electron'
-import { exposeBack } from './berberine-back-preload.ts'
+import { exposeBack, exposeFlip } from './berberine-back-preload.ts'
 import { exposeDock, isDockPage } from './berberine-dock-preload.ts'
 import { exposeSwitcher, isSwitcherPage } from './berberine-switcher-preload.ts'
-import { isBackPage } from './berberine-window-back-protocol.ts'
+import { FLIP_URL, isBackPage } from './berberine-window-back-protocol.ts'
 import { LAYER_MARK, parseBarMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage, type WidgetLayer } from './berberine-window-bar-protocol.ts'
 
 let state: WidgetBarMessage | undefined
@@ -95,6 +95,7 @@ function wireLockMark(): void {
 if (isDockPage(location.href)) exposeDock()
 if (isSwitcherPage(location.href)) exposeSwitcher()
 if (isBackPage(location.href)) exposeBack()
+if (location.href === FLIP_URL) exposeFlip()
 
 window.addEventListener('DOMContentLoaded', () => {
   const header = control('header')

@@ -1,29 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { parseBackTurn, WIDGET_BACK_IPC, type BackCommand, type BackTurn } from './berberine-window-back-protocol.ts'
+import { WIDGET_BACK_IPC, type BackCommand } from './berberine-window-back-protocol.ts'
 
-export interface BackBridge {
-  onTurn(listener: (turn: BackTurn) => void): () => void
-  ready(): void
-  turning(): void
-  done(): void
-}
+const send = (command: BackCommand): void => { ipcRenderer.send(WIDGET_BACK_IPC.command, command) }
 
 export function exposeBack(): void {
-  const listeners = new Set<(turn: BackTurn) => void>()
-  ipcRenderer.on(WIDGET_BACK_IPC.turn, (_event, value: unknown) => {
-    const turn = parseBackTurn(value)
-    if (turn === undefined) return
-    for (const listener of listeners) listener(turn)
+  contextBridge.exposeInMainWorld('berberineBack', { ready: () => { send('ready') }, done: () => { send('done') } })
+}
+
+export function exposeFlip(): void {
+  contextBridge.exposeInMainWorld('berberineFlip', {
+    onStage: (listener: (stage: unknown) => void) => { ipcRenderer.on(WIDGET_BACK_IPC.stage, (_event, stage: unknown) => { listener(stage) }) },
+    onGo: (listener: () => void) => { ipcRenderer.on(WIDGET_BACK_IPC.go, () => { listener() }) },
+    drawn: () => { send('drawn') },
   })
-  const send = (command: BackCommand): void => { ipcRenderer.send(WIDGET_BACK_IPC.command, command) }
-  const bridge: BackBridge = {
-    onTurn: (listener) => {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
-    ready: () => { send('ready') },
-    turning: () => { send('turning') },
-    done: () => { send('done') },
-  }
-  contextBridge.exposeInMainWorld('berberineBack', bridge)
 }

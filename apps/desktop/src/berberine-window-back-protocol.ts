@@ -1,20 +1,33 @@
-export const WIDGET_BACK_IPC = { command: 'berberine-back:command', turn: 'berberine-back:turn' } as const
+export const WIDGET_BACK_IPC = {
+  command: 'berberine-back:command', stage: 'berberine-back:stage', go: 'berberine-back:go',
+} as const
 
 export const FLIP_MS = 420
 
 const BACK_PAGE = 'dsh-app://w-main.widget/widget/back.html'
+export const FLIP_URL = 'dsh-app://app/widget/flip.html'
 
 export type WidgetSide = 'front' | 'back'
 
-export interface BackTurn {
-  readonly to: WidgetSide
-  readonly ms: number
-  readonly image: string | undefined
+export interface StagePlace {
+  readonly x: number
+  readonly y: number
+  readonly width: number
+  readonly height: number
 }
 
-export type BackCommand = 'ready' | 'turning' | 'done'
+export interface FlipStage {
+  readonly to: WidgetSide
+  readonly ms: number
+  readonly front: string
+  readonly back: string
+  readonly place: StagePlace
+  readonly perspective: number
+}
 
-const COMMANDS: ReadonlySet<unknown> = new Set<BackCommand>(['ready', 'turning', 'done'])
+export type BackCommand = 'ready' | 'done' | 'drawn'
+
+const COMMANDS: ReadonlySet<unknown> = new Set<BackCommand>(['ready', 'done', 'drawn'])
 
 export function backUrl(slug: string): string {
   return `${BACK_PAGE}?widget=${encodeURIComponent(slug)}`
@@ -26,12 +39,4 @@ export function isBackPage(href: string): boolean {
 
 export function parseBackCommand(value: unknown): BackCommand | undefined {
   return COMMANDS.has(value) ? value as BackCommand : undefined
-}
-
-export function parseBackTurn(value: unknown): BackTurn | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const { to, ms, image } = value as Partial<Record<keyof BackTurn, unknown>>
-  if ((to !== 'front' && to !== 'back') || typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return undefined
-  if (image !== undefined && (typeof image !== 'string' || !image.startsWith('data:image/png;base64,'))) return undefined
-  return { to, ms, image }
 }

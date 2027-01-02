@@ -9,39 +9,25 @@ const DETAIL = { ok: true, slug: 'groceries', state: { rev: 1, data: {} }, rows:
 
 let Back
 let CallProvider
-let finish
-let running
-let turn
 let mounted
-const bridge = { ready: vi.fn(), turning: vi.fn(), done: vi.fn() }
+const bridge = { ready: vi.fn(), done: vi.fn() }
 
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  HTMLImageElement.prototype.decode = async () => {}
   ;({ Back } = await import('../src/back/back.tsx'))
   ;({ CallProvider } = await import('@berberine/widget-kit'))
 })
 
 beforeEach(() => {
   for (const call of Object.values(bridge)) call.mockClear()
-  window.berberineBack = { ...bridge, onTurn: (listener) => { turn = listener; return () => {} } }
-  running = []
-  Element.prototype.getAnimations = () => running
-  Element.prototype.animate = vi.fn(() => {
-    const turned = {}
-    turned.finished = new Promise((done, stop) => { finish = done; turned.cancel = vi.fn(() => { running = running.filter((item) => item !== turned); stop(new Error('cancelled')) }) })
-    running.push(turned)
-    return turned
-  })
+  window.berberineBack = bridge
 })
 
 afterEach(() => {
   act(() => { mounted.root.unmount() })
   mounted.node.remove()
-  for (const mark of ['side', 'turning']) delete document.documentElement.dataset[mark]
 })
 
-const page = () => ({ ...document.documentElement.dataset })
 const settle = () => act(async () => { await new Promise((done) => { setTimeout(done, 0) }) })
 
 async function open(answers) {
@@ -70,36 +56,6 @@ describe('window_manager.back: the settings on the back of a widget', () => {
     const node = await open({ widgets: [], widget: DETAIL })
     expect(node.querySelector('[role=alert]').textContent).toContain('does not list this widget')
     expect(bridge.ready).toHaveBeenCalledTimes(1)
-  })
-
-  it('tells Electron main that the turn starts, and rests on the back after it', async () => {
-    await open({ widgets: [WIDGET], widget: DETAIL })
-    turn({ to: 'back', ms: 420, image: 'data:image/png;base64,AA' })
-    await settle()
-    expect(bridge.turning).toHaveBeenCalledTimes(1)
-    expect(page()).toMatchObject({ side: 'back', turning: 'back' })
-    finish()
-    await settle()
-    expect(page()).toEqual({ side: 'back' })
-  })
-
-  it('swaps with no animation in 0 ms, and drops a turn that it cannot read', async () => {
-    await open({ widgets: [WIDGET], widget: DETAIL })
-    turn({ to: 'sideways', ms: 420 })
-    turn({ to: 'back', ms: 0 })
-    await settle()
-    expect(Element.prototype.animate).not.toHaveBeenCalled()
-    expect(page()).toEqual({ side: 'back' })
-    expect(bridge.turning).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps the turn back whole when it starts before the turn over ended', async () => {
-    await open({ widgets: [WIDGET], widget: DETAIL })
-    turn({ to: 'back', ms: 420, image: 'data:image/png;base64,AA' })
-    await settle()
-    turn({ to: 'front', ms: 420, image: 'data:image/png;base64,AA' })
-    await settle()
-    expect(page()).toEqual({ side: 'front', turning: 'front' })
   })
 
   it('stays on the back at Escape while it asks before a Remove', async () => {

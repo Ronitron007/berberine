@@ -9,7 +9,11 @@ import '../scroll-thumb.ts'
 import '../styles.css'
 import '../main-widget/main.css'
 import './back.css'
-import { closesOnEscape, followTurns } from './turn.ts'
+import { closesOnEscape } from './escape.ts'
+
+declare global {
+  interface Window { berberineBack?: { ready(): void, done(): void } }
+}
 
 const RowsSchema = z.array(z.looseObject({ slug: z.string() }))
 
@@ -52,31 +56,18 @@ function Settings({ widget, again }: { widget: Widget, again: () => void }) {
 
 export function Back({ slug }: { slug: string }) {
   const { read, again } = useWidget(slug)
-  const card = useRef<HTMLDivElement>(null)
-  const front = useRef<HTMLImageElement>(null)
   const unreadable = read !== undefined && 'problem' in read
   useEffect(() => {
-    const bridge = window.berberineBack
-    if (bridge === undefined || card.current === null || front.current === null) return undefined
-    const stop = followTurns(bridge, { card: card.current, front: front.current })
-    const onKeyDown = (event: KeyboardEvent): void => { if (closesOnEscape(event)) bridge.done() }
+    const onKeyDown = (event: KeyboardEvent): void => { if (closesOnEscape(event)) window.berberineBack?.done() }
     window.addEventListener('keydown', onKeyDown)
-    return () => {
-      stop()
-      window.removeEventListener('keydown', onKeyDown)
-    }
+    return () => { window.removeEventListener('keydown', onKeyDown) }
   }, [])
   useEffect(() => { if (unreadable) ready() }, [unreadable])
   return (
-    <div className="brnb-stage">
-      <div ref={card} className="brnb-card">
-        <img ref={front} className="brnb-front" alt="" />
-        <main className="brnb-back" aria-label="Widget settings" data-brne="widget-back">
-          {read === undefined ? null : 'widget' in read ? <Settings widget={read.widget} again={again} />
-            : <div className="brne-state brne-state--error" role="alert"><strong>Could not read the settings</strong><span>{read.problem}</span></div>}
-        </main>
-      </div>
-    </div>
+    <main className="brnb-back" aria-label="Widget settings" data-brne="widget-back">
+      {read === undefined ? null : 'widget' in read ? <Settings widget={read.widget} again={again} />
+        : <div className="brne-state brne-state--error" role="alert"><strong>Could not read the settings</strong><span>{read.problem}</span></div>}
+    </main>
   )
 }
 
@@ -101,7 +92,6 @@ function Page({ channel, slug }: { channel: WidgetChannel, slug: string }) {
 const root = document.getElementById('root')
 const slug = new URLSearchParams(location.search).get('widget')
 if (root !== null && slug !== null) {
-  document.documentElement.dataset.side = 'front'
   followKeyboard()
   createRoot(root).render(<Page channel={openChannel('main')} slug={slug} />)
 }

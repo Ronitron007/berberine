@@ -1,14 +1,15 @@
 import { fileURLToPath } from 'node:url'
 import { ipcMain, systemPreferences, WebContentsView, type BrowserWindow, type IpcMainEvent, type WebContents } from 'electron'
+import { FlipWindow } from './berberine-flip-stage.ts'
 import { captureWidget } from './berberine-screenshot.ts'
-import { backUrl, FLIP_MS, parseBackCommand, WIDGET_BACK_IPC, type BackTurn, type WidgetSide } from './berberine-window-back-protocol.ts'
+import { backUrl, FLIP_MS, parseBackCommand, WIDGET_BACK_IPC, type BackCommand, type WidgetSide } from './berberine-window-back-protocol.ts'
 import type { WidgetBar } from './berberine-window-bar.ts'
+import { pageBounds } from './berberine-window-header.ts'
 
 const SETTLE_MS = 34
 export const BACK_DEADLINE_MS = 8_000
 
 const backPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs', import.meta.url))
-const turnTime = (): number => systemPreferences.getAnimationSettings().prefersReducedMotion ? 0 : FLIP_MS
 
 export interface WidgetBackOwner {
   readonly slug: string
@@ -17,30 +18,24 @@ export interface WidgetBackOwner {
   readonly bar: Pick<WidgetBar, 'view' | 'setSide' | 'closeMenuAtPress'>
 }
 
-type Phase = 'loading' | 'capturing' | 'turning' | 'settled'
+type Phase = 'loading' | 'preparing' | 'drawing' | 'turning' | 'settled'
 
 interface OpenBack {
   readonly view: WebContentsView
   readonly id: number
+  flip: FlipWindow | undefined
   side: WidgetSide
   phase: Phase
-  ms: number
   timer: ReturnType<typeof setTimeout> | undefined
 }
 
-const byContents = new Map<number, WidgetBack>()
+const backs = new Set<WidgetBack>()
 let listening = false
 
 function receive(event: IpcMainEvent, value: unknown): void {
-  const back = byContents.get(event.sender.id)
   const command = parseBackCommand(value)
-  if (back === undefined || command === undefined || event.senderFrame !== event.sender.mainFrame) {
-    console.warn('berberine-window-back: dropped a message that is not from the back of a widget')
-    return
-  }
-  if (command === 'ready') back.ready()
-  else if (command === 'turning') back.turning()
-  else back.done()
+  const known = command !== undefined && event.senderFrame === event.sender.mainFrame && [...backs].some(back => back.take(event.sender.id, command))
+  if (!known) console.warn('berberine-window-back: dropped a message that is not from the back of a widget')
 }
 
 export class WidgetBack {
@@ -62,12 +57,10 @@ export class WidgetBack {
       preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, focusOnNavigation: false,
     } })
     const contents = view.webContents
-    const open: OpenBack = { view, id: contents.id, side: 'front', phase: 'loading', ms: 0, timer: undefined }
+    const open: OpenBack = { view, id: contents.id, flip: undefined, side: 'front', phase: 'loading', timer: undefined }
     this.current = open
-    byContents.set(contents.id, this)
-    view.setBackgroundColor('#00000000')
-    window.contentView.addChildView(view)
-    if (bar.view !== undefined) window.contentView.addChildView(bar.view)
+    backs.add(this)
+    window.contentView.addChildView(view, 0)
     this.fit()
     bar.closeMenuAtPress(contents)
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -78,23 +71,17 @@ export class WidgetBack {
     void contents.loadURL(backUrl(slug)).catch((error: unknown) => { this.fail(open, error instanceof Error ? error.message : String(error)) })
   }
 
-  ready(): void {
+  take(sender: number, command: BackCommand): boolean {
     const open = this.current
-    if (open?.phase === 'loading') void this.turn(open, 'back')
+    if (open === undefined || sender !== (command === 'drawn' ? open.flip?.id : open.id)) return false
+    if (command === 'ready' && open.phase === 'loading') void this.turn(open, 'back')
+    else if (command === 'done') this.done()
+    else if (command === 'drawn' && open.phase === 'drawing') this.start(open)
+    return true
   }
 
   done(): void {
     if (this.current?.phase === 'settled') void this.turn(this.current, 'front')
-  }
-
-  turning(): void {
-    const open = this.current
-    if (open?.phase !== 'turning') return
-    clearTimeout(open.timer)
-    this.owner.bar.setSide(open.side)
-    if (open.ms === 0) { this.settle(open); return }
-    this.owner.bar.view?.setVisible(false)
-    open.timer = setTimeout(() => { this.settle(open) }, open.ms + SETTLE_MS)
   }
 
   focus(): boolean {
@@ -108,42 +95,80 @@ export class WidgetBack {
     const open = this.current
     if (open === undefined) return
     this.current = undefined
+    backs.delete(this)
     clearTimeout(open.timer)
     const { window, bar } = this.owner
-    const contents = open.view.webContents
-    byContents.delete(open.id)
     bar.setSide('front')
     if (!window.isDestroyed()) {
-      bar.view?.setVisible(true)
       window.contentView.removeChildView(open.view)
+      window.setOpacity(1)
     }
+    open.flip?.end()
+    const contents = open.view.webContents
     if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
   }
 
   private async turn(open: OpenBack, to: WidgetSide): Promise<void> {
-    open.phase = 'capturing'
+    open.phase = 'preparing'
     this.limit(open)
-    const ms = turnTime()
-    const shot = ms === 0 ? undefined
-      : await captureWidget(this.owner.slug, { page: this.owner.page, loaded: true, minimised: false })
+    const pictures = systemPreferences.getAnimationSettings().prefersReducedMotion ? undefined : await this.pictures(open)
     if (this.current !== open) return
     open.side = to
+    if (pictures === undefined) {
+      this.swap(open)
+      this.settle(open)
+      return
+    }
+    open.phase = 'drawing'
+    pictures.flip.show(pageBounds(this.owner.window.getContentBounds()), { to, ms: FLIP_MS, front: pictures.front, back: pictures.back })
+  }
+
+  private async pictures(open: OpenBack): Promise<{ flip: FlipWindow; front: string; back: string } | undefined> {
+    const flip = open.flip ??= new FlipWindow(this.owner.window, this.preload, (reason) => { this.fail(open, reason) })
+    const picture = async (page: WebContents): Promise<string | undefined> => {
+      const shot = await captureWidget(this.owner.slug, { page, loaded: true, minimised: false })
+      return shot.ok ? `data:image/png;base64,${shot.png}` : undefined
+    }
+    const loaded = flip.loaded.then(() => true, (error: unknown) => {
+      console.warn(`berberine-window-back: the page of the turn did not load for ${this.owner.slug}`, error)
+      return false
+    })
+    const [ready, front, back] = await Promise.all([loaded, picture(this.owner.page), picture(open.view.webContents)])
+    return ready && front !== undefined && back !== undefined ? { flip, front, back } : undefined
+  }
+
+  private start(open: OpenBack): void {
     open.phase = 'turning'
-    open.ms = shot?.ok === true ? ms : 0
-    const turn: BackTurn = { to, ms: open.ms, image: shot?.ok === true ? `data:image/png;base64,${shot.png}` : undefined }
-    open.view.webContents.send(WIDGET_BACK_IPC.turn, turn)
+    clearTimeout(open.timer)
+    this.owner.window.setOpacity(0)
+    this.swap(open)
+    open.flip?.go()
+    open.timer = setTimeout(() => {
+      this.owner.window.setOpacity(1)
+      open.timer = setTimeout(() => { this.settle(open) }, SETTLE_MS)
+    }, FLIP_MS + SETTLE_MS)
+  }
+
+  private swap(open: OpenBack): void {
+    const { window, bar } = this.owner
+    if (open.side === 'back') {
+      window.contentView.addChildView(open.view)
+      if (bar.view !== undefined) window.contentView.addChildView(bar.view)
+    } else window.contentView.addChildView(open.view, 0)
+    bar.setSide(open.side)
   }
 
   private settle(open: OpenBack): void {
-    if (this.current !== open) return
+    clearTimeout(open.timer)
+    const { window, page } = this.owner
     if (open.side === 'front') {
       this.drop()
-      if (this.owner.window.isFocused()) this.owner.page.focus()
+      if (window.isFocused()) page.focus()
       return
     }
     open.phase = 'settled'
-    this.owner.bar.view?.setVisible(true)
-    if (this.owner.window.isFocused()) this.focus()
+    open.flip?.hide()
+    if (window.isFocused()) this.focus()
   }
 
   private limit(open: OpenBack): void {
@@ -160,7 +185,6 @@ export class WidgetBack {
   private fit(): void {
     const { window } = this.owner
     if (this.current === undefined || window.isDestroyed()) return
-    const { width, height } = window.getContentBounds()
-    this.current.view.setBounds({ x: 0, y: 0, width, height })
+    this.current.view.setBounds(pageBounds(window.getContentBounds()))
   }
 }
