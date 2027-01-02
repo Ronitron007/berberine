@@ -253,18 +253,13 @@ const COMPILE: { [L in Layer]: (value: NonNullable<Skin[L]>, scope: string) => s
 
 const OWN_CORNER = '@property --brne-corner { syntax: "*"; inherits: false }\n'
 
-function pageGround(skin: Skin): string {
-  const side = skin.shape?.sizes?.page?.side
-  return side === undefined ? '' : `@layer brne-core { ${chosen(skin, 'shape')} .brne-surface { padding: ${px(side)} !important } }\n`
-}
-
 export function compileSkin({ made, ...skin }: ReadSkin): string {
   const worn = made === undefined ? skin : { ...skin, surface: made }
   const rules = LAYERS.map((layer) => {
     const value = worn[layer]
     return value === undefined ? '' : (COMPILE[layer] as (value: unknown, scope: string) => string)(value, chosen(skin, layer))
   })
-  return `${LAYER_ORDER}\n${PART_ORDER}\n${OWN_CORNER}${pageGround(skin)}${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
+  return `${LAYER_ORDER}\n${PART_ORDER}\n${OWN_CORNER}${within('look', rules.filter((rule) => rule !== '').join('\n'))}`
 }
 
 const all = (list: readonly Material[], after = '') => list.map((name) => `.brne-${name}${after}`).join(', ')

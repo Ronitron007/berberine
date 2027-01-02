@@ -140,7 +140,7 @@ async function read(open, layers) {
 export async function reached(open, check) {
   const [plain, worn] = [await read(open), await read(open, ['colours', 'surface', 'shape', 'motion', 'arrangement'].map((layer) => `${layer}:${reach.name}`))]
   const both = (name, of, today, given) => { check(name, JSON.stringify(of(plain)) === JSON.stringify(today) && JSON.stringify(of(worn)) === JSON.stringify(given), JSON.stringify([of(plain), of(worn)])) }
-  both('a skin sets the ground of a widget with no Page, and the line of a SplitView', ({ ground, line }) => [ground, line], ['12px', '1px'], ['24px', '3px'])
+  both('a skin sets the line of a SplitView, and leaves the space around a widget alone', ({ ground, line }) => [ground, line], ['12px', '1px'], ['12px', '3px'])
   check('a row of a Table has a look of its own at rest, under the pointer, and chosen', JSON.stringify(worn.row) === JSON.stringify([NONE, GREEN, GOLD]) && new Set(plain.row).size === 3, JSON.stringify([plain.row, worn.row]))
   both('a link has a line below it under the pointer', ({ link }) => link, ['none', 'underline'], ['none', 'underline'])
   check('a Card that a person can press shows the pointer, and a press that the skin left out', worn.card[1][0] === YELLOW && [plain, worn].every(({ card }) => new Set(card.map(String)).size === 3), JSON.stringify([plain.card, worn.card]))

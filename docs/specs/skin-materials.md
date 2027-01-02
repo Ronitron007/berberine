@@ -264,7 +264,7 @@ A size does not fit a material. A size belongs to what a part is, and a material
 | `group` | `gap` | Toolbar, ChipGroup, and other groups of controls. The gap can be 0. Two Buttons then touch, so each Button and each chip needs an edge that a person sees (`materials.refuses`). |
 | `focus` | `width`, `gap` | The focus mark of each control. `gap` is the distance from the control. A mark that lies inside its control, such as in a tab, has no gap. |
 | `bar` | `side`, `ends` | The top and the bottom of a Page, and a bar with a body |
-| `page` | `side`, `width`*, `gap`* | The middle of a Page. `side` is also the space around a widget with no Page. `gap` is the space between the parts of a program, such as between two cards. |
+| `page` | `side`, `width`*, `gap`* | The middle of a Page. The space around a widget with no Page stays 12 points in each skin, because many pages undo it with a margin of -12 points, and the install check measures it. `gap` is the space between the parts of a program, such as between two cards. |
 
 - `side` is the space at the left and at the right. `ends` is the space at the top and at the bottom. Each size is in points.
 

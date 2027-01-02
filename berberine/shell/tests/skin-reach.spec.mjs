@@ -69,9 +69,7 @@ describe('a size reaches the parts that had a fixed one', () => {
     expect(source.chart).not.toContain('rounded-[')
   })
 
-  it('a widget with no Page has the space of a Page around it, also when its own sheet says another one', () => {
-    const sized = (page) => compileSkin(only({ shape: { ...loadSkin('ink.json').shape, sizes: { page } } }))
-    expect(sized({ side: 20 })).toContain('@layer brne-core { :root[data-skin-shape="only"] .brne-surface { padding: 20px !important } }')
-    expect(compileSkin(only({ shape: { ...loadSkin('ink.json').shape, sizes: undefined } }))).not.toContain('.brne-surface')
+  it('a skin leaves the space around a widget alone, because a page can undo it with a fixed margin', () => {
+    expect(compileSkin(only({ shape: { ...loadSkin('ink.json').shape, sizes: { page: { side: 20 } } } }))).not.toContain('.brne-surface')
   })
 })
