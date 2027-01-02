@@ -19,6 +19,7 @@
     "src/ui",
     "src/components",
     "src/program",
+    "src/skin/controls.ts",
     "src/slot",
     "src/library.tsx",
     "src/charts-impl.tsx"
