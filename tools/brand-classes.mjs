@@ -48,11 +48,11 @@ const MARKERS = new Map([
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],
 ])
 const FIXED_COLOUR = /^(?:a fixed colour value|the (?:fixed|named) colour)\b/
-const PICTURES = new Map([
-  ['berberine/shell/src/setup/previews.tsx', 'drawings of four widgets; a picture keeps its colours in each skin.'],
-  ['berberine/shell/src/ui/image-upload/read.ts', 'the white ground of an image that becomes a JPEG.'],
+const OWN_COLOURS = new Map([
+  ['berberine/shell/src/setup/previews.tsx', { count: 17, why: 'drawings of four widgets; a picture keeps its colours in each skin' }],
+  ['berberine/shell/src/ui/image-upload/read.ts', { count: 1, why: 'the white ground of an image that becomes a JPEG' }],
+  ['berberine/shell/src/slot/slot.css', { count: 13, why: 'a known gap; no skin sets these colours yet' }],
 ])
-const KNOWN_GAPS = new Map([['berberine/shell/src/slot/slot.css', 13]])
 const PARTS = ['alert', 'badge', 'button', 'card', 'chart', 'checkbox', 'combobox', 'dialog', 'input', 'popover', 'progress',
   'select', 'slider', 'switch', 'tabs']
 const FOCUSABLE = ['badge', 'button', 'checkbox', 'combobox', 'dialog', 'input', 'select', 'slider', 'switch', 'tabs']
@@ -317,18 +317,20 @@ export function skinScanFiles() {
 }
 
 function openFindings(findings) {
-  const left = findings.filter(({ file, finding }) => !(PICTURES.has(file) && FIXED_COLOUR.test(finding)))
-  return left.filter(({ file, finding }) => {
-    if (!KNOWN_GAPS.has(file) || !FIXED_COLOUR.test(finding)) return true
-    return left.filter((other) => other.file === file && FIXED_COLOUR.test(other.finding)).length > KNOWN_GAPS.get(file)
-  })
+  const settled = new Set()
+  for (const [file, { count, why }] of OWN_COLOURS) {
+    const found = findings.filter((entry) => entry.file === file && FIXED_COLOUR.test(entry.finding)).length
+    console.log(`OWN COLOURS ${file}: ${String(found)} of ${String(count)} (${why})`)
+    if (found === count) settled.add(file)
+    else if (found < count) findings.push({ file, finding: `${String(found)} fixed colours, and OWN_COLOURS says ${String(count)}; write the new count` })
+  }
+  return findings.filter(({ file, finding }) => !(settled.has(file) && FIXED_COLOUR.test(finding)))
 }
 
 async function main() {
 const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-brand-classes-')))
 try {
   const findings = openFindings(scanSkins(skinScanFiles()))
-  for (const [file, count] of KNOWN_GAPS) console.log(`KNOWN GAP ${file}: up to ${String(count)} fixed colours that no skin sets yet`)
   check('the skin scan: each part and each sheet reads skin tokens only (skins.rule)', findings.length === 0,
     findings.map(({ file, finding }) => `${file}: ${finding}`).join('\n  '))
   checkSurfaces()
