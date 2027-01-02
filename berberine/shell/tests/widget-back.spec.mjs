@@ -44,7 +44,7 @@ const escape = (target) => { act(() => { target.dispatchEvent(new KeyboardEvent(
 
 describe('window_manager.back: the settings on the back of a widget', () => {
   it('shows the settings of its own widget, with no way to the list and no Minimise of its own window', async () => {
-    const node = await open({ widgets: [WIDGET, { ...WIDGET, slug: 'other', title: 'Other' }], widget: DETAIL })
+    const node = await open({ widgets: { widgets: [WIDGET, { ...WIDGET, slug: 'other', title: 'Other' }] }, widget: DETAIL })
     expect(node.textContent).toContain('Groceries')
     expect(node.textContent).not.toContain('Other')
     expect(node.querySelector('[data-brne=detail-back]')).toBeNull()
@@ -53,13 +53,13 @@ describe('window_manager.back: the settings on the back of a widget', () => {
   })
 
   it('is ready with a reason when the widget is not in the list', async () => {
-    const node = await open({ widgets: [], widget: DETAIL })
+    const node = await open({ widgets: { widgets: [] }, widget: DETAIL })
     expect(node.querySelector('[role=alert]').textContent).toContain('does not list this widget')
     expect(bridge.ready).toHaveBeenCalledTimes(1)
   })
 
   it('stays on the back at Escape while it asks before a Remove', async () => {
-    const node = await open({ widgets: [WIDGET], widget: DETAIL })
+    const node = await open({ widgets: { widgets: [WIDGET] }, widget: DETAIL })
     act(() => { [...node.querySelectorAll('button')].find((button) => button.textContent === 'Remove').click() })
     expect(node.querySelector('[role=alertdialog]')).not.toBeNull()
     escape(document.body)
@@ -67,7 +67,7 @@ describe('window_manager.back: the settings on the back of a widget', () => {
   })
 
   it('goes back at Escape, but not while a name is edited', async () => {
-    const node = await open({ widgets: [WIDGET], widget: DETAIL })
+    const node = await open({ widgets: { widgets: [WIDGET] }, widget: DETAIL })
     act(() => { node.querySelector('[data-brne=name]').click() })
     escape(node.querySelector('[data-brne=name-field]'))
     expect(bridge.done).not.toHaveBeenCalled()

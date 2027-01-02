@@ -23,6 +23,9 @@ const BACK_HELPERS = `
 export async function checkWmBack({ deadline, wmMain, saveWmShot, note }) {
   const turned = await wmMain(deadline, `${BACK_HELPERS}
     const before = size()
+    window.focus()
+    for (const end = Date.now() + 3000; Date.now() < end && !window.isFocused(); await sleep(30));
+    if (!window.isFocused()) return { failed: 'the window did not take the focus' }
     const failed = await openMenu() ?? await press('settings')
     if (failed !== undefined) return { failed }
     const turn = await turns()

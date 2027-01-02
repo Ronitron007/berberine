@@ -15,13 +15,14 @@ declare global {
   interface Window { berberineBack?: { ready(): void, done(): void } }
 }
 
-const RowsSchema = z.array(z.looseObject({ slug: z.string() }))
+const AnswerSchema = z.object({ widgets: z.array(z.looseObject({ slug: z.string() })) })
 
 type Read = { widget: Widget } | { problem: string }
 
-function readWidget(rows: unknown, slug: string): Read {
-  const list = RowsSchema.safeParse(rows)
-  const row = list.success ? list.data.find((item) => item.slug === slug) : undefined
+function readWidget(result: unknown, slug: string): Read {
+  const answer = AnswerSchema.safeParse(result)
+  if (!answer.success) return { problem: z.prettifyError(answer.error) }
+  const row = answer.data.widgets.find((item) => item.slug === slug)
   if (row === undefined) return { problem: 'berberine does not list this widget now.' }
   const widget = WidgetSchema.safeParse(row)
   return widget.success ? { widget: widget.data } : { problem: z.prettifyError(widget.error) }
