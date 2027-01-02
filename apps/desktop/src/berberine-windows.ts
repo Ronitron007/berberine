@@ -46,18 +46,20 @@ export class DesktopWidgetWindows {
   private readonly pending = new Map<string, WindowChoice>()
   private readonly sending = new Map<string, ChoiceSend>()
   private readonly listed = new Set<string>()
+  private readonly closing = new Set<string>()
   private opening: { entry: WidgetWindow; until: number } | undefined
   readonly bars = new WidgetWindowBars({
     toggleLayer: (slug) => { this.toggleLayer(slug) },
     unlock: (slug) => { unlockChosen(this.windows.get(slug)?.window, this.data.get(slug), (choice) => { this.choose(slug, choice) }) },
     reset: (slug) => { this.resetChosen(slug) },
     minimise: (slug) => { this.minimiseChosen(slug, true) },
+    close: (slug) => { void this.closeChosen(slug) },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
   private readonly dockOwner: WidgetDockOwner = {
     open: (slug) => { this.openFromDock(slug) },
-    turnOff: (slug) => { void turnOffWidget(this.target, slug) },
+    turnOff: (slug) => { void turnOffWidget(this.target, slug, 'dock') },
   }
   readonly dock = new WidgetDock(this.dockOwner, () => this.bars.cursorPoint())
   readonly switcher = new WidgetSwitcher({
@@ -302,7 +304,7 @@ export class DesktopWidgetWindows {
   private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    if (this.data.get(slug)?.minimised === true) {
+    if (this.offScreen(slug)) {
       window.hide()
       entry.bar.unload()
     } else {
@@ -348,7 +350,7 @@ export class DesktopWidgetWindows {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
       this.startup.mark('load-end', { slug, load })
-      if (this.data.get(slug)?.minimised !== true) {
+      if (!this.offScreen(slug)) {
         window.showInactive()
         this.bars.watch()
         if (this.opening?.entry === entry && Date.now() < this.opening.until) this.takeFocus(entry)
@@ -412,7 +414,22 @@ export class DesktopWidgetWindows {
     this.load(slug, entry)
   }
 
+  private offScreen(slug: string): boolean {
+    return this.closing.has(slug) || this.data.get(slug)?.minimised === true
+  }
+
+  private async closeChosen(slug: string): Promise<void> {
+    const entry = this.windows.get(slug)
+    if (entry === undefined || this.closing.has(slug)) return
+    this.closing.add(slug)
+    this.present(slug, entry)
+    const off = await turnOffWidget(this.target, slug, 'header')
+    if (off || this.windows.get(slug) !== entry || !this.closing.delete(slug) || this.stopped) return
+    this.present(slug, entry)
+  }
+
   private close(slug: string): void {
+    this.closing.delete(slug)
     this.pending.delete(slug)
     this.sending.get(slug)?.drop()
     const entry = this.windows.get(slug)

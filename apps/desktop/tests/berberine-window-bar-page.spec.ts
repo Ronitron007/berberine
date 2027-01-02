@@ -8,7 +8,7 @@ vi.mock('electron', () => ({
   screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
 }))
 
-const { MORE_TOOLTIP, WIDGET_BAR_URL, WINDOW_BUTTON_TOOLTIP } = await import('../src/berberine-window-bar.ts')
+const { CLOSE_TOOLTIP, MORE_TOOLTIP, WIDGET_BAR_URL, WINDOW_BUTTON_TOOLTIP } = await import('../src/berberine-window-bar.ts')
 const { LAYER_MARK } = await import('../src/berberine-window-bar-protocol.ts')
 const { WIDGET_MENU_HEIGHT } = await import('../src/berberine-window-header.ts')
 const { LOCK_MARK_TOOLTIP, LOCK_SHAPE } = await import('../src/berberine-window-lock.ts')
@@ -20,11 +20,11 @@ const tag = (name: string) => new RegExp(`<button [^>]*data-bar="${name}"[^>]*>`
 const body = (name: string) => new RegExp(`<button [^>]*data-bar="${name}"[^>]*>(.*?)</button>`).exec(PAGE)?.[1] ?? ''
 
 describe('the header page', () => {
-  it('keeps its CSP with no script, and has the window button, the title, the marks, and the more button in order', () => {
+  it('keeps its CSP with no script, and has the close button, the window button, the title, the marks, and the more button in order', () => {
     expect(PAGE).toContain('content="default-src \'none\'; style-src \'unsafe-inline\'"')
     expect(PAGE).not.toMatch(/<script/i)
     const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
-    const order = ['header', 'window-button', 'title', 'lock-mark', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise']
+    const order = ['header', 'close', 'window-button', 'title', 'lock-mark', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise']
     expect(order.map(at).every(index => index > -1)).toBe(true)
     expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
     expect(PAGE).not.toMatch(/#FF5F57|#FEBC2E/i)
@@ -32,8 +32,8 @@ describe('the header page', () => {
   })
 
   it('shows the controls only on hover or while the menu is open', () => {
-    expect(PAGE).toContain('[data-bar=window-button]{width:20px;display:none}')
-    expect(PAGE).toContain('[data-hover=true] [data-bar=window-button]{display:flex}')
+    expect(PAGE).toContain('[data-bar=close],[data-bar=window-button]{width:20px;display:none}')
+    expect(PAGE).toContain('[data-hover=true] [data-bar=close],[data-hover=true] [data-bar=window-button]{display:flex}')
     expect(PAGE).toContain('[data-bar=more]{width:20px;visibility:hidden}')
     expect(PAGE).toContain('[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}')
     expect(PAGE).toContain('[data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}')
@@ -55,15 +55,18 @@ describe('the header page', () => {
   it('uses a tight padding and gap in each header under 110 px, so that the controls of a locked window fit at 80 px', () => {
     const narrow = /@media \(width < 110px\)\{\n([\s\S]*?)\n\}/.exec(PAGE)?.[1]?.split('\n').map(rule => rule.trim())
     expect(narrow).toContain('[data-bar=header]{padding:0 1px;column-gap:1px}')
+    expect(narrow).toContain('[data-bar=header] button[data-bar]{width:13px}')
   })
 
   it('gives each control and the mark a tooltip that says what a click does, as a label and not as a title', () => {
+    expect(tip('close')).toBe(CLOSE_TOOLTIP)
+    expect(CLOSE_TOOLTIP).toBe('Click to close. Turn it on again in the panel.')
     expect(tip('window-button')).toBe(WINDOW_BUTTON_TOOLTIP)
     expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise.')
     expect(tip('layer-mark')).toBe(LAYER_MARK.top.tip)
     expect(tip('more')).toBe(MORE_TOOLTIP)
     expect(MORE_TOOLTIP).toMatch(/click/i)
-    for (const name of ['window-button', 'lock-mark', 'layer-mark', 'more']) expect(tag(name)).not.toMatch(/ title=/)
+    for (const name of ['close', 'window-button', 'lock-mark', 'layer-mark', 'more']) expect(tag(name)).not.toMatch(/ title=/)
     expect(PAGE.match(/role="tooltip"/g)).toHaveLength(1)
     expect(PAGE).toContain('<div data-bar="tip" role="tooltip" hidden></div>')
   })

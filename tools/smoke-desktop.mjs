@@ -1046,7 +1046,7 @@ function wmMain(deadline, body) {
     const header = async () => {
       const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.dataset.tip ?? item.getAttribute("title")])) })'))
       const shown = {}
-      for (const name of ['window-button', 'more', 'layer-mark', 'lock-mark']) shown[name] = (await shownBox(name)) !== null
+      for (const name of ['close', 'window-button', 'more', 'layer-mark', 'lock-mark']) shown[name] = (await shownBox(name)) !== null
       return { ...state, shown, pin: await pin() }
     }
     const pin = async () => (await shownBox('layer-mark')) === null ? 'hidden' : contents.executeJavaScript('(() => { const [shape] = [...document.querySelectorAll("[data-bar=layer-mark] svg")].filter((item) => getComputedStyle(item).display !== "none"); return shape?.classList.contains("pin-off") ? "off" : "on" })()')
@@ -1205,6 +1205,7 @@ async function checkWmSteps(deadline) {
     ?? await checkWmPageMoveSettle(deadline)
     ?? await checkWmDisplayMove(deadline)
     ?? await checkWmTurnOn(deadline)
+    ?? await checkWmClose(deadline)
     ?? await checkWmHostDown(deadline)
     ?? await checkWmMinimiseKept(deadline)
     ?? await checkWmDock({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, findWidgetPage, evaluate, saveWmShot, temp, note })
@@ -1404,19 +1405,19 @@ async function checkWmHeader(deadline) {
   if (rest?.value?.hover !== false || rest.value.barShown !== true) return `wm: at rest, the header does not show, or it shows its controls with the hook point outside the window: ${JSON.stringify(rest?.value ?? rest)}`
   const shownAtRest = rest.header?.shown
   if (rest.header?.title !== 'Sample' || rest.value.title !== 'Sample') return `wm: at rest, the header does not show the title Sample: ${JSON.stringify({ header: rest.header, title: rest.value.title })}`
-  if (shownAtRest?.['window-button'] !== false || shownAtRest.more !== false) return `wm: at rest, the header shows a control: ${JSON.stringify(shownAtRest)}`
+  if (shownAtRest?.close !== false || shownAtRest['window-button'] !== false || shownAtRest.more !== false) return `wm: at rest, the header shows a control: ${JSON.stringify(shownAtRest)}`
   if (rest.header.pin !== 'on') return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(rest.header)}`
   if (rest.header.lockParts !== 0 || shownAtRest['lock-mark'] !== false) return `wm: the header has a lock control, or the lock mark of an unlocked window: ${JSON.stringify(rest.header)}`
   const tips = rest.header.tips ?? {}
-  const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
-  if (tips['window-button'] !== 'Click to minimise.' || untipped.length > 0 || !['layer-mark', 'more'].every((name) => /click/i.test(tips[name] ?? ''))) {
+  const untipped = ['close', 'window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
+  if (tips['window-button'] !== 'Click to minimise.' || untipped.length > 0 || !['close', 'layer-mark', 'more'].every((name) => /click/i.test(tips[name] ?? ''))) {
     return `wm: a control or a mark of the header has no tooltip that says what a click does: ${JSON.stringify({ untipped, tips })}`
   }
   await saveWmShot('rest.png', rest.shot)
   const hovered = await wmMain(deadline, 'const shown = await hoverWindow(); await sleep(300); return { ok: shown.ok, value: read(), header: await header(), shot: await capture() }')
   note(`wm hover: ${JSON.stringify({ ok: hovered?.ok, hover: hovered?.value?.hover, bounds: hovered?.value?.bounds, barBounds: hovered?.value?.barBounds, shown: hovered?.header?.shown })}`)
-  if (hovered?.ok !== true || hovered.header?.shown?.['window-button'] !== true || hovered.header.shown.more !== true) {
-    return `wm: with the hook point in the window, the header does not show the window button and the more button: ${JSON.stringify({ value: hovered?.value, shown: hovered?.header?.shown })}`
+  if (hovered?.ok !== true || hovered.header?.shown?.close !== true || hovered.header.shown['window-button'] !== true || hovered.header.shown.more !== true) {
+    return `wm: with the hook point in the window, the header does not show the close button, the window button, and the more button: ${JSON.stringify({ value: hovered?.value, shown: hovered?.header?.shown })}`
   }
   const { bounds, barBounds } = hovered.value
   const headerRect = { x: 0, y: 0, width: bounds.width, height: WM_HEADER_HEIGHT }
@@ -2138,6 +2139,28 @@ async function checkWmTurnOn(deadline) {
   note(`wm restored: ${JSON.stringify({ ok: restored?.ok, host: restored?.value?.host })}`)
   if (restored?.ok !== true) return `wm: the check could not put back the layer top, no lock, and no position of sample: ${JSON.stringify(restored)}`
   return undefined
+}
+
+async function checkWmClose(deadline) {
+  const soon = () => Math.min(deadline, Date.now() + 15_000)
+  const statusOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.status ?? null", [])
+  const pressed = await wmMain(deadline, "const failed = await clicks('close', 2, 120); hover({ x: -100000, y: -100000 }); return { failed }")
+  if (pressed?.failed !== undefined) return `wm: ${String(pressed.failed)}`
+  const from = Date.now()
+  let shown = await windowShown('sample', deadline)
+  for (const until = soon(); Date.now() < until && shown !== null; await delay(100)) shown = await windowShown('sample', deadline)
+  const goneMs = Date.now() - from
+  await delay(1000)
+  const later = await windowShown('sample', deadline)
+  const status = await statusOf()
+  note(`wm close in the header: ${JSON.stringify({ shown, goneMs, later, status })}`)
+  if (shown !== null || later !== null) return `wm: a click of the close button did not end the window of sample: ${JSON.stringify({ shown, later, status })}`
+  if (status?.kind !== 'turned-off') return `wm: after a click of the close button, the widget sample is not off: ${JSON.stringify(status)}`
+  const turned = await setSample(true, deadline)
+  if (turned !== undefined) return `wm: ${turned}`
+  const back = await waitWindowShown('sample', true, soon())
+  note(`wm after Close and Turn on: sample shown=${String(back)}`)
+  return back === true ? undefined : 'wm: after Close and Turn on, the window of sample does not show'
 }
 
 async function checkWmHostDown(deadline) {
