@@ -264,7 +264,7 @@ The operator did not decide these items. A later decision can change each one.
 | Item | Choice |
 |---|---|
 | Panel size | 420 by 600 pixels. The operator can not resize it. |
-| The DSH window | It stays, but the app does not show it. The checks `DSH_SMOKE_HELLO`, `DSH_SMOKE_PROBE`, and `DSH_SMOKE_TRACE` keep their window. A later unit removes it with those checks. |
+| The DSH window | On macOS the app makes no DSH window (`memory_use.dsh_window`). The checks `DSH_SMOKE_HELLO`, `DSH_SMOKE_PROBE`, and `DSH_SMOKE_TRACE` ask for it with `BERBERINE_DSH_WINDOW=1`. |
 | A second launch | It opens the panel on the Widgets tab. |
 | The program text | Read only in the panel |
 | The MCP port | Read only. A change of the port is for later. |
