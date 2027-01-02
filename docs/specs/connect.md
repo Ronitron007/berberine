@@ -32,7 +32,7 @@ The research ran on 2026-11-29. It read the MCP specification, version 2026-07-2
 
 ## The adapter `connect.adapter`
 
-- The adapter is a JavaScript entry of `@deepwidgets/mcp`. It has no dependency outside Node.
+- The adapter is a JavaScript entry of `@deepwidgets/mcp`. On macOS, the packaged app starts the native adapter first (`connect.native`).
 
 - The adapter runs on the binary of the app with `ELECTRON_RUN_AS_NODE=1`. Thus the operator needs no Node. The CLI launcher `apps/desktop/cli/dsh` uses the same method.
 
@@ -63,6 +63,34 @@ The research ran on 2026-11-29. It read the MCP specification, version 2026-07-2
 - The script runs only the app that wrote it. It compares the inode of the app file. When a new app replaced that file, the script waits up to 60 seconds for the first start of the new app. Without this rule, a chat app starts a berberine that Finder still copies, and macOS then says that the app is damaged.
 
 - Each entry names this fixed path, not a path in the app bundle. Thus a move of the app breaks no entry after the next start of the app.
+
+## The native adapter `connect.native`
+
+Each open chat starts one adapter. The adapter on the app binary used 32 MB in the measurement of this section. Most of it is Node and the MCP client library. The adapter only passes messages on, so it does not need Node.
+
+- The native adapter is a Swift program in `berberine/mcp/native/`. It uses only the libraries of macOS.
+
+- Swift was the choice because its compiler comes with Xcode, which the release build needs already. A test in C used about 1 MB less. C has no memory safety, and this program reads data from other programs.
+
+- It does the same work as the adapter in `connect.adapter`. The two adapters pass the same tests (`apps/desktop/tests/connect-adapter.spec.ts`).
+
+- It passes the text of each message on as it came. It reads only the fields that it needs.
+
+- `prepare-runtime.ts` compiles it for the chip type of the build. The app holds it at `Contents/Resources/runtime/mcp/berberine-mcp`. The app signature covers it.
+
+- The script of `connect.path` starts the native adapter first. Thus no entry of a chat app changes.
+
+- The old adapter stays as the fallback. The script runs `berberine-mcp --check` first. When this fails, the script starts the old adapter.
+
+- `BERBERINE_ADAPTER=node` in the environment of a chat app selects the old adapter.
+
+- A dev run has no native adapter in the app, so it starts the old one.
+
+| Measurement with a stand-in server on 2027-01-02 | Native | On the app binary |
+|---|---|---|
+| Memory after the first answer | 2.4 MB | 32 MB |
+| Memory after 300 requests | 3.0 MB | 43 MB |
+| Memory after five answers of 2 MB each | 11 to 17 MB | 50 to 75 MB |
 
 ## The entry `connect.entry`
 
