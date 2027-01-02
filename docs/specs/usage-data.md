@@ -107,7 +107,17 @@ The code builds each line from a list of permitted fields. A new field in a reco
 
 ## Where the operator sees the numbers `usage_data.report`
 
-`tools/metrics/report.mjs --all` reads the rows of the server and uses the same formulas as for one computer. It shows the number of installs next to each number. It leaves out the install of the operator, unless `--with-me` is set.
+`tools/metrics/report.mjs --all` reads the rows of the server and uses the same formulas as for one computer. It shows the number of installs next to each number. It leaves out the install of the operator, unless `--with-me` is set. The widget `numbers` shows the same numbers (`metrics.widget`).
+
+### The key that reads `usage_data.report.key`
+
+- The script asks the D1 API of Cloudflare with a key of the operator. The key has the permission `D1 Read` and no other one. Thus it cannot change or delete a row.
+
+- The operator makes the key and saves it in the keychain of macOS, as the item `berberine-stats`. The script reads it at each run. It never prints the key, and no file has it.
+
+- The script keeps a copy of the rows of other people in `berberine/metrics/server.db` in the data home. Each run asks only for rows that came after the last one. A full read each 5 minutes would use the free daily limit of the account, which the waitlist shares.
+
+- Each run also asks which installs the server still has. It deletes each other install from the copy. Thus the delete of a user also reaches the copy, at the next run. A row leaves the copy after 400 days, as on the server.
 
 | Number | For other people |
 |---|---|

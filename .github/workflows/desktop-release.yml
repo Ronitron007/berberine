@@ -112,6 +112,9 @@ jobs:
       - name: Build the disk image
         if: inputs.candidate == ''
         id: build
+        env:
+          # The checkout empties the work folder. This folder is outside it, so Electron and the npm packages download one time.
+          DSH_DESKTOP_PACKAGE_CACHE_DIR: ${{ runner.tool_cache }}/berberine-package-cache
         run: |
           set -o pipefail
           until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 15; done
