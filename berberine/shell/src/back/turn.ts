@@ -22,6 +22,7 @@ export interface TurnParts {
 const HALF_TURN = { front: ['rotateY(180deg)', 'rotateY(0deg)'], back: ['rotateY(0deg)', 'rotateY(180deg)'] } as const
 
 async function play({ to, ms, image }: Turn, { card, front }: TurnParts, started: () => void): Promise<void> {
+  for (const earlier of card.getAnimations()) earlier.cancel()
   const page = document.documentElement
   if (image !== undefined) {
     front.src = image
@@ -32,8 +33,8 @@ async function play({ to, ms, image }: Turn, { card, front }: TurnParts, started
   page.dataset.turning = to
   const turn = card.animate({ transform: [...HALF_TURN[to]] }, { duration: ms, easing: 'cubic-bezier(.45, .05, .25, 1)', fill: 'forwards' })
   started()
-  await turn.finished
-  if (to === 'front') return
+  const ended = await turn.finished.then(() => true, () => false)
+  if (!ended || to === 'front') return
   delete page.dataset.turning
   turn.cancel()
   front.removeAttribute('src')
@@ -49,5 +50,5 @@ export function followTurns(bridge: BackBridge, parts: TurnParts): () => void {
 export function closesOnEscape(event: KeyboardEvent): boolean {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return false
   if (event.target instanceof Element && event.target.closest('input, textarea, [role=dialog], [role=alertdialog]') !== null) return false
-  return document.querySelector('[role=dialog]') === null
+  return document.querySelector('[role=dialog], [role=alertdialog]') === null
 }

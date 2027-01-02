@@ -252,6 +252,18 @@ describe('the more menu', () => {
     expect(menuFits({ width: 320, height: 328 })).toBe(true)
   })
 
+  it('closes the menu at the turn, and opens none on the back', () => {
+    const f = make()
+    f.send('more')
+    f.bar.setSide('back')
+    expect(f.view.bounds).toEqual(HEADER)
+    f.send('more')
+    expect(f.view.bounds).toEqual(HEADER)
+    f.bar.setSide('front')
+    f.send('more')
+    expect(f.view.bounds).toEqual(MENU)
+  })
+
   it('closes the menu in the window when the window becomes too small for it', () => {
     const f = make()
     f.send('more')

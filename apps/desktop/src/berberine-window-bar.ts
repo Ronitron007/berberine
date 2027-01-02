@@ -57,7 +57,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 @media (width < 130px){
   [data-bar=header]{padding:0 1px;column-gap:1px}
   [data-watching=true] [data-bar=presence]{padding-left:2px}
-  [data-bar=header] button[data-bar]{width:13px}
+  [data-bar=header] button[data-bar]:not([data-bar=done]){width:13px}
 }
 @media (prefers-reduced-motion:no-preference){
   [data-watching=true] [data-bar=presence]::before{animation:settle 600ms ease-out}
@@ -217,6 +217,9 @@ export class WidgetWindowBars {
         if (entry.side === side) return
         entry.side = side
         entry.header?.tip.hide()
+        entry.popup?.closePopup(window)
+        this.endDrag(entry, true)
+        this.setMenu(entry, false)
         this.send(entry)
       },
       get view() { return entry.header?.view },
@@ -309,6 +312,7 @@ export class WidgetWindowBars {
     }
     entry.header.tip.hide()
     if (command === 'more') {
+      if (entry.side === 'back') return
       if (entry.menu || entry.window.isDestroyed() || menuFits(entry.window.getContentBounds())) this.setMenu(entry, !entry.menu)
       else this.popupMenu(entry)
       return

@@ -21,6 +21,7 @@ type Phase = 'loading' | 'capturing' | 'turning' | 'settled'
 
 interface OpenBack {
   readonly view: WebContentsView
+  readonly id: number
   side: WidgetSide
   phase: Phase
   ms: number
@@ -61,7 +62,7 @@ export class WidgetBack {
       preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, focusOnNavigation: false,
     } })
     const contents = view.webContents
-    const open: OpenBack = { view, side: 'front', phase: 'loading', ms: 0, timer: undefined }
+    const open: OpenBack = { view, id: contents.id, side: 'front', phase: 'loading', ms: 0, timer: undefined }
     this.current = open
     byContents.set(contents.id, this)
     view.setBackgroundColor('#00000000')
@@ -71,13 +72,15 @@ export class WidgetBack {
     bar.closeMenuAtPress(contents)
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', (event) => { event.preventDefault() })
+    contents.on('did-navigate', () => { if (open.phase !== 'loading') this.fail(open, 'its page loaded again') })
     contents.on('render-process-gone', (_event, { reason }) => { this.fail(open, `its renderer ended (${reason})`) })
     this.limit(open)
     void contents.loadURL(backUrl(slug)).catch((error: unknown) => { this.fail(open, error instanceof Error ? error.message : String(error)) })
   }
 
   ready(): void {
-    if (this.current?.phase === 'loading') void this.turn(this.current, 'back')
+    const open = this.current
+    if (open?.phase === 'loading') void this.turn(open, 'back')
   }
 
   done(): void {
@@ -108,7 +111,7 @@ export class WidgetBack {
     clearTimeout(open.timer)
     const { window, bar } = this.owner
     const contents = open.view.webContents
-    byContents.delete(contents.id)
+    byContents.delete(open.id)
     bar.setSide('front')
     if (!window.isDestroyed()) {
       bar.view?.setVisible(true)

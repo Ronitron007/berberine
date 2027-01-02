@@ -10,6 +10,7 @@ const DETAIL = { ok: true, slug: 'groceries', state: { rev: 1, data: {} }, rows:
 let Back
 let CallProvider
 let finish
+let running
 let turn
 let mounted
 const bridge = { ready: vi.fn(), turning: vi.fn(), done: vi.fn() }
@@ -24,7 +25,14 @@ beforeAll(async () => {
 beforeEach(() => {
   for (const call of Object.values(bridge)) call.mockClear()
   window.berberineBack = { ...bridge, onTurn: (listener) => { turn = listener; return () => {} } }
-  Element.prototype.animate = vi.fn(() => ({ finished: new Promise((done) => { finish = done }), cancel: vi.fn() }))
+  running = []
+  Element.prototype.getAnimations = () => running
+  Element.prototype.animate = vi.fn(() => {
+    const turned = {}
+    turned.finished = new Promise((done, stop) => { finish = done; turned.cancel = vi.fn(() => { running = running.filter((item) => item !== turned); stop(new Error('cancelled')) }) })
+    running.push(turned)
+    return turned
+  })
 })
 
 afterEach(() => {
@@ -83,6 +91,23 @@ describe('window_manager.back: the settings on the back of a widget', () => {
     expect(Element.prototype.animate).not.toHaveBeenCalled()
     expect(page()).toEqual({ side: 'back' })
     expect(bridge.turning).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the turn back whole when it starts before the turn over ended', async () => {
+    await open({ widgets: [WIDGET], widget: DETAIL })
+    turn({ to: 'back', ms: 420, image: 'data:image/png;base64,AA' })
+    await settle()
+    turn({ to: 'front', ms: 420, image: 'data:image/png;base64,AA' })
+    await settle()
+    expect(page()).toEqual({ side: 'front', turning: 'front' })
+  })
+
+  it('stays on the back at Escape while it asks before a Remove', async () => {
+    const node = await open({ widgets: [WIDGET], widget: DETAIL })
+    act(() => { [...node.querySelectorAll('button')].find((button) => button.textContent === 'Remove').click() })
+    expect(node.querySelector('[role=alertdialog]')).not.toBeNull()
+    escape(document.body)
+    expect(bridge.done).not.toHaveBeenCalled()
   })
 
   it('goes back at Escape, but not while a name is edited', async () => {

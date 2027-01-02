@@ -92,7 +92,7 @@ function Page({ channel, slug }: { channel: WidgetChannel, slug: string }) {
       data: () => { changes.bump() },
       program: () => {},
       removed: () => {},
-      state: () => {},
+      state: (_state, event) => { if (event === 'retry' || event === 'closed') greeted = true },
     })
   }, [channel, changes])
   return <CallProvider tools={channel.tools}><ChangeProvider value={changes}><Back slug={slug} /></ChangeProvider></CallProvider>

@@ -165,6 +165,18 @@ describe('the back of a widget window (window_manager.back)', () => {
     expect(f.shown).toEqual([f.header])
   })
 
+  it('goes back to the widget when the settings page loads again', async () => {
+    const f = make()
+    f.back.open()
+    f.view().webContents.emit('did-navigate')
+    expect(f.shown, 'the first load is no failure').toHaveLength(2)
+    await f.turnTo('ready')
+    f.say('turning')
+    await vi.advanceTimersByTimeAsync(FLIP_MS + 100)
+    f.view().webContents.emit('did-navigate')
+    expect([f.shown, f.bar.side]).toEqual([[f.header], 'front'])
+  })
+
   it('follows the size of the window', () => {
     const f = make()
     f.back.open()

@@ -67,6 +67,14 @@ describe('the header preload', () => {
     expect(commands()).toEqual(['settings', 'done'])
   })
 
+  it('sends done at Escape while the back shows, and nothing on the front', () => {
+    const escape = (): void => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) }
+    escape()
+    setState({ back: true })
+    escape()
+    expect(commands()).toEqual(['done'])
+  })
+
   it('shows the title, the mark, the hover, the focus, and the menu that Electron main sends', () => {
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: false, back: false })
     const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')!

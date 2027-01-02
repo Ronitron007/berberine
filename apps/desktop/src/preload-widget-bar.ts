@@ -109,7 +109,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=header], [data-bar=menu]') !== null)) send('dismiss')
   })
   window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && state?.menu === true) send('dismiss')
+    if (event.key !== 'Escape') return
+    if (state?.menu === true) send('dismiss')
+    else if (state?.back === true) send('done')
   })
   apply()
 })
